@@ -526,5 +526,30 @@ function stPhone(V, tab) {
   if (tabs) V.append(tabs);
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
-return { riCards, plView, plPhone, stCards, stPhone, attAct };
+/* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
+   The cards are drawn first and their parts move here, so the PC keeps the cards. */
+function ovPhone(V) {
+  const q = s => V.querySelector(s), el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+  const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
+  const keep = (d, k, open) => { d.dataset.plo = k; d.open = open || plOpen.has(k); return d; };
+  const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
+  if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
+  const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
+  if (W || nut) {
+    const L = el("section", "ovc", "<h2>This week</h2>"), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
+    if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
+    if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
+    L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
+  }
+  const A = el("section", "ovc ova" + (S.matches(".ssempty") ? " ssempty" : ""), "<h2>All time</h2>"); A.append(sg);
+  if (all.length > 10) { const d = keep(el("details", "ovall", `<summary>All ${all.length} muscles</summary><div class="sglist"></div>`), "sg"); d.lastChild.append(...all.slice(9)); A.append(d); }
+  if (cmp) { cmp.className = "ovcmp"; A.append(cmp); }
+  cols.append(A); W?.remove(); nut?.remove();
+  const h2 = t => el("h2", "", t), k = [...B.querySelectorAll(".kpi .v")].pop().textContent, nw = B.querySelectorAll(".bdtile.new").length;
+  keep(stLine(B, nw ? nw + " new" : k, h2("Badges")), "bd", !!nw);
+  if (R) keep(stLine(R, /goals: (.+ done)/.exec(R.textContent)?.[1] || ""), "rc");
+  V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
+}
+const phone = (sub, V, tab) => sub === "overview" ? ovPhone(V) : stPhone(V, tab);
+return { riCards, plView, plPhone, stCards, phone, attAct };
 };

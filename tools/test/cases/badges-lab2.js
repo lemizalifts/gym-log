@@ -3,7 +3,7 @@ const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
   const h = await open({ hash: "#progress" });
-  await h.page.waitForTimeout(1200);
+  await h.page.waitForTimeout(1200); await h.page.click("[data-plo=bd] > summary");   // US46: on the phone the badges are one line, which stays open after a redraw
   // log week 1 day 1 by script so some badges are earned and others are part way
   await h.ev('rows.filter(x => x.week === 1 && x.day === "D1").forEach(x => { x.load = "60"; x.s.forEach(z => { z.reps = "10"; z.rir = "2"; }); }); render(); 1');
   await h.page.waitForTimeout(800);

@@ -50,7 +50,7 @@ async function shots(h, kind, tag) {
   // ===== phone, 10 Jan 2027 (recap season: the year shown is 2026) =====
   let h = await open({ hash: "#progress", now: "2027-01-10T10:00:00", mut, settings: gymsS, ls, dsf: SHOT ? 2 : 1 });
   await h.page.waitForFunction(() => document.querySelector(".rc-entry"), null, { timeout: 15000 }).catch(() => {});
-  ok(await h.ev(`(() => { const v = [...document.querySelector("#view").children], i = v.findIndex(e => e.matches(".rc-entry")), before = v.slice(0, i).map(e => e.className); return !!recApi && i >= 0 && before.every(c => /recstrip|stwin/.test(c)); })()`), "AF46: from 1 Dec to 15 Jan the recap card is at the top of Progress, under only the records strip and the week status window");
+  ok(await h.ev(`(() => { const v = [...document.querySelector("#view").children], i = v.findIndex(e => e.matches(".rc-entry")), n = e => e.getClientRects().length; if (!recApi || i !== v.length - 1 || !n(v[i].querySelector("summary"))) return false; v[i].querySelector("summary").click(); return [...v[i].querySelectorAll("[data-recap]")].every(n); })()`), "US46 (Kyle 24 Dec, replaces the AF46 place): the recap is the last line of the phone's Overview and opens to its three buttons");
   ok(await h.ev(`document.querySelectorAll(".rc-entry").length === 1 && /Your 2026 in iron/.test(document.querySelector(".rc-entry").innerText)`), "the card names the year that is ending (2026)");
   ok(await h.ev(`hrows.length > 0`), "the fixture has earlier blocks (hrows)", await h.ev(`hrows.length`));
   const st = await h.ev(`(() => { const s = recApi.stats(new Date(2026, 0, 1), new Date(2027, 0, 1)); return { n: s.n, ton: Math.round(s.ton), run: s.run.n, wks: s.wks.length, hrs: s.hrs.length, gyms: Object.keys(s.gymN).length, gymN: s.gymN, recs: s.recs.length }; })()`);
@@ -196,7 +196,7 @@ async function shots(h, kind, tag) {
   // ===== after the season (1 Mar 2027): a strip at the bottom with the goals line =====
   h = await open({ hash: "#progress", now: "2027-03-01T10:00:00", mut, settings: Object.assign({ yrGoals: { 2027: [{ k: "lift", ex: "Belt squat", kg: 30, r: 5 }, { k: "sess", n: 100 }] } }, gymsS), ls });
   await h.page.waitForFunction(() => document.querySelector(".rc-entry"), null, { timeout: 15000 }).catch(() => {});
-  const off = await h.ev(`({ last: document.querySelector("#view").lastElementChild.classList.contains("rc-entry"), slim: document.querySelector(".rc-entry").classList.contains("slim"), n: document.querySelectorAll(".rc-entry").length, t: document.querySelector(".rc-entry").innerText })`);
+  await h.ev(`document.querySelector(".rc-entry details").open = true, 1`); const off = await h.ev(`({ last: document.querySelector("#view").lastElementChild.classList.contains("rc-entry"), slim: document.querySelector(".rc-entry").classList.contains("slim"), n: document.querySelectorAll(".rc-entry").length, t: document.querySelector(".rc-entry").innerText })`);
   ok(off.last && off.slim && off.n === 1, "AF46: outside 1 Dec to 15 Jan the recap stays as a strip at the bottom of Progress", off);
   ok(/2027 goals: 1 of 2 done/.test(off.t) && /Year in Iron 2027/.test(off.t), "AF170: the strip shows goal progress during the year", off.t);
   ok(!h.errs.length, "no page errors (March)", h.errs);
