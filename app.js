@@ -8112,7 +8112,7 @@ function friendFeedbackSec() {
   if (isOwnSheet()) return "";
   if (!fbIn) { fbIn = { loading: true, rows: [] }; loadFriendFeedback().then(() => { if (route === "me") render(); }); }
   const seen = ls.get("gl.fbseen", 0), n = fbIn.rows.length, fresh = Math.max(0, n - seen);
-  return meSec("friends", (fresh ? `<span class="fbbadge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") + " from friends' Feedback button" : "Notes from friends' Feedback button show here"), `
+  return meSec("friends", (fresh ? `<span class="fbbadge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") : "None yet"), `
     ${fbIn.err ? `<p class="sub mrow">${esc(fbIn.err)}</p>` : ""}
     ${fbIn.rows.slice(0, 60).map((r, k) => `<div class="mrow fbitem${k < fresh ? " new" : ""}"><div class="fbmeta"><b>${esc(r.name)}</b><span>${esc(r.kind)} · ${esc(r.t)}</span></div><p>${esc(r.note)}</p><div class="fbwhere">${esc(r.screen)}${r.ver ? " · v" + esc(r.ver) : ""}</div></div>`).join("")}
     <button type="button" class="btn alt full" data-act="fbinload" style="margin-top:8px">Refresh</button>`);

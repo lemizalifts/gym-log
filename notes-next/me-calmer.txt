@@ -1,0 +1,1 @@
+feature: The Me page has its lighter text back, with no black bands and no empty space at the end. The empty end is gone on the other phone pages too, except while the rest timer runs.
