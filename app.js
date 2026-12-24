@@ -6429,7 +6429,7 @@ const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings
 const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", [[0, "0"], [6, "6"], [12, "12"], [18, "18"], [24, "24"], [30, "30"]], settings.topgap ?? 12)}</div>` : ""}
+    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -6765,6 +6765,8 @@ function themeFx(btn, go) {
   vt.ready.catch(() => {});   // Me hunt 22 Dec: a second tap skips the first wipe; its rejection went out as an error report
   vt.finished.finally(() => R.classList.remove("vtwipe")).catch(() => {});
 }
+// iPhone: 28 puts the title 1 px below the blur. A saved 12 is the old default, so it moves too.
+const topGap = () => { const g = settings.topgap ?? "", d = navigator.standalone ? 28 : 12; return g === "" || +g === 12 ? d : +g || 0; };
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
@@ -6773,7 +6775,7 @@ function applyTheme() {
   put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
   reduceMotion = motionMQ.matches || settings.motion === "less";
   // Kyle 16 Dec 18:12: the iOS status-bar blur height changes by phone and iOS version, so the top gap is his to set (Home Screen app only)
-  if (settings.topgap !== undefined && settings.topgap !== "") R.style.setProperty("--topgap", (+settings.topgap || 0) + "px"); else R.style.removeProperty("--topgap");
+  R.style.setProperty("--topgap", topGap() + "px");
 }
 
 /* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
@@ -7547,6 +7549,9 @@ function reorderFx(picked, redraw) {
   });
   if (picked != null) haptic("tap");
 }
+/* Kyle 24 Dec 19:06: an iPhone draws an empty time box with nothing in it, so the box says "Set time" until it has a time */
+const lbBox = (id, label, v) => `<label><span>${label}</span><span class="lbbox${v ? "" : " none"}"><input type="time" id="${id}" value="${esc(v)}"></span></label>`;
+document.addEventListener("input", ev => { const b = ev.target.closest(".lbbox"); if (b) b.classList.toggle("none", !ev.target.value); });
 document.addEventListener("change", ev => {   // GC15 D: leave-by (today only) and the closing time of the gym you are at
   const t = ev.target; if (t.id === "leaveBy") { settings.leaveBy = t.value ? { day: isoDay(today0()), t: t.value } : null; saveSettings(); trainHeader(); }
   else if (t.id === "gymClose" && gymNow()) { const c = Object.assign({}, settings.gymClose); if (t.value) c[gymNow().id] = t.value; else delete c[gymNow().id]; settings.gymClose = c; saveSettings(); trainHeader(); }
@@ -7557,7 +7562,7 @@ function openTools() {
   const ch = (key, opts) => `<div class="chips eq" style="--n:${opts.length}" data-mode="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(m[key] || "") === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">${isDsk() ? "" : `<section class="card trtx"><div class="tebtns2"><button type="button" class="btn alt" data-act="voice">Voice note</button>${moGstBtn().replace("toolsbtn ", "btn alt ")}</div>${finishLine()}${weekVolLine(week)}</section>`}
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
-    <section class="card"><h2>Leave by</h2><p class="sub">Only used for a warning. When the late end of your finish time passes it, the Train tab says how many sets will not fit.</p><div class="lbrow"><label>Today I need to leave by <input type="time" id="leaveBy" value="${esc(settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}"></label>${gymNow() ? `<label>${esc(gymNow().name)} closes at <input type="time" id="gymClose" value="${esc((settings.gymClose || {})[gymNow().id] || "")}"></label>` : ""}</div></section>
+    <section class="card"><h2>Leave by</h2><p class="sub">Train warns you if your sets will not fit in time.</p><div class="lbrow">${lbBox("leaveBy", "Leave today at", settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}${gymNow() ? lbBox("gymClose", "Gym closes at", (settings.gymClose || {})[gymNow().id] || "") : ""}</div>${gymNow() ? `<p class="sub lbgym">Closing time for ${esc(gymNow().name)}</p>` : ""}</section>
     <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at ${noFail() ? "1 RIR" : "0–1 RIR, drop set or partials on the last set"}. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>

@@ -8,7 +8,7 @@
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
 
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#111214);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#141414,#f1f1f1);--mut:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#e4e2dc,#2c2d31);--red:#d7263d;--grn:#1f9d55;--blu:#2563eb;--amb:#c77700;--soft:light-dark(#f0efeb,#24252a);--tabh:calc(58px + env(safe-area-inset-bottom))}
-/* 1.117: newer iOS puts a blur band under the status bar of Home Screen apps that reaches about 35pt past the safe area; measured on an iPhone 18 screenshot it fades out about 97pt from the top (WebKit bug 301994). Keep the header text below it. */
+/* newer iOS puts a blur band under the status bar of Home Screen apps (WebKit bug 301994). It ends 37 px below the safe area, measured on an iOS 27.2 screenshot; app.js topGap() sets --topgap so that titles start below it. */
 :root{--blurpad:0px}@media (display-mode:standalone){:root{--blurpad:var(--topgap,12px)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -1278,7 +1278,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .set>.vtag{grid-column:2/-1;font:700 12px/1 "Space Mono",monospace;color:var(--ink)}.set>.vtag:empty{display:none}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
-.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gytrip label{font-weight:600;white-space:nowrap}.gymq .chips{flex-wrap:wrap}
+.gymq>b{overflow-wrap:anywhere}.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gytrip label{font-weight:600;white-space:nowrap}.gymq .chips{flex-wrap:wrap}
 .gymat{display:flex;align-items:center;gap:8px 10px;margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--mut)}.gymat>span{min-width:0;overflow-wrap:anywhere}.gymat>.gybt{display:flex;flex:none;gap:10px}.gymat b{color:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
@@ -1920,7 +1920,8 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 /* 1.168.0 GC15: finish-time line under the Train progress bar, and the leave-by inputs in Session tools */
 .finline{margin-top:6px;font-size:13px;line-height:1.35}.finline span{color:var(--mut)}
 .finwarn{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--red,#e5484d) 14%,transparent);color:var(--ink)}
-.lbrow{display:grid;gap:8px}.lbrow label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}.lbrow input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.lbrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.lbrow label{display:grid;gap:5px;align-content:end;font-size:14px;font-weight:600}.lbbox{position:relative;display:block}.lbrow input{border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card))}
+.lbbox.none::after{content:"Set time";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:600;pointer-events:none}.lbbox.none:focus-within::after{content:none}.lbbox.none input:not(:focus){color:transparent}.attrow .lbbox{width:100%}.lbgym.lbgym{margin:8px 0 0;overflow-wrap:anywhere}
 
 /* D27 = L2: the setup wait lists the real steps; the current one spins, finished ones get a green tick */
 .stlist{list-style:none;margin:26px auto 0;padding:0;width:max-content;min-width:220px;text-align:left}
