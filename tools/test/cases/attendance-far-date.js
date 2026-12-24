@@ -1,6 +1,6 @@
 /* Build 525: a valid but far-off date in one copy of the attendance record (2016-09-14 typed for 2026-09-14, or 2036)
    made attMerge join a record longer than ATT_MAX; attClean then dropped it and attRec deleted settings.att. Now the join is
-   skipped and the copy with more done days is kept; a normal join of two good copies is unchanged. */
+   skipped and the copy that ends nearest today is kept; a normal join of two good copies is unchanged. */
 const { open, check } = require("../lib.js");
 (async () => {
   const h = await open({ now: "2026-12-30T09:00:00", token: true });
@@ -9,7 +9,7 @@ const { open, check } = require("../lib.js");
   settings.att = attMerge(settings.att, bad); attRec(); return { before, after: (settings.att && settings.att.s.match(/1/g) || []).length }; })()`);
   check("a far-off date in one copy keeps the attendance record", r.after >= r.before, r);
 
-  // past and future far-off dates, in the phone copy (first) and the sheet copy (second): the good record stays, by the done-day count
+  // past and future far-off dates, in the phone copy (first) and the sheet copy (second): the good record stays
   const both = await h.ev(`(() => { const n = 90, good = { d0: isoDay(addD(start, -n)), s: "1".repeat(n), t: "--".repeat(n) }, out = [];
     for (const d0 of ["2016-09-14", "2036-09-14", "1990-01-01"]) { const bad = { d0, s: "10".repeat(20), t: "--".repeat(40) };
       for (const [x, y] of [[good, bad], [bad, good]]) { settings.att = attMerge(x, y); attRec();
@@ -22,6 +22,10 @@ const { open, check } = require("../lib.js");
     for (const d0 of ["2016-09-14", "2036-09-14"]) { const bad = Object.assign({}, good, { d0 }); for (const [x, y] of [[good, bad], [bad, good]]) { const m = attMerge(x, y); if (m.d0 !== good.d0) out.push(d0 + " -> " + m.d0); } }
     return out; })()`);
   check("a tie keeps the copy that ends nearest today", !tie.length, tie);
+
+  // the damaged copy has more done days: it must still lose, because attRec stops writing to a record that runs past ATT_MAX
+  const more = await h.ev(`(() => { const at = (d0, n) => ({ d0, s: "1".repeat(n), t: "--".repeat(n) }), d = isoDay(addD(start, -90)); return ["2016-09-14", "2036-09-14"].map(x => attMerge(at(d, 60), at(x, 90)).d0 === d && attMerge(at(x, 90), at(d, 60)).d0 === d); })()`);
+  check("a damaged copy with more done days does not win", more.every(Boolean), more);
 
   // a normal join of two good copies is unchanged
   const m = await h.ev(`JSON.stringify(attMerge({ d0: "2026-12-14", s: "10", t: "1a--" }, { d0: "2026-09-14", s: "0".repeat(93), t: "--".repeat(93) }))`);
