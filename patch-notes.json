@@ -1,4 +1,5 @@
 [
+  ["1.309.0", "2026-12-24", "In a plan that the app builds for you from now on, ADD and CUT in your Sunday review change the sets. The block you are in now and imported plans keep their sets."],
   ["1.308.2", "2026-12-24", "A new gym or setting is saved again on the next load when Google refuses to add its sheet tab, and no longer blocks later saves."],
   ["1.308.1", "2026-12-24", "If you are just starting, the plan builder now starts at Under 1 year and Conditioning gives you 8 weeks of Foundations."],
   ["1.308.0", "2026-12-24", "A change that Google Sheets refuses is now kept in Me › App, the app keeps a backup copy of your sheet for each of the last 12 months, and you can bring a lost sheet back from a backup copy."],
