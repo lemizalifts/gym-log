@@ -1,0 +1,1 @@
+A change that Google Sheets refuses is now kept in Me › App, the app keeps a backup copy of your sheet for each of the last 12 months, and you can bring a lost sheet back from a backup copy.
