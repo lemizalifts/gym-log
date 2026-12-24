@@ -1,1 +1,0 @@
-The rest alert outside the app now starts with the weight and reps of your next set.
