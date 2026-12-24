@@ -441,7 +441,7 @@ table.t td.n,table.t th[style*="right"]{padding-left:14px;white-space:nowrap}
 :root{--ease:cubic-bezier(.22,1,.36,1)}
 html{height:100%}
 body{min-height:100dvh}
-html.ioshome{min-height:calc(100% + var(--sat,env(safe-area-inset-top)))}   /* iPhone Home Screen app: see gapLog in app.js; a short page must be taller than the window iOS measures first, or the tab bar floats */
+html.ioshome{min-height:calc(100% + var(--sat,env(safe-area-inset-top)))}   /* iPhone Home Screen app: a short page must be taller than the window iOS measures first, or the tab bar floats */
 #view.enter{animation:none}
 .in-left{animation:inL .38s var(--ease) both}
 .in-right{animation:inR .38s var(--ease) both}
@@ -2646,3 +2646,45 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 @media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
 /* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
 html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
+
+/* US16 (Kyle 24 Dec): Progress on the phone: title, week and buttons on one line, tabs as an underlined row; Strength as grids and lines */
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;padding-right:0}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tr{display:contents}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-area:1/1}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:clamp(13px,3.7vw,18px)}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl .sub{font-size:11px;line-height:1.2}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:1/2;margin:0;justify-content:flex-end}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:1/3;gap:12px;min-height:44px;margin-left:5px}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) :is(.fbbtn,.gdbtn,.avatar){width:32px;height:32px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .avatar{font-size:12px}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .avcog{width:16px;height:16px;right:-5px;bottom:-5px}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk{gap:3px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk button{width:30px;height:32px;font-size:17px;box-shadow:none}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk .num{font-size:16px;min-width:0;white-space:nowrap}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg{grid-column:1/-1;margin:0 -4px -10px;gap:0}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a{border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);height:44px;padding:0 3px}
+html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);box-shadow:inset 0 -5px 0 var(--red)}
+/* Text size zooms the page, so 390 px acts like 348 (Large) or 312 (Larger): the same steps come earlier */
+@media (max-width:379px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:479px){html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:559px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:299px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+@media (max-width:339px){html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+@media (max-width:379px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+#view:has(>.sttabs:last-child){padding-inline:0;padding-top:0}
+#view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after{display:none}
+.stl>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px max(4vw,14px);cursor:pointer;list-style:none}.stl>summary::-webkit-details-marker{display:none}
+.stl>summary h2{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0}
+.stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:" ›";color:var(--mut)}.stl[open]>summary span::after{content:" ×"}
+.stlb{padding:0 max(4vw,14px) 14px}.stlb>:first-child{margin-top:0}
+#view:has(>.sttabs:last-child)>.stg{padding:12px 0 10px}.stg>:is(h2,.sub,.hint){padding-inline:max(4vw,14px)}.stg h2{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none}
+.stg table.t{table-layout:fixed}.stg table.t th{font:700 11px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);text-align:center;padding:6px 0}.stg table.t th:first-child{width:34%}
+.dsanch.stg table.t th:last-child:not(:first-child){background:var(--red);color:var(--onred)}.stg table.t th:first-child{font-size:0}
+.stg table.t td{border:1px solid var(--rule)}.stg table.t td.n{text-align:center;padding:0 2px;height:44px;font-size:17px;background:var(--card);color:var(--ink)}@media (max-width:350px){.stg table.t td.n{font-size:15px}}
+.stg table.t td:first-child{border:0;padding:0 6px 0 max(4vw,14px)}.stg .sub{margin:2px 0 0}.steff.stg .stx{margin-top:0}.stg td>button{all:unset;display:block;font:600 13px/1.15 Inter,sans-serif;cursor:pointer;overflow-wrap:anywhere}.stg td>button:focus-visible{outline:2px solid var(--red)}.stg td .sub{font-size:11px;line-height:1.2;display:block}
+.stg td.up1,.stg .hint i.up1{background:color-mix(in srgb,var(--grn) 25%,var(--card))!important}.stg td.up2,.stg .hint i.up2{background:color-mix(in srgb,var(--grn) 55%,var(--card))!important}.stg td.dn,.stg .hint i.dn{background:color-mix(in srgb,var(--red) 38%,var(--card))!important}
+.stg td.dn{position:relative}.stg td.dn::before{content:"↓";position:absolute;right:2px;top:2px;font:600 10px/1 Inter,sans-serif}.stg td.no{background:none!important;color:var(--mut)!important}
+.stg .hint i{display:inline-block;width:12px;height:12px;border:1.5px solid var(--line);background:var(--card);vertical-align:-1px;margin:0 3px 0 6px}.stg .hint i:first-child{margin-left:0}
+.steff.stg table.t td.n{height:38px;background:color-mix(in srgb,var(--red) calc(var(--k,0) * 80%),var(--card))}
+.stg td .mo-band{margin-inline:auto;margin-top:1px;height:3px;background:var(--ink)}
+#view:has(>.sttabs:last-child)>.sttabs{margin:0;gap:0;grid-template-columns:repeat(calc(var(--n) - 1),1fr)}#view:has(>.sttabs:last-child)>.sttabs [data-v=lifts]{display:none}
+#view:has(>.sttabs:last-child)>.sttabs button{height:52px;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none;font:700 19px/1 "Barlow Condensed",sans-serif}#view:has(>.sttabs:last-child)>.sttabs button::before{content:none}#view:has(>.sttabs:last-child)>.sttabs button+button+button{border-left:2px solid var(--line)}
+#view:has(>.sttabs:last-child)>.badsets{margin:12px max(4vw,14px)}
