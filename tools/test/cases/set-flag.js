@@ -33,7 +33,7 @@ const sheetHalf = f => SHEETRX.reduce((n, rx) => n + rx.test(f), 0) * 0.5;
   check('grip on a set short of its reps: half a set, in the sheet formula and in the app', f === 'G#2' && sheetHalf(f) === 0.5 && await h.ev(`hardLocal(rows[${b}])`) === 1.5, [f, await h.ev(`hardLocal(rows[${b}])`)]);
   check('the card says half a set for set 2', /set 2/.test(v.lbl) && /Set 2 counts as ½ set\./.test(v.fix) && /straps/.test(v.fix), v);
   // the set is saved again with the full reps (straps on): the flag turns to a full set with the same save
-  await h.page.waitForTimeout(1200); await logSet(h, b, 1, bt[1], 1, bt[0]); await idle(h); f = S.get('Log', br)[18];
+  await h.page.waitForTimeout(1200); await logSet(h, b, 1, bt[1], 1, bt[0]); await idle(h); await until(() => S.get('Log', br)[18] === 'ok-G#2'); f = S.get('Log', br)[18];   // on a slow machine the flag goes out a moment after the reps
   check('the same set saved again at its reps: the flag stays, the half comes back', f === 'ok-G#2' && await h.ev(`hardLocal(rows[${b}])`) === 2, f);
   // a lighter load is short too
   await h.page.waitForTimeout(1200); await logSet(h, b, 2, bt[1], 1, bt[0] - 20); await idle(h); await grip(h, b); f = S.get('Log', br)[18];
