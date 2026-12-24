@@ -10145,19 +10145,19 @@ const NEED_TABS = ["Machines", "Log", "Program", "Targets", "Daily", "Weekly Rev
    setupSheet() names the tab. */
 async function mySheets() {
   const q = `mimeType = '${GSHEET}' and trashed = false and 'me' in owners`;
-  let j; try { j = await sheetsCall("GET", `${DRV}?orderBy=modifiedTime%20desc&pageSize=40&fields=files(id,name,modifiedTime,appProperties)&q=${encodeURIComponent(q)}`); }
-  catch (e) { if (e && e.status === 403) return []; throw e; }   // no right to list files: a new sheet, as before. No answer is not "no sheet"
-  const mine = (j.files || []).filter(f => (f.appProperties || {}).gn !== "backup").slice(0, 10);   // the weekly copies are not a sheet to train on
+  const j = await sheetsCall("GET", `${DRV}?orderBy=modifiedTime%20desc&pageSize=40&fields=files(id,name,modifiedTime,appProperties)&q=${encodeURIComponent(q)}`);   // no answer or a refusal is not "no sheet": it throws
+  const mine = (j.files || []).filter(f => (f.appProperties || {}).gn !== "backup");   // the weekly copies are not a sheet to train on
   const read = (id, rs) => sheetsCall("GET", `${SS}/${encodeURIComponent(id)}/values:batchGet?${rs.map(r => "ranges=" + encodeURIComponent(r)).join("&")}`).then(v => (v.valueRanges || []).map(x => x.values || []));
   let bad = null;
-  const all = await Promise.all(mine.map(async f => {
+  const look = async f => {
     try {
       const [log = [], mach = []] = await read(f.id, ["Log!C4:L700", "Machines!A1"]).catch(e => { if (e && e.status === 400) return read(f.id, ["Log!C4:L700"]).then(v => [v[0], [["deleted"]]]); throw e; });
       const h = log[0] || []; if (!/exercise/i.test(h[0]) || !/load/i.test(h[5]) || !(mach[0] || [])[0]) return null;
       return { ...f, lifts: log.slice(1).filter(r => r.slice(5).some(c => c !== "")).length };
-    } catch (e) { if (!e || ![400, 403, 404].includes(e.status)) bad = bad || e; return null; }
-  }));
-  const list = all.filter(Boolean).slice(0, 3);
+    } catch (e) { if (!e || ![400, 404].includes(e.status)) bad = bad || e; return null; }
+  };
+  let list = [];
+  for (let i = 0; i < mine.length && !list.length; i += 10) list = (await Promise.all(mine.slice(i, i + 10).map(look))).filter(Boolean).slice(0, 3);   // ten at a time: Google allows 60 reads a minute
   if (!list.length && bad) throw bad;
   return list;
 }
@@ -10233,10 +10233,16 @@ async function setupSheet(from) {
 // 5 fast taps opened 5 file windows and made 5 copies of the tabs. An open window covers the button, so its lock ends after 2 s:
 // a window that never answers must not leave a dead button. setupRun = the tap that is setting up the sheet; no other tap may start.
 let setupBusy = false, setupRun = 0, setupTap = 0;
+// The page drawn after the look has other buttons at the place of the one just tapped: fast taps went on to "Start a new sheet"
+// and made a second file. Taps on it count only after 0.7 s with no tap.
+let setupCalm = 0;
+const sheetLook = () => Promise.race([mySheets(), new Promise((_, no) => setTimeout(no, 20000, { code: "http", status: 504 }))]);
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=hassheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "setupagain") return location.reload();
-  if (setupBusy) return; setupBusy = true;
+  if (setupBusy) return;
+  if (setupCalm) { const t = performance.now(); if (t - setupCalm < 700) { setupCalm = t; return; } setupCalm = 0; }
+  setupBusy = true;
   const id = ++setupTap; if (b.dataset.act !== "usesheet") setupRun = id;
   sheetSetupTap(b, id).finally(() => { if (!setupRun || setupRun === id) { setupRun = 0; setupBusy = false; } });
 }, true);
@@ -10245,8 +10251,10 @@ async function sheetSetupTap(b, id) {
   // not after a lost answer: that half-made file is filled by setupSheet (T38)
   if (b.dataset.act === "newsheet" && !b.dataset.sure && !ls.get("gl.preview") && !(Date.now() - ls.get("gl.mkSheet", {}).t < 3600000)) {
     setupSay("Looking for a sheet you already have");
-    let has; try { has = await mySheets(); } catch (e) { return e && e.code === "auth" ? signIn(false) : showSheetSetup(errSay(e, "The app could not check for a sheet you already have."), !!(e && e.status)); }
-    if (has.length) return showSheetFound(has);
+    const no = "The app could not check for a sheet you already have.";
+    let has; try { has = await sheetLook(); } catch (e) { if (e && e.code === "auth") return signIn(false);
+      setupCalm = performance.now(); return showSheetSetup(e && e.status === 403 ? no + " Google refused it. Try again in a few minutes." : errSay(e, no), !!(e && e.status)); }
+    if (has.length) { setupCalm = performance.now(); return showSheetFound(has); }
   }
   if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true,
     opened: () => setTimeout(() => { if (!setupRun) setupBusy = false; }, 2000), picked: () => setupRun ? false : (setupBusy = true, setupRun = id, true) }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }

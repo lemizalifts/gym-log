@@ -55,9 +55,14 @@ const NEW = '[data-act=newsheet]', HAS = '[data-act=hassheet]';
   // 4. files that are not a usable Gym Nut sheet are not offered
   h = await start([gym('PLAIN', { tabs: ['Log', 'Sheet1'], head: ['Date', 'Lift'] }), gym('HALF', { filled: false }), gym('BAK', { appProperties: { gn: 'backup' } })]); await h.tap(NEW, 2500);
   check('a plain sheet, a half-made sheet and a weekly backup copy are not offered: a new file, as before', h.G.made === 1, h.G.made); await h.browser.close();
+  // 4b. a restored backup (bakUse) is the sheet in use, so it is offered; the dated copy it came from and a next-block file are not
+  h = await start([gym('RESTORED', { name: 'Gym Nut training log (from the backup of 2026-12-18)', appProperties: { gn: 'log', src: '' } }), gym('BAK', { name: 'Gym Nut backup 2026-12-18', appProperties: { gn: 'backup', src: 'OLD', day: '2026-12-18' } }), gym('NEXT', { name: 'Next block', tabs: ['Next block'], head: [] })]);
+  await h.tap(NEW); const ids = await h.page.$$eval(HAS, x => x.map(e => e.dataset.id).join()); check('only the restored sheet is offered, by its own name', ids === 'RESTORED' && /from the backup of 2026-12-18/.test(await h.text()), ids); await h.browser.close();
   // 5. a new person
   h = await start([]); await h.tap(NEW, 2500); check('nothing in Drive: a new sheet with no extra tap', h.G.made === 1, h.G.made); await h.browser.close();
-  h = await start([gym('SHEETA')]); h.G.drive = 403; await h.tap(NEW, 2500); check('Drive refuses the list: a new sheet, as before', h.G.made === 1, h.G.made); await h.browser.close();
+  h = await start([gym('SHEETA')]); h.G.drive = 403; await h.tap(NEW, 2500); t = await h.text();
+  check('Drive refuses the list: no new file, it says so, and they can go on without the check', h.G.made === 0 && /could not check/i.test(t) && !!await h.page.$(NEW + '[data-sure]'), { made: h.G.made, t }); await h.tap(NEW + '[data-sure]', 2500); check('without the check: one new file', h.G.made === 1, h.G.made); await h.browser.close();
+  h = await start([gym('SHEETA', { status: 403 })]); await h.tap(NEW, 2500); check('Google refuses to read the sheet: no new file', h.G.made === 0 && /could not check/i.test(await h.text()), h.G.made); await h.browser.close();
   // 6. Google does not answer for the sheet: no second file, and the person can try again
   h = await start([gym('SHEETA')]); h.G.fail = 503; await h.tap(NEW, 2000); t = await h.text();
   check('no answer for the sheet: no new file, it says so', h.G.made === 0 && /could not check/i.test(t) && !!await h.page.$(NEW), t.slice(0, 500));
@@ -75,4 +80,19 @@ const NEW = '[data-act=newsheet]', HAS = '[data-act=hassheet]';
   h = await start([gym('SHEETA'), gym('SHEETB', { status: 503 })]); await h.tap(NEW); check('one of two sheets does not answer: the other is offered', await h.page.$$eval(HAS, x => x.length) === 1); await h.browser.close();
   // 10. the owner's "see it as a new user" never offers real data
   h = await start([gym('SHEETA')], { ls: { 'gl.onboarded': false, 'gl.cache': null, 'gl.preview': { at: 1 } } }); await h.tap(NEW, 2000); check('new-user preview: no real sheet is offered', !await h.page.$(HAS)); await h.browser.close();
+  // 11. fast taps at one place: the page that comes up has another button there, and it must not take them
+  for (const [vp, n] of [[[430, 932], 2], [[1440, 900], 3], [[390, 844], 3], [[390, 844], 1]]) for (const gap of [200, 500]) {
+    h = await start(['A', 'B', 'C'].slice(0, n).map(x => gym('SHEET' + x)), { vp }); await h.page.locator(NEW).scrollIntoViewIfNeeded(); const b = await h.page.locator(NEW).boundingBox();
+    for (let i = 0; i < 6; i++) { await h.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await h.page.waitForTimeout(gap); }
+    await h.page.waitForTimeout(1000); st = await h.set();
+    check(`6 fast taps, ${gap} ms apart, ${n} sheet(s), ${vp[0]} wide: the offer stays, nothing opens`, h.G.made === 0 && !st.sheetId && await h.page.$$eval(HAS, x => x.length) === n, { made: h.G.made, id: st.sheetId });
+    if (gap === 200) { await h.page.locator(HAS).first().click(); await h.page.waitForTimeout(1500); st = await h.set(); check('one calm tap then opens the sheet', st.sheetId === 'SHEETA', st.sheetId); }
+    await h.browser.close(); }
+  h = await start([gym('SHEETA')], { vp: [430, 932] }); h.G.drive = 500; const p = await h.page.locator(NEW).boundingBox();
+  for (let i = 0; i < 8; i++) { await h.page.mouse.click(p.x + p.width / 2, p.y + p.height / 2); await h.page.waitForTimeout(200); }
+  await h.page.waitForTimeout(1000); check('fast taps while Drive does not answer: no new file', h.G.made === 0, h.G.made); await h.browser.close();
+  // 12. their sheet is older than 24 other files
+  h = await start([...Array.from({ length: 24 }, (_, i) => gym('OTHER' + i, { head: ['Date', 'Lift'] })), gym('SHEETA')]); await h.tap(NEW, 2500); check('24 newer files that are not Gym Nut sheets: theirs is still offered', await h.page.$$eval(HAS, x => x.map(e => e.dataset.id).join()) === 'SHEETA' && h.G.made === 0, h.G.made); await h.browser.close();
+  // 13. Drive never answers: the wait ends, with a way on
+  h = await start([gym('SHEETA')]); await h.page.context().route(/drive\/v3\/files/, () => {}); await h.tap(NEW, 21500); check('Drive never answers: after 20 s it says so and gives the buttons back', /could not check/i.test(await h.text()) && h.G.made === 0 && !!await h.page.$(NEW + '[data-sure]'), await h.text()); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
