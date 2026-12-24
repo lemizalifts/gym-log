@@ -122,6 +122,7 @@ window.GN_CG = A => {
   const rtOf = y => +((String(y.flag || "").match(/\bRT(\d+)\b/) || [])[1]) || 0;
   const rtSkip = () => ls.get("gl.cgrtskip", {});
   function rtOk(x, co) {
+    if (A.old70()) return false;   // Rulebook OL10: no max test from 70
     if (x.week < 4 || A.isDlRow(x) || x.capped || x.gap || x.r3cut || x.lpd || co.none || co.load == null || co.back || co.r6 || co.top || /^(Pain|Hold|No reps)/.test(String(co.why || ""))) return false;
     if (A.illState(x.week, x.day)) return false;
     const i = A.dailyIndexFor(A.today0()), h = i >= 0 ? A.nightH(i) : null; if (h != null && h < 6) return false;   // 23.2: not after a night under 6 h
@@ -259,6 +260,7 @@ window.GN_CG = A => {
           : `<p class="sub">Add a screenshot of the gym's entry QR code. It stays on this phone and is never sent to your sheet or anywhere else.</p><button type="button" class="btn alt" data-cg="passadd" data-id="${esc(g.id)}">Add entry pass</button><input type="file" accept="image/*" id="cgf-${esc(g.id)}" data-cgpass="${esc(g.id)}" hidden>`}</section>`; }).join("");
   }
   function rtCard() {
+    if (A.old70()) return "";
     const v = S().cgRT;
     return `<section class="card" id="cg-rt"><div class="nutlabel">Coach</div><h2>Retest day</h2><p>Every 4 to 6 weeks the coach can make the last set of one main lift a test: as many clean reps as you can${teen() ? ", stopping with 1 good rep left" : ""}. That set resets the lift's estimated max. Never in a deload week, after a short night or while you feel ill.</p>
       <div class="chips sm"><button type="button" data-cg="rtset" data-v="1" class="${v === true ? "on" : ""}" aria-pressed="${v === true}">On</button><button type="button" data-cg="rtset" data-v="0" class="${v === false ? "on" : ""}" aria-pressed="${v === false}">Off</button></div></section>`;

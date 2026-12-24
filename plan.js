@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf } = G_;
+const { minReps, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -145,7 +145,7 @@ async function peClick(ev) {
     const data = [{ range: `Program!G${5 + i}:O${5 + i}`, values: [v.slice(6, 15).map(x => textSafe(String(x)))] }];
     if (old[0] !== v[11] || old[1] !== v[12]) {
       const cur = planFor(today0()), cw = cur ? cur.week : 0, name = stripTags(v[3]);
-      for (const x of G_.rows) if (x.day === v[0] && x.orig === name && x.week >= Math.max(1, cw) && !loggedSets(x)) { x.reps = v[11]; x.rir = teenRir(v[12]); const L = G_.D.log[x.r - 5]; if (L) { L[4] = v[11]; L[5] = v[12]; } data.push({ range: `Log!E${x.r}:F${x.r}`, values: [[textSafe(v[11]), textSafe(v[12])]] }); }
+      for (const x of G_.rows) if (x.day === v[0] && x.orig === name && x.week >= Math.max(1, cw) && !loggedSets(x)) { x.reps = minReps(v[11]); x.rir = teenRir(v[12]); const L = G_.D.log[x.r - 5]; if (L) { L[4] = v[11]; L[5] = v[12]; } data.push({ range: `Log!E${x.r}:F${x.r}`, values: [[textSafe(v[11]), textSafe(v[12])]] }); }
     }
     if (G_.prog[v[16]]) { G_.prog[v[16]].rest = v[13]; G_.prog[v[16]].cue = v[14]; }
     ls.set("gl.cache", G_.D); $("planedit")?.classList.remove("on"); render();
@@ -633,7 +633,7 @@ function pbBuild(o) {
     s.code = "B" + (si + 1);
     s.ex.forEach((x, k) => {
       const first = k === 0 && x.comp, low = PB_LOW.includes(x.group);
-      x.reps = x.sbd ? (o.exp === "new" ? "6-8" : "2-5") : x.comp ? (strong ? "5-8" : first ? "6-10" : "8-12") : low ? "12-20" : "10-15";   // PZ3 and PZ4: new lifters 6-8, trained a top set of 2-5
+      x.reps = x.sbd ? (o.exp === "new" ? "6-8" : minReps("2-5")) : x.comp ? (strong ? "5-8" : first ? "6-10" : "8-12") : low ? "12-20" : "10-15";   // PZ3 and PZ4: new lifters 6-8, trained a top set of 2-5
       x.rir = x.comp ? (/romanian|\bRDL\b|deadlift/i.test(x.name) ? "2" : "1-2") : teenRir("0-1");
       x.rest = (strong || x.sbd) && x.comp ? (first ? "3 min" : "2.5 min") : first ? "2.5 min" : x.comp ? "2 min" : "90 s";
     });

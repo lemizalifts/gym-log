@@ -127,7 +127,7 @@ window.GN_SESS = A => {
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
-  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= 1 && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
+  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
     const z = x.s[0], w = A.sLoad(x, z), r = +z.reps, e1 = e1Of(x, z), fam = A.e1Kind(x.plain);
     if (!e1) return { bad: 1 };   // 5.6.1: not a valid top set (1-10 reps, RIR 0-3)
