@@ -20,6 +20,7 @@ const mut = only => D => { [['D1', 'Squat', 142.5], ['D2', 'Competition bench pr
   await P.click('[data-plo="Today\'s top set"] summary'); await P.waitForTimeout(100); await h.ev('(render(), 1)');
   check('a closed line stays closed', await P.evaluate(() => !document.querySelector('[data-plo="Today\'s top set"]').open));
   const phone = await heads();
+  await P.setViewportSize({ width: 320, height: 700 }); await h.ev('(settings.ts = "xl", applyTheme(), render(), 1)'); await P.waitForTimeout(400); check('320 px, Larger text: no word runs into a number', await P.evaluate(() => { const c = [...document.querySelectorAll('.pltri tr>:first-child')]; return c.length > 6 && c.every(e => e.scrollWidth <= e.clientWidth); })); await h.ev('(settings.ts = "", applyTheme(), render(), 1)');
   for (const w of [320, 390]) { await P.setViewportSize({ width: w, height: 700 }); await P.waitForTimeout(250); check(w + ' px: nothing too wide or cut', await P.evaluate(() => document.documentElement.scrollWidth <= innerWidth && ![...document.querySelectorAll('.pltri td,.pltri th')].some(e => e.scrollWidth > e.clientWidth + 1))); }
   await P.setViewportSize({ width: 1440, height: 900 }); await P.waitForTimeout(700);
   const pc = await heads(); check('PC: cards as before, same headings', pc.join() === phone.join() && !(await P.evaluate(() => document.querySelector('.pltri,.stl'))), { pc, phone });
