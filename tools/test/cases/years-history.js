@@ -84,7 +84,7 @@ const WALKS = 1.5, PAGE_MS = 400;
   { const { h, S } = await openNb(); let cut = false;   // a value is gone after the cut: the live block must stay
     S.fail = q => { if (isTrim(q)) cut = true; else if (cut) { S.tabs["Block 1 Daily"].v.length = 3; } };
     await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
-    check("T a value lost in the cut: nothing is cleared, and the app says so", (S.get("Log!I5:I5")[0] || [])[0] === "9" && /was not cleared/.test(await h.ev("nb.msg")), await h.ev("nb.msg"));
+    check("T a value lost in the cut: nothing is cleared, and the app says so", (S.get("Log!I5:I5")[0] || [])[0] === "9" && /nothing was cleared/.test(await h.ev("nb.msg")), await h.ev("nb.msg"));
     await h.browser.close(); }
   { const { h, S } = await openNb();
     S.fail = q => isPlanWrite(q) ? "abort" : undefined;   // the write never reaches Google

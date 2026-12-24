@@ -826,7 +826,7 @@ async function nbTrim(n) {
       const startIndex = Math.max(used, (ice || 0) + 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
   if (!reqs.length) return;
   await api("POST", ":batchUpdate", { requests: reqs });
-  if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so your live block was not cleared. Try again.` };
+  if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so nothing was cleared. Your block is as it was. Delete the "Block ${n} ..." tabs, then try again.` };
 }
 async function nbMeta() {
   const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
