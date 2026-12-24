@@ -1940,18 +1940,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
 /* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
-.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 calc(-1 * max(4vw,14px));scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
-.dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:4px 4px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
-.dkc.today{border-color:var(--red,#FF5A1F)}
-.dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
-.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:color-mix(in srgb,var(--red,#FF5A1F) 60%,var(--ink))}   /* #275: plain orange was 2.8:1 on the card; 60% reaches 4.5:1 in every skin but arcade */
-html[data-skin=arcade] .dks{color:color-mix(in srgb,var(--red) 50%,var(--ink))}
-.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:var(--mut)}   /* #275: was 25% ink, under 4.5:1 */
-.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
-/* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
-.dkdeck{align-items:flex-start}.dkc{min-height:0}.dkc .dkmore{margin-top:-10px}.dkc ol[hidden]{display:none}.dkmorebtn{display:inline-flex;align-items:center;justify-self:start;font-size:14px;color:var(--mut);min-height:44px}
-.dkf{display:flex;gap:6px;flex-wrap:wrap}.dkf span{border:1.5px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
 /* SC19 coach view: one bar at the top of every tab; logging controls are off (read-only) */
 .cvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card));border:1.5px solid var(--line);font-weight:700;font-size:15px}
 .cvbar .btn{flex:none;padding:8px 12px;font-size:13px}
@@ -1978,10 +1967,6 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
 /* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
-.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
-.dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
-.dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
-.dkpick button.on{background:var(--red,#FF5A1F);color:var(--onred)}.dkpick button.on small{color:var(--onred)}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .dkmv{position:fixed;inset:0;z-index:90;pointer-events:none}.dkmv.on{pointer-events:auto}
 .dkmbg{position:absolute;inset:0;background:rgba(17,17,17,.45);opacity:0;transition:opacity .2s}.dkmv.on .dkmbg{opacity:1}
 .dkmsh{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#E8E3DD);border-top:2px solid var(--ink);border-radius:22px 22px 0 0;padding:10px 18px calc(26px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease}
@@ -2211,7 +2196,7 @@ html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.tools
 html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 html:not(.dsk) .set>.n{margin-left:-16px;padding-left:16px}   /* the set number column is 28 px; the button reaches into the 16 px card padding, so it stays 44 px wide */
 html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
-html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
+html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}
 /* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
 .valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
 /* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */
@@ -2647,6 +2632,13 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 /* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
 html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
 
+/* US31 (Kyle 24 Dec): Plan > Program on the phone: the whole week, two days side by side */
+#view:has(>.dkwk){padding-inline:0;padding-top:0;max-width:640px;margin-inline:auto}.dkwk{container-type:inline-size;display:flex;flex-wrap:wrap;gap:3px;background:var(--line);border-bottom:3px solid var(--line)}
+.dkc{flex:1 1 calc(50% - 2px);min-width:0;box-sizing:border-box;padding:10px 10px 8px;background:var(--bg);display:flex;flex-direction:column}.dkc.today{background:color-mix(in srgb,var(--red) 16%,var(--bg))}@container (max-width:299px){.dkc{flex-basis:100%}}
+.dkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin-bottom:4px}.dkd{font:400 15px/1.1 "Dela Gothic One",Inter,sans-serif;text-transform:uppercase}.dks{font:700 15px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.dkc ol{margin:0;padding:0;list-style:none}.dkc li{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:30px;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent);font-size:13px;line-height:1.2}.dkc li span{flex:none;font:700 14px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.dkf{margin:7px 0 0;font-size:12px;line-height:1.3;color:var(--mut)}.dkedit{padding:14px max(4vw,14px)}.dkedit .btn{margin:0}
+.dkc .dkx{min-height:44px;padding:0;flex:1;box-sizing:border-box;display:flex;align-items:center}
 /* US16 (Kyle 24 Dec): Progress on the phone: title, week and buttons on one line, tabs as an underlined row; Strength as grids and lines */
 html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;padding-right:0}
 html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tr{display:contents}
