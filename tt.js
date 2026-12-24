@@ -181,8 +181,9 @@ window.GN_TT = A => {
   function ladderMove(id, s, lg, todayIso) {
     const st = stepsOf(id)[s.i], on = lg.filter(e => e.i === s.i), last2 = on.slice(-2);
     if (!st) return "";
-    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
-    if (last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
+    const up = !A.holdOn || !A.holdOn();   // Rulebook G8: with Hold progress on, a ladder may move down but not up
+    if (up && st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
+    if (up && last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
     if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0 && (!s.hold || todayIso >= s.hold)) return "down";   // never a second step down inside the 1-week hold
     return "";
   }
@@ -203,7 +204,7 @@ window.GN_TT = A => {
     save();
   }
   const testsOf = id => ((B().ts || {})[id] || []);
-  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (s.tnext && iso(today0()) < s.tnext)) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
+  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (A.holdOn && A.holdOn()) || (s.tnext && iso(today0()) < s.tnext)) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
     return daysBetween(last, iso(today0())) >= (ts.length ? 28 : 14); };   // every 4-6 weeks, never inside 2 weeks
   // progress on a test only above the smallest real change: max(5 reps, 20%) or max(5 s, 15%) (1.7); baseline = best of the first 2 tests on the step
   function testLine(id) {
@@ -226,7 +227,7 @@ window.GN_TT = A => {
   function rowStep(x) {
     const h = stepFor(x.plain); if (!h) return ""; const [s, i] = h, st = s[5][i], nx = s[5][i + 1];
     const reps = x.s.map(z => num(z.reps)).filter(v => v != null), over = st[4] === "r" && reps.some(v => v > 30);
-    return `<div class="wu tt-step"><b>${esc(s[1])} · ${st[0]}</b> ${esc(st[1])}. Standard to move up: ${stdTxt(st)}, RIR 1 or more, in 2 sessions in a row.${st[4] === "s" ? ` <button type="button" class="linkbtn" data-tt="hold" data-i="${A.rowIndex(x)}">Hold timer</button>` : ""}${over && nx ? ` Over 30 reps: next time use ${nx[0]}, ${esc(nx[1].toLowerCase())}.` : ""}</div>`;
+    return `<div class="wu tt-step"><b>${esc(s[1])} · ${st[0]}</b> ${esc(st[1])}. Standard to move up: ${stdTxt(st)}, RIR 1 or more, in 2 sessions in a row.${st[4] === "s" ? ` <button type="button" class="linkbtn" data-tt="hold" data-i="${A.rowIndex(x)}">Hold timer</button>` : ""}${over && nx && !(A.holdOn && A.holdOn()) ? ` Over 30 reps: next time use ${nx[0]}, ${esc(nx[1].toLowerCase())}.` : ""}</div>`;
   }
 
   function bodySetup() {
