@@ -19,7 +19,10 @@ const wait = (h, ms = 500) => h.page.waitForTimeout(ms);
     msg({ t: 'rest', at: Date.now() + 120, title: 'Rest over: 70 kg × 8 to 10', body: 'Bench press, set 3 of 4. RIR 1' }); await new Promise(r => setTimeout(r, 300));
     check('AF6 the worker shows the alert at the end time', shown.length === 1 && shown[0][0] === 'Rest over: 70 kg × 8 to 10' && shown[0][1] === 'Bench press, set 3 of 4. RIR 1', shown);
     msg({ t: 'rest', at: Date.now() + 150, body: 'x' }); msg({ t: 'rest', at: 0 }); await new Promise(r => setTimeout(r, 300));
-    check('AF6 coming back to the app calls the alert off', shown.length === 1, shown.length); }
+    check('AF6 coming back to the app calls the alert off', shown.length === 1, shown.length);
+    // the phone froze the worker for a minute: the timer runs only when the app opens (Kyle 24 Dec)
+    { const real = Date.now; let ended = null; const at = real() + 100; H.message.forEach(f => f({ data: { t: 'rest', at, body: 'late' }, waitUntil: p => { ended = p; } })); Date.now = () => real() + 60000;
+      const over = await Promise.race([ended.then(() => true), new Promise(r => setTimeout(() => r(false), 1000))]); Date.now = real; check('AF6 a rest that ended long ago shows no late alert', over && shown.length === 1, { over, n: shown.length }); } }
 
   let h = await open({ now: '2027-01-28T10:00:00', hash: '#train', mut, settings: Object.assign({ ex: { stars: 1, tagsOn: 1, tags: ['late coffee'] } }, GYM) }); await wait(h, 1200);
   check('extras.js loads the first time Train opens', await h.ev('!!exApi && !!document.getElementById("exCss")'));
