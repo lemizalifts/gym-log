@@ -34,7 +34,7 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
   check("A10: no focused control sits fully under the sticky header or the tab bar", !a10.length, a10.slice(0, 6));
   // W2, W8: Train words a new user can read (week 2 has "0, last set F" rows; no history = coach "Find a load")
   h = await open({ hash: "#train", now: "2026-12-21T09:00:00" }); await h.page.waitForTimeout(700);
-  const tr = await h.ev(`(() => { document.querySelectorAll("#view details").forEach(d => d.open = true); return document.querySelector("#view").innerText; })()`);
+  const tr = await h.ev(`(() => { document.querySelectorAll("#view details").forEach(d => d.open = true); return slides(dayRows(week, day)).map((g, k) => { goEx(k, false); return document.querySelector("#view").innerText; }).join("\\n"); })()`);
   check("W2: the coach never asks for a half RIR such as RIR 1.5", !/RIR \d\.\d/.test(tr), (tr.match(/[^\n]*RIR \d\.\d[^\n]*/) || [""])[0]);
   check("W8: Train says Max, last set to failure and Research · grade, never STR, last set F, Book or Feeder", !/^STR$|last set F\b|Book \d|Feeder/m.test(tr) && /last set to failure/.test(tr), (tr.match(/[^\n]*(^STR$|last set F\b|Book \d|Feeder)[^\n]*/m) || [""])[0]);
   // P3 sheetFix: Fix clears every column mark, the session-end columns (gl.grid68) too

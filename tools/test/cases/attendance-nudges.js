@@ -1,6 +1,6 @@
 /* Recovery 24.9 build, Attendance and Nudges Parts 5 and 6: the attendance record (settings.att), the Today nudges N3, N4, N6, N8,
    N9 and the "Back on the plan" mark, the patterns P1-P6 behind the guard, and the plan-next-week card with its calendar file. */
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 const done = (weeks, skip = []) => D => { for (const v of D.log.filter(r => weeks.includes(+r[0]) && /^D[1-6]$/.test(r[1]) && !skip.some(([w, d]) => +r[0] === w && r[1] === d))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; v[29] = "50"; } };
 const BAN = /missed|should|must|\blose\b|lost|fail|fall behind|slip|guilt/i;
 // 13 weeks of record before the block (d0 Mon 14 Sep 2026): Mon-Sat planned; rate(wd, k) says if that day was done; all start at 18:00
@@ -54,12 +54,12 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   check("N6: shown once only", !/gym habit/.test(await today(h))); await h.browser.close();
 
   // patterns: under the guard, a count of what is needed
-  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900);
+  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900); await lines(h);
   t = await card(h, 16); check("guard: fewer than 60 planned sessions shows how many so far", /after 60 planned sessions over 12 weeks\. So far: 12 planned sessions over 2 weeks/.test(t), t); await h.browser.close();
 
   // patterns with 13 weeks of record + 2 block weeks: P1 Monday, P2 18:00-20:00; Thursday (least reliable) is never named
   const rec = hist(pat);
-  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]), settings: { att: rec } }); await h.page.waitForTimeout(1000);
+  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]), settings: { att: rec } }); await h.page.waitForTimeout(1000); await lines(h);
   t = await card(h, 16); check("P1 and P2 shown with counts, at most 3, no Thursday, no cause words", /Mondays are your most reliable day: \d+ of \d+ done\./.test(t) && /start between 18:00 and 20:00/.test(t) && !/Thursday/.test(t) && !BAN.test(t) && (await h.ev(`document.querySelectorAll('[data-ri="16"] li').length`)) <= 3, t);
   check("no page errors (patterns)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
@@ -68,11 +68,11 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   t = await today(h); check("N3: Thursday offers the short session first, never names the weekday", t === "Short on time? 25 minutes counts. And 25 minutes can turn into 60. Use a short session", t); await h.browser.close();
 
   // teen: P1-P4 only (no best run, no bed link), no calendar file
-  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]), settings: { att: rec, dob: "2011-03-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } } }); await h.page.waitForTimeout(1000);
+  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]), settings: { att: rec, dob: "2011-03-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } } }); await h.page.waitForTimeout(1000); await lines(h);
   t = await card(h, 16); const c15 = await card(h, 15); check("teen: no best run line, no calendar button", !/best run/i.test(t) && !/calendar/i.test(c15) && /Plan next week/.test(c15), { t, c15 }); await h.browser.close();
 
   // RI15: set a time, keep it next week, download the calendar file with a 30-minute alarm
-  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900);
+  h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900); await lines(h);
   const rw = await h.ev(`[...document.querySelectorAll('[data-ri="15"] .attrow input')].map(e => e.getAttribute("aria-label"))`);
   check("RI15: one time box for each of the 6 sessions, each named by its day only", JSON.stringify(rw) === JSON.stringify(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => "Start time for " + d)), rw);
   await h.page.fill('[data-attt="3|D1"]', "18:30"); await h.page.dispatchEvent('[data-attt="3|D1"]', "change"); await h.page.waitForTimeout(300);

@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (cdApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_CARDIO_V = "1.316.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CARDIO_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CARDIO = G_ => {
 "use strict";
 const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 } = G_;
@@ -69,14 +69,16 @@ function cardioPlanCard() {
   const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`;
   const hardTxt = !c.P.hard ? row("Hard sessions", "Not needed", "Optional: 1 a week if you like it.")
     : c.hardOn ? row("Hard sessions", `${Math.min(c.cur.hard, c.hardN)} of ${c.hardN}`, "48 h apart. Start with 1 min bouts, build to 4 × 4 min.")
+    : c.on ? row("Hard sessions", "Not now", "Hold progress is on: no hard session is added.")
     : row("Hard sessions", "Not yet", c.wk <= c.hardFrom ? `They start in week ${c.hardFrom + 1}, once your minutes reach ${c.P.b}.` : `They start once your minutes reach ${c.P.b}.`);
-  const nextTxt = c.nextHold && c.lvl < c.P.b ? row("Next week", `${c.lvl} min`, "A hold week: same target, so the body catches up.")
+  const nextTxt = c.on && c.lvl < c.P.b ? row("Next week", `${c.lvl} min`, "Hold progress is on: the target stays the same.")
+    : c.nextHold && c.lvl < c.P.b ? row("Next week", `${c.lvl} min`, "A hold week: same target, so the body catches up.")
     : c.next > c.lvl ? row("Next week", `${c.lvl} → ${c.next} min`, `You hit the target ${c.hit} of the last 4 weeks.`)
     : c.lvl >= c.P.b ? row("Next week", `${c.lvl} min`, "Target reached. Now it is about holding it.")
-    : row("Next week", `${c.lvl} min`, `It goes up after 3 of 4 weeks on target. You have ${c.hit}.`);
+    : row("Next week", `${c.lvl} min`, c.slow ? "It can go up once every 4 weeks, after 3 weeks on target." : `It goes up after 3 of 4 weeks on target. You have ${c.hit}.`);
   return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your cardio plan</span><span class="cpl-goal">${esc(c.P.n)} · week ${c.wk}</span></div>
     <div class="cpl-big"><b>${c.cur.min}</b><span>of ${c.lvl} min this week</span></div>
-    <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
+    <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.back ? c.back === 3 ? "Your plan starts again after a long break. " : "Lower target after your break. " + (c.on ? "" : "It goes up again from here. ") : ""}${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
     ${cardioWeek(c)}<div class="cplrows">${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", /* SG3 (Kyle 20 Dec): a step goal the person set wins over the research range */ hasStepGoal() ? `Aim for ${nf(+settings.stepGoal)} a day, your own goal (7-day average).` : "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
     ${(() => { const lh = legHeavyRecent(); return lh ? row("Legs", `Heavy ${lh}`, `You did a heavy leg session ${lh}. Leave 48 h after it before a long run, a fitness test or an event.`) : ""; })()}
     ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
@@ -94,6 +96,15 @@ function progCardioView() {
     <p class="hint">Each bar is every minute you logged in one week, Monday to Sunday.${cp ? " Your plan's count can halve Easy minutes, so it can be lower." : ""}</p></section>
     <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
 }
+const CD_WORD = { "Stair climber": "stair climbing", Bike: "cycling", Rower: "rowing", Run: "running", Other: "other cardio" }, cdOpen = new Map();
+const cdLine = (k, t, ans, body, open) => `<details class="stl cdln" data-cdl="${k}"${cdOpen.get(k) ?? open ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>`;
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches?.("[data-cdl]") && d.isConnected) cdOpen.set(d.dataset.cdl, d.open); }, true);
+function cdSay() {
+  const p = document.querySelector(".cdsen"); if (!p) return; const m = minsIn($("cdMin").value), set = (k, t) => { p.querySelector(`[data-cdw=${k}]`).textContent = t; };
+  set("m", m > 0 ? m + " min" : "how long?"); set("t", CD_WORD[cdForm.t] || cdForm.t.toLowerCase()); set("e", (CARDIO_E.find(e => e[0] === cdForm.e) || CARDIO_E[0])[1].toLowerCase()); p.querySelector("[data-cdw=m]").classList.toggle("no", !(m > 0));
+}
+const cdPan = k => document.querySelectorAll("[data-cdw]").forEach(b => { const on = b.dataset.cdw === k; b.setAttribute("aria-expanded", on); $("cdp-" + b.dataset.cdw).hidden = !on; });
+document.addEventListener("input", ev => { if (ev.target.id === "cdMin") cdSay(); });
 function viewCardio() {
   if (G_.D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
   const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal(), nf = v => v.toLocaleString("en-GB");
@@ -110,28 +121,50 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (G_.D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : u18() ? `<section class="card" id="cdTeen"><h2>Your cardio log</h2><p class="sub">Do the sports and activities you enjoy, and log them here. The app sets no cardio plan, fitness test or score before you are 18.</p></section>` : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
-      <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
-      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}<p class="hint mo-talk" id="cdTalk" aria-live="polite">${MO_TALK[cdForm.e] || ""}</p>${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today.${u18() ? "" : " Do not use today for a fitness test."}</p>` : ""}
-      <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
+  const teen = `<section class="card" id="cdTeen"><h2>Your cardio log</h2><p class="sub">Do the sports and activities you enjoy, and log them here. The app sets no cardio plan, fitness test or score before you are 18.</p></section>`,
+    tiles = `<div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>`,
+    minH = `<div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>`,
+    talk = `<p class="hint mo-talk" id="cdTalk" aria-live="polite">${MO_TALK[cdForm.e] || ""}</p>${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today.${u18() ? "" : " Do not use today for a fitness test."}</p>` : ""}`,
+    det = `<details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
         <div class="cl-g2"><label class="cl-f"><span class="cl-lab">Workload</span><input id="cdWork" inputmode="decimal" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Unit</span><select id="cdWorkU" class="cl-in t" style="height:48px">${CARDIO_WU.map(u => `<option>${u}</option>`).join("")}</select></label></div>
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
         <label class="calchk"><input type="checkbox" id="cdHot"> Hot day or hot room: keep this session out of comparisons</label>
-        <label class="calchk" id="cdLegsRow"${cdForm.t === "Other" ? "" : " hidden"}><input type="checkbox" id="cdLegs"> Legs worked hard</label></details>${save}</section>${G_.ctApi ? G_.ctApi.card() : CT_STUB}
-
-    <section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
-      <div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${G_.cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${G_.cdPick === d.iso ? "sel" : ""}" ><b>${dn(d.dt)}</b><span class="vh"> ${esc(fmtDate(d.dt))}: ${nf(d.v)} steps. </span><span class="col" aria-hidden="true">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
+        <label class="calchk" id="cdLegsRow"${cdForm.t === "Other" ? "" : " hidden"}><input type="checkbox" id="cdLegs"> Legs worked hard</label></details>`,
+    week = `<div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${G_.cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${G_.cdPick === d.iso ? "sel" : ""}" ><b>${dn(d.dt)}</b><span class="vh"> ${esc(fmtDate(d.dt))}: ${nf(d.v)} steps. </span><span class="col" aria-hidden="true">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
       ${(() => { const d = days.find(z => z.iso === G_.cdPick); if (!d) return `<p class="hint cl-tip">${tapWord(1)} a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
         const cs = (G_.D.cardio || []).filter(r => r[0] === d.iso);
-        return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
-      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}${(cardioPlan() || {}).lvl ? `<small>/${cardioPlan().lvl}</small>` : u18() || settings.cardioPlan === false || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? "" : "<small>/150</small>"}</div><div class="l">Cardio min</div></div></div>${note}</section>
+        return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}`,
+    kpis = `<div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}${(cardioPlan() || {}).lvl ? `<small>/${cardioPlan().lvl}</small>` : u18() || settings.cardioPlan === false || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? "" : "<small>/150</small>"}</div><div class="l">Cardio min</div></div></div>`;
+  if (!document.documentElement.classList.contains("dsk")) {   // US37 (Kyle 24 Dec): on the phone the log is one sentence, then this week, then one line per card. The PC keeps the cards.
+    const cp = cardioPlan(), aim = /<small>\/(\d+)/.exec(kpis), gp = goalPlanCard(), bar = (t, v, of, cl) => `<div class="cdb"><b>${t}</b>${of ? `<i class="${cl}"><u style="width:${Math.min(100, Math.round(100 * v / of))}%"></u></i>` : ""}</div>`;
+    const word = (k, cl) => `<button type="button" class="${cl}" data-cdw="${k}" aria-expanded="${k === "m"}" aria-controls="cdp-${k}"></button>`, pan = (k, h) => `<div class="cdp" id="cdp-${k}"${k === "m" ? "" : " hidden"}>${h}</div>`;
+    Promise.resolve().then(cdSay);
+    return `<section class="cdsay"><p class="cdsen">Today I did ${word("m", "wm")} of ${word("t", "wt")} and it felt ${word("e", "we")}</p>
+      ${pan("m", minH)}${pan("t", tiles)}${pan("e", effSeg)}${talk}<div class="cdact">${det.replace("Time, workload and details", "Details")}<button type="button" class="btn" data-act="cdsave">Save session</button></div><p class="hint" id="cdmsg"></p></section>
+      <section class="cdwks"><div class="cl-lab">This week</div>${bar(`${aim ? (cp ? cp.cur.min : tot) + " of " + aim[1] : tot} min`, cp ? cp.cur.min : tot, aim ? +aim[1] : 0, "")}${bar(`${nf(td)} steps today`, td, g, "st")}${note}</section>
+      ${wk.length ? list : '<p class="sub cdnone">No cardio logged since Monday.</p>'}
+      ${gp ? cdLine("goal", (settings.goals || []).includes("sport") ? "Sport plan" : "Mobility plan", "this week", gp) : ""}
+      ${cp ? cdLine("plan", "Cardio plan", `${esc(cp.P.n)} · week ${cp.wk}`, cardioPlanCard() + `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>`) : cardioGoal() ? "" : u18() ? cdLine("teen", "Your cardio log", "about", teen) : cdLine("plan", "Cardio plan", "none", `<p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button>`)}
+      ${cdLine("week", "Last 7 days", avg ? `${nf(avg)} steps a day` : "no steps yet", week + kpis, !!G_.cdPick)}
+      ${cdLine("steps", "Steps and goal", `${nf(g)} a day`, stepForm)}
+      ${G_.ctApi ? G_.ctApi.card() : CT_STUB}`;
+  }
+  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : u18() ? teen : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2>${tiles}
+      <div class="cl-lab" style="margin-top:14px">Minutes</div>${minH}
+      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${talk}
+      ${det}${save}</section>${G_.ctApi ? G_.ctApi.card() : CT_STUB}
+
+    <section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
+      ${week}
+      ${kpis}${note}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 async function cdClick(ev) {
-  const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
+  const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); cdSay(); cdPan(""); return; }
+  const w = ev.target.closest("[data-cdw]"); if (w) { cdPan(w.getAttribute("aria-expanded") === "true" ? "" : w.dataset.cdw); return; }
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; if ($("cdLegsRow")) $("cdLegsRow").hidden = cdForm.t !== "Other"; if ($("cdLegHard")) $("cdLegHard").hidden = cdForm.e !== "hard"; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c));
     const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!G_.reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
-    return; }
+    cdSay(); cdPan(""); return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { const k = +del.dataset.cddel, r = G_.D.cardio[k]; if (!r || Date.now() - (render.cdDel || 0) < 600) return; render.cdDel = Date.now();   // T21: the next row moves under the finger, so a double tap deleted two sessions
     G_.D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", G_.D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [G_.D.cardio[k]] }]); render(); return; }
@@ -145,7 +178,7 @@ async function cdClick(ev) {
     if (v !== "" && i >= 0 && i < G_.D.daily.length) { const row = G_.D.daily[i] || (G_.D.daily[i] = []); while (row.length <= colIdx("AX")) row.push(""); row[colIdx("AX")] = v; enqueue([{ range: `Daily!AX${D0 + i}`, values: [[+v]] }]); }
     haptic && haptic("ok"); render(); return;
   }
-  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) return bad("Type the minutes as a whole number, for example 45 or 90.");
+  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) cdPan("m"); if (!(m > 0 && m < 600)) return bad("Type the minutes as a whole number, for example 45 or 90.");
   const hrT = $("cdHr").value.trim().slice(0, 20).replace(/ *bpm$/i, ""), hrP = numIn(hrT, true), hr = hrT === "" ? "" : hrP && !hrP.u && hrP.v % 1 === 0 && hrP.v >= 30 && hrP.v <= 230 ? hrP.v : null, det = textSafe(plainText($("cdDet").value));
   if (hr === null) return bad("Average heart rate: type the beats a minute, from 30 to 230, or leave it blank.");   // "-5" was saved and shown as "-5 bpm"
   const wT = $("cdWork").value.trim().slice(0, 20), wm = wT.match(/^(\d+(?:[.,]\d+)?) *([a-z/]*)$/i), wu = wm && wm[2] ? CARDIO_WU.find(u => u.toLowerCase() === wm[2].toLowerCase()) : null, wv = wm && (!wm[2] || wu) ? num(wm[1]) : null;

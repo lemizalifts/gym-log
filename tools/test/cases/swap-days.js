@@ -1,6 +1,6 @@
 // Change days for one week only (Kyle 22 Dec 17:17, from his friend: "today I'm doing legs instead of back").
 // The rules: no Log row moves, other weeks and the plan stay, a logged session keeps its day, two phones agree, undo works.
-const { open, check, logSet } = require("../lib.js"), F = require("../fakesheet.js"), fs = require("fs"), path = require("path");
+const { open, check, logSet, lines } = require("../lib.js"), F = require("../fakesheet.js"), fs = require("fs"), path = require("path");
 const seed = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const TUE = "2026-12-22T10:00:00";   // Tue of week 2 of a block that starts Mon 14 Dec: D1 Mon ... D6 Sat, Sun rest
 const wait = async (h, code, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await h.ev(code)) return true; await h.page.waitForTimeout(150); } return false; };
@@ -153,7 +153,7 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   check("rest day: Swap offers the one session left, and names the logged ones", /OPEN FROM SAT/i.test(rd) && /Already logged: Lower A, Upper A, Lower B, Upper B, Lower C/.test(rd), rd); await at(h, 2, "D6", "2026-12-26T10:00:00"); check("all six logged: no Swap button", (await list(h)) === "");
   // the plan card of next week, the calendar file and the export use the week's own days
   await h.browser.close();   [S, h] = await go("2026-12-27T10:00:00"); await at(h, 2, "D4", "2026-12-22T10:00:00"); await h.ev(`settings.days_w2 = "2026-12-14|143256-"; settings.days_w3 = "2026-12-14|143256-"; settings.attPlan = { 3: { D4: { t: "18:30" } } }; location.hash = "#progress/review"; 1`); await h.page.waitForTimeout(1200);
-  const lb = await h.ev(`[...document.querySelectorAll('[data-ri="15"] .attrow input')].map(e => e.dataset.attt.slice(2) + e.getAttribute("aria-label").slice(-4)).join()`); check("Plan next week names each session by its changed day, in day order", lb === "D1 Mon,D4 Tue,D3 Wed,D2 Thu,D5 Fri,D6 Sat", lb);
+  await lines(h); const lb = await h.ev(`[...document.querySelectorAll('[data-ri="15"] .attrow input')].map(e => e.dataset.attt.slice(2) + e.getAttribute("aria-label").slice(-4)).join()`); check("Plan next week names each session by its changed day, in day order", lb === "D1 Mon,D4 Tue,D3 Wed,D2 Thu,D5 Fri,D6 Sat", lb);
   const [dl] = await Promise.all([h.page.waitForEvent("download"), h.page.click('[data-act="attics"]')]); check("the calendar file has the changed day", /DTSTART:20261229T183000/.test(fs.readFileSync(await dl.path(), "utf8")));
   const csv = (await h.imp("setsCsv()")).split("\n").filter(l => /W2 D4/.test(l)); check("the export dates the set on the changed day", csv.length === 1 && /^2026-12-22/.test(csv[0]), csv);
   await h.ev("exLoad().then(() => 1)"); const said = await h.ev(`exApi.ask("when did I last do " + dayRows(2, "D4")[0].plain)`); check("Ask your log names the changed day", /22 Dec/.test(said) && !/24 Dec/.test(said), said);

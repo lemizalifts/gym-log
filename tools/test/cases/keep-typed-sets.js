@@ -29,7 +29,7 @@ const { open, check } = require('../lib.js');
   check('an edit to saved set 1 stays on screen when set 3 is saved, and is not saved by itself', s[0].saved && s[0].reps === '12' && s[0].rir === '3' && (await h.ev(`rows[${i}].s[0].reps`)) === '10' && s[2].saved, s);
   await h.ev(`${card}.querySelector('.set[data-k="0"] [data-a=save]').click()`); await h.page.waitForTimeout(600);
   check('tapping ✓ on set 1 then saves the edit', (await h.ev(`rows[${i}].s[0].reps + '/' + rows[${i}].s[0].rir`)) === '12/3', await h.ev(`rows[${i}].s[0]`));
-  await h.ev(`(() => { const b = ${card}.querySelector('.set[data-k="1"] [data-a=save]'); b.click(); ${card}.querySelector('.set[data-k="1"] [data-a=save]').click(); })()`); await h.page.waitForTimeout(600);
+  for (const n of [0, 1]) { await h.ev(`${card}.querySelector('.set[data-k="1"] [data-a=save]').click()`); await h.page.waitForTimeout(600); }
   s = await read();
   check('Clear on a saved set still empties it', !s[1].saved && !s[1].reps && (await h.ev(`rows[${i}].s[1].reps`)) === '' && s[0].reps === '12', s);
   const hasReset = await h.ev(`(async () => { const b = ${card}.querySelector('[data-a=reset]'); if (!b) return false; b.click(); await new Promise(r => setTimeout(r, 500)); ${card}.querySelector('[data-a=reset]').click(); return true; })()`); await h.page.waitForTimeout(600);

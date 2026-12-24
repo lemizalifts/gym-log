@@ -14,7 +14,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   const fly = await h.page.evaluate(() => ({ g: !!document.querySelector(".mo-clkg"), hid: !!document.querySelector("#top .mo-clk.hide") }));
   check("RW94 the Save button flies into the header while the clock waits hidden", fly.g && fly.hid, fly);
   await h.page.waitForTimeout(900);
-  const c = await h.page.evaluate(() => { const e = document.querySelector("#top .tbtns .mo-clk"); return e && { t: e.textContent, an: getComputedStyle(e.querySelector("i")).animationName, dur: getComputedStyle(e.querySelector("i")).animationDuration, hid: e.classList.contains("hide"), ghost: !!document.querySelector(".mo-clkg") }; });
+  const c = await h.page.evaluate(() => { const e = document.querySelector("#top .mo-clk"); return e && { t: e.textContent, an: getComputedStyle(e.querySelector("i")).animationName, dur: getComputedStyle(e.querySelector("i")).animationDuration, hid: e.classList.contains("hide"), ghost: !!document.querySelector(".mo-clkg") }; });
   check("RW94 the clock sits in the Train header with a dot that breathes once a second", c && !c.hid && !c.ghost && c.an === "mo-clkb" && c.dur === "1s" && /^0:0\d$/.test(c.t), c);
   await h.page.clock.fastForward("01:05"); await h.page.waitForTimeout(1100);
   const t1 = await h.page.evaluate(() => document.querySelector("#top .mo-clk b").textContent);

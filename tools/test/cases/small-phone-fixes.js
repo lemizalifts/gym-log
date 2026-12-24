@@ -9,13 +9,13 @@ const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2
   let h = await open({ hash: "#train", now: "2027-01-06T09:00:00", vp: [320, 568], token: true, ls: LS }); await h.page.waitForTimeout(900);
   const g = await h.page.evaluate(() => ({ inTop: !!document.querySelector("#top .gymq"), inView: !!document.querySelector("#view > #gymslot .gymq"), top: document.getElementById("top").getBoundingClientRect().height }));
   check("SP1 the gym question is at the top of the page, not in the part that stays on screen", !g.inTop && g.inView && g.top < 360, g);
-  await h.page.evaluate(() => scrollTo(0, 900)); await h.page.waitForTimeout(400);
+  await h.page.evaluate(() => scrollTo(0, 600)); await h.page.waitForTimeout(400);
   check("SP1 scrolled down, an exercise card shows under the top part", await h.page.evaluate(() => { const t = document.getElementById("top").getBoundingClientRect().bottom, c = [...document.querySelectorAll("#view .card[data-i]")].some(e => { const r = e.getBoundingClientRect(); return r.bottom > t + 80 && r.top < innerHeight - 60; }); return c; }));
   // SP2 replaced by Kyle 21 Dec 17:27 (Train top A, no collapse: "my page keeps moving"): the top is short and keeps one size
-  const f = await h.page.evaluate(() => ({ h: Math.round(document.getElementById("top").getBoundingClientRect().height), strip: !!document.querySelector("#top #exstrip") && document.querySelector("#top #exstrip").offsetHeight > 0 }));
+  const f = await h.page.evaluate(() => ({ h: Math.round(document.getElementById("top").getBoundingClientRect().height), list: [...document.querySelectorAll("#deck .tll")].filter(b => b.offsetHeight).length }));
   await h.page.evaluate(() => scrollTo(0, 0)); await h.page.waitForTimeout(300);
   const steps = []; for (let y = 10; y <= 400; y += 10) { await h.page.mouse.wheel(0, 10); await h.page.waitForTimeout(30); steps.push(await h.page.evaluate(() => Math.round(document.getElementById("top").getBoundingClientRect().height))); }
-  check("Train top A: short (under 230 px) with the exercise strip on screen", f.h < 230 && f.strip, f);
+  check("Train top A: short (under 130 px at 320 px wide), and every other lift is a line", f.h < 130 && f.list > 2, f);
   check("Train top A: the top keeps one size while scrolling (no fold)", steps.every(v => v === f.h), { f: f.h, steps: [...new Set(steps)] });
   // hq:review: at 320 px the session clock went into the hidden week picker; it now sits beside the avatar
   await logSet(h, await h.ev("rows.indexOf(dayRows(week, day)[0])"), 0, 8, 2, 40); await h.page.waitForTimeout(800);
