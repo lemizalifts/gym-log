@@ -11,7 +11,7 @@
    AF189 tablet layout (768 to 1099 px: card left, history right) */
 window.GN_EX_V = "1.341.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
-  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
+  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
   const setX = (k, v) => { const o = Object.assign({}, settings.ex); if (v == null || v === false) delete o[k]; else o[k] = v; if (Object.keys(o).length) settings.ex = o; else delete settings.ex; saveSettings(); };
   const KG_LB = 0.45359237;
@@ -272,7 +272,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   const BELTS = [["SBD belt", "cm", [["XS", 57.5, 70], ["S", 65, 80], ["M", 72.5, 90], ["L", 80, 100], ["XL", 87.5, 110], ["2XL", 95, 120], ["3XL", 102.5, 130], ["4XL", 110, 140], ["5XL", 117.5, 150]]],
     ["Rogue Ohio belt", "in", [["S", 21, 28], ["M", 26, 33], ["L", 31, 37], ["XL", 34, 41], ["XXL", 38, 45]]],
     ["Gymreapers 10mm lever belt", "cm", [["XS", 61, 79], ["S", 66, 84], ["M", 76, 91], ["L", 86, 104], ["XL", 97, 114], ["2XL", 99, 117]]]];
-  const belt = () => { if (u18()) return "";
+  const belt = () => { if (u18() || calmMode()) return "";
     const w = tapeRows().filter(t => /waist/i.test(t.site) && tMean(t) != null).sort((a, b) => b.week - a.week)[0];
     if (!w) return `<p class="sub">Add a waist reading in Body › Measurements and the sizes show here.</p>`;
     const cm = tMean(w), fit = ([, u, S]) => { const v = u === "in" ? cm / 2.54 : cm, ok = S.filter(s => v >= s[1] && v <= s[2]); const mid = ok.slice().sort((a, b) => Math.abs(v - (a[1] + a[2]) / 2) - Math.abs(v - (b[1] + b[2]) / 2))[0]; return ok.length ? ok.map(s => s[0] === mid[0] ? `<b>${s[0]}</b>` : s[0]).join(" or ") : "Outside the chart"; };
@@ -400,7 +400,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       <div class="exbox" data-k="event countdown date holiday meet race wedding weeks left"><h3>Dates to count down to</h3><p class="sub">The next one shows on Plan with the days and weeks left.</p>${evRows()}</div>
       <div class="exbox" data-k="gym passport stamps city cities places"><h3>Gym passport</h3>${passport()}</div>
       ${ts.length ? `<div class="exbox" data-k="tags results days"><h3>Your tags</h3><ul class="exlist">${ts.map(s => `<li><span><b>${esc(s.w)}</b> · ${pl(s.n, "session")}</span><span class="sub">${s.d == null ? "Needs 3 tagged sessions with lifts you also did on other days" : s.d === 0 ? "Same as your other days" : `Estimated max ${Math.abs(s.d)}% ${s.d > 0 ? "above" : "below"} your other days`}</span></li>`).join("")}</ul></div>` : ""}
-      ${u18() ? "" : `<div class="exbox" data-k="belt size waist lifting belt sbd rogue"><h3>Belt size from your tape</h3>${belt()}</div>`}
+      ${u18() || calmMode() ? "" : `<div class="exbox" data-k="belt size waist lifting belt sbd rogue"><h3>Belt size from your tape</h3>${belt()}</div>`}
       <div class="exbox" data-k="odd numbers typo check mistakes"><h3>Odd numbers in your log</h3>${odds.length ? `<p class="sub">Sets far from your usual load on that lift, or over 50 reps. Keep the ones that are right; fix the others on Train in that week.</p><ul class="exlist">${odds.map(o => `<li><span>${esc(nice(o.k))} · ${esc(fmtD(rowDate(o.y)))} · set ${o.o.k + 1}: ${esc((o.o.w != null ? fmtL(mk(o.y), o.o.w) + " × " : "") + o.o.r)}${o.u ? ` <span class="sub">(usual ${esc(fmtKg(o.u))})</span>` : ""}</span><button type="button" class="linkbtn" data-xa="oddok" data-v="${esc(o.id)}">Keep</button></li>`).join("")}</ul>` : `<p class="sub">No set looks like a typo.</p>`}</div>`);
     return h; };
 
