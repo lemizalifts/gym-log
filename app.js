@@ -10126,6 +10126,7 @@ async function pickSheet(ids, title, opt = {}) {
     pb.setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
       .setTitle(title || "Pick your training sheet").setCallback(d => {
         if (d.action === google.picker.Action.PICKED) {
+          if (opt.picked && !opt.picked()) return;
           const doc = (d.docs && d.docs[0]) || {};
           // Google's window also lists Excel files, but the Sheets API cannot open them (400 "not supported for this document")
           if (doc.mimeType && doc.mimeType !== GSHEET) {
@@ -10136,7 +10137,9 @@ async function pickSheet(ids, title, opt = {}) {
           res(doc.id || "");
         }
         else if (d.action === google.picker.Action.CANCEL) res("");
+        else if (d.action === google.picker.Action.ERROR) no(new Error("The Google file window did not open. Try again."));
       }).build().setVisible(true);
+    if (opt.opened) opt.opened();
   });
 }
 const GSHEET = "application/vnd.google-apps.spreadsheet";
@@ -10281,11 +10284,20 @@ async function setupSheet(from) {
     return false;
   }
 }
-document.addEventListener("click", async ev => {
+// 5 fast taps opened 5 file windows and made 5 copies of the tabs. An open window covers the button, so its lock ends after 2 s:
+// a window that never answers must not leave a dead button. setupRun = the tap that is setting up the sheet; no other tap may start.
+let setupBusy = false, setupRun = 0, setupTap = 0;
+document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "setupagain") return location.reload();
+  if (setupBusy) return; setupBusy = true;
+  const id = ++setupTap; if (b.dataset.act === "newsheet") setupRun = id;
+  sheetSetupTap(b, id).finally(() => { if (!setupRun || setupRun === id) { setupRun = 0; setupBusy = false; } });
+}, true);
+async function sheetSetupTap(b, id) {
   let from = "";
-  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
+  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true,
+    opened: () => setTimeout(() => { if (!setupRun) setupBusy = false; }, 2000), picked: () => setupRun ? false : (setupBusy = true, setupRun = id, true) }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
   setupSteps = { list: [...(from ? ["Opening your sheet", "Adding the app's tabs"] : ["Making your sheet"]), "Adding your plan", ...(from ? ["Copying your old sets"] : []), "Opening Today"] };
   if (from && !await impApiLoad()) return showSheetSetup(IMP_FAIL);   // it copies their old sets below: without it, stop before the sheet changes
   const done = await setupSheet(from); if (!done) return;
@@ -10293,7 +10305,7 @@ document.addEventListener("click", async ev => {
   if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
   setupSay("Opening Today");
   location.reload();
-}, true);
+}
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
    No name is sent for friends (security audit M4, Kyle 21 Dec 17:39 "Stop sending the name").
    The owner's phones send only Feedback-button notes (mine), named "Owner", after the same note is in their sheet. */
