@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.308.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.309.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -321,7 +321,7 @@ window.GN_TT = A => {
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
   const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
-  const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().experience === "start" || !!G().unfit; };
+  const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().exp === "start" || !!G().unfit; };
   const foundWeeks = () => slowStart() ? 8 : 4;
   const kitOk = id => { const k = MV[id][5], g = G(); if (!k) return true; if (k === "bar") return g.pull === "1-4" || g.pull === "5+"; return (g.eq || []).includes(k); };
   function allowed(id) {

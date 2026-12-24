@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.308.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.309.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
 const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
@@ -612,6 +612,9 @@ async function bakUse(id, day) {
     const tg = ((await (await gfetch(`${at}/values:batchGet?ranges=${encodeURIComponent("Targets!A1:B24")}`)).json()).valueRanges || [{}])[0].values || [];
     const w1 = (tg.find(v => String((v || [])[0] || "").startsWith("Week 1 start")) || [])[1], d = parseDay(w1) || parseDayText(w1);
     const last = Math.max(0, ...((await (await gfetch(at + "?fields=sheets.properties(title)")).json()).sheets || []).map(z => +(String(z.properties.title).match(/^Block (\d+) /) || [])[1] || 0));
+    // the mark of review-sets.js for the plan in this copy is in the copy itself, and it is right only when it names the sheet that was copied
+    let rs = null; try { const [f, v] = await Promise.all([gfetch(`${DRV}/${encodeURIComponent(id)}?fields=appProperties`), gfetch(`${at}/values:batchGet?ranges=${encodeURIComponent("'App settings'!A2:C300")}`)].map(async p => (await p).json()));
+      const o = JSON.parse(v.valueRanges[0].values.find(r => r && r[0] === "revSets")[1]); if (o.sid && o.sid === f.appProperties.src) rs = { ...o, sid: nid }; } catch (_) {}   // no mark, no tab or no answer: ADD and CUT wait for the next block
     /* The waiting changes are addressed by row. They fit the new sheet only when it holds the SAME block as the phone does. A
        copy made before "Start the next block" holds the block before: the changes are parked (kept, not sent). */
     const old = settings.sheetId, same = d && G_.start && isoOf(d) === isoOf(G_.start), pk = parked();
@@ -620,7 +623,7 @@ async function bakUse(id, day) {
     for (const it of mv) pk.push({ ...parkOf([it], nid, "It was made for another block than the one in the backup copy."), own: 1 });   // own: the app's reason, not Google's
     ls.set("gl.parked", pk);
     if (parked().length !== pk.length) { pickBanner("This phone's storage is full, so the app cannot keep the changes that wait. Free some storage, then try again."); return; }
-    settings.sheetId = nid; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
+    settings.sheetId = nid; if (rs) settings.revSets = rs; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
     for (const k of Object.keys(settings.blocks || {})) if (+k > last) delete settings.blocks[k];
     const keep = G_.queue.filter(it => !mv.includes(it)); G_.queue.length = 0; G_.queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
     saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = ""; bn.dataset.kind = "";
