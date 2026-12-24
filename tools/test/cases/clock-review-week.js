@@ -22,6 +22,9 @@ const roll = async () => { const D = block("2027-03-01", "2027-03-28"), h = awai
   const g = await phone(D, F.make(D), "2027-03-28T20:00:00Z"); await go(g, "progress/review"); const s = [await g.ev("pWeek")]; await jump(g, "2027-03-29T09:00:00Z"); s.push(await g.ev("pWeek"));
   await go(g, "progress/overview"); s.push(await g.ev("pWeek")); await go(g, "today"); await jump(g, "2027-04-05T09:00:00Z"); await go(g, "progress/overview"); s.push(await g.ev("pWeek"));
   check("a review left open over midnight stays; Overview then shows week 5, and week 6 a week later", s[1] === s[0] && s[2] === 5 && s[3] === 6, s); await g.browser.close();
+  // "Pick a focus" (hold the Progress tab) opens the review on this week: the app chose that week, so it moves on too
+  const f = await phone(D, F.make(D), "2027-03-28T20:00:00Z"); await f.ev('holdGo("focus"); 1'); await f.page.waitForTimeout(700); const q = [await f.ev("pWeek")]; await go(f, "today"); await jump(f, "2027-03-29T09:00:00Z"); await go(f, "progress/overview"); q.push(await f.ev("pWeek"));
+  check("after Pick a focus in week 4, Progress shows week 5 the next day", q.join() === "4,5", q); await f.browser.close();
   await h.browser.close(); };
 // On Monday the card still says week 4, so its link opens week 4, where the ADD, HOLD and CUT buttons are
 const monday = async () => { const D = block("2027-03-01", "2027-03-28"), h = await phone(D, F.make(D), "2027-03-29T14:00:00Z"); const c = await card(h);
