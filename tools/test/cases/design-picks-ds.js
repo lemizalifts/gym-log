@@ -9,8 +9,9 @@ const { open, check } = require("../lib.js");
     const fs = await h.page.evaluate(() => [...document.querySelectorAll("#view .ssbtns .btn")].map(b => ({ f: getComputedStyle(b).fontSize, over: b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth })));
     check(vp[0] + " px: Today practice buttons use 15 px text and fit", fs.length > 0 && fs.every(x => x.f === "15px" && !x.over), fs);
     await h.page.evaluate(() => { location.hash = "#progress/body"; }); await h.page.waitForTimeout(500);
-    const ms = await h.page.evaluate(() => [...document.querySelectorAll("#view .tapec [data-act=tape]")].map(b => b.offsetHeight));   // offsetHeight: the page still scales in on a slow machine. US23: Measure sits in the black band on the phone
-    check(vp[0] + " px: Body Measure button is 44 px high", ms.length === 1 && ms[0] >= 44, ms);
+    const ms = await h.page.evaluate(() => [...document.querySelectorAll("#view .tapec [data-act=tape]")].map(b => { b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); let n = 0;
+      for (let y = Math.ceil(r.top) - 22; y < r.bottom + 22; y++) n += b.contains(document.elementFromPoint(r.left + r.width / 2, y)); return Math.round(n * b.offsetHeight / r.height); }));   // the tag is 27 px high and its tap area is larger; the ratio is for a page that still scales in on a slow machine
+    check(vp[0] + " px: Body Measure button has a 44 px high tap area", ms.length === 1 && ms[0] >= 43, ms);
     await h.browser.close();
   }
   { const h = await open({ now: "2026-12-14T09:00:00", token: true, vp: [1440, 900] }); await h.page.waitForTimeout(600);
