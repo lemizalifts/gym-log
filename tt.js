@@ -62,15 +62,16 @@ window.GN_TT = A => {
      Hard session (G3). Easy runs may share a lifting day, after the lift (H4). */
   function liftDay(dt) {
     let p = null; try { p = A.planFor(dt); } catch (e) {} if (!p || !p.code) return null;
-    const rs = A.dayRows(p.week, p.code), legs = rs.filter(A.legLift).reduce((a, x) => a + (num(x.sets) || 0), 0);
+    const rs = A.dayRows(p.week, p.code), legs = rs.filter(A.legLift).reduce((a, x) => a + (num(x.upSkip ? x.setsBase : x.sets) || 0), 0);
     return { week: p.week, code: p.code, name: (A.sessName(p.code) || p.code).split(" - ")[0], legs: legs >= A.LEG_HEAVY, mins: Math.max(30, Math.min(90, rs.reduce((a, x) => a + (num(x.sets) || 0), 0) * 3)), done: rs.some(A.loggedSets), rows: rs };
   }
   function weekPlan(ref) {
     const mon = monOf(ref || today0()), st = S().styles || [], days = WD.map((n, k) => { const dt = dAdd(mon, k); return { k, n, dt, iso: iso(dt), lift: liftDay(dt), runs: [], grind: null }; });
-    const legsAt = k => k >= 0 && k < 7 && days[k].lift && days[k].lift.legs;
-    const hardAt = k => k >= 0 && k < 7 && (days[k].runs.some(r => r.hard) || (days[k].grind && days[k].grind.hard) || (days[k].goal || []).some(g => g.hard));
+    const before = {}, hardLog = {}; cRows().forEach(r => { if (r[3] === "hard") hardLog[r[0]] = 1; });   // G2: a Hard session logged on any cardio type counts; the 2 days before Monday count too
+    const legsAt = k => { const l = k >= 0 && k < 7 ? days[k].lift : k >= -2 && k < 0 ? (before[k] = before[k] === undefined ? liftDay(dAdd(mon, k)) : before[k]) : null; return !!(l && l.legs); };
+    const hardAt = k => k >= -1 && k < 7 && (!!hardLog[iso(dAdd(mon, k))] || (k >= 0 && (days[k].runs.some(r => r.hard) || (days[k].grind && days[k].grind.hard) || (days[k].goal || []).some(g => g.hard))));
     const hardN = () => days.filter((d, k) => hardAt(k)).length;
-    const okHard = (k, grind) => (days[k].lift || days.some((d, j) => j !== k && !d.lift && !hardAt(j))) && !legsAt(k) && !legsAt(k - 1) && !hardAt(k - 1) && !hardAt(k + 1) && hardN() < 2 && (!grind || (!legsAt(k + 1) && !legsAt(k + 2)));
+    const okHard = (k, grind) => (days[k].lift || days.some((d, j) => j !== k && !d.lift && !hardAt(j))) && !legsAt(k) && !legsAt(k - 1) && !hardAt(k) && !hardAt(k - 1) && !hardAt(k + 1) && hardN() < 2 && (!grind || (!legsAt(k + 1) && !legsAt(k + 2)));
     if (st.includes("iron") && ironSet()) ironPlace(days, { legsAt, hardAt, okHard });
     if (st.includes("grind") && grindSet()) grindPlace(days, { legsAt, hardAt, okHard });
     goalPlace(days, { legsAt, hardAt, okHard });
@@ -85,14 +86,14 @@ window.GN_TT = A => {
     const t = iso(today0()), wk = cRows().filter(r => r[0] >= days[0].iso && r[0] <= days[6].iso && num(r[2]) > 0);
     const n20 = wk.filter(r => num(r[2]) >= 20).length + days.reduce((a, d) => a + d.runs.filter(r => !r.done).length + (d.grind && !d.grind.done ? 1 : 0), 0);
     const want = [], hardN = wk.filter(r => r[3] === "hard").length;   // hard sessions done this week: the first counts as the sport session, the second as sprints
-    if (sport) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
+    if (sport && !A.sportWait()) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
     if (mob) want.push({ lab: "Mobility holds, 10 min", sw: "cardio" });
     const cplan = A.cardioOn && A.cardioOn(); if (!cplan) for (let k = n20; k < 2; k++) want.push({ lab: "Cardio, 20 min", sw: "cardio" });
     for (const g of want) {
       const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
       const score = d => { if (g.hard && !P.okHard(d.k)) return 99; if (g.fast && (P.legsAt(d.k) || P.legsAt(d.k - 1))) return 99; return (d.lift ? 1 : 0) + (days.some(z => (z.goal || []).length && Math.abs(z.k - d.k) === 1) ? 1 : 0); };
       const best = free.map(d => [score(d), d]).sort((x, y) => x[0] - y[0])[0];
-      if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && P.legsAt(d.k - 1))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs for sprints
+      if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && (P.legsAt(d.k - 1) || P.hardAt(d.k) || P.hardAt(d.k - 1)))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs or a Hard session for sprints
       (best[1].goal = best[1].goal || []).push(g);
     }
   }
@@ -150,7 +151,7 @@ window.GN_TT = A => {
     ["bl", "Back lever", "straight", "D", "Arms straight, body in one line, build the German hang slowly.", [
       ["BL1", "German hang", 3, 20, "s", "x", "German hang"], ["BL2", "Tuck back lever", 3, 15, "s", "x", "Tuck back lever"], ["BL3", "Advanced tuck back lever", 3, 15, "s", "x", "Advanced tuck back lever"],
       ["BL4", "Straddle back lever", 3, 10, "s", "x", "Straddle back lever"], ["BL5", "Back lever", 3, 10, "s", "x", "Back lever"]]],
-    ["pl", "Planche", "straight", "D", "Arms locked, shoulders in front of the hands, back rounded a little.", [
+    ["pl", "Planche", "straight wrist", "D", "Arms locked, shoulders in front of the hands, back rounded a little.", [
       ["PN1", "Planche lean, hands at the hips", 3, 20, "s", "x", "Planche lean"], ["PN2", "Planche lean, shoulders past the hands", 3, 20, "s", "x", "Planche lean"], ["PN3", "Frog or crow stand", 3, 20, "s", "x", "Crow stand"],
       ["PN4", "Tuck planche", 3, 15, "s", "x", "Tuck planche"], ["PN5", "Advanced tuck planche", 3, 15, "s", "x", "Advanced tuck planche"], ["PN6", "Straddle planche", 3, 10, "s", "x", "Straddle planche"], ["PN7", "Planche", 3, 5, "s", "x", "Planche"]]],
     ["hf", "Human flag", "straight", "D", "Top arm pulls, bottom arm pushes, body sideways and straight.", [
@@ -166,27 +167,28 @@ window.GN_TT = A => {
   const owned = code => { const f = stepById(code); if (!f) return false; const s = stOf(f[0]); return !!s && (s.own ?? s.i - 1) >= f[1]; };
   const painRecent = (ids, days) => ids.some(id => ((B().lg || {})[id] || []).some(e => e.p && daysBetween(e.d, iso(today0())) <= days));
   const gateOk = id => { const g = GATES[id]; if (!g) return true; return g[1].every(owned) && (id !== "bl" || !painRecent(["pull", "dip", "mu", "fl", "bl"], 28)); };
-  const minWeeks = st => /x/.test(st[5]) ? 3 : 2;
+  const minWeeks = st => (/x/.test(st[5]) ? 3 : 2) + (A.ageNow() >= 60 ? 1 : 0);   // 1.8, 1.9: one more week on each step from age 60
   const unitTxt = (st, v) => st[4] === "s" ? `${v} s` : plural(v, st[0] === "HS4" ? "attempt" : "rep");
   const stdTxt = st => `${st[2]} × ${st[4] === "s" ? st[3] + " s" : st[3]}${/u/.test(st[5]) ? " each side" : ""}`;
-  const MIN_ENTRY = st => st[4] === "s" ? 5 : 3;   // 3 x 3 reps or 3 x 5 s
+  const MIN_ENTRY = st => st[4] === "s" ? (st[3] <= 5 ? 3 : 5) : st[3] <= 3 ? 1 : 3;   // 3 x 3 reps or 3 x 5 s; a step whose own standard is that low (1.3: muscle-up 3 x 1-3, full planche 3 x 3-5 s) starts at the bottom of its range
+  const needKg = st => /k/.test(st[5]) && !/ or /.test(st[1]);   // "Weighted push-up" needs added kg; "Weighted or archer row" does not
   // does one session meet the step's standard? sets at the standard with RIR 1 or more; one-side steps need it on each side
-  const meets = (st, e, tgt) => { const ok = z => num(z[0]) >= tgt && (z[2] === "" || z[2] == null || +z[2] >= 1);
+  const meets = (st, e, tgt) => { const ok = z => num(z[0]) >= tgt && (z[2] === "" || z[2] == null || +z[2] >= 1) && (/b/.test(st[5]) || !z[4]) && (!needKg(st) || num(z[1]) > 0);   // a set with a band passes only a band step; a weighted step needs added kg
     if (!/u/.test(st[5])) return e.s.filter(ok).length >= st[2];
     return ["L", "R"].every(sd => e.s.filter(z => (z[3] === sd || z[3] === "B" || !z[3]) && ok(z)).length >= st[2]); };
-  const below = (st, e) => e.s.filter(z => num(z[0]) >= MIN_ENTRY(st)).length < Math.min(3, st[2]);
+  const below = (st, e) => e.s.filter(z => num(z[0]) >= MIN_ENTRY(st)).length < Math.min(3, st[2], e.s.length);   // sets under the minimum count against the step; sets that were not done do not
   // the coach's move after the latest sessions: "up", "down" or "" (pass: 2 sessions in a row on the step, min weeks, no pain)
   function ladderMove(id, s, lg, todayIso) {
     const st = stepsOf(id)[s.i], on = lg.filter(e => e.i === s.i), last2 = on.slice(-2);
     if (!st) return "";
-    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30)) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
+    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
     if (last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
-    if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0) return "down";
+    if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0 && (!s.hold || todayIso >= s.hold)) return "down";   // never a second step down inside the 1-week hold
     return "";
   }
   function bodyEval() {   // runs on each draw: applies at most one move per skill, from finished sessions (before today)
     const b = B(); if (!b.st) return []; const t = iso(today0()), out = [];
-    for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = ((b.lg || {})[id] || []).filter(e => e.d < t && e.i === s.i && e.d >= s.since);
+    for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = ((b.lg || {})[id] || []).filter(e => e.d < t && e.i === s.i && e.d >= s.since && !e.n);
       if (lg.length && lg[lg.length - 1].d <= (s.ev || "")) continue;
       const mv = ladderMove(id, s, lg, t); s.ev = lg.length ? lg[lg.length - 1].d : s.ev;
       if (mv === "up") { s.own = Math.max(s.own ?? s.i - 1, s.i); s.i++; s.since = t; s.hold = ""; out.push([id, "up"]); }
@@ -195,8 +197,8 @@ window.GN_TT = A => {
     return out;
   }
   function painTap(id) {   // G5 + 1.3: one step down on this skill and the skills that load the same joint, held 1 week
-    const b = B(), j = skOf(id)[2], t = iso(today0());
-    for (const k of Object.keys(b.st || {})) { if (!skOf(k) || !b.st[k] || skOf(k)[2] !== j) continue; const s = b.st[k]; if (s.i > 0) s.i--; s.since = t; s.hold = iso(dAdd(today0(), 7)); }
+    const b = B(), j = skOf(id)[2].split(" "), t = iso(today0());
+    for (const k of Object.keys(b.st || {})) { if (!skOf(k) || !b.st[k] || !skOf(k)[2].split(" ").some(z => j.includes(z))) continue; const s = b.st[k]; if (s.i > 0) s.i--; s.since = t; s.hold = iso(dAdd(today0(), 7)); }
     const lg = ((b.lg = b.lg || {})[id] = b.lg[id] || []); let e = lg.find(x => x.d === t && x.i === b.st[id].i); if (!e) lg.push(e = { d: t, i: b.st[id].i, s: [] }); e.p = 1;
     save();
   }
@@ -240,15 +242,15 @@ window.GN_TT = A => {
   function bodyCard() {
     const b = B(), ids = (b.skills || []).filter(id => stOf(id)), t = iso(today0()); if (!ids.length) return "";
     const mv = b.moved && b.moved.d === t ? b.moved.m : [];
-    const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since), lastOk = on.length && meets(st, on[on.length - 1], st[3]) && !on[on.length - 1].p;
+    const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since && !e.n), okAt = k => on.length >= k && meets(st, on[on.length - k], st[3]) && !on[on.length - k].p, passed = okAt(1) ? okAt(2) ? 2 : 1 : 0;
       const td = lg.find(e => e.d === t && e.i === s.i) || { s: [] }, wk = Math.floor(daysBetween(s.since, t) / 7) + 1, m = mv.find(z => z[0] === id);
       if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">One all-out set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. Stop when the form breaks.</p>
         <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" id="tt-test-${id}" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
       const down = ill() && s.i > 0 ? stepsOf(id)[s.i - 1] : null;
-      return `<div class="tt-sk"><div class="tt-skh"><b>${esc(skOf(id)[1])} · ${st[0]} ${esc(st[1].toLowerCase())}</b><span>${lastOk ? "1" : "0"}/2 sessions passed</span></div>
+      return `<div class="tt-sk"><div class="tt-skh"><b>${esc(skOf(id)[1])} · ${st[0]} ${esc(st[1].toLowerCase())}</b><span>${passed}/2 sessions passed</span></div>
         ${m ? `<p class="tt-mv">${m[1] === "up" ? `New step unlocked: ${st[0]}, ${esc(st[1].toLowerCase())}.` : `You are on ${st[0]} for at least a week.`}</p>` : ""}
         ${down ? `<p class="sub">You said you feel ill, so practise one step down today: ${down[0]} ${esc(down[1].toLowerCase())}. It does not count toward moving up.</p>` : ""}
-        <p class="sub">Standard: ${stdTxt(st)}, RIR 1 or more, in 2 sessions in a row. Week ${wk} on this step (at least ${minWeeks(st)}). ${esc(skOf(id)[4])}</p>
+        <p class="sub">Standard: ${stdTxt(st)}${needKg(st) ? " with added kg" : ""}, RIR 1 or more, in 2 sessions in a row. Week ${wk} on this step (at least ${minWeeks(st)}).${/b/.test(st[5]) ? "" : " A set with a band does not count on this step."} ${esc(skOf(id)[4])}</p>
         ${td.s.length ? `<ol class="tt-sets">${td.s.map(z => `<li>${unitTxt(st, z[0])}${z[1] ? ` +${esc(z[1])} kg` : ""}${z[4] ? `, band ${esc(z[4])}` : ""}${z[2] !== "" && z[2] != null ? `, RIR ${esc(z[2])}` : ""}${z[3] && z[3] !== "B" ? `, ${z[3] === "L" ? "left" : "right"}` : ""}</li>`).join("")}</ol>` : ""}
         <div class="tt-set" data-sk="${id}"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : st[0] === "HS4" ? "Attempts" : "Reps"}</span><input inputmode="numeric" id="tt-v-${id}" aria-label="${st[4] === "s" ? "Hold seconds" : "Reps"}"></label>
           ${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-v-${id}">Hold timer</button>` : ""}
@@ -707,7 +709,8 @@ window.GN_TT = A => {
     const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
-    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
+    const upOnly = !lift || !lift.legs || lift.done ? "" : liftShort ? "hard run today" : cd && !cd.ret && !raceLegs(r.dist, cd.days) ? "race soon" : cd && cd.ret && t < cd.heavyBack ? "race just done" : "";
+    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}" data-up="${upOnly}" data-upt="${liftShort ? +hardRunAt + 216e5 : ""}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
     const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
     if (liftFirst) { if (liftItem) items.push(liftItem); items.push(...runItems); } else { items.push(...runItems); if (liftItem) items.push(liftItem); }
     let gap = "";
@@ -806,6 +809,7 @@ window.GN_TT = A => {
       if (!(v > 0 && v < 1000)) { A.quickMsg(hold ? "Type one hold in seconds, for example 45." : "Type one set: the reps as a whole number, for example 8."); return; }   // "8,8,8" was saved as 8.88 reps
       const kr = String(($("tt-k-" + id) || {}).value ?? "").trim(), kg = kr === "" || kr === "0" ? "" : decIn(kr, "kg"); if (kg !== "" && !(kg > 0 && kg <= 200)) { A.quickMsg("Added kg is the weight you add, up to 200 kg. Leave it blank for none."); return; }
       const t = iso(today0()), lg = ((bd.lg = bd.lg || {})[id] = bd.lg[id] || []); let e = lg.find(x => x.d === t && x.i === s.i); if (!e) lg.push(e = { d: t, i: s.i, s: [] });
+      if (ill() && s.i > 0) e.n = 1;   // practice one step down while ill: the card says it does not count toward moving up
       e.s.push([v, kg, chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);
       bd.lg[id] = lg.slice(-10); save(); A.haptic("ok"); go(); return; }
     if (a === "pain") { painTap(b.dataset.id); A.quickMsg("One step down on this skill and the skills that load the same joint, for at least a week."); go(); return; }
@@ -852,7 +856,7 @@ window.GN_TT = A => {
       ir.race = dist ? { dist, d: rd, goal: parseTime($("tt-rg").value) || 0 } : null;
       ir.prev = pk > 0 && ps > 0 ? { km: pk, s: ps, d: ir.prev && ir.prev.km === pk && ir.prev.s === ps ? ir.prev.d : iso(today0()) } : null;
       if (!ir.start) ir.start = iso(monOf(today0())); ir.set = 1; save(); A.nutriApply(); go(); return; }   // W6: a race date can change the calorie target
-    if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c); return; }
+    if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c, b.dataset.up, +b.dataset.upt); return; }
     if (a === "rlog") { const el = $("ttrun"); if (el) { el.innerHTML = runForm(b.dataset.kind); el.scrollIntoView({ block: "nearest" }); } return; }
     if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p0 = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p0) return; const p = b.dataset.easy ? Object.assign({}, p0, { kind: "Easy", hard: false }) : p0;
       const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: ivN(p.min), sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
