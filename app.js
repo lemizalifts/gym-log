@@ -1161,8 +1161,9 @@ const planCode = (k, map = codeDays(), to = trainOrder()) => { const wd = ((star
    the same week. Log rows do not move: a set belongs to its week and session, not to a date. The value is used only
    when its start date is this block's and it holds the same sessions as the plan; anything else shows the plan's own days. */
 const wkKey = w => "days_w" + w;
-// give every changed week a new value: fn(old) for a moved Week 1 start, nothing for a plan with new sessions. Returns the old values
-const wkReset = (fn = () => "") => { const o = {}; for (const k of Object.keys(settings)) if (/^days_w\d+$/.test(k) && settings[k]) { o[k] = settings[k]; settings[k] = fn(String(o[k])); } return o; };
+// give every changed week a new value: fn(old) for a moved Week 1 start, nothing for a plan with new sessions. off = also bring back skipped sessions (a new plan gives their numbers to other sessions). Returns the old values
+const wkReset = (fn = () => "", off = true) => { const o = {}; for (const k of Object.keys(settings)) if (/^days_w\d+$/.test(k) && settings[k]) { o[k] = settings[k]; settings[k] = fn(String(o[k])); }
+  if (off && settings.rvMiss) { o.rvMiss = settings.rvMiss; settings.rvMiss = Object.fromEntries(Object.entries(o.rvMiss).filter(e => !/^(skip|wait)$/.test(e[1]))); } return o; };
 const planStr = () => [0, 1, 2, 3, 4, 5, 6].map(k => (planCode(k) || "D-")[1]).join("");
 /* What a session's day depends on, kept until the plan, the start or the days change. Progress asks for the day of every set
    many times in one draw, so this only compares the parts. The plan is edited in place, and codeDays() gives a new
@@ -5704,7 +5705,8 @@ function setHold(on) { const t = isoDay(today0()); if (on) settings.hold = t; el
 const holdCard = () => `<section class="card" id="holdcard"><div class="togrow"><button type="button" class="tatog ${holdOn() ? "on" : ""}" data-act="hold" role="switch" aria-checked="${holdOn()}"><span class="trk"><i></i></span>Hold progress</button></div><p class="sub">${holdOn() ? `On since ${esc(fmtDate(new Date(settings.hold + "T00:00:00")))}. Loads, reps and sets stay where they are, with no test or failure sets${u18() || calmMode() ? "" : " and no planned calorie deficit"}. Logging and your weekly run go on as normal. When you turn it off, a muscle you have not trained for 14 days or more starts lighter, and you pick the start load.` : "Keeps your loads, reps and sets where they are for as long as you like. No reason is needed."}</p></section>`;
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=hold]")) setHold(!holdOn()); });
 /* A session the person can't make (Kyle 23 Dec) is settings.rvMiss["week|day"] = "skip", or "wait" = later this week, no day chosen.
-   Both leave the week's count like an ill day; a logged set brings the session back. Coach view: the setting is the coach's own. */
+   Both leave the week's count like an ill day; a logged set brings the session back. Coach view: the setting is the coach's own.
+   shortcut: rvMiss is one setting, so of two phones that each skip a session before they read the sheet again, the later one wins; one setting per week (as days_w) if that happens to people. */
 const skipped = (w, c) => !CV() && /^(skip|wait)$/.test((settings.rvMiss || {})[w + "|" + c]) && !dayRows(w, c).some(loggedSets);
 const waits = (w, c) => skipped(w, c) && settings.rvMiss[w + "|" + c] === "wait" && swToday(w) <= 6, offTxt = (w, c) => waits(w, c) ? "Waiting" : "Skipped";   // the week is over: skipped
 const offWhy = (w, c) => (settings.rvMiss || {})[w + "|" + c] === "ill" || skipped(w, c);
@@ -7055,7 +7057,7 @@ function swMove(w, s, c, k) {
   else if (k < t) return { err: `${dn[k]} is over. Pick today or a later day.` };
   const ly = y && swHas(w, y); if (ly && swTrained(w, y) !== from) return { err: `${swNm(y)} already has logged sets on ${dn[k]}.` };
   if (!y || ly || from >= t) { a[from] = a[k]; a[k] = c[1]; return { s: a.join("") }; }
-  if (skipped(w, c)) { a[from] = a[k]; a[k] = c[1]; return { s: a.join(""), wait: skipped(w, y) ? "" : y }; }   // no other session gets a new day: the one that was there waits now
+  if (skipped(w, c) || skipped(w, y)) { a[from] = a[k]; a[k] = c[1]; return { s: a.join(""), wait: skipped(w, y) ? "" : y }; }   // no other session gets a new day: the one that was there waits now
   const later = [0, 1, 2, 3, 4, 5, 6].filter(i => i === k || i >= Math.max(k, t)), open = later.filter(i => a[i] !== "-" && !swHas(w, "D" + a[i])), free = later.filter(i => a[i] === "-"), line = [c[1], ...open.map(i => a[i])];
   const days = free.length ? [...open, free[free.length - 1]].sort((p, q) => p - q) : [...open, from];
   a[from] = "-"; open.forEach(i => { a[i] = "-"; }); line.forEach((z, i) => { a[days[i]] = z; }); return { s: a.join("") };
@@ -7093,7 +7095,7 @@ function swPick() {
 }
 /* Save the days of one week. In one write: the setting, Daily F (plan session of each day), and the stars, end time and minutes of a
    session (Daily BN:BP), which sit on the session's day. */
-function swSet(w, s, c, y) {
+function swSet(w, s, c, y, rv) {   // rv: what swMark gave back, for Undo
   const own = planStr(), was = wkDays(w) || own, C = ["BN", "BO", "BP"].map(colIdx), cs = swDiff(was, s).map(x => x[0]), i = dailyIndexFor(today0()), p0 = planFor(today0()), put = [], at = new Map();
   const cell = (r, c) => String((D.daily[r] || [])[c] ?? ""), lpd = c => !!(ls.get("gl.mode", {})[w + "|" + c] || {}).lpd, set = (r, c, v) => { const row = D.daily[r] || (D.daily[r] = []); while (row.length <= c) row.push(""); row[c] = v; };
   const mv = cs.map(c => [sessIdx(w, c), c]).map(([a, c]) => [a, c, C.map(k => cell(a, k))]).filter(m => m[2].some(Boolean));
@@ -7111,19 +7113,19 @@ function swSet(w, s, c, y) {
   ls.set("gl.cache", D); setStamp();
   enqueue(setTab === true && featOn("settingsSync") ? put.concat(setRows()) : put); saveSettings(); digest(); render();
   $("swtoast")?.remove(); if (c === "undo" || !swDiff(was, s).length) return;
-  document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span>${c ? `<b>${esc(swNm(c))} is today's session.</b> ${esc(swSays(was, s, c, y))}` : `<b>Week ${w} days changed.</b>`}</span><button type="button" data-act="swnow" data-w="${w}" data-s="${was}" data-now="${s}">Undo</button></div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span>${c ? `<b>${esc(swNm(c))} is today's session.</b> ${esc(swSays(was, s, c, y))}` : `<b>Week ${w} days changed.</b>`}</span><button type="button" data-act="swnow" data-w="${w}" data-s="${was}" data-now="${s}"${rv ? ` data-rv="${esc(JSON.stringify(rv))}"` : ""}>Undo</button></div>`);
   const el = $("swtoast"); setTimeout(() => el.remove(), 9000);
 }
 const swMark = (w, m) => { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), was = {}; for (const c in m) { was[c] = o[w + "|" + c] || ""; if (m[c]) o[w + "|" + c] = m[c]; else delete o[w + "|" + c]; } return was; };
 function swSkip(w, c, v) {   // v: "skip", "wait", or "" = back in the plan
-  const open = sw && !$("swsheet").classList.contains("swpick"), was = swMark(w, { [c]: v })[c], says = v === "wait" ? "waits for a day" : v ? "is skipped" : "is back in the plan";
+  const open = sw && !$("swsheet").classList.contains("swpick"), was = swMark(w, { [c]: v })[c], says = v === "wait" ? "waits for a day" : v === "skip" ? "is skipped" : "is back in the plan";
   saveSettings(); render(); $("swtoast")?.remove(); if (open) { delete sw.rv[c]; sw.pick = ""; sw.msg = `${swNm(c)} ${says}.`; return swDraw(); }
-  $("swsheet")?.classList.remove("on"); sw = null; if (!v) return;
+  $("swsheet")?.classList.remove("on"); sw = null; if (!skipped(w, c)) return;
   const t = wkGoalOf(w).t, g = t ? `${t} session${t === 1 ? "" : "s"}` : ""; document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(swNm(c))} ${says}.</b> ${v === "wait" ? "Today offers it on each later day this week." : g ? `This week's goal is now ${g}.` : "This week has no goal."}</span><button type="button" data-act="swback" data-v="${was}" data-w="${w}" data-c="${c}">Undo</button></div>`);
   const el = $("swtoast"); setTimeout(() => el.remove(), 9000);
 }
 // the sheet with the 7 days: tap a session, then tap its new day. Nothing is saved before Save.
-let sw = null;
+let sw = null, swAt = 0;
 function swEl(cl = "") { let el = $("swsheet"); if (!el) { el = document.createElement("div"); el.id = "swsheet"; document.body.append(el); } el.className = "sheet" + cl; requestAnimationFrame(() => el.classList.add("on")); return el; }
 function swSheet(w) { sw = { w, s: wkDays(w) || planStr(), pick: "", msg: "", rv: {} }; swEl(); swDraw(); }
 function swDraw() {
@@ -7134,7 +7136,7 @@ function swDraw() {
       const st = has ? (sessFinished(w, c) ? "Done" : "Started") : c && off(c) ? off(c) : k === t ? "Today" : k < t ? (c ? "Open" : "Over") : "";
       return `<button type="button" class="swrow${c && c === pick ? " on" : ""}${k === t ? " today" : ""}${c && was[k] !== z ? " new" : ""}" data-swk="${k}" aria-pressed="${!!c && c === pick}"><span class="dd">${dn[k]}<br>${dt.getDate()} ${dt.toLocaleDateString("en-GB", { month: "short" })}</span><b>${c ? esc(swNm(c)) : "Rest"}${c && o !== k ? `<small>Plan day: ${dn[o]}</small>` : ""}</b><i>${st}</i></button>`; }).join("")}</div>
     ${pick && !swHas(w, pick) ? (off(pick) ? [["", "Bring back"]] : [...(t < 6 ? [["wait", "No day yet for"]] : []), ["skip", "Skip"]]).map(([v, l]) => `<button type="button" class="btn alt full" data-act="${v ? "swskip" : "swback"}" data-v="${v}" data-w="${w}" data-c="${pick}">${l} ${esc(swNm(pick))}</button>`).join("") : ""}
-    <button type="button" class="btn full" data-act="swsave"${s === was ? " disabled" : ""}>Save for ${t >= 0 ? "this week" : "week " + w}</button>
+    <button type="button" class="btn full" data-act="swsave"${s === was && !Object.keys(sw.rv).some(c => !!sw.rv[c] !== skipped(w, c)) ? " disabled" : ""}>Save for ${t >= 0 ? "this week" : "week " + w}</button>
     ${s !== own ? `<button type="button" class="btn alt full" data-act="swown">Back to the plan's days</button>` : ""}
     <p class="hint">Logged sets stay with their session. Your plan does not change.</p></div>`;
 }
@@ -7147,14 +7149,15 @@ document.addEventListener("click", ev => {
   if (b.closest(".swp") && (!sw || performance.now() - sw.at < 500)) return;   // the second tap of a double tap on Swap lands on this list
   if (a === "swskip" || a === "swback") { haptic("ok"); return swSkip(+b.dataset.w, b.dataset.c, b.dataset.v || ""); }
   if (a === "swnow") {   // worked out again now: midnight, a sync or a logged set can change the week while the list is open
+    if (performance.now() - swAt < 500) return; swAt = performance.now();   // the second tap of a double tap: the line on Today has the other session now
     const c = b.dataset.c, p = swPicks().find(x => x[0] === c); if (!p) return swPick();
-    haptic("ok"); $("swsheet")?.classList.remove("on"); sw = null; const w = planFor(today0()).week, was = skipped(w, c) && swMark(w, p[2] ? { [c]: "", [p[2]]: "wait" } : { [c]: "" }); swSet(w, p[1], c, p[2]); if (was) document.querySelector("#swtoast button").dataset.rv = JSON.stringify(was); return document.querySelector(".swgo")?.focus({ preventScroll: true }); }
+    haptic("ok"); $("swsheet")?.classList.remove("on"); sw = null; const w = planFor(today0()).week, was = skipped(w, c) && swMark(w, p[2] ? { [c]: "", [p[2]]: "wait" } : { [c]: "" }); swSet(w, p[1], c, p[2], was); return document.querySelector(".swgo")?.focus({ preventScroll: true }); }
   if (!sw) return;
-  if (a === "swclose" || a === "swsave") { const { w, s, rv } = sw; sw = null; $("swsheet").classList.remove("on"); if (a === "swsave") { haptic("ok"); swMark(w, rv); swSet(w, s); } return; }
+  if (a === "swclose" || a === "swsave") { const { w, s, rv } = sw; sw = null; $("swsheet").classList.remove("on"); if (a === "swsave") { haptic("ok"); swSet(w, s, "", "", swMark(w, rv)); } return; }
   if (a === "swown") { sw.s = planStr(); sw.pick = sw.msg = ""; sw.rv = {}; return swDraw(); }
   const k = +b.dataset.swk, c = sw.s[k] === "-" ? "" : "D" + sw.s[k]; sw.msg = "";
   if (!sw.pick) { if (c) sw.pick = c; } else if (c === sw.pick) sw.pick = "";
-  else { const r = swMove(sw.w, sw.s, sw.pick, k); if (r.err) sw.msg = r.err; else { sw.s = r.s; if (skipped(sw.w, sw.pick)) sw.rv[sw.pick] = ""; if (r.wait) sw.rv[r.wait] = "wait"; } sw.pick = ""; }
+  else { const r = swMove(sw.w, sw.s, sw.pick, k); if (r.err) sw.msg = r.err; else { sw.s = r.s; if (sw.rv[sw.pick] || skipped(sw.w, sw.pick)) sw.rv[sw.pick] = ""; if (r.wait) sw.rv[r.wait] = "wait"; } sw.pick = ""; }
   haptic("tap"); swDraw(); $("swsheet").querySelector(`[data-swk="${k}"]`)?.focus();
 });
 /* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
@@ -7609,7 +7612,7 @@ document.addEventListener("change", async ev => {
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
-    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : ""); saveSettings(); digest(); }   // the changed weeks move with the block
+    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : "", false); saveSettings(); digest(); }   // the changed weeks move with the block
     if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; ls.set("gl.cache", D); enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
   // train
@@ -10465,7 +10468,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (queue.length && (!(await flush()) || queue.length)) throw { code: "plan", msg: `${queue.length} change${queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
-  const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset();
+  const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset(undefined, !opt.force);   // a new block keeps them for its archive (rvMiss in opt.done)
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
   const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);

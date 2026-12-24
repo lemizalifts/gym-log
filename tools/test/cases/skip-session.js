@@ -72,6 +72,18 @@ const shot = async (h, n) => { if (process.env.SHOTS) await h.page.screenshot({ 
   check("and takes it: it is Sunday's session, nothing else changes", (await days()) === "1-34562" && await h.ev(`!skipped(2, "D2") && weekTally(2).n === 6`), await days());
   await go(h, "#today"); await tap(h, ".plancard .swgo"); await h.page.waitForTimeout(550); check("the last day of the week has no \"later\", only skip", !(await h.page.$("#swsheet [data-v=wait]")) && !!(await h.page.$("#swsheet [data-v=skip]"))); await h.browser.close();
   h = await phone(S, "2026-12-29T10:00:00"); await wait(h, "setTab !== undefined && !queue.length"); await h.ev(`swMark(2, { D3: "wait" }); 1`); check("after the week closes it is skipped", await h.ev(`skipped(2, "D3") && !waits(2, "D3") && offTxt(2, "D3") === "Skipped"`)); await go(h, "#today"); check("and the new week does not offer it", !(await h.page.$(".swwait"))); await h.browser.close();
+  // review 24 Dec: pending marks in Change days, their Undo, a skipped session keeps the other days still, a double tap, a changed plan
+  S = F.make(seed()); h = await phone(S, WED); await wait(h, "setTab !== undefined && !queue.length"); await h.ev(`swSkip(2, "D2", "wait"); swSheet(2); 1`);
+  for (const k of [1, 2, 1, 6]) await tap(h, `[data-swk='${k}']`);
+  await tap(h, "[data-act=swsave]"); await wait(h, "!queue.length"); check("Change days: a session that gave its day away and got Sunday does not wait", (await days()) === "1-24563" && (await goal(h)) === "[6,6]", [await days(), await goal(h)]);
+  await tap(h, "#swtoast button"); await wait(h, "!queue.length"); check("Change days: Undo gives the waiting mark back", (await days()) === "123456-" && await h.ev(`waits(2, "D2")`), [await days(), await goal(h)]);
+  await h.ev(`swSkip(2, "D2", ""); swSkip(2, "D3", "skip"); 1`); await go(h, "#today"); await tap(h, ".plancard .swgo"); await h.page.waitForTimeout(550); await tap(h, "#swsheet [data-act=swnow][data-c=D2]"); await wait(h, "!queue.length");
+  check("an open session in place of a skipped one: no other day moves", (await days()) === "132456-" && await h.ev(`skipped(2, "D3") && !waits(2, "D3") && !skipped(2, "D2")`), await days());
+  await tap(h, "#swtoast button"); await h.ev(`swSkip(2, "D3", ""); swSkip(2, "D2", "wait"); 1`); await go(h, "#today"); await h.page.waitForTimeout(600); await tap(h, ".swwait button"); await h.page.waitForTimeout(120); await h.page.evaluate(() => document.querySelector(".swwait button")?.click()); await wait(h, "!queue.length");
+  check("a double tap on Do it today counts once", (await days()) === "132456-" && await h.ev(`waits(2, "D3")`), await days());
+  await h.ev(`settings.rvMiss = { "2|D4": "tired" }; swSkip(2, "D4", "skip"); 1`); await tap(h, "#swtoast button"); check("Undo gives a reason back with no new message", await h.ev(`settings.rvMiss["2|D4"] === "tired" && !document.getElementById("swtoast")`));
+  await h.ev(`settings.rvMiss = { "2|D4": "tired", "2|D5": "skip", "2|D6": "wait" }; 1`); const old = await h.ev(`JSON.stringify(wkReset().rvMiss)`); check("a new plan drops the skips and keeps the reasons, the old value comes back for a failed write", (await h.ev(`JSON.stringify(settings.rvMiss)`)) === '{"2|D4":"tired"}' && /D5.*skip/.test(old), old);
+  check("no page errors (review)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // the run of weeks: week 1 done, all of week 2 skipped
   S = F.make(seed()); h = await phone(S, "2026-12-29T10:00:00"); await wait(h, "setTab !== undefined && !queue.length");
   await h.ev(`rows.forEach(x => { if (x.week === 1 || (x.week === 2 && x.day === "D1")) { x.s[0].reps = "8"; x.s[0].rir = "2"; } }); 1`);
