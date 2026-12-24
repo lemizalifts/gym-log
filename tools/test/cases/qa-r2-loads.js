@@ -41,7 +41,7 @@ const tryLoad = (h, i, k, load) => h.page.evaluate(async ([i, k, load]) => {
   const gOn = await h.ev(`dval(dailyIndexFor(today0()), "G")`);
   check('first set marks the day in Daily G', !!gOn, gOn);
   await h.page.waitForTimeout(700);   // taps within a second of Save do not arm Clear (rage taps, train-chaos.js)
-  await h.page.evaluate(async i => { for (let t = 0; t < 2; t++) { document.querySelector('.card[data-i="' + i + '"] .set [data-a=save]').click(); await new Promise(z => setTimeout(z, 300)); } }, i0);
+  await h.page.evaluate(async i => { for (let t = 0; t < 2; t++) { document.querySelector('.card[data-i="' + i + '"] .set [data-a=save]').click(); await new Promise(z => setTimeout(z, 600)); } }, i0);
   await h.page.waitForTimeout(500);
   const left = await h.ev(`dayRows(week, day).reduce((a, x) => a + loggedSets(x), 0)`), gOff = await h.ev(`dval(dailyIndexFor(today0()), "G")`);
   check('clearing the last set clears Daily G', left === 0 && gOff === '' && h.writes.some(w => /Daily!G\d+","values":\[\[""\]\]/.test(w)), { left, gOff, g: h.writes.filter(w => /Daily!G/.test(w)).map(w => w.slice(0, 120)) });

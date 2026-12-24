@@ -82,8 +82,7 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
     await logSet(h, i, 0, 8, 2, 100); for (let n = 0; n < 6; n++) await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .set[data-k="0"] [data-a=save]`)?.click(), i);
     await h.page.waitForTimeout(600);
     check('6 fast taps on the tick right after Save keep the set', (await h.ev(`rows[${i}].s[0].reps`)) === '8');
-    await h.page.clock.fastForward(1200); for (let n = 0; n < 2; n++) await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .set[data-k="0"] [data-a=save]`)?.click(), i);
-    await h.page.waitForTimeout(600);
+    await h.page.clock.fastForward(1200); for (let n = 0; n < 2; n++) { await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .set[data-k="0"] [data-a=save]`)?.click(), i); await h.page.waitForTimeout(600); }
     check('two taps on the tick later still clear the set', (await h.ev(`rows[${i}].s[0].reps`)) === '');
     await logSet(h, i, 0, 0, 2, 100); await h.page.waitForTimeout(300);
     check('0 reps asks before it saves', !!(await h.ev(`document.querySelector('.card[data-i="${i}"] .oddask')`)) && (await h.ev(`rows[${i}].s[0].reps`)) === '');

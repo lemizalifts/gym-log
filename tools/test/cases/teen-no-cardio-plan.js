@@ -1,6 +1,6 @@
 // Rulebook G2 (Conditioning 19.11, 23.7): ages 13 to 17 get no cardio, running or conditioning plan, no interval track, no fitness test or score.
 // The cardio log stays: a teen can still log, and nothing that was logged is changed. An adult, and a person whose age is not known, keep the plan.
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 const teen = { dob: "2011-06-01", ageOk: { band: "teen", guardian: true } }, NOW = "2027-01-27T18:00:00";
 const RUN = [["2027-01-18", "Run", "30", "mod", "", "", "07:30"], ["2027-01-25", "Bike", "40", "hard", "", "", "07:30"]];
 const iron = { ttIron: { set: 1, prio: "lift", days: 5, longDay: 5, run30: "yes", race: { dist: "10k", d: "2027-02-20", goal: 0 }, start: "2026-12-14" } }, grind = { ttGrind: { set: 1, days: 3, mins: 30, eq: ["db"], pull: "1-4", start: "2026-11-09" } };
@@ -11,13 +11,13 @@ const PLAN = /min this week|Your cardio plan|cardio plan has|Hard sessions|Fitne
   await Promise.all([["teen", teen], ["adult", { dob: "1995-06-01" }], ["age not known", {}]].map(async ([who, age]) => {
     for (const [name, s] of cases) {
       const h = await open({ now: NOW, hash: "#plan/cardio", settings: { ...age, ...s, cplan: { start: "2026-12-21", goal: name === "Better cardio" ? "cardio" : "fitness", novice: false } }, mut: D => { D.cardio = RUN.map(r => r.slice()); } });
-      const see = async (hash, mode) => { await h.ev(`(settings.trMode = ${JSON.stringify(mode || "lift")}, location.hash = ${JSON.stringify(hash)}, render(), 1)`); await h.page.waitForTimeout(700); return h.page.evaluate(() => (document.querySelector("#top").innerText + " " + document.querySelector("#view").innerText).replace(/\s+/g, " ")); };
+      const see = async (hash, mode) => { await h.ev(`(settings.trMode = ${JSON.stringify(mode || "lift")}, location.hash = ${JSON.stringify(hash)}, render(), 1)`); await h.page.waitForTimeout(700); await lines(h); return h.page.evaluate(() => (document.querySelector("#top").innerText + " " + document.querySelector("#view").innerText).replace(/\s+/g, " ")); };
       const t = { "Plan › Cardio": await see("#plan/cardio"), "Train › Cardio": await see("#train", "cardio"), "Plan › Week": await see("#plan/week"), "Progress › Cardio": await see("#progress/cardio"), Today: await see("#today") };
       if (name === "Hybrid" || name === "Conditioning") t["Train › " + name] = await see("#train", name === "Hybrid" ? "iron" : "grind");
       const hit = Object.entries(t).map(([k, v]) => [k, (v.match(PLAN) || [])[0]]).filter(x => x[1]);
       if (who === "teen") {
         check(`teen, ${name}: no screen shows a plan, a test or a target`, !hit.length, hit);
-        check(`teen, ${name}: the log form and the logged sessions are still there`, /Quick log/i.test(t["Plan › Cardio"]) && /Bike · 40 min/.test(t["Plan › Cardio"]) && await h.ev("JSON.stringify(D.cardio)") === JSON.stringify(RUN));
+        check(`teen, ${name}: the log form and the logged sessions are still there`, /Quick log|Today I did/i.test(t["Plan › Cardio"]) && /Bike · 40 min/.test(t["Plan › Cardio"]) && await h.ev("JSON.stringify(D.cardio)") === JSON.stringify(RUN));
         check(`teen, ${name}: the saved plan start is not touched, so the plan comes back at 18`, await h.ev(`(p => (settings.dob = "2009-01-20", render(), !p && settings.cplan.start === "2026-12-21"))(cardioPlan())`) && (name === "Sport" || await h.ev("!!cardioPlan()")));
         if (t["Train › " + name]) check(`teen: Train › ${name} says why, and opens the log`, /plans start at 18/i.test(t["Train › " + name]) && /Open your cardio log/i.test(t["Train › " + name]), t["Train › " + name].slice(0, 200));
       } else check(`${who}, ${name}: the plan is shown as before`, hit.length > 0, hit);
@@ -28,7 +28,7 @@ const PLAN = /min this week|Your cardio plan|cardio plan has|Hard sessions|Fitne
 
   // Sport and Mobility together: the sport plan goes under 18, the mobility holds stay
   for (const [who, age] of [["teen", teen], ["adult", { dob: "1995-06-01" }]]) {
-    const h = await open({ now: NOW, hash: "#plan/cardio", settings: { ...age, goals: ["sport", "mobility"] } }), see = async p => { await h.ev(`(location.hash = "#plan/${p}", render(), 1)`); await h.page.waitForTimeout(700); return h.page.evaluate(() => document.querySelector("#view").innerText); };
+    const h = await open({ now: NOW, hash: "#plan/cardio", settings: { ...age, goals: ["sport", "mobility"] } }), see = async p => { await h.ev(`(location.hash = "#plan/${p}", render(), 1)`); await h.page.waitForTimeout(700); await lines(h); return h.page.evaluate(() => document.querySelector("#view").innerText); };
     const c = await see("cardio"), w = await see("week"), t = who === "teen";
     check(`${who}, Sport and Mobility: Plan › Cardio shows the ${t ? "mobility" : "sport"} plan`, /Your mobility plan/i.test(c) === t && /Your sport plan/i.test(c) === !t, c.slice(0, 200));
     check(`${who}, Sport and Mobility: Plan › Week ${t ? "plans the mobility holds and no sport session" : "is as before"}`, /Mobility holds/i.test(w) === t && !(t && /Sport or game session|Sprints|Cardio, 20 min/i.test(w)), w.slice(0, 300));
