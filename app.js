@@ -10574,7 +10574,7 @@ function cardioPlan() {
   const cur = minsOf(wk), n = wk - from, hold = n % 4 === 3, nextHold = (n + 1) % 4 === 3, last4 = hit.slice(-3).concat([cur.min >= lvl]);
   const next = stepUp(wk, last4) ? Math.min(P.b, lvl + 15) : lvl, hardFrom = novice || ageNow() >= 60 || bmi30() ? 8 : 4;
   const hardOn = P.hard && n >= hardFrom && lvl >= P.b, hardN = hardOn ? (P.hard === 2 || hit.slice(-4).filter(Boolean).length >= 3 ? P.hard : 1) : 0;
-  const testIn = P.test ? 6 - (n % 6) : null;
+  const testIn = P.test && (n || !from) ? 6 - (n % 6) : null;   // no all-out test in the first week after a long break
   return { P, wk: n + 1, back, slow: old(wk), lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
 }
 // DC3: this week's cardio, day by day (done, planned, leg day), hard sessions kept off leg days and the day before.

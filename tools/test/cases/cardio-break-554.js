@@ -25,6 +25,7 @@ const weeks = (from, n) => [...Array(n)].flatMap((_, k) => full.map(([o, m]) => 
   for (const [n, lvl, hd, wk] of [[13, 240, 2, 19], [14, 225, 0, 0], [27, 225, 0, 0], [28, 210, 0, 0], [83, 210, 0, 0], [84, 90, 0, 1], [112, 90, 0, 1]]) { c = await gap(n);
     check(`${n} days with no session: ${lvl} minutes, ${hd} Hard`, c.lvl === lvl && c.hard === hd && (!wk || c.wk === wk) && c.kept, [c.lvl, c.hard, c.wk, c.kept]); }
   check("after 84 days or more the person is new to cardio and waits 8 weeks for Hard", c.novice && c.from === 8 && /starts again after a long break/.test(c.t), [c.novice, c.from]);
+  check("no all-out fitness test in the first week after a long break", !/Fitness test/.test(c.t));
   c = await gap(14); check("the card says why the target is lower", /Lower target after your break/.test(c.t), c.t.slice(0, 200));
   check("a break at the first level does not go under it, and says nothing", await at(3 * 7, weeks(0, 1).slice(0, 1)).then(x => x.lvl === 90 && !/break/.test(x.t)));
 
