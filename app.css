@@ -2651,16 +2651,10 @@ html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg{grid-column:1/-1;margin
 html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a{border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);height:44px;padding:0 3px}
 html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);box-shadow:inset 0 -5px 0 var(--red)}
 @media (max-width:379px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
-<<<<<<< HEAD
-@media (max-width:259px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
-#view:has(>.sttabs:last-child,>.pltri){padding-inline:0;padding-top:0}
-#view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg,#view:has(>.pltri)>.card{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after,#view:has(>.pltri)>.card::after{display:none}
-=======
 @media (max-width:299px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
 @media (max-width:379px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
-#view:has(>.sttabs:last-child){padding-inline:0;padding-top:0}
-#view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after{display:none}
->>>>>>> claude/us16-local
+#view:has(>.sttabs:last-child,>.pltri){padding-inline:0;padding-top:0}
+#view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg,#view:has(>.pltri)>.card{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after,#view:has(>.pltri)>.card::after{display:none}
 .stl>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px max(4vw,14px);cursor:pointer;list-style:none}.stl>summary::-webkit-details-marker{display:none}
 .stl>summary h2{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0}
 .stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:" ›";color:var(--mut)}.stl[open]>summary span::after{content:" ×"}
