@@ -5,13 +5,13 @@
 #   push   runs none of Claude's files: puts the patch on a new branch claude/build-<issue> and comments on the issue.
 # No job here opens or merges a pull request, sets a label "verified" or pushes to main. A thread opens the pull request
 # in its queue slot (tests do not start on one that GitHub's own token opens), and a checker grades it.
-# Brakes: timed starts work at night only (night.sh), nothing new while 4 builds wait for a merge, $8 a run, $16 a day,
+# Brakes: one build at a time, nothing new while 4 builds wait for a merge, $8 a run, $16 a day,
 # $58 in all.
 # An issue line "Port-branch: claude/<name>" puts that branch's change on today's main first; Claude repairs the clashes.
 name: Claude build
 on:
   schedule:
-    - cron: "17 16-22 * * *"   # GitHub starts these about 7 hours late: 23:00 to 04:30 London
+    - cron: "17 */3 * * *"
   pull_request:
     types: [labeled]
   workflow_dispatch:
@@ -36,10 +36,9 @@ jobs:
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
       - name: Next item
         id: pick
-        env: { EVENT: "${{ github.event_name }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
           set -euo pipefail
-          if [ "$EVENT" = schedule ]; then bash .github/actions/claude/night.sh || exit 0; fi
           gh api "repos/$R/git/matching-refs/heads/claude/build-" --jq '.[].ref | sub("refs/heads/"; "") | select(test("^claude/build-[0-9]+$"))' > /tmp/branches.txt
           pr() { gh api "repos/$R/pulls?state=all&head=${R%/*}:$1" --jq '.[0] | select(.) | [.head.ref, .state] | @tsv'; }
           while read -r b; do pr "$b"; done < /tmp/branches.txt > /tmp/prs.tsv
@@ -47,7 +46,7 @@ jobs:
           new=$(cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt | wc -l || true)
           if [ $((open + new)) -ge 4 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api "repos/$R/issues?state=open&labels=build&creator=lemizalifts&sort=created&direction=asc&per_page=100" \
-            --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' > /tmp/queue.txt
+            --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' | sort -n > /tmp/queue.txt
           n=""; for i in $(cat /tmp/queue.txt); do
             grep -qx "claude/build-$i" /tmp/branches.txt || [ -n "$(pr "claude/build-$i")" ] || { n=$i; break; }; done
           [ -n "$n" ] || { echo "The build queue is empty." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
