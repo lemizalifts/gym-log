@@ -65,7 +65,7 @@ main{padding:12px max(4vw,14px)}
 .ch{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 h2{font-size:26px;line-height:1.05;margin:0}
 h3{font-size:20px;margin:14px 0 6px;color:var(--mut);font-weight:600;letter-spacing:.02em}
-h3:first-child{margin-top:4px}
+h3:first-child:not(.obh3){margin-top:4px}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--mut)}
 .tag.a{background:color-mix(in srgb,var(--blu) 15%,var(--card));color:var(--blu)}
@@ -899,7 +899,7 @@ html[data-skin] .pm{border-radius:inherit}
 .obseg button{flex:1;height:40px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-weight:600;font-size:15px;transition:background .25s,color .25s}
 .obseg button.on{background:var(--ink);color:var(--bg)}
 .obseg.sm button{height:32px;font-size:13px;padding:0 10px}
-.obunit{max-width:250px;margin:0 auto}
+.obunit{max-width:250px;margin:8px auto 0}
 /* wheels */
 .obread{text-align:center;font:700 54px/1 "Barlow Condensed",sans-serif;color:var(--ink);margin:18px 0 6px;font-variant-numeric:tabular-nums}
 .wheels{display:flex;justify-content:center;gap:8px;position:relative;margin:4px auto 0;max-width:300px}
@@ -976,7 +976,8 @@ html[data-skin] .pm{border-radius:inherit}
 .obgfig.swap{animation:obFigIn .45s cubic-bezier(.2,1.3,.4,1)}
 @keyframes obFigIn{from{opacity:0;transform:scale(.9) translateY(6px)}}
 .obopt.two{height:68px}.obopt.two span{display:flex;flex-direction:column;gap:2px}.obopt.two small{font:400 13px Inter,sans-serif;color:var(--mut)}
-.obdone{margin-top:4px}
+.obdone{margin:4px 0 12px}.st:has(>.obbig)+.st>.obrow{margin-top:14px}
+.wheels:has(>:nth-child(3)){padding-top:22px}.wheels:has(>:nth-child(3))::before{margin-top:-12px}.wheels:has(>:nth-child(3)) .whu{left:0;right:0;top:-12px;text-align:center}
 .obfig{width:84px}
 .obweek i{padding:12px 0}
 .obsched{margin-top:26px;text-align:center;font:600 16px Inter,sans-serif;color:var(--mut)}

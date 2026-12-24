@@ -263,7 +263,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-q2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(28px,3vw,48px);align-items:start}
 .obpc .op-q{display:flex;flex-direction:column;gap:18px;min-width:0}
 .obpc .op-qa{display:flex;flex-direction:column;gap:14px;padding-top:clamp(0px,6vh,64px)}
-@media (max-width:1499px){.obpc .op-q2{grid-template-columns:1fr}.obpc .op-qa{padding-top:0;max-width:640px}}
+@media (max-width:1799px){.obpc .op-q2{grid-template-columns:1fr}.obpc .op-qa{padding-top:0}.obpc .op-q2>*{max-width:640px}}
 .obpc .op-page>.op-q2>.op-q>*,.obpc .op-page>.op-q2>.op-qa>*{opacity:0;transform:translateY(var(--dy,14px));animation:obpRise 420ms var(--out) forwards;animation-delay:calc(var(--i,0) * 40ms)}
 .obpc .op-page.after>.op-q2>.op-q>*,.obpc .op-page.after>.op-q2>.op-qa>*{animation-delay:calc(140ms + var(--i,0) * 40ms)}
 .obpc .op-page.back{--dy:-14px}
@@ -337,8 +337,8 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-cut{font:600 10.5px/1 Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:8px 0 4px 10px}
 .obpc .op-rows{display:grid;gap:8px;max-width:720px}
 .obpc .op-row{display:flex;align-items:center;gap:16px;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:720px}
-.obpc .op-row>div{flex:1}.obpc .op-row b{display:block;font-size:15px}.obpc .op-row span{display:block;font-size:13px;color:var(--mut)}
-.obpc .op-row .op-seg span,.obpc .op-row .obthsw span{display:revert}.obpc .op-row b span{display:inline;font-size:inherit;color:inherit}
+.obpc .op-row>div{flex:1}.obpc .op-row b{display:block;font-size:15px}.obpc .op-row span:where(:not(.obthsw,.obthsw *)){display:block;font-size:13px;color:var(--mut)}
+.obpc .op-row .op-seg span{display:revert}.obpc .op-row b span{display:inline;font-size:inherit;color:inherit}
 .obpc .op-sm{flex:none;min-width:72px;height:40px;border-radius:10px;border:2px solid var(--o);background:transparent;font-weight:700;padding:0 14px}
 .obpc .op-sw{flex:none;width:52px;height:30px;border-radius:20px;border:none;background:var(--hov);position:relative;transition:background-color .18s ease}
 .obpc .op-sw i{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#ECE8DF;transition:transform .2s var(--out)}

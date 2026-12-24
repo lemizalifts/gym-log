@@ -29,4 +29,17 @@ const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.
   await go(h, "plan/program");
   check("PC program: space between the week line and its buttons", await h.page.evaluate(() => { const [a, b] = document.querySelectorAll(".pgtools>*"); return b.getBoundingClientRect().left - a.getBoundingClientRect().right >= 8; }));
   await h.browser.close();
+
+  const nf = require("../friends.js").PROFILES.find(p => p.name === "new-friend").opt, step = k => h.ev(`Object.assign(ob, { name: "Sam", gender: "male", age: 24, step: OB.indexOf("${k}") }); obShow(1); 0`).then(() => h.page.waitForTimeout(900));
+  h = await open({ ...nf, touch: true }); await h.page.waitForTimeout(700); await step("age");
+  const wheel = await h.page.evaluate(() => { const box = q => [...document.querySelectorAll(".obpage:not([class*=out]) " + q)].map(e => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(e.getBoundingClientRect())); return { on: box(".wi.on"), units: box(".whu") }; });
+  check("Setup: day, month and year do not lie on the numbers", wheel.units.length === 3 && wheel.on.length === 3 && !wheel.units.some(u => wheel.on.some(b => hit(u, b))), wheel);
+  await h.browser.close();
+
+  h = await open({ ...nf, vp: [1440, 900] }); await h.page.waitForSelector("#onboard.obpc");
+  await h.page.waitForTimeout(700); await h.page.click("#obpGo"); await h.page.waitForTimeout(700);
+  const edge = await h.page.evaluate(() => ["#obpName", ".op-opts", ".op-foot"].map(q => Math.round(document.querySelector("#onboard .op-page:not(.leaving) " + q).getBoundingClientRect().right)));
+  check("PC setup: name line, choices and buttons end on one line", edge.every(x => Math.abs(x - edge[0]) <= 1), edge);
+  check("PC setup: the theme picture keeps its shape", await h.page.evaluate(() => { const d = document.createElement("div"); d.className = "op-row"; d.innerHTML = '<span class="obthsw th-nut"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span>'; document.querySelector("#onboard .op-q").append(d); const b = d.querySelector(".thbg").getBoundingClientRect(); d.remove(); return b.width === 44 && b.height === 52; }));
+  await h.browser.close();
 })();
