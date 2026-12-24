@@ -28,7 +28,7 @@ const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82)
       return [(f || {}).textContent || "", finText(["RP", "DS", "LP", "SH"]), ...Object.values(MODKEY).map(softTxt)]; })()`);
     check(`${name}: the technique texts ${safe ? "stop with 1 good rep left" : "say failure"}`, /half reps/.test(words[0]) && words.slice(0, 2).every(t => safe ? /1 good/.test(t) && !/failure|cannot do/.test(t) : /failure/.test(t)) && /failure/.test(words.slice(2).join()) === !safe, words);
     const tech = await h.ev(`techCard()`);
-    check(`${name}: Techniques to try ${safe ? "does not suggest a drop set or rest-pause" : "lists them"}`, /Hard straight sets/.test(tech) && /Drop sets|Rest-pause/.test(tech) === !safe && /0 to 3 reps short/.test(tech) === !safe, tech.length);
+    check(`${name}: Techniques to try ${safe ? "does not suggest a drop set or rest-pause" : "suggests them"}`, /Hard straight sets/.test(tech) && /<b>(Drop sets|Rest-pause)<\/b><span class="techst">Suggested now/.test(tech) === !safe && /0 to 3 reps short/.test(tech) === !safe, tech.length);
     const built = await h.ev(`(() => { const p = pbBuild({ days: 4, exp: "int", pri: ["Chest"], kit: "full", weeks: 8, inj: [], goal: "muscle" }); return p.weeks[2].sessions.flatMap(s => s.ex.map(x => x.rir)); })()`);
     check(`${name}: a block from the builder ${safe ? "has no 0" : "keeps 0-1 for isolation"}`, built.length > 5 && built.some(r => /^0/.test(r)) === !safe, built);
     // the finisher after the session

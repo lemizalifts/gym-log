@@ -5483,7 +5483,7 @@ function techUsed() {
 function techCard() {
   if (!featOn("techTree")) return "";
   if (!rows.some(loggedSets)) return "";
-  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => (u.has(t.k) ? modOk(t.k) : !(noFail() && PAST_FAILURE.includes(t.k))) && !(t.k === "spec" && u18())), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
+  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => modOk(t.k) && !(noFail() && PAST_FAILURE.includes(t.k) && !u.has(t.k) && (ageNow() >= 60 || t.m <= mo)) && !(t.k === "spec" && u18())), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
   const row = t => { const st = u.has(t.k) ? "Used" : t.m <= mo ? "Suggested now" : `Suggested from month ${t.m}`;
     return `<div class="tech ${u.has(t.k) ? "used" : t.m <= mo ? "now" : "later"}"><b>${esc(t.name)}</b><span class="techst">${st} · evidence ${t.g}</span><small>${esc(softTxt(t.how))}</small></div>`; };
   return `<section class="card techcard" id="techc"><details class="more"><summary><h2>Techniques to try</h2><span class="sub">${next ? `Next: ${esc(next.name)}.` : "You have used every technique suggested for your training age."}</span></summary>
