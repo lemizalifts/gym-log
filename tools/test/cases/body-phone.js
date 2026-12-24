@@ -12,6 +12,8 @@ const nums = P => P.evaluate(() => [...document.querySelectorAll('#view svg.char
   const want = await h.ev('[rv(pWeek, RV.kcal), rv(pWeek - 1, RV.kcal), rv(pWeek, RV.steps)]');
   const cell = n => P.evaluate(n => { const d = [...document.querySelectorAll('.bogrid > div')].find(d => d.querySelector('span').textContent === n); return [d.querySelector('b').textContent, d.querySelector('small').textContent]; }, n);
   check('the grid shows this week and last week', (await cell('Calories'))[0] === want[0] && (await cell('Calories'))[1].endsWith(want[1]) && (await cell('Steps'))[0] === want[2], [await cell('Calories'), want]);
+  const hd = () => P.evaluate(() => document.querySelector('.bosec:not(.tapec) .bobar span').textContent), n0 = +(await h.ev('pWeek')), h0 = await hd(); await h.ev('(pWeek--, render(), 1)'); await P.waitForTimeout(200);
+  check('an earlier week shows its number, not This week', h0 === 'This week' && await hd() === 'Week ' + (n0 - 1), [h0, await hd()]); await h.ev('(pWeek++, render(), 1)'); await P.waitForTimeout(200);
   check('the weight target stays in sight', await P.evaluate(() => /Target (gain|loss) from week 3/.test(document.querySelector('.bowt').innerText)));
   await P.click('.bohow summary'); await P.waitForTimeout(100); check('the chart text opens', await P.evaluate(() => /Dots = morning weigh-ins/.test(document.querySelector('.bowt').innerText)));
   await P.click('[data-plo="Weigh-in calendar"] summary'); await P.waitForTimeout(100); await h.ev('(render(), 1)'); check('an opened line stays open after a redraw', await P.evaluate(() => document.querySelector('[data-plo="Weigh-in calendar"]').open && document.querySelector('.dycal').getBoundingClientRect().height > 50));
