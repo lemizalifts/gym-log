@@ -1403,7 +1403,8 @@ function render() {
 /* Kyle 21 Dec: a guide for each sub-tab (Plan, Progress) and the Me menu, not only each tab. The key is "plan/build" and so on. */
 const GUIDE_KEYS = ["today", "train", "plan/week", "plan/program", "plan/machines", "plan/cardio", "plan/build", "progress/overview", "progress/strength", "progress/pl", "progress/body", "progress/review", "me"];
 let GUIDES = null, guideSub = "";
-const guideKey = () => route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
+// Train: the Cardio type is the Plan > Cardio screen, so it has that guide; Hybrid, Conditioning and a type the plan has none of show no exercise list, so no guide
+const guideKey = () => route === "train" ? trCardio() ? "plan/cardio" : !trInPlan() || /iron|grind/.test(settings.trMode) ? "" : route : route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
 const guideLoad = () => guideLoad.p || (guideLoad.p = fetch("guides.json").then(r => r.json()).then(g => (GUIDES = g), () => { guideLoad.p = null; }));
 let guideOn = null;
 // the guides already seen also go to the sheet's App settings ("guides"), so a second device does not show them all again
@@ -1419,8 +1420,9 @@ function guideAuto() {
 }
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
 // a part inside a closed fold (Today's Morning, an exercise group) still counts: guideShow opens the fold when its step comes.
+// The same for a part under More tools on the phone Train card.
 // A part in a side-scrolling row (the Train deck) counts only on the card on screen; a step with none there is left out.
-const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])")) || null;
+const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])") || guideVis(e.closest(".tfold[hidden]")?.parentElement)) || null;
 function guideStart(r, byHand) {
   if (!GUIDES) { guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); return; }
   const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(u18() ? String(Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t).replace(/ Compete puts[^.]*\./, "") : Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
@@ -1436,7 +1438,11 @@ function guideShow() {
   const { g, steps, k } = guideOn, q = steps[k][2], vis = el => el && el.getClientRects().length;
   if (q && !(steps[k][0] && steps[k][0].isConnected)) steps[k][0] = guidePick(q);   // a redraw replaced it
   if (q && !steps[k][0]) { guideEnd(); return; }
+  const tf = q && steps[k][0].closest(".tfold[hidden]");
+  if (tf) { tf.parentElement.querySelector(".tfoot [data-a=tools]").click(); guideOn.tools = 1; steps[k][0] = guidePick(q); }
   if (q) for (let d = steps[k][0].closest("details:not([open])"); d; d = d.parentElement.closest("details:not([open])")) d.open = true;   // an earlier step may have closed its fold
+  if (guideOn.line) guideOn.line.open = false;   // only the line of this step stays open
+  const L = q && steps[k][0].matches(".stln") && steps[k][0].querySelector(".stl:not([open])"); guideOn.line = L; if (L) L.open = true;
   const sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
   g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
   g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
@@ -1460,7 +1466,8 @@ function guideShow() {
   tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
   g.querySelector("[data-g=next]").focus({ preventScroll: true });
 }
-function guideEnd() { if (!guideOn) return; guideOn.g.remove(); guideOn = null; }
+function guideEnd() { if (!guideOn) return; const { g, line, tools } = guideOn; g.remove(); guideOn = null;
+  if (line) line.open = false; if (tools) document.querySelector("#deck .tfoot [data-a=tools][aria-expanded=true]")?.click(); }   // what the guide opened closes again
 addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
 addEventListener("hashchange", guideEnd);
 addEventListener("resize", () => { if (guideOn) guideShow(); });
