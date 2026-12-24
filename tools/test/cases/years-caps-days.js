@@ -77,7 +77,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
     check("B1 the page says the days of this block have ended and offers the next block", /block is over/i.test(txt) && /30 May/.test(txt) && !!(await h.page.evaluate(() => !!document.querySelector('#view a[href="#plan/build"]'))), txt.slice(0, 260));
     // the last days of the block can still be opened and edited
     await h.page.evaluate(() => document.querySelector("[data-act=dprev]").click()); await wait(h, 400);
-    check("B1 Previous day opens the block's last day", await h.ev("tDay") === last && /30 May/.test(await h.page.evaluate(() => document.getElementById("top").innerText)));
+    check("B1 Previous day opens the block's last day", await h.ev("tDay") === last && /30 May/i.test(await h.page.evaluate(() => document.getElementById("top").innerText)));
     check("B1 no page errors", !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close(); }
 

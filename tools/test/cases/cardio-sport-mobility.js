@@ -1,11 +1,11 @@
 /* C2 part 2 (Conditioning 23.2): plan cards for Sport and Mobility on Plan > Cardio.
    Sport: fast work, 1 hard (game or practice) session, 2 heavy lower sessions, 2 x 20 min. Mobility: full range, 5 long-position
    lifts, 10 min holds, reach test every 4 weeks; cardio follows the second goal. */
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 const NOW = "2027-01-27T18:00:00";   // a Wednesday
 const run = async (goals, rows, shot) => { const h = await open({ now: NOW, hash: "#plan/cardio", settings: { goals, age: "34" }, mut: D => { D.cardio = rows; } });
   await h.page.waitForTimeout(400);
-  const o = await h.ev(`({ cards: [...document.querySelectorAll(".cpl")].map(c => c.innerText.replace(/\\s+/g, " ")), c: cardioPlan(), ms: settings.mstart || "" })`); o.errs = h.errs;
+  await lines(h); const o = await h.ev(`({ cards: [...document.querySelectorAll(".cpl")].map(c => c.innerText.replace(/\\s+/g, " ")), c: cardioPlan(), ms: settings.mstart || "" })`); o.errs = h.errs;
   if (shot) { await h.page.addStyleTag({ content: "#top,#tabs{display:none!important}" }); const el = await h.page.$(".cpl"); if (el) await el.screenshot({ path: shot }); }
   await h.browser.close(); return o; };
 (async () => {

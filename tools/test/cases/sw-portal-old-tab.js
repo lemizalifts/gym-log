@@ -7,7 +7,7 @@
    4 storage full for the copy: after the first install the browser refuses to store big files (a full phone). A new version
      then goes live: online the app opens on it; offline it still opens, with no page error, from whatever copy it has
    Run: node tools/test/cases/sw-portal-old-tab.js */
-const { chromium } = require("playwright"); const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
+const { chromium } = require("../no-net.js"); const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 const REPO = path.resolve(__dirname, "..", "..", ".."), SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
@@ -21,7 +21,7 @@ const server = http.createServer((q, r) => {
 });
 const ITEMS = s => ({ "gl.cache": SEED, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, s || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, progress: 1, plan: 1 }, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } });
 async function start(settings) {
-  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), errs = [];
+  const browser = await chromium.launch({ local: true }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), errs = [];
   await ctx.route(u => !/^http:\/\/localhost/.test(u.href), r => r.abort());
   await ctx.addInitScript(o => { if (!localStorage.getItem("gl.settings")) for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); }, ITEMS(settings));
   const page = await ctx.newPage(); page.on("pageerror", e => errs.push(String(e))); page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });

@@ -10,7 +10,7 @@
    (no name, loads, history or body data) and gives nobody a reward. The shout-out is a picture made on the phone and sent
    with the phone's own share menu: preset words, a first name and an exercise name only; no numbers, health, weight or gym. */
 "use strict";
-window.GN_FR_V = "1.316.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_FR_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_FR = A => {
   const { $, esc, nice } = A;
 

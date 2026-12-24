@@ -1,6 +1,6 @@
 /* Review findings on the deep-test fixes (21 Dec): the empty or shifted sheet guard, lb sets after a swap,
    "Use another sheet" after another person signed out, and the import page after setup with an own plan. */
-const { open, check, logSet } = require('../lib.js'), F = require('../friends.js');
+const { open, check, logSet, moreAll } = require('../lib.js'), F = require('../friends.js');
 const HEAD = ["Week","Day","Exercise","Sets","Reps","RIR","Last week","Load kg","S1 reps","S1 RIR","S2 reps","S2 RIR","S3 reps","S3 RIR","S4 reps","S4 RIR","S5 reps","S5 RIR","Flag","Notes","vs last week","Set-1 index","Hard sets","Key","Prev row","Key2","Plain name","Prog idx"];
 const stub = edit => `(() => { const snap = JSON.parse(JSON.stringify(D)); snap.head = [${JSON.stringify(HEAD)}]; (${edit})(snap);
   const M = { "Machines!A2:N200": snap.mach, "Log!A5:AV700": snap.log, "Program!A5:Q45": snap.prog, "Targets!A1:B24": snap.targets, "Daily!A6:BP177": snap.daily, "'Weekly Review'!A7:BU31": snap.review, "Library!A5:AL400": snap.lib, "Tape!A5:H200": snap.tape, "'Weekly Review'!A3:BU6": snap.rvHead, "Log!A4:AV4": snap.head };
@@ -25,7 +25,7 @@ const named = 'D.log.filter(r => r && r[1] && r[2]).length';
     const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true }); await h.page.waitForTimeout(500);
     await h.ev('saveMach("Hack squat" + VSEP + "Prime plate", {9: "lb"}); setVariant(rows[39], "Prime plate"); render(); 1');
     await logSet(h, 39, 0, 10, 2, 220); await h.page.waitForTimeout(300);
-    await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500);
+    await moreAll(h); await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500);
     const r = await h.ev('[unitOf(mk(rows[39])), sLoad(rows[39], rows[39].s[0]), D.log[rows[39].r - 5][29]]');
     check('#296 sets logged in lb before a swap are the same weight in kg after it (220 lb = 100 kg)', r[0] === 'kg' && r[1] === 100 && String(r[2]) === '100', r);
     await h.browser.close();
