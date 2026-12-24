@@ -3598,6 +3598,7 @@ async function loadSettingsTab() {
   rvAuto();
 }
 // rvMiss as the sheet last had it, kept on the phone: what differs from it is this phone's own change, so two devices that each skip a session both keep theirs
+// shortcut: a skip whose write got no answer, or made offline before another device starts a new block, can come back once; keep a time per session if that is seen
 const missBase = v => { const a = ls.get("gl.missB", null); if (v === undefined) return a && a[0] === settings.sheetId ? a[1] : null; try { ls.set("gl.missB", [settings.sheetId, JSON.parse(v) || {}]); } catch (_) {} };
 const key1 = o => JSON.stringify(Object.entries(o).sort((a, b) => a[0] < b[0] ? -1 : 1));
 // the newer change wins per key; true = this phone has something the sheet does not
@@ -3610,8 +3611,10 @@ function setMerge(v) {
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
       const b = missBase(), my = settings.rvMiss || {}; missBase(r[1]);
-      if (b && setKindOk(k, o)) { const m = Object.assign({}, o); for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (my[c] !== b[c] && (o[c] === b[c] || at <= (t[k] || 0))) { if (my[c]) m[c] = my[c]; else delete m[c]; }
-        if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings.rvMiss = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; continue; } } }
+      if (b && o && setKindOk(k, o)) { const m = settings.rvMiss === null && at <= (t[k] || 0) ? {} : Object.assign({}, o);   // null: a new block started here
+        for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (my[c] !== b[c] && (o[c] === b[c] || at <= (t[k] || 0))) { if (my[c]) m[c] = my[c]; else delete m[c]; }
+        if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings.rvMiss = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; }
+        else if (snap[k] !== r[1] || t[k] !== at) { settings.rvMiss = JSON.parse(r[1]); if (settings.rvMiss === null) delete settings.rvMiss; snap[k] = r[1]; t[k] = at; ch = true; } continue; } }
     // SH12 + T56: this phone changed the setting after its last read of the sheet, and the sheet's stamp is in the future (the other phone's clock is ahead): this change is the newer one
     if (at > Date.now() + 60000 && was !== undefined && (t[k] || 0) > was && at !== was && r[1] !== snap[k]) { t[k] = at + 1; ls.set("gl.setT", t); up = true; continue; }
     if (at > (t[k] || 0) || (at > 1 && at === t[k] && r[1] !== snap[k])) { let nv;   // same stamp on two phones: the sheet's value counts, so both end the same

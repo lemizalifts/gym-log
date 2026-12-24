@@ -24,4 +24,10 @@ const run = async (name, steps, want, now2) => { const S = F.make(seed()), a = a
     run("the second device's clock is an hour behind: both stay", [[0, "D2", "skip"], [1, "D5", "skip"]], "D2=skip,D5=skip", "2026-12-22T09:00:00"),
     run("a new block empties the marks: the other device does not bring them back", [[0, "D2", "skip"], [(a, b) => b.ev("loadAll(true)").then(() => until(b, () => b.ev(`skipped(2, "D2")`)))], [async a => { await a.ev("settings.rvMiss = null; saveSettings(); 1"); await idle(a); }], [1, "D5", "skip"]], "D5=skip"),
   ]);
+  await Promise.all([
+    run("a skip and its Undo on one device keep the other's skip", [[1, "D2", "skip"], [async a => { await a.ev(`swSkip(2, "D5", "skip"); swSkip(2, "D5", ""); 1`); await idle(a); }]], "D2=skip"),
+    run("a new block drops a skip that this device has not read yet", [[1, "D5", "skip"], [async a => { await a.ev("settings.rvMiss = null; saveSettings(); 1"); await idle(a); }]], "", "2026-12-22T09:00:00"),
+    run("a damaged cell does not stop the other settings", [[0, "D2", "skip"], [1, "D2", ""], [async (a, b, S) => { await a.ev("settings.rvMiss = null; saveSettings(); 1"); await idle(a); const r = S.tabs["App settings"].rows.find(x => x && x[0] === "rvMiss"); r[1] = "oops";
+      await a.ev("settings.stepGoal = 7100; saveSettings(); 1"); await idle(a); r[1] = /oops/.test(r[1]) ? "{}" : r[1]; const g = S.tabs["App settings"].rows.find(x => x && x[0] === "stepGoal"); if (!/7100/.test(g && g[1])) r[1] = '{"2|D1":"not saved"}'; }]], ""),
+  ]);
 })();
