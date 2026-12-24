@@ -34,6 +34,10 @@ window.GN_PT = G => {
 .ptin label{font-size:14px}
 .linkbtn.ptlk{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 .ptlearn h2{margin-bottom:4px}.ptlearn .nutlabel{margin-bottom:2px}
+.ptlight{margin-top:12px;border-top:1px solid var(--line)}.ptlight summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:48px;padding-top:6px}
+.ptlight summary::-webkit-details-marker{display:none}.ptlight summary b{font-weight:500}.ptlight summary span{color:var(--mut);font-size:14px}.ptlight summary span::after{content:" ›"}.ptlight[open] summary span::after{content:" ⌄"}
+.ptlr{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}.ptlr b{flex:1 0 76px;font-size:15px;font-weight:600;white-space:nowrap}
+.ptlr button{flex:0 0 44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 15px/1 inherit;font-family:inherit}.ptlr button:disabled{background:var(--ink);color:var(--card);opacity:1;transition:none}
 .ptend{text-align:left;margin:16px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
 .ptend h3{font-size:16px;margin:0 0 4px}.pttime{font-size:30px;font-weight:700;line-height:1.1;margin:8px 0 2px;font-variant-numeric:tabular-nums}
 `; document.head.append(st); }
@@ -303,6 +307,21 @@ window.GN_PT = G => {
       <div class="ptrow"><button type="button" class="btn alt" data-pt="lgot">Got it</button><button type="button" class="linkbtn ptlk" data-pt="loff" style="flex:0 0 auto;align-self:center">Stop these cards</button></div></section>`;
   }
 
+  // Mobility is not logged: as cardio minutes it would raise the food target and the cardio plan's count.
+  const LIGHT = [["Walk", "Other"], ["Easy bike", "Bike"], ["Swim", "Other"], ["Light sport", "Other"]];
+  let lightOn = false;
+  document.addEventListener("toggle", ev => { if (ev.target.matches && ev.target.matches(".ptlight")) lightOn = ev.target.open; }, true);
+  const light = () => `<details class="ptlight"${lightOn ? " open" : ""}><summary><b>Want something light?</b><span>Walk, mobility, more</span></summary>
+    <p class="sub">Keep it easy enough to talk in full sentences. Pick the minutes to log it. A full rest day is fine too.</p>
+    ${LIGHT.map(([n], k) => `<div class="ptlr" role="group" aria-label="${n}, minutes"><b>${n}</b>${[15, 30, 45].map(m => `<button type="button" data-pt="lightgo" data-k="${k}" data-m="${m}" aria-label="Log ${n.toLowerCase()}, ${m} minutes">${m}</button>`).join("")}</div>`).join("")}
+    <p class="sub"><b>Mobility</b>: 10 minutes of slow, easy moves for the hips, ankles and shoulders. You do not need to log it.</p></details>`;
+  async function lightLog(b) {
+    const [n, t] = LIGHT[+b.dataset.k], m = +b.dataset.m;
+    if (lightLog.busy) return; lightLog.busy = 1; b.disabled = true;
+    try { if (await G.addCardio([isoDay(today0()), t, m, "easy", n, "", G.hhmm(new Date()), "", "", "", ""])) { lightOn = false; G.haptic("ok"); go(); G.quickMsg(`${n}, ${m} min logged. To remove it, open Cardio on Train.`, true); } }
+    finally { lightLog.busy = 0; b.disabled = false; }
+  }
+
   // AF55 (App Feature Evidence 7.3-7.5): adults who switch it on, never in calm mode or under 18. Arm, thigh and calf only
   // (chest girth mixes tissues); real change 1.0 / 1.5 / 1.0 cm; the first comparison from week 6 (early swelling); sets
   // shown beside the tape, never as the cause; nothing changes sets or volume.
@@ -362,6 +381,7 @@ window.GN_PT = G => {
     const a = b.dataset.pt, pb = G.pb;
     if (a === "tpl" && pb) { const t = TPL.find(t => t[0] === b.dataset.k); if (!t) return; pb.o = Object.assign(pb.o, { tpl: "", tid: t[0], spec: "none", rot: "keep" }, t[3]); G.haptic && G.haptic("tap"); return buildNow(); }   // a ready plan is even: no specialisation or rotation left over from an earlier build
     if (a === "tploff" && pb) { pb.o.tpl = ""; pb.o.tid = ""; return buildNow(); }
+    if (a === "lightgo") return lightLog(b);
     if (a === "sp") { spLift = b.dataset.n; return go(); }
     if (a === "fin") { settings.ptFin = b.dataset.v === "1"; save(); return go(); }
     if (a === "finhide") { const h = ls.get("gl.ptDay", {}); h.fin = isoDay(today0()); ls.set("gl.ptDay", h); return go(); }
@@ -383,5 +403,5 @@ window.GN_PT = G => {
   }
   document.addEventListener("input", ev => { if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
+  return { fix, click, light, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
 };
