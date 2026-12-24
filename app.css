@@ -2506,7 +2506,7 @@ body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
 .merow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .merow:first-child{border-top:0}
 .merow b{flex:1 0 auto;max-width:62%;font-size:17px;font-weight:600}
-.merow>span{flex:0 1 auto;min-width:min-content;color:var(--mut);font-size:14px;text-align:right;max-width:66%}
+.merow>span{flex:0 1 auto;margin-left:auto;min-width:min-content;color:var(--mut);font-size:14px;text-align:right;max-width:66%}
 .merow i{font-style:normal;color:var(--mut);font-size:20px}
 .merow:focus-visible{outline:3px solid var(--orange,#FF5A1F);outline-offset:-3px}
 html.mepg details.msec>summary{display:none}
