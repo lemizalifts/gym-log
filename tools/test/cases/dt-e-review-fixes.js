@@ -4,7 +4,7 @@ const { open, check, logSet } = require('../lib.js'), F = require('../friends.js
 const HEAD = ["Week","Day","Exercise","Sets","Reps","RIR","Last week","Load kg","S1 reps","S1 RIR","S2 reps","S2 RIR","S3 reps","S3 RIR","S4 reps","S4 RIR","S5 reps","S5 RIR","Flag","Notes","vs last week","Set-1 index","Hard sets","Key","Prev row","Key2","Plain name","Prog idx"];
 const stub = edit => `(() => { const snap = JSON.parse(JSON.stringify(D)); snap.head = [${JSON.stringify(HEAD)}]; (${edit})(snap);
   const M = { "Machines!A2:N200": snap.mach, "Log!A5:AV700": snap.log, "Program!A5:Q45": snap.prog, "Targets!A1:B24": snap.targets, "Daily!A6:BP177": snap.daily, "'Weekly Review'!A7:BU31": snap.review, "Library!A5:AL400": snap.lib, "Tape!A5:H200": snap.tape, "'Weekly Review'!A3:BU6": snap.rvHead, "Log!A4:AV4": snap.head };
-  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LAYOUT_V)]]] : rs.map(r => M[r] || []);
+  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LV())]]] : rs.map(r => M[r] || []);
   ensureGrid = ensureMarksCol = ensureEnjoyCol = ensureLastSetCol = ensureEq5Cols = async () => {}; syncReview = async () => false; return 1; })()`;
 const named = 'D.log.filter(r => r && r[1] && r[2]).length';
 (async () => {

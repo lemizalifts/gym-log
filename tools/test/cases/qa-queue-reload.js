@@ -5,7 +5,7 @@ const { open, check, logSet } = require('../lib.js');
 const stub = (i, has) => `(() => { const snap = JSON.parse(JSON.stringify(D)); const L = snap.log; const r = rows[${i}].r - 5;
   if (!${has}) L[r] = L[r].map((v, k) => (k >= 7 && k <= 17) || k >= 29 ? "" : v);   // the sheet without the set: H-R and AD-AV empty
   window.__row = JSON.stringify(D.log[r]);
-  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LAYOUT_V)]]] : rs.length > 2 ? [snap.mach, L, snap.prog, snap.targets, snap.daily, snap.review, snap.lib, snap.tape, snap.rvHead] : [snap.review, snap.rvHead];
+  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LV())]]] : rs.length > 2 ? [snap.mach, L, snap.prog, snap.targets, snap.daily, snap.review, snap.lib, snap.tape, snap.rvHead] : [snap.review, snap.rvHead];
   ensureGrid = ensureMarksCol = ensureEnjoyCol = ensureLastSetCol = ensureEq5Cols = async () => {}; syncReview = async () => false;
   return 1; })()`;
 const run = async has => {

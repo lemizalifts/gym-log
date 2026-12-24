@@ -1,4 +1,9 @@
 [
+  ["1.308.0", "2026-12-24", "A change that Google Sheets refuses is now kept in Me › App, the app keeps a backup copy of your sheet for each of the last 12 months, and you can bring a lost sheet back from a backup copy."],
+  ["1.307.1", "2026-12-24", "With a cardio plan and Conditioning, Sport or Hybrid, your week now has at most 2 Hard sessions, at least 2 days apart, and the cardio plan gives an easy session on the days the other type needs Hard."],
+  ["1.307.0", "2026-12-24", "Weekly missions count your cardio, sets and fibre, the mission picker marks what the app cannot count, and Today names your sport or mobility session."],
+  ["1.306.1", "2026-12-24", "Text and buttons no longer cut off or overlap on several pages, and the PC Progress page fills the screen again."],
+  ["1.306.0", "2026-12-24", "SBD on the phone shows squat, bench and deadlift side by side."],
   ["1.305.1", "2026-12-24", "Under 18, a new block uses the new-lifter plan, with fewer sets a week and no sets under 5 reps."],
   ["1.305.0", "2026-12-24", "A rest day on Today has a line \"Want something light?\": open it to log an easy walk, bike, swim or light sport in one tap."],
   ["1.304.0", "2026-12-24", "Progress on the phone has a smaller top bar, and Strength shows six weeks as a colour grid."],
