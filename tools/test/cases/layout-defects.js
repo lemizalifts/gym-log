@@ -40,10 +40,11 @@ const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.
   const edge = await h.page.evaluate(() => ["#obpName", ".op-opts", ".op-foot"].map(q => Math.round(document.querySelector("#onboard .op-page:not(.leaving) " + q).getBoundingClientRect().right)));
   check("PC setup: name line, choices and buttons end on one line", edge.every(x => Math.abs(x - edge[0]) <= 1), edge);
   check("PC setup: the theme picture keeps its shape", await h.page.evaluate(() => { const d = document.createElement("div"); d.className = "op-row"; d.innerHTML = '<span class="obthsw th-nut"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span>'; document.querySelector("#onboard .op-q").append(d); const b = d.querySelector(".thbg").getBoundingClientRect(); d.remove(); return b.width === 44 && b.height === 52; }));
-  const ink = t => h.page.evaluate(async t => { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 300));
+  const logo = t => h.page.evaluate(async t => { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 300));
     const c = getComputedStyle(document.querySelector("#onboard .op-rail img")).content, i = new Image(), k = document.createElement("canvas").getContext("2d"); i.src = (c.match(/url\("(.*)"\)/) || [, "icons/lockup.svg"])[1]; await i.decode();
-    k.canvas.width = k.canvas.height = 256; k.drawImage(i, 0, 0, 256, 256); const d = k.getImageData(0, 0, 256, 256).data; let black = 0, cream = 0; for (let n = 0; n < d.length; n += 4) if (d[n + 3] > 250) { black += d[n] < 40 && d[n + 1] < 40; cream += d[n] > 220 && d[n + 1] > 220 && d[n + 2] > 200; } return { black, cream }; }, t);
-  const light = await ink("light"), dark = await ink("dark");
-  check("PC setup: the squirrel is black in the light theme and cream in the dark one", light.black > 2000 && !light.cream && dark.cream > 2000 && !dark.black, { light, dark });
+    k.canvas.width = k.canvas.height = 256; k.drawImage(i, 0, 0, 256, 256); const d = k.getImageData(0, 0, 256, 256).data, n = { squirrel: 0, white: 0, outline: 0 };
+    for (let p = 0; p < d.length; p += 4) if (d[p + 3] > 250) { const low = p / 1024 > 168; n.squirrel += !low && d[p] > 240 && d[p + 1] < 110 && d[p + 2] < 60; n.white += low && d[p + 2] > 245; n.outline += low && d[p] < 40; } return n; }, t);
+  const light = await logo("light"), dark = await logo("dark");
+  check("PC setup: orange squirrel and white letters with a black outline, the same in both themes", light.squirrel > 5000 && light.white > 2000 && light.outline > 500 && JSON.stringify(light) === JSON.stringify(dark), { light, dark });
   await h.browser.close();
 })();
