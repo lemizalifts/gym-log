@@ -6,7 +6,7 @@ const banner = h => h.page.evaluate(() => document.getElementById('banner').inne
 // reads answer from a copy of the phone's data (edit(snap) changes it first); nothing else is read or written
 const stub = edit => `(() => { const snap = JSON.parse(JSON.stringify(D)); snap.head = [["Week","Day","Exercise","Sets","Reps","RIR","Last week","Load kg","S1 reps","S1 RIR"]]; (${edit})(snap);
   const M = { "Machines!A2:N200": snap.mach, "Log!A5:AV700": snap.log, "Program!A5:Q45": snap.prog, "Targets!A1:B24": snap.targets, "Daily!A6:BP177": snap.daily, "'Weekly Review'!A7:BU31": snap.review, "Library!A5:AL400": snap.lib, "Tape!A5:H200": snap.tape, "'Weekly Review'!A3:BU6": snap.rvHead, "Log!A4:AV4": snap.head };
-  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LAYOUT_V)]]] : rs.map(r => M[r] || []);
+  getRanges = async rs => /App settings/.test(rs[0]) ? [[], [[String(LV())]]] : rs.map(r => M[r] || []);
   ensureGrid = ensureMarksCol = ensureEnjoyCol = ensureLastSetCol = ensureEq5Cols = async () => {}; syncReview = async () => false; return 1; })()`;
 const logRows = h => h.ev('(D.log || []).filter(r => r && r.some(c => String(c).trim() !== "")).length');
 const cacheRows = h => h.page.evaluate(() => ((JSON.parse(localStorage.getItem('gl.cache') || '{}').log) || []).filter(r => r && r.some(c => String(c).trim() !== '')).length);
