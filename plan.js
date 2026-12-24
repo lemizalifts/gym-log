@@ -1061,5 +1061,5 @@ async function nbGo() {
   }
   render();
 }
-return { exForm, exPhone, dayDeck, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool };
+return { exForm, exPhone, dayDeck, pbLine, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool };
 };
