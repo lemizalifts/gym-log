@@ -4395,7 +4395,7 @@ const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|com
   || (/bench press|^\s*bench\s*$/i.test(n) && !/dumbbell|\bdb\b|machine|smith|cable/i.test(n))
   || (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|single|one[- ]leg|dumbbell|\bdb\b|kettlebell/i.test(n));
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
-const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
+const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); return v.replace(/\d+(\.\d+)?(\s*[-–]\s*\d+(\.\d+)?)+/g, r => { const p = r.split(/\s*[-–]\s*/); return p.length === 2 && p[0] === p[1] ? p[0] : r; }); };   // "0-0, last set F" reads "0, last set F"; "1-0-0" (one per set) stays
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
