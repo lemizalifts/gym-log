@@ -9,16 +9,16 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.295.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
-  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, G } = A;
+  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
   const setX = (k, v) => { const o = Object.assign({}, settings.ex); if (v == null || v === false) delete o[k]; else o[k] = v; if (Object.keys(o).length) settings.ex = o; else delete settings.ex; saveSettings(); };
   const KG_LB = 0.45359237;
   const pl = (n, w, ws) => n + " " + (n === 1 ? w : ws || w + "s");
   const fmtD = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   // the day a logged row was trained (earlier blocks are already shifted onto this block's day numbers)
-  const rowDate = y => dateForIndex(y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day]);
+  const rowDate = y => dateForIndex(y.arch ? (y.week - 1) * 7 + 4 + DAYI[y.day] : sessIdx(y.week, y.day));   // the days of that week: own training days, or a week with changed days
   const done = () => vrows().filter(y => loggedSets(y));
   const sets = y => y.s.map((z, k) => ({ z, k, w: sLoad(y, z), r: +z.reps })).filter(o => o.z.reps !== "");
   const good = y => sets(y).filter(o => o.r > 0);   // a set with 0 reps is a failed set: listed, never a best

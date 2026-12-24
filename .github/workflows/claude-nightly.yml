@@ -1,10 +1,10 @@
 # Nightly and weekly Claude jobs on the API credits (spending plan: .github/actions/claude, .github/claude/README.md).
-#   qa     every night 02:23 UTC  jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
+#   qa     every night            jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
 #                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
-#   fuzz   Sundays 03:41 UTC      job 5: Claude writes and runs edge-case and stress scripts, files issues
-#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through every less-known feature in deep-areas.md each night
+#   fuzz   Saturday night         job 5: Claude writes and runs edge-case and stress scripts, files issues
+#   deep   every night            Kyle 21 Dec: Claude drives the app through 3 less-known features a night, in turn
 #                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
-#   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
+#   flaky  Tuesday night          job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
 #                                 pushes that branch and opens a pull request (Kyle merges)
 # Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to a PR.
@@ -12,15 +12,13 @@
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
 on:
-  # PAUSED 22 Dec (Kyle): the scheduled bug-finding jobs (qa, fuzz, deep) found more than the fix queue can take, so
-  # their three start times are switched off below. The weekly flaky-test repair still runs. A label on a pull
-  # request (run-qa, run-fuzz, run-deep) or a manual start still works. RESTART: when fewer than 5 fix pull
-  # requests are open, take the "#" away from the three lines. The job conditions below still name these times.
+  # Paused 22 Dec, on again 23 Dec (Kyle): fewer than 5 fix pull requests were open. With 5 or more open, put "#" before
+  # the qa, fuzz and deep times. Two start times each, 7 hours early: GitHub is that late (night.sh lets one run a night go).
   schedule:
-    # - cron: "23 2 * * *"    # qa, every night
-    # - cron: "41 3 * * 0"    # fuzz, Sunday
-    - cron: "41 3 * * 3"      # flaky-test repair, Wednesday
-    # - cron: "7 4 * * *"     # deep, every night
+    - cron: "23 17,20 * * *"  # qa, every night
+    - cron: "41 18,21 * * 6"  # fuzz, Saturday night
+    - cron: "41 17,20 * * 2"  # flaky-test repair, Tuesday night
+    - cron: "7 18,21 * * *"   # deep, every night
   # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
@@ -40,8 +38,26 @@ env:
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
   FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79"
 jobs:
+  night:
+    # Which job this start is for, and for a timed start: is it night, and did the job run already tonight?
+    if: github.event_name != 'pull_request' || (startsWith(github.event.label.name, 'run-') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    outputs:
+      job: ${{ steps.j.outputs.job }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: .github/actions/claude }
+      - id: j
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", S: "${{ github.event.schedule }}", J: "${{ inputs.job }}", L: "${{ github.event.label.name }}" }
+        run: |
+          case "$S" in "23 17"*) j=qa ;; "41 18"*) j=fuzz ;; "41 17"*) j=flaky ;; "7 18"*) j=deep ;; *) j="$J" ;; esac
+          case "$L" in run-qa|run-fuzz|run-flaky|run-deep) j="${L#run-}" ;; run-deep-all) j=deep ;; esac
+          if [ -n "$S" ]; then bash .github/actions/claude/night.sh "$j" || exit 0; fi
+          echo "job=$j" >> "$GITHUB_OUTPUT"
   qa:
-    if: github.event.schedule == '23 2 * * *' || inputs.job == 'qa' || (github.event.label.name == 'run-qa' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: night
+    if: needs.night.outputs.job == 'qa'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions: { contents: read, issues: write, id-token: write }
@@ -83,7 +99,7 @@ jobs:
         with:
           job: qa
           budget_usd: "1.50"
-          month_cap_usd: "18"
+          month_cap_usd: "14"
           max_turns: "60"
           tools: "Read,Glob,Grep,Write,Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -119,7 +135,8 @@ jobs:
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
   fuzz:
-    if: github.event.schedule == '41 3 * * 0' || inputs.job == 'fuzz' || (github.event.label.name == 'run-fuzz' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: night
+    if: needs.night.outputs.job == 'fuzz'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions: { contents: read, issues: write, id-token: write }
@@ -148,7 +165,7 @@ jobs:
         with:
           job: fuzz
           budget_usd: "4"
-          month_cap_usd: "12"
+          month_cap_usd: "8"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -176,8 +193,9 @@ jobs:
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
   deep-plan:
-    # Which areas run: every area each night for now (Kyle 21 Dec: use the credit before 15 Jan); set PER_NIGHT lower to rotate.
-    if: github.event.schedule == '7 4 * * *' || inputs.job == 'deep' || ((github.event.label.name == 'run-deep' || github.event.label.name == 'run-deep-all') && github.event.pull_request.head.repo.full_name == github.repository)
+    # Which areas run: PER_NIGHT below, in turn.
+    needs: night
+    if: needs.night.outputs.job == 'deep'
     runs-on: ubuntu-latest
     outputs:
       areas: ${{ steps.p.outputs.areas }}
@@ -189,8 +207,8 @@ jobs:
         run: |
           n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
           d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
-          # Every area every night while the promo credit lasts (an area costs about $0.20-0.50); PER_NIGHT < n rotates.
-          PER_NIGHT=$n; [ "$ALL" = true ] && PER_NIGHT=$n
+          # 3 areas a night, in turn (an area costs about $0.20-0.50): most of the credit now goes to repairs (claude-build.yml).
+          PER_NIGHT=3; [ "$ALL" = true ] && PER_NIGHT=$n
           a=$(for k in $(seq 0 $(( PER_NIGHT - 1 ))); do echo $(( (PER_NIGHT*d + k) % n + 1 )); done | sort -n | uniq | paste -sd,)
           echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
 
@@ -222,7 +240,7 @@ jobs:
         with:
           job: deep
           budget_usd: "2"
-          month_cap_usd: "112"
+          month_cap_usd: "43"
           max_turns: "150"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -278,7 +296,8 @@ jobs:
         run: echo "lines=$(cat /tmp/sl/*/line.txt 2>/dev/null | tr -d '\n')" >> "$GITHUB_OUTPUT"
 
   flaky:
-    if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky' || (github.event.label.name == 'run-flaky' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: night
+    if: needs.night.outputs.job == 'flaky'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions: { contents: read, actions: read, id-token: write }
@@ -309,7 +328,7 @@ jobs:
         with:
           job: flaky
           budget_usd: "3"
-          month_cap_usd: "9"
+          month_cap_usd: "5"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*)"
           prompt: |

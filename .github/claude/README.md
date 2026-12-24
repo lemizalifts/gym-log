@@ -5,14 +5,19 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 
 | # | Job | When | Model | Most per run | Share of the credits | Output |
 |---|---|---|---|---|---|---|
-| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $18 | issues labelled `nightly-qa` |
-| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $14 + $4, at most $4 a day on Sonnet | one comment with findings (none when clean) |
+| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $14 | issues labelled `nightly-qa` |
+| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $20 + $4, at most $4 a day on Sonnet | one comment with findings (none when clean) |
 | 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand or label `run-audit` on a PR | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
-| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $12 | issues labelled `fuzz` |
-| 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $9 | a fix branch and pull request (Kyle merges) |
-| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $112 | issues labelled `deep-test`; every area in `.github/claude/deep-areas.md` each night (about $0.35 an area) |
+| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Saturday night | Sonnet 5.5 | $4 | $8 | issues labelled `fuzz` |
+| 6 | Flaky tests (`claude-nightly.yml` flaky) | Tuesday night | Sonnet 5.5 | $3 | $5 | a fix branch and pull request (Kyle merges) |
+| 12 | Deep feature test (`claude-nightly.yml` deep) | every night (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $43 | issues labelled `deep-test`; 3 areas of `.github/claude/deep-areas.md` a night, in turn (about $0.35 an area) |
+| 13 | First check of each app pull request (`claude-first-check.yml`) | an app PR opens, or label `first-check` | Opus 5.5 | $5 | $25 | one PR comment for the checkers: steps to see each fault, red/green table, random coach and quick-save tests (no AI), faults with scripts; never a grade |
+| 14 | Build one owed item (`claude-build.yml`); queue = open issues by lemizalifts with the label `build` | every 3 hours, one at a time, or label `run-build` on a PR; stops while 4 builds wait for a merge | Opus 5.5 | $8 | $58, at most $16 a UTC day | branch `claude/build-<issue>` + a comment on the issue; a thread opens the pull request |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
-| 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $4 | a PR comment |
+| 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $2 | a PR comment |
+
+Timed qa, fuzz, deep and flaky jobs start only from 23:00 to 04:30 London (`night.sh`), so the machines are free by day.
+A build uses one machine and opens no pull request, so it also runs by day.
 
 Spending plan: every run is written to `spend.csv` on the `ci-spend` branch, by a separate job (`spend-record.yml`).
 A run is skipped when it could pass its job's share or $185 in all, counted from `START` in
@@ -25,5 +30,6 @@ Private findings (possible security holes, the audit) are encrypted with `report
 artifact and run `openssl cms -decrypt -binary -inform DER -in audit.cms -inkey ci-report-key.pem`. The key is in
 the project files, "App fixes/_working/ci-report-key/"; it is never committed.
 
-Use it up (Kyle 21 Dec): the $200 is a promotional credit that ends on 15 Jan 2027 and does not renew, so the plan aims
-to spend about $185 by 14 Jan (about $7 a day). The shares above add up to $185; the deep test takes the most.
+Use it up (Kyle 21 and 23 Dec): the $200 is a promotional credit that ends on 15 Jan 2027 and does not renew, so the plan
+aims to spend $185 by 14 Jan. Shares since 23 Dec: build 58, deep 43, first check 25 (its own pull request), review 24,
+qa 14, fuzz 8, flaky 5, audit 4 (done), test-failure summary 2; 2 spare.
