@@ -1,9 +1,9 @@
-// Rulebook L7 and OL5 (check of 24 Dec): from age 60, and for a new lifter (settings.exp "start"), no set to failure by default.
+// Rulebook L7 and OL5 (check of 24 Dec): from age 60, and for a new lifter ("Just starting" and "Under a year"), no set to failure by default.
 // No failure line, no target under 1 rep in reserve, no 0 on the retest day, no drop set in the short session or the finisher.
 // A trained adult under 60, and a person whose age is not known, keep the plan as written. The sheet copy is not changed.
 const { open, check } = require("../lib.js");
 const dob = age => `${2026 - age}-06-01`;
-const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82), exp: "3plus" }, "new lifter of 35": { dob: dob(35), exp: "start" },
+const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82), exp: "3plus" }, "new lifter of 35": { dob: dob(35), exp: "start" }, "under a year, 35": { dob: dob(35), exp: "lt1" },
   "trained adult of 30": { dob: dob(30), exp: "3plus" }, "trained, age not known": { exp: "3plus" } };
 (async () => {
   for (const [name, s] of Object.entries(who)) {
@@ -40,6 +40,13 @@ const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82)
     const rt = await h.ev(`document.querySelector(".cg-rt")?.textContent || ""`), adult = name.startsWith("adult");
     check(`${name}: the retest day ${adult ? "says log RIR 0" : "stops with 1 good rep left"}`, adult ? /log RIR 0/.test(rt) : /1 good rep left \(log RIR 1\)/.test(rt) && !/RIR 0/.test(rt), rt.slice(0, 200));
     check(`${name}: retest, no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  }
+
+  // the Calisthenics skill test
+  for (const [name, s, safe] of [["age 65", { dob: dob(65), exp: "3plus" }, true], ["under a year, 35", { dob: dob(35), exp: "lt1" }, true], ["trained adult of 30", { dob: dob(30), exp: "3plus" }, false]]) {
+    const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, settings: { styles: ["pump", "body"], trMode: "body", ttBody: { set: 1, skills: ["pull"], eq: ["bar"], st: { pull: { i: 4, since: "2026-11-01", start: "2026-11-01", own: 3 } }, lg: {} }, ...s } });
+    const t = await h.page.waitForSelector(".tt-sk.test", { timeout: 8000 }).then(e => e.innerText()).catch(() => "");
+    check(`${name}: the skill test ${safe ? "stops with 1 good rep left" : "is all-out"}`, safe ? /1 good rep left/.test(t) && !/all-out/.test(t) : /all-out/.test(t), t.slice(0, 200)); await h.browser.close();
   }
 
   // the change is on the screen only: the sheet copy keeps the plan as written
