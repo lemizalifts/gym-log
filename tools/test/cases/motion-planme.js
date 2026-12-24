@@ -26,10 +26,10 @@ const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelecto
   ok(n1[0] === n0[1] && n1[1] === n0[0], "PL2 the two exercises swapped places");
   ok(pl[0] > 0 && pl[1] > 0, "PL2 both rows slide to their new places (FLIP) " + JSON.stringify(pl));
 
-  await h.ev('savePlanEditor = async () => { throw { msg: "Could not save the plan." }; }; 1');
+  await h.plan('savePlanEditor = async () => { throw { msg: "Could not save the plan." }; }; 1');
   await h.page.evaluate(() => document.querySelector("#pled [data-act=pedsave]").click()); await h.page.waitForTimeout(200);
   ok(!(await h.page.$("#pled .mo-shp")) && /Could not save/.test(await h.page.textContent("#pled")), "PN6 a failed save shows no sheet icon");
-  await h.ev("savePlanEditor = async () => {}; 1");
+  await h.plan("savePlanEditor = async () => {}; 1");
   await h.page.evaluate(() => document.querySelector("#pled [data-act=pedsave]").click()); await h.page.waitForTimeout(300);
   const pn = await h.page.evaluate(() => { const s = document.querySelector("#pled .mo-shp"); return s ? { rows: s.querySelectorAll("i").length, a: s.querySelectorAll("i")[3].getAnimations().length, open: document.querySelector("#pled").classList.contains("on") } : null; });
   ok(pn && pn.rows === 4 && pn.a > 0 && pn.open, "PN6 after the save the rows print into the sheet icon " + JSON.stringify(pn));
@@ -42,7 +42,7 @@ const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelecto
   // ---- less motion: end states, no animation ----
   h = await open({ hash: "#plan", settings: { motion: "less" } });
   ok(await anims(h, ".avatar .mo-ini") === 0 && await h.ev('ls.get("gl.moIni")') === await h.ev("initials()"), "YU1 with less motion: initials shown, no stamp");
-  await h.ev("openPlanEditor(); savePlanEditor = async () => {}; 1"); await h.page.waitForTimeout(400);
+  await h.plan("openPlanEditor(); savePlanEditor = async () => {}; 1"); await h.page.waitForTimeout(400);
   await h.page.evaluate(() => document.querySelector("#pled [data-act=pedsave]").click()); await h.page.waitForTimeout(150);
   ok(!(await h.ev('$("pled").classList.contains("on")')), "PN6 with less motion the editor closes at once");
   await h.browser.close();
