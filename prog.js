@@ -302,8 +302,8 @@ function plTri(D0, meet, n, nowWk) {
     ["Trend", spark]];
   return `<section class="card pltri"><table><tr><td>Estimated, kg</td>${PL_KEYS.map(k => `<th scope="col" class="${k === G.plLift ? "on" : ""}">${D0[k] ? `<button type="button" data-pl="lift" data-v="${k}" aria-pressed="${k === G.plLift}">${PL_NAME[k]}</button>` : PL_NAME[k]}</th>`).join("")}</tr>${rows.map(([l, f]) => `<tr><th scope="row">${l}</th>${PL_KEYS.map(k => `<td class="num${k === G.plLift ? " on" : ""}"${D0[k] ? ` data-pl="lift" data-v="${k}"` : ""}>${D0[k] ? f(D0[k], k) : "–"}</td>`).join("")}</tr>`).join("")}</table></section>`;
 }
-/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds the opened lines. */
-const plOpen = new Set();
+/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds what the person opened or closed. */
+const plOpen = new Map();
 function plPhone(V) {
   if (!V.querySelector(".pltri")) return;
   const T = (s, q) => { const e = s.querySelector(q); return e ? e.textContent.trim() : ""; }, big = s => `${T(s, ".plbig")} ${T(s, ".plunit")}`.trim();
@@ -311,9 +311,9 @@ function plPhone(V) {
     "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => { const a = plCfg().att; return (a ? a.res.length : 0) + " of 9"; }, "Kit list": s => T(s, ".plmid") };
   const f = V.querySelector(".plhome>.plfind"), x = document.createElement("section");
   if (f && !G.plEdit) { x.className = "card plx"; x.innerHTML = "<h2>Find a meet</h2>"; f.firstChild.remove(); x.append(f); V.querySelector(".plhome").after(x); A["Find a meet"] = () => "3 calendars"; }
-  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = plOpen.has(t); }
+  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = !!plOpen.get(t); }
 }
-document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen[d.open ? "add" : "delete"](t); }, true);
+document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen.set(t, d.open); }, true);
 function plView() {
   // Rulebook G2 and P15: under 18 no meet, no peak plan, no 1-rep test and no load above the estimated max
   const D0 = plData(), have = PL_KEYS.filter(k => D0[k]), teen = u18();
@@ -516,7 +516,7 @@ function stPhone(V, tab) {
     const h = s.querySelector("h2"), sub = s.querySelector("summary .sub"), rows = n(s, ".dsrow, .plist button, .valrow"), nx = /^Next: (.+)\.$/.exec(sub ? sub.textContent : "");
     const ans = s.matches(".techcard") ? (nx ? nx[1] : "all used") : s.matches(".dsplat") ? (rows ? lift(rows) : "none") : s.matches(".dsfore") ? lift(n(s, "tr") - 1) : s.matches(".dsanch, .steff") ? "not yet" : s.querySelector(".exgrid") ? String(rows) : lift(rows);
     const old = s.querySelector("details.more"); if (old) { if (s.querySelector(".exgrid")) sub.remove(); else old.before(sub); old.querySelector("summary").remove(); old.replaceWith(...old.childNodes); }
-    stLine(s, ans, h).open = s.matches(".dsanch");
+    keep(stLine(s, ans, h), "st " + h.textContent, s.matches(".dsanch"));
   }
   const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
   if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }
@@ -526,5 +526,32 @@ function stPhone(V, tab) {
   if (tabs) V.append(tabs);
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
-return { riCards, plView, plPhone, stCards, stPhone, attAct };
+const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const keep = (d, k, open) => { d.dataset.plo = k; d.open = !!(plOpen.get(k) ?? open); return d; };
+const wkHead = w => { const d = dailyIndexFor(today0()) - G.riI0(w); return d >= 0 && d < 7 ? "This week" : w === 0 ? "Intro" : "Week " + w; };
+/* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
+   The cards are drawn first and their parts move here, so the PC keeps the cards. */
+function ovPhone(V, w) {
+  const q = s => V.querySelector(s);
+  const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
+  const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
+  if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
+  const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
+  if (W || nut) {
+    const L = el("section", "ovc", `<h2>${wkHead(w)}</h2>`), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
+    if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
+    if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
+    L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
+  }
+  const A = el("section", "ovc ova" + (S.matches(".ssempty") ? " ssempty" : ""), "<h2>All time</h2>"); A.append(sg);
+  if (all.length > 10) { const d = keep(el("details", "ovall", `<summary>All ${all.length} muscles</summary><div class="sglist"></div>`), "sg"); d.lastChild.append(...all.slice(9)); A.append(d); }
+  if (cmp) { cmp.className = "ovcmp"; A.append(cmp); }
+  cols.append(A); W?.remove(); nut?.remove();
+  const h2 = t => el("h2", "", t), k = [...B.querySelectorAll(".kpi .v")].pop().textContent, nw = B.querySelectorAll(".bdtile.new").length;
+  keep(stLine(B, nw ? nw + " new" : k, h2("Badges")), "bd", !!nw);
+  if (R) keep(stLine(R, /goals: (.+ done)/.exec(R.textContent)?.[1] || ""), "rc");
+  V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
+}
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : stPhone(V, tab);
+return { riCards, plView, plPhone, stCards, phone, attAct };
 };

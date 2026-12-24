@@ -44,7 +44,7 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   // 3 Back with Session tools open
   h = await open(Object.assign({ vp: [1440, 900], hash: "#progress" }, base));
   await h.page.evaluate(() => location.hash = "#train"); await wait(500);
-  await h.page.evaluate(() => document.querySelector('.top [data-act="tools"]').click()); await wait(400);
+  await h.page.evaluate(() => document.querySelector('.top [data-act="tools"]').click()); await h.page.waitForSelector("#tools.on", { timeout: 8000 }).catch(() => {});
   const was = await h.page.evaluate(() => document.querySelector("#tools.on") != null);
   await h.page.goBack(); await wait(500);
   const now = await h.page.evaluate(() => ({ hash: location.hash, open: [...document.querySelectorAll("body > .sheet.on")].map(e => e.id) }));
