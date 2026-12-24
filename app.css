@@ -254,6 +254,8 @@ h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spa
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
+/* Kyle 24 Dec: in the Home Screen app the same band goes round the top left corner and along the top edge to the right corner. --edge is the thickness of the top. An iPhone's corner radius is about its safe area. */
+@media (display-mode:standalone){html:not(.dsk,.exone) #top::before{--edge:6px;--r:env(safe-area-inset-top);width:100%;z-index:1;pointer-events:none;-webkit-mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat;mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat}}
 /* panels */
 .card,details.sec{border:2px solid var(--line);border-radius:6px;box-shadow:4px 4px 0 var(--shadow);background:var(--card)}
 .card.done{border-color:var(--grn);box-shadow:4px 4px 0 var(--grn)}
