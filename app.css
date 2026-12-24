@@ -10,6 +10,14 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#111214);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#141414,#f1f1f1);--mut:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#e4e2dc,#2c2d31);--red:#d7263d;--grn:#1f9d55;--blu:#2563eb;--amb:#c77700;--soft:light-dark(#f0efeb,#24252a);--tabh:calc(58px + env(safe-area-inset-bottom))}
 /* newer iOS puts a blur band under the status bar of Home Screen apps (WebKit bug 301994). It ends 37 px below the safe area, measured on an iOS 27.2 screenshot; app.js topGap() sets --topgap so that titles start below it. */
 :root{--blurpad:0px}@media (display-mode:standalone){:root{--blurpad:var(--topgap,12px)}}
+/* Without the black-translucent tag iOS starts the page below the clock (safe area 0, no blur). It reads that tag only when the icon is added, so an older icon still runs under the clock: safe area 47 or more, blur, gap. The safe area tells them apart: --below is 1px or 0. */
+@property --below{syntax:"<length>";inherits:true;initial-value:0px}
+html.ioshome{--below:max(0px,calc(1px - env(safe-area-inset-top)*99));--blurpad:min(var(--topgap,28px),calc(env(safe-area-inset-top)*99))}
+/* Page below the clock: the title is as high as in the Kitchen app, to half a pixel */
+html.ioshome:not(.exone) #top{--tl:-1;padding-top:calc(10px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}
+html.ioshome:not(.exone) #top:has(.tbar){--tl:5;padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}html.ioshome #top:has(.seg [href^="#progress/"]){--tl:4}html.ioshome #top:has(.trtop){--tl:0}html.ioshome.mepg #top{--tl:1}
+/* iOS gives the strip behind the clock the colour of the box 4px below the page top, so a coloured line along the top of the header would colour the whole strip. One-hand mode (header at the bottom) gets a strip of its own. */
+html.ioshome.exone:not(.dsk) body::after{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(var(--below)*12);background:var(--bg);pointer-events:none}@media (max-width:1099px){html.ioshome.exone:not(.dsk) body{padding-top:calc(env(safe-area-inset-top) + var(--blurpad) + var(--below)*12)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
@@ -253,8 +261,6 @@ h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spa
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
-/* Kyle 24 Dec: in the Home Screen app the same band goes round the top left corner and along the top edge to the right corner. --edge is the thickness of the top. An iPhone's corner radius is about its safe area. */
-@media (display-mode:standalone){html:not(.dsk,.exone) #top::before{--edge:6px;--r:env(safe-area-inset-top);width:100%;z-index:1;pointer-events:none;-webkit-mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat;mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat}}
 /* panels */
 .card,details.sec{border:2px solid var(--line);border-radius:6px;box-shadow:4px 4px 0 var(--shadow);background:var(--card)}
 .card.done{border-color:var(--grn);box-shadow:4px 4px 0 var(--grn)}
@@ -751,8 +757,15 @@ html[data-skin=sugar] .dayok,html[data-skin=daisy] .dayok{border-radius:999px;co
 @keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}60%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) + 120px)) rotate(var(--r)) scale(1)}}
 /* plan card button: same size and centred for Train and Recap */
 .plan>.btn{flex:none;align-self:center;min-width:104px;height:48px;padding:0 16px;display:grid;place-items:center;margin:0;text-decoration:none}
-.f.skipped{opacity:.45}.f.skipped label::after{content:" · not today";font-size:11px;color:var(--mut)}
-.skiprest{display:block;margin:14px auto 4px;font-size:14px}
+.f.skipped input{border-style:dashed}.f.skipped .chips{opacity:.5}.f.skipped input[placeholder="Not today"]::placeholder{color:var(--ink);opacity:1;font:600 14px Inter,sans-serif}.f.skipped .pmrow input{padding:0}.f.skipped .pmrow input::placeholder{font-size:11px!important}
+.f.sktxt .u::after,.f.sktxt label:not(:has(.u))::after{content:" · not today";font-size:12px;font-weight:400;color:var(--mut)}
+.fghost{height:44px;display:grid;place-items:center;border:2px dashed color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:6px;font-size:14px;font-weight:600}
+.f.span2{grid-column:span 2}
+.nwt .btn{width:100%;min-width:0;height:44px;padding:0 6px;box-shadow:none;font-size:17px;white-space:nowrap}
+.nwt.has{visibility:hidden}
+html:not(.dsk) .g2:has(>.nwt){row-gap:4px}html:not(.dsk) .g2>.f.tile:has(+.nwt),html:not(.dsk) .g2>.nwt{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:1fr;gap:4px}html:not(.dsk) .nwt .btn{grid-row:2}
+html:not(.dsk) .g2>.f.cafpair{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:4px}   /* both boxes stay level when one label takes two lines (large text) */
+.secbody .linkbtn.skiprest{display:flex;width:fit-content;margin:14px auto 4px;padding:6px 10px;line-height:1.35;text-wrap:balance}
 .chips.ftog{flex-wrap:wrap;margin:6px 0 12px}.chips.ftog button{height:36px;font-size:13px}.chips.ftog button:not(.on){text-decoration:line-through;opacity:.55}
 svg.body .sil{fill:color-mix(in srgb,var(--ink) 14%,var(--card))}svg.body .neu{fill:color-mix(in srgb,var(--ink) 24%,var(--card))}svg.body .hair{fill:color-mix(in srgb,var(--ink) 60%,var(--card))}
 svg.body .bl{font-size:11px}
@@ -2493,7 +2506,8 @@ html:not(.dsk) #view>:is(.holdn,#gymslot,.stwin,.sttabs,.btn.full){max-width:640
 .trempty{display:grid;gap:10px;justify-items:start}.trempty .stic{display:block;width:40px;height:40px}.trempty .stic svg{width:100%;height:100%}.trempty h2{margin:0}.trempty .sub{margin:0}
 .trempty .tebtns{display:grid;gap:8px;width:100%;margin-top:6px}
 .trempty a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}.trempty .btn{height:auto;min-height:48px}
-.fx .nocaf{font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+/* the None tag and the pre-workout number on one line: it is wider than half a phone, so it runs under the empty space below Last caffeine */
+.f .cafx{display:flex;align-items:center;gap:4px 10px;min-height:34px;width:max-content;max-width:none}.f .cafx span{white-space:nowrap}.f .cafx.cafcol{flex-wrap:wrap;width:auto}.f .cafcol span{white-space:normal}
 /* RW116 look B (Kyle 20 Dec): friend pill docked to the right screen edge above the tab bar, round on the left, flat and flush on the right */
 .fpill{position:fixed;right:0;bottom:calc(var(--tabh) + 12px);z-index:90;display:flex;align-items:center;gap:9px;width:max-content;max-width:70vw;min-height:48px;box-sizing:border-box;padding:6px 16px 6px 6px;border:2px solid var(--line);border-right:0;border-radius:999px 0 0 999px;background:var(--card);color:var(--ink);box-shadow:0 3px 0 var(--shadow);text-align:left;font:inherit;cursor:pointer}
 body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
@@ -2554,7 +2568,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* change days for one week */
 .plan.two{flex-wrap:wrap}.plan.two>div:first-child{flex:1 0 100%}.plan.two>.btn{flex:3 1 0;min-width:0;height:52px}.plan.two>.swgo{flex:2 1 0;display:flex;align-items:center;justify-content:center;gap:8px}.swgo svg{flex:none}@media (max-width:340px){.plan.two>.btn{padding:0 8px}}
-.swwait{margin:8px 0}.swwait .linkbtn{margin-block:-3px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
+.swwait{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:7px 4px}.swwait .linkbtn{margin:-3px 0 -3px 2px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
 .swlist{display:grid;gap:6px;margin:10px 0 14px}.swlist~.btn{margin-top:8px}
 .swrow{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font:inherit}
 .swrow .dd{font:700 12px/1.25 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}.swrow b{font-weight:600;overflow-wrap:anywhere}.swrow small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.swrow i{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
@@ -2821,7 +2835,7 @@ html:not(.dsk) .tc .tfold .reset:not(.arm){width:auto;margin:9px 8px 9px 0}
 .tc :is(.set input,.load>input,.horn input){padding:0}
 /* Kyle 24 Dec 15:52: a button never looks like underlined text, anywhere. Each one has the look of the History and Modifiers tags.
    Links to a web page inside a sentence stay links. A name in a table is plain bold text. Test: cases/no-underlined-buttons.js */
-:is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg),html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)){appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;min-width:0;max-width:100%;height:auto;min-height:27px;padding:0 9px;border:2px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow,#121212);font:700 11px/1.1 "Space Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}
+:is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg),html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)){appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;min-width:0;max-width:100%;height:auto;min-height:27px;padding:3px 9px;border:2px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow,#121212);font:700 11px/1.1 "Space Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}
 :is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg):active,html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)):active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow,#121212)}
 :is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg):disabled{opacity:.4;box-shadow:none;cursor:default}
 /* the one button in the slim Today bar: a tag as high as the date line it replaces, so the bar does not grow */

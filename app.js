@@ -1820,14 +1820,18 @@ function field(i, f) {
     ctl = `<div class="chips eq" style="--n:${type === "session" ? (opts.length > 6 ? 4 : 3) : (opts.length > 6 ? Math.ceil(opts.length / 2) : opts.length)}" data-col="${col}" role="group" aria-label="${esc(label)}">${opts.map(x => `<button type="button" data-v="${x}" class="${String(v) === x ? "on" : ""}">${type === "session" ? (x === "Missed" ? "Not done" : sessLabel(x)) : x}</button>`).join("")}</div>`;
     return `<div class="f wide" data-col="${col}"><label>${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx"></div></div>`;
   }
+  const offI = col === "I" && v === "" && skippedF(i, "I"), offQ = noCafDay(i) && col === "Q";
   if (type === "time") { const m = tMin(v); v = m == null ? String(v).slice(0, 5) : hhmmOf(m); }   // T59: "10:30:00 PM" from a 12-hour sheet = 22:30
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
   if (col === "AC" && v !== "" && num(v) === sleepAutoOf(i).AC) extra.push(esc(SLEEP_NOTE));
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(col === "I" && wUnit() !== "kg" && num(a) != null ? bwTxt(num(a)) : a)}</b>`); }
   if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
+  if (offQ) extra.push(`<button type="button" class="linkbtn nocaf" data-act="cafback" aria-label="Undo no caffeine today">Undo</button>`);
   if (o.target) { const t = tgt(o.target); if (t != null && String(t).trim() !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
-  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" maxlength="${NOTE_MAX}" autocomplete="off">`;
+  if (col === "I" && wUnit() !== "kg") unit = unit.replace(/^kg/, wUnit() === "lb" ? "lb" : "st and lb");
+  if (offI || offQ) ctl = `<div class="fghost">${offI ? "Not today" : "No caffeine today"}</div>`;
+  else if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" maxlength="${NOTE_MAX}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
   else if (type === "hours") {   // two number boxes: the iPhone number pad has no ":" key
     const n = num(dval(i, col)), H = n == null ? "" : Math.floor(n), M = n == null ? "" : String(Math.round((n - Math.floor(n)) * 60)).padStart(2, "0");
@@ -1837,10 +1841,10 @@ function field(i, f) {
     const kg = num(v), lbT = kg == null ? null : Math.round(kg / LB * 10) / 10;
     ctl = wUnit() === "lb" ? `<input id="${id}" inputmode="decimal" data-col="I" data-wu="lb" value="${lbT == null ? "" : lbT}" autocomplete="off">`
       : (([a, b]) => `<div class="hm"><input id="${id}" inputmode="numeric" data-col="I" data-ws="st" value="${a}" placeholder="0" aria-label="Weight stones" autocomplete="off"><span>st</span><input inputmode="decimal" data-col="I" data-ws="lb" value="${b}" placeholder="0" aria-label="Weight pounds" autocomplete="off"><span>lb</span></div>`)(kg == null ? ["", ""] : kgToStLb(kg));
-    unit = unit.replace(/^kg/, wUnit() === "lb" ? "lb" : "st and lb");
   }
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
-  return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+  if (offQ && !hiddenF("R")) unit = "mg and last time";
+  return `<div class="f ${type === "text" ? "wide" : offQ && !hiddenF("R") ? "tile span2" : "tile"}" data-col="${col}"><label${offI || offQ ? "" : ` for="${id}"`}>${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx${col === "Q" ? " cafx" : ""}">${col === "Q" ? extra.map(x => x.startsWith("<button") ? x : `<span>${x}</span>`).join("") : extra.join(" · ")}</div></div>`;
 }
 /* Friend feedback 21 Dec: with no wearable, bedtime and wake time fill time in bed and hours of sleep. Hours of sleep is
    time in bed minus 30 min (Recovery Encyclopedia 7.1: sleep is 30-60 min less than time in bed), so the short-night rule
@@ -1867,6 +1871,10 @@ const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0]) || noCaf(i, f[0])).length, fs.length]; }
 // Kyle 20 Dec (Feedback): on a day with no caffeine, "Last caffeine" has no answer, so 0 mg counts it as done
 const noCaf = (i, c) => c === "R" && dval(i, "Q") !== "" && num(dval(i, "Q")) === 0;
+const noCafDay = i => noCaf(i, "R") && dval(i, "R") === "";   // CF3 (Kyle 24 Dec): one wide box takes the place of both caffeine boxes
+// NW1 (Kyle 24 Dec): a day with no weigh-in. It uses the "not today" list of that day, so nothing goes to the sheet
+const noWeigh = i => { const has = dval(i, "I") !== ""; if (has && skippedF(i, "I")) ls.set(skipKey(i), ls.get(skipKey(i), []).filter(c => c !== "I"));   // a weight that came later ends the skip
+  return `<div class="f tile nwt${has ? " has" : ""}">${skippedF(i, "I") ? `<button type="button" class="btn alt" data-act="noweigh" aria-label="Undo, I can weigh myself today">Undo</button>` : `<button type="button" class="btn alt" data-act="noweigh" aria-label="Can't weigh myself today">Can't weigh</button>`}</div>`; };
 
 /* TD1 (lab 2): a greeting by the time of day, written out letter by letter the first time in each part of the day */
 function greetLine() {
@@ -2003,9 +2011,15 @@ function viewToday() {
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
     if (vis.length && vis[vis.length - 1].length === 1) vis.pop();
+    let cafR = false;
     for (const f of vis) {
       if (f.length === 1) { flushBuf(); if (key === "morning" && f[0] === "Sleep (last night)") h += nightAsk(i); if (key === "day" && /wearable|Check-out/.test(f[0]) && !h.includes("nightfood", h.lastIndexOf("<details"))) h += nightFood(i); h += `<h3>${esc(f[0])}</h3>`; continue; }
-      let html = field(i, f); if ((skippedF(i, f[0]) || noCaf(i, f[0])) && dval(i, f[0]) === "") html = html.replace('class="f', 'class="f skipped');
+      if (f[0] === "R" && noCafDay(i) && !hiddenF("Q") && !cafR) continue;
+      // caffeine in the right column (a hidden box): a wide box would move to the next row
+      let html = field(i, f); if (f[0] === "Q") { cafR = buf.length % 2 === 1; if (cafR) html = html.replace("tile span2", "tile").replace("mg and last time", "mg").replace("fx cafx", "fx cafx cafcol"); }
+      if (/^[QR]$/.test(f[0]) && !cafR && !hiddenF("Q") && !hiddenF("R")) html = html.replace('class="f tile', 'class="f tile cafpair');
+      if ((skippedF(i, f[0]) || noCaf(i, f[0])) && dval(i, f[0]) === "") html = /data-type="(num|int|text)"/.test(html) ? html.replace('class="f', 'class="f skipped').replace("<input ", '<input placeholder="Not today" ') : html.replace('class="f', `class="f skipped${html.includes("fghost") ? "" : " sktxt"}`);
+      if (f[0] === "I") html += noWeigh(i);
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
     }
     flushBuf();
@@ -2391,7 +2405,7 @@ function queueCell(col, val, fEl) {
 let tglAt = 0, tglX = 0, tglY = 0;   // only real taps (detail > 0) on the same spot (within 40 px): a script's click() is never held back
 document.addEventListener("click", ev => { if (route !== "today" || !ev.target.closest || !ev.detail) return; const now = Date.now(), near = Math.hypot(ev.clientX - tglX, ev.clientY - tglY) < 40;
   if (now - tglAt < 350 && near && ev.target.closest("#view, #top")) { ev.stopImmediatePropagation(); ev.preventDefault(); tglAt = now; return; }
-  if (ev.target.closest("#view [data-act=skiprest], #view [data-act=unskip], #view [data-rec], #view .f .chips[data-col] button, #view [data-act=nocaf], #view [data-act=illask], #view [data-act=illset]")) { tglAt = now; tglX = ev.clientX; tglY = ev.clientY; } }, true);
+  if (ev.target.closest("#view [data-act=skiprest], #view [data-act=unskip], #view [data-rec], #view .f .chips[data-col] button, #view [data-act=nocaf], #view [data-act=cafback], #view [data-act=noweigh], #view [data-act=illask], #view [data-act=illset]")) { tglAt = now; tglX = ev.clientX; tglY = ev.clientY; } }, true);
 // Today bug hunt (22 Dec): a number typed less than half a second before ‹, ›, Back to today or closing the app was saved on the
 // wrong day (the day shown when the timer ran) or lost. Anything that leaves the day saves the typed answers first.
 const dayFlush = () => { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
@@ -2424,7 +2438,7 @@ async function refreshDailyRow(i) {
   } catch (_) {}
 }
 function updateSecTicks() {
-  if (route !== "today") return;   // a check-in answer can save after the person has gone to another page (the Me page also has details.sec)
+  if (route !== "today") return; document.querySelector("#view .nwt")?.classList.toggle("has", dval(tDay, "I") !== "");   // a check-in answer can save after the person has gone to another page (the Me page also has details.sec)
   document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
   document.querySelectorAll("details.sec[data-sec]").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
@@ -6414,7 +6428,7 @@ const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings
 const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
+    ${matchMedia("(display-mode: standalone)").matches && getComputedStyle(document.documentElement).getPropertyValue("--below") !== "1px" ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -6868,7 +6882,11 @@ document.addEventListener("click", async ev => {
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
   if (act === "trbuild") { pb = { o: Object.assign(pbDefaults(), { kit: b.dataset.kit, style: b.dataset.sty || "" }), plan: null }; location.hash = "#plan/build"; return; }
-  if (act === "nocaf") { const el = $("f_Q"); if (!el || tDay == null) return; el.value = "0"; queueCell("Q", "0", el.closest(".f")); render(); return; }
+  if (act === "nocaf") { const el = $("f_Q"); if (!el || tDay == null) return; el.value = "0"; queueCell("Q", "0", el.closest(".f")); render(); document.querySelector("#view [data-act=cafback]")?.focus({ preventScroll: true }); return; }
+  if (act === "cafback") { if (tDay == null) return; queueCell("Q", "", b.closest(".f")); render(); document.querySelector("#view [data-act=nocaf]")?.focus({ preventScroll: true }); return; }
+  if (act === "noweigh") { if (tDay == null) return; const cur = ls.get(skipKey(tDay), []) || [];
+    if (dval(tDay, "I") === "") ls.set(skipKey(tDay), cur.includes("I") ? cur.filter(c => c !== "I") : [...cur, "I"]);
+    updateSecTicks(); render(); const nb = document.querySelector("#view [data-act=noweigh]"), sm = nb && nb.closest("details"); (sm && !sm.open ? sm.querySelector("summary") : nb)?.focus({ preventScroll: true }); return; }
   if (act === "trtype") { if (isDsk()) $("trsw")?.querySelector(".on")?.focus(); else { const tb = $("tabs")?.querySelector("a[data-r=train]"); if (tb) holdOpen(tb); } return; }
   if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
