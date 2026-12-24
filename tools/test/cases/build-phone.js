@@ -2,7 +2,7 @@
 const { open, check, lines } = require('../lib.js');
 (async () => { const h = await open({ hash: '#plan/build', token: true, touch: true, vp: [390, 844] }), P = h.page; await P.waitForTimeout(1200);
   const live = () => P.evaluate(() => ({ days: [...document.querySelectorAll('.pbwk .on')].length, sum: [...document.querySelectorAll('.pbsum b')].map(b => +b.textContent), mus: [...document.querySelectorAll('.pbmus')].map(m => [m.querySelector('span').textContent, +m.querySelector('b').textContent]) })), pick = (k, v) => P.click(`[data-pb=${k}] [data-v="${v}"]`);
-  const a = await live(); check('it opens with the week the saved answers make', a.days === 6 && a.sum[0] > 40 && a.sum[2] === 9 && a.mus.length === 4 && await h.ev('pb.plan === null'), a);
+  const a = await live(); check('it opens with the week the saved answers make', a.days === 6 && a.sum[0] > 40 && a.sum[2] === 8 && a.mus.length === 4 && await h.ev('pb.plan === null'), a);
   await pick('days', 3); const b = await live(); check('3 days: three sessions and fewer sets', b.days === 3 && b.sum[0] < a.sum[0], b); await pick('weeks', 12); check('12 weeks shows', (await live()).sum[2] === 12);
   await pick('mins', 45); const c = await live(); check('45 minutes: fewer sets again', c.sum[0] < b.sum[0], c); check('no answer is kept or sent before Build', !h.writes.length && await h.ev('ls.get("gl.pb", null)') === null);
   await pick('days', 5); check('5 days asks for the split', await P.isVisible('[data-pb=lay]')); await pick('lay', 'lul5'); check('the split changes the week', (await P.evaluate(() => document.querySelectorAll('.pbwk .low').length)) === 3);

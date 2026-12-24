@@ -1,4 +1,10 @@
 [
+  ["1.333.0", "2026-12-24", "feature: On Plan and Progress the section banners are grey in place of black, the lines are thinner, and the week sits between two arrows in the top bar, as on Today."],
+  ["1.332.0", "2026-12-24", "A new block for a lifter in their first year, and any block of 6 weeks, no longer ends with a planned deload week; the coach still offers one when your lifts drop."],
+  ["1.331.0", "2026-12-24", "Finished sets on the phone are one short line each, with partials beside the reps."],
+  ["1.331.0", "2026-12-24", "The reps and load boxes on Train fit three digits on an iPhone."],
+  ["1.331.0", "2026-12-24", "On Train, underlined words are now tags like History, and a finished lift shows one load on each line."],
+  ["1.330.1", "2026-12-24", "From age 70 the app plans no set under 3 reps and no max test, and your estimated max comes from sets of 3 or more reps."],
   ["1.330.0", "2026-12-24", "After 12 weeks or more away from a muscle, the first session back uses half of your last weight, and it climbs back a little each week."],
   ["1.329.0", "2026-12-24", "At your heaviest weight, the coach says how close to failure to go, how slow the reps are, and when to move to a harder version."],
   ["1.328.0", "2026-12-24", "Train on the phone is tighter: a saved set is one line, and More opens the plates and the tools."],

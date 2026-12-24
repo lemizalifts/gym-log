@@ -5,7 +5,7 @@
    RW121: "Remove from this session" on an added exercise removes the real card at once while a copy over it sinks 8 px and
    dissolves from its edges with a little dust; the copy and its canvas are gone after about 0.55 s. The session data and the
    sheet writes are the same as before. Reduce motion: the card simply goes. Phone and PC. */
-const { open, check } = require("../lib.js");
+const { open, check, moreAll } = require("../lib.js");
 const NOW = "2026-12-19T10:00:00";   // a Saturday; week 1, D6 shows exercise cards on Train
 
 const pill = h => h.page.evaluate(() => { const el = document.getElementById("fpill"); if (!el) return null;
@@ -17,7 +17,7 @@ const pill = h => h.page.evaluate(() => { const el = document.getElementById("fp
 
 // adds an exercise to this session (the real Add exercise flow) and returns its sheet row
 const addOne = async h => { await h.ev('(week = 1, day = "D6", curEx = 0, render())'); await h.page.waitForTimeout(300);
-  await h.ev('addExercise("Cable curl", 3, "10-12", "2")'); await h.page.waitForTimeout(400);
+  await h.ev('addExercise("Cable curl", 3, "10-12", "2")'); await h.page.waitForTimeout(400); await moreAll(h);   // on the phone Remove is under More tools
   return h.ev('(rows.find(x => x.added && x.plain === "Cable curl") || {}).r'); };
 const removeIt = h => h.page.evaluate(async () => { const c = [...document.querySelectorAll("#view .card[data-i]")].find(c => c.querySelector("[data-a=remove]"));
   const b = c.querySelector("[data-a=remove]"), t = document.getElementById("tabs").getBoundingClientRect();

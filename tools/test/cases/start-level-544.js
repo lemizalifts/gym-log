@@ -1,6 +1,6 @@
 // Rulebook L2 and T16 (24 Dec, 1.298.0): a person whose settings say Just starting (settings.exp "start") keeps that level.
 // L2: the plan builder on a phone with no saved builder answers starts at "Under 1 yr", not 3+ yrs; a saved answer still wins;
-//     a person who is not new gets the same builder level as before.
+//     1 to 3 years, or no answer, starts at "1–3 yrs" since #567, the level that setup saves.
 // T16: Conditioning gives Just starting 8 weeks of Foundations (it read a setting no code writes, so it gave 4);
 //     60 and over and a BMI of 30 or more keep 8; 1 to 3 years and 3+ years keep 4.
 const { open, check } = require('../lib.js');
@@ -17,7 +17,7 @@ const GRIND = { set: 1, days: 3, mins: 30, eq: ['db'], pull: '1-4', start: '2026
   const sv = await build({ exp: 'start' }, { 'gl.pb': { exp: 'int', days: 3, mins: 60, kit: 'full', pri: ['Chest', 'Back', 'Quads'], rk: 1 } });
   check('L2 a saved builder answer still wins over the setting', sv.exp === 'int', sv);
   for (const e of ['1to3', '3plus', '']) { const o = await build({ exp: e });
-    check(`L2 a person who is not new (exp "${e}") gets the same builder level as before (3+ yrs)`, o.exp === 'adv', o); }
+    check(`L2 a person who is not new (exp "${e}") starts at their own level`, o.exp === (e === '3plus' ? 'adv' : 'int'), o); }
   // ---------- Conditioning ----------
   const cond = async st => { const h = await open({ now: NOW, hash: '#train', token: true, settings: Object.assign({ styles: ['pump', 'grind'], trMode: 'grind', ttGrind: GRIND, age: 30, height: 175, weight: 70 }, st) });
     await h.page.waitForFunction(() => window.GN_TT && !/Loading…/.test(document.querySelector('#view')?.innerText || ''), null, { timeout: 8000 }).catch(() => {});

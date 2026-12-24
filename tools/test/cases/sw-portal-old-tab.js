@@ -2,7 +2,7 @@
    lib.js blocks workers). Checks, each against the shipped files:
    1 offline start: after one online open, the app opens with no signal and the lazy files (prog.js, tt.js, evb.json) load
    2 captive portal: a Wi-Fi login page answers every file with 200 HTML; once the signal is gone the app must still open
-     from its copy (the portal page must not replace the app files)
+     from its copy (the portal page must not replace the app files, privacy.html or w.html)
    3 an old tab: a page still running an older app.js loads tt.js after a newer version went live
    4 storage full for the copy: after the first install the browser refuses to store big files (a full phone). A new version
      then goes live: online the app opens on it; offline it still opens, with no page error, from whatever copy it has
@@ -49,10 +49,13 @@ let BASE;
   { // 2 captive portal
     const h = await start();
     await h.page.reload(); await h.page.waitForTimeout(800);
-    srv.mode = "portal"; await h.page.reload(); await h.page.waitForTimeout(3500);   // the person sees the Wi-Fi login page: that is fine
+    const pages = ["privacy.html", "w.html"], get = () => h.page.evaluate(ps => Promise.all(ps.map(u => fetch(u).then(r => r.text()).then(t => (t.match(/<title>([^<]*)/) || ["", "no title"])[1], () => "none"))), pages);
+    const real = await get(); await h.page.waitForTimeout(400);
+    srv.mode = "portal"; await get(); await h.page.waitForTimeout(400); await h.page.reload(); await h.page.waitForTimeout(3500);   // the person sees the Wi-Fi login page: that is fine
     srv.mode = "down"; await h.ctx.setOffline(true);
     await h.page.reload(); await h.page.waitForTimeout(1500);
     check("captive portal: after it, the app still opens offline from its copy", await appUp(h.page), await shown(h.page));
+    const kept = await get(); check("captive portal: the privacy page and the shared-workout page stay readable offline", kept.join() === real.join() && real.every(t => /GN Training/.test(t)), { real, kept });
     const bad = await h.page.evaluate(async () => { const out = []; for (const k of await caches.keys()) { const c = await caches.open(k); for (const q of await c.keys()) { const t = await (await c.match(q)).clone().text(); if (/Sign in to Free Wi-Fi/.test(t)) out.push(new URL(q.url).pathname + new URL(q.url).search); } } return out; });
     check("captive portal: no app file in the copy was replaced by the portal page", !bad.length, bad.slice(0, 6));
     srv.mode = "ok"; await h.browser.close();

@@ -1,7 +1,7 @@
 /* Coach faults found by the 52-week run (tools/test/year/, 22 Dec 2026). Each check is one week of one made-up lifter
    where the coach said something an expert coach would not.
    Y1 deload week: the Train card and the review treat the plan's own deload week as the deload (was: always week 9, so a
-      12-week block got "Deload" in week 9 with full sets, and the real last week of 6, 8 and 12 week blocks got none)
+      12-week block got "Deload" in week 9 with full sets, and the real last week of 8 and 12 week blocks got none)
       (Periodisation Models PZ8; Recovery 23.1).
    Y2 "Stalled": only after 3 weeks with no gain, never in a deload week (was: after any 3 sessions, so a lifter who
       trains a lift 3 times a week and did what "Hold" said was told to swap it after 5 days) (Hypertrophy 2.4: keep an
@@ -23,7 +23,7 @@ async function block(weeks, now) {
 }
 (async () => {
   // ---- Y1 ----
-  for (const n of [6, 8, 9, 12]) {
+  for (const n of [8, 9, 12]) {   // 6 weeks: no deload week since Rulebook P6 (no-deload-566.js)
     const h = await block(n);
     const r = await h.ev(`(() => { const sets = w => rows.filter(x => x.week === w).reduce((a, x) => a + x.sets, 0), mw = maxWeek(), dl = [...Array(mw)].map((_, k) => k + 1).filter(w => isDl(w));
       const x = rows.find(y => y.week === mw), p = rows.find(y => y.week === mw - 1 && y.plain === x.plain); x.s; fillRow(p); const c = coach(x);
