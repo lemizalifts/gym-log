@@ -204,6 +204,13 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     check("R3 the old block's logged set is not written over", row === "50,9,1", row);
     check("R3 the change is parked, not deleted, and the message says so", (await h.ev("parkedHere().length")) === 1 && (await h.ev("queue.length")) === 0 && /another block/i.test(said.at(-1)), [await h.ev("parkedHere().length"), await h.ev("queue.length"), said]);
     check("R3 the phone no longer says a block is archived that the restored sheet does not hold", !(await h.ev("settings.lastBlock")), await h.ev("JSON.stringify(settings.lastBlock || null)"));
+    // R7: "Send again" for a change of another block asks first; with No the sheet and the parked change stay as they are
+    await h.page.evaluate(() => { location.hash = "#me/app"; window.__q = []; window.__yes = false; window.confirm = m => { window.__q.push(m); return window.__yes; }; }); await wait(h, 800);
+    await tap(h, "[data-act=parksend]"); await wait(h, 1500);
+    const q7 = await h.page.evaluate(() => window.__q), no7 = (S.get("Log!H5:J5")[0] || []).join(",");
+    check("R7 'Send again' of a change from another block asks, and No leaves the old block's set", q7.length === 1 && /Week 1/.test(q7[0]) && no7 === "50,9,1" && (await h.ev("parkedHere().length")) === 1, [q7, no7]);
+    await h.page.evaluate(() => { window.__yes = true; }); await tap(h, "[data-act=parksend]"); await wait(h, 2500);
+    check("R7 with Yes the change goes to the queue; its exercise is not on that row, so it waits there and the old set stays", (S.get("Log!H5:J5")[0] || []).join(",") === "50,9,1" && (await h.ev("parkedHere().length")) === 0 && (await h.ev("queue.length")) === 1 && /no longer on row 5/.test(await banner(h)), [S.get("Log!H5:J5"), await h.ev("queue.length"), await banner(h)]);
     check("R3 no page errors", !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close(); }
 

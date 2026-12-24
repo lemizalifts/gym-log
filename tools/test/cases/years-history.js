@@ -59,6 +59,7 @@ const WALKS = 1.5, PAGE_MS = 400;
     S.fail = null; await h.ev("refresh(true)"); await wait(h, 3500);
     check("N after the next read the app is on the new block", await h.ev("rows[0] && rows[0].name") === "Bench press");
     check("N the archived block is recorded (settings.lastBlock and settings.blocks)", (await h.ev("(settings.lastBlock || {}).n")) === 1 && !!(await h.ev("(settings.blocks || {})[1] && settings.blocks[1].start")), await h.ev("JSON.stringify([settings.lastBlock || null, settings.blocks || null])"));
+    check("N the app has the new plan's number of sessions, so the day names fit (2 sessions)", (await h.ev("settings.planDays")) === 2, await h.ev("settings.planDays"));
     check("N the old block's session marks on the phone are cleared", (await h.ev(`ls.get("gl.sess", null)`)) == null, await h.ev(`JSON.stringify(ls.get("gl.sess", null))`));
     await h.page.waitForFunction(() => window.__ev("(D.hist || []).length") === 1, null, { timeout: 8000 }).catch(() => {});
     check("N the archived block counts in the history", (await h.ev("(D.hist || []).length")) === 1);
