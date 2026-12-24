@@ -47,9 +47,9 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
     const ratio = (a, b) => { a = blend(a, b); const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const c = document.querySelector(".dkc"); if (!c) return null; const bg = getComputedStyle(c).backgroundColor;
     const probe = el => { const d = document.createElement("i"); d.style.color = getComputedStyle(el).color; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; };
-    return { dkn: +ratio(probe(c.querySelector(".dkn")), bg).toFixed(2), dks: +ratio(probe(c.querySelector(".dks")), bg).toFixed(2), bg };
+    return { dkf: +ratio(probe(c.querySelector(".dkf")), bg).toFixed(2), dks: +ratio(probe(c.querySelector(".dks")), bg).toFixed(2), bg };
   });
-  check("#275 day counter and day line reach 4.5:1", cr && cr.dkn >= 4.5 && cr.dks >= 4.5, cr);
+  check("#275 day totals and session name reach 4.5:1", cr && cr.dkf >= 4.5 && cr.dks >= 4.5, cr);
   check("no page errors (Plan)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // #270: the setup wordmark has a role, so its label is read
