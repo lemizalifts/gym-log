@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), { open, check } = require('../lib.js');
 (async () => {
   const js = fs.readFileSync(path.join(__dirname, '../../../app.js'), 'utf8');
-  check('a good load starts the weekly copy', /await loadAll\([^)]*\);\s*\n\s*backupSheet\(false\)\.catch/.test(js));
+  check('a good load starts the weekly copy', /await loadAll\([^)]*\); stopSend\(\);\s*\n\s*backupSheet\(false\)\.catch/.test(js));
 
   const h = await open({ now: '2026-12-18T09:00:00', token: true });
   const D = { files: [], folders: [], copies: 0, trashed: [], fail: 0, n: 0 };
