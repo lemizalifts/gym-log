@@ -191,8 +191,9 @@ window.GN_TT = A => {
   function ladderMove(id, s, lg, todayIso) {
     const st = stepsOf(id)[s.i], on = lg.filter(e => e.i === s.i), last2 = on.slice(-2);
     if (!st) return "";
-    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
-    if (last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
+    const up = !A.holdOn || !A.holdOn();   // Rulebook G8: with Hold progress on, a ladder may move down but not up
+    if (up && st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
+    if (up && last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
     if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0 && (!s.hold || todayIso >= s.hold)) return "down";   // never a second step down inside the 1-week hold
     return "";
   }
@@ -213,7 +214,7 @@ window.GN_TT = A => {
     save();
   }
   const testsOf = id => ((B().ts || {})[id] || []);
-  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (s.tnext && iso(today0()) < s.tnext)) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
+  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (A.holdOn && A.holdOn()) || (s.tnext && iso(today0()) < s.tnext)) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
     return daysBetween(last, iso(today0())) >= (ts.length ? 28 : 14); };   // every 4-6 weeks, never inside 2 weeks
   // progress on a test only above the smallest real change: max(5 reps, 20%) or max(5 s, 15%) (1.7); baseline = best of the first 2 tests on the step
   function testLine(id) {
@@ -236,7 +237,7 @@ window.GN_TT = A => {
   function rowStep(x) {
     const h = stepFor(x.plain); if (!h) return ""; const [s, i] = h, st = s[5][i], nx = s[5][i + 1];
     const reps = x.s.map(z => num(z.reps)).filter(v => v != null), over = st[4] === "r" && reps.some(v => v > 30);
-    return `<div class="wu tt-step"><b>${esc(s[1])} · ${st[0]}</b> ${esc(st[1])}. Standard to move up: ${stdTxt(st)}, RIR 1 or more, in 2 sessions in a row.${st[4] === "s" ? ` <button type="button" class="linkbtn" data-tt="hold" data-i="${A.rowIndex(x)}">Hold timer</button>` : ""}${over && nx ? ` Over 30 reps: next time use ${nx[0]}, ${esc(nx[1].toLowerCase())}.` : ""}</div>`;
+    return `<div class="wu tt-step"><b>${esc(s[1])} · ${st[0]}</b> ${esc(st[1])}. Standard to move up: ${stdTxt(st)}, RIR 1 or more, in 2 sessions in a row.${st[4] === "s" ? ` <button type="button" class="linkbtn" data-tt="hold" data-i="${A.rowIndex(x)}">Hold timer</button>` : ""}${over && nx && !(A.holdOn && A.holdOn()) ? ` Over 30 reps: next time use ${nx[0]}, ${esc(nx[1].toLowerCase())}.` : ""}</div>`;
   }
 
   function bodySetup() {
@@ -347,8 +348,9 @@ window.GN_TT = A => {
       if (w % 4 === 0) continue;                                                   // hold week
       const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(g.start), (w - 1) * 7)) && x.d < iso(dAdd(day0(g.start), w * 7)) && x.plan);
       if (!ss.length) continue;                                                     // a week with no sessions holds
-      const done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
+      const nw = iso(dAdd(day0(g.start), w * 7)), done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
       if (ss.length >= 2 && done(ss[ss.length - 1]) < 0.8 && done(ss[ss.length - 2]) < 0.8) { const k = ["sc", "load", "rest", "r"].find(k => lv[k] > 0); if (k) lv[k]--; continue; }   // under 80% twice: one step down
+      if (A.holds && A.holds().some(h => h[0] <= nw && nw < h[1])) continue;        // Rulebook G8: no step up into a week that starts on Hold progress, also after the switch is off
       if (done(last) < 1 || last.eff === "hard" || w <= F && lv.r >= 1) continue;   // under 100% or Hard: hold (Foundations adds 1 round at most)
       const s0 = baseSession(w + 1, 0, lv);
       if (s0.hardMin + s0.work * s0.st.length / 60 <= 20 && s0.sets < 6) lv.r++;
@@ -413,7 +415,7 @@ window.GN_TT = A => {
   const BENCH = { amrap12: ["12-min AMRAP", "10 air squats, 10 push-ups (or knee push-ups), 10 sit-ups, then 200 m row or 15 cal bike (or 10 reverse lunges)", 0.13], row2k: ["2 km row or 5 km bike", "As fast as you can hold, one go", 0.04], burp3: ["3-min burpees", "Count every rep in 3 minutes (step-back burpees with no-jump on)", 0.13] };   // real change: 13% (TT 3.5, audit 22 Dec; Engel 2019), 4% for the row
   const benches = () => grinds().filter(x => x.bench);
   function benchDue() {
-    if (gWeek() <= foundWeeks()) return null; const b = benches(), t = iso(today0());
+    if (gWeek() <= foundWeeks() || A.holdOn && A.holdOn()) return null; const b = benches(), t = iso(today0());
     const recentHard = grinds().some(x => x.eff === "hard" && daysBetween(x.d, t) < 2) || runs().some(r => r.eff === "hard" && daysBetween(r.d, t) < 2);
     if (recentHard || G().deload === iso(monOf(today0()))) return null;           // never in a deload or within 48 h of a Hard session
     const k = (G().eq || []).includes("mach") ? "row2k" : "amrap12", mine = b.filter(x => x.bench === k), last = mine[mine.length - 1];
@@ -632,13 +634,14 @@ window.GN_TT = A => {
   const longest30 = () => { const t = iso(today0()); return runs().filter(r => daysBetween(r.d, t) <= 30 && daysBetween(r.d, t) >= 0).reduce((a, r) => Math.max(a, r.min), 0); };
   function ironPlace(days, P) {
     const ir = I(), cd = countdown(), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
-    const pct = cd && cd.row ? num(String(cd.row[3]).split("-").pop()) / 100 : 0.75, base = !cd || cd.phase === "Base";
+    const on = !!A.holdOn && A.holdOn(), c0 = on ? countdown(day0(S().hold)) : cd, pctOf = c => c && c.row ? num(String(c.row[3]).split("-").pop()) / 100 : 0.75;   // Rulebook G8: with Hold progress on, no run gets longer, no hard run is added and no time trial is booked; a taper still cuts
+    const pct = on ? Math.min(pctOf(cd), pctOf(c0)) : pctOf(cd), base = !cd || cd.phase === "Base" || on && (!c0 || c0.phase === "Base");
     const done = runs().filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
     done.forEach(r => { const d = days.find(z => z.iso === r.d); if (d) d.runs.push({ kind: r.kind, min: r.min, hard: r.eff === "hard" || /Tempo|Interval|Race|Time trial/.test(r.kind), done: true }); });
-    const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * 1.1) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
+    const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
     const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
     const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
-    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
+    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : on ? best4 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
     plan.push({ kind: "Long", min: longMin, hard: false });
@@ -646,7 +649,7 @@ window.GN_TT = A => {
     for (let k = 0; k < qn && plan.length < n; k++) plan.push({ kind: k ? "Tempo" : "Interval", min: 30, hard: true });
     while (plan.length < n) plan.push({ kind: "Easy", min: novice ? 20 : 30, hard: false });
     if (cd && cd.phase === "Taper") plan.forEach(p => { if (p.kind !== "Long") p.min = Math.max(15, Math.round(p.min * pct)); });   // 2.6: the whole week shrinks, not only the long run
-    if (ir.start && !ir.prev && !runs().some(r => /Race|Time trial/.test(r.kind)) && Math.floor(daysBetween(ir.start, t) / 7) === 1) { const q = plan.find(p => p.hard) || plan[plan.length - 1]; Object.assign(q, { kind: "Time trial", min: 20, hard: true }); }   // the coach books a time trial in week 2
+    if (!on && ir.start && !ir.prev && !runs().some(r => /Race|Time trial/.test(r.kind)) && Math.floor(daysBetween(ir.start, t) / 7) === 1) { const q = plan.find(p => p.hard) || plan[plan.length - 1]; Object.assign(q, { kind: "Time trial", min: 20, hard: true }); }   // the coach books a time trial in week 2
     if (cd && (cd.phase === "Race week" || cd.phase === "Race day")) { plan.forEach(p => { p.min = Math.max(15, Math.round(p.min / 2)); p.hard = false; if (p.kind !== "Easy") p.kind = "Easy"; }); plan[1] && Object.assign(plan[1], { kind: "Race pace", min: 20, hard: false }); }   // W1: keep the runs, shorten each, one short faster run
     if (cd && cd.ret) plan.forEach(p => { p.kind = "Easy"; p.hard = false; p.min = Math.min(p.min, 35); });
     if (ceil) { let tot = plan.reduce((a, p) => a + p.min, 0) + done.reduce((a, r) => a + r.min, 0); for (const p of [...plan.filter(p => p.kind === "Easy"), ...plan.filter(p => p.kind !== "Easy" && p.kind !== "Long"), ...plan.filter(p => p.kind === "Long")]) { if (tot <= ceil) break; const cut = Math.min(p.min - 15, tot - ceil); if (cut > 0) { p.min -= cut; tot -= cut; } } }   // easy runs first, then quality runs, then the long run
@@ -739,7 +742,7 @@ window.GN_TT = A => {
         <div class="tt-links"><button type="button" class="linkbtn" data-tt="rlog" data-kind="Easy">Log a run</button>${hurtBtn("iron")}<button type="button" class="linkbtn" data-tt="iedit">Change setup or race</button></div><div id="ttrun"></div>`)}
       ${card("", `<h2>This week</h2>${weekStrip(days)}<p class="hint">Hard runs and heavy legs go on different days. The long run is 2 days or more after heavy legs.${days.noLong ? " Your lifting plan has no day 2 days clear of heavy legs this week, so the long run is an easy run. Fewer heavy leg days make room for it." : ""}</p>`)}
       ${r && RACE[r.dist] && daysBetween(t, r.d) < 0 ? card("tt-next", `<h2>Your next race</h2><p class="sub">Your ${esc(RACE[r.dist][1].replace(/^(?!Hyrox)./, c => c.toLowerCase()))} on ${esc(fmtDate(day0(r.d)))} is done. Add your next race, and the countdown and race prediction start again.</p><button type="button" class="btn alt full" data-tt="iedit">Add your next race</button>`)
-        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
+        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !(A.holdOn && A.holdOn()) && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
       ${rows.length ? card("", `<h2>Recent runs</h2><ul class="tt-list">${rows.map(x => `<li><b>${esc(fmtDate(day0(x.d)))} · ${esc(x.kind)}</b><span>${x.km ? `${x.km} km in ${mmss(x.sec)}, ${mmss(x.sec / x.km)} per km` : `${x.min} min`}</span></li>`).join("")}</ul>`) : ""}`;
   }
   function runForm(kind) {
