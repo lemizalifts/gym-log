@@ -25,5 +25,5 @@ const mut = only => D => { [['D1', 'Squat', 142.5], ['D2', 'Competition bench pr
   const pc = await heads(); check('PC: cards as before, same headings', pc.join() === phone.join() && !(await P.evaluate(() => document.querySelector('.pltri,.stl'))), { pc, phone });
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   h = await open({ now: '2027-01-13T09:00:00', hash: '#progress/pl', token: true, mut: mut(1), settings: { std: 'm', dob: '2011-01-01' } }); await h.page.waitForTimeout(900);
-  const o = await h.page.evaluate(() => ({ dash: document.querySelector('.pltri tr:nth-child(2) td:nth-child(3)').textContent, form: document.querySelectorAll('[data-plf^="start:"]').length, bw: /body weight/.test(document.querySelector('.pltri').textContent) }));
-  check('one lift, age 16: dashes and a box for the other two, no body weight row', o.dash === '–' && o.form === 2 && !o.bw, o); check('no errors (one lift)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();
+  const o = await h.page.evaluate(() => ({ dash: document.querySelector('.pltri tr:nth-child(2) td:nth-child(3)').textContent, form: document.querySelectorAll('[data-plf^="start:"]').length, bw: /body weight|Milestone/.test(document.querySelector('.pltri').textContent) }));
+  check('one lift, age 15: dashes for the other two, no best to type, no body weight or milestone row', o.dash === '–' && o.form === 0 && !o.bw, o); check('no errors (one lift)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();
