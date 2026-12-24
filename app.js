@@ -638,6 +638,7 @@ function digest() {
   const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14); if (!was) seenDay = today0().getTime();   // at start-up the night rule could not tell which session is today's
   if (was && +was !== +start) { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } tDay = null; }   // a typed answer saves to its own row first; a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
   blockRulesMark();
+  stopPut();
   hrows = histRowsOf(); vrMemo = null; tagMemo = null;
   nutriApply();
   badgeSoon();
@@ -4639,6 +4640,7 @@ function rowNow(x, o) {
   for (const k in x) delete x[k]; Object.assign(x, y, keep); rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
+  { const d = ls.get("gl.tdraft", null); if (d && d.h && !PRACTICE && !CV()) { d.h.forEach(e => { const z = stopHeld.get(e.id); if (x.s.includes(z)) e.z = z; }); ls.set("gl.tdraft", d); } }   // partials or RIR changed after the tick
   const o = saving.get(x) || { n: 0 }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
@@ -4659,11 +4661,40 @@ async function writeLog1(x, kind) {
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
-  const ok = await enqueue(data, was);
+  const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
+  const sent = enqueue(data, was); if (!qFull) kept();   // the row is in the stored queue now
+  const ok = await sent; if (ok) kept();
   if (ok && !PRACTICE) {
     try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
+}
+/* A ticked set waits up to 4 s for mergeRemote before it is in the queue. A hard stop of the app in that time (a crash, an
+   empty battery) lost it: it was in no storage key. Now the tick keeps the whole set in gl.tdraft (h) until the queue has it.
+   After a new start digest() puts it back on the screen, and the first good read of the sheet saves it as any other set. */
+const stopHeld = new Map();   // id -> the set object this session put into its row
+const stopSig = z => z.reps === "" ? "" : [z.reps, z.rir, num(z.load) ?? "", z.v === "str" ? "str" : ""].join("|");
+const stopDrop = f => { const d = ls.get("gl.tdraft", null); if (!d || !d.h) return; d.h = d.h.filter(e => !f(e)); if (!d.h.length) delete d.h; if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft"); };
+function stopKeep(x, k) {   // o = the slot as the sheet still has it (D.log changes only when a write is queued)
+  if (PRACTICE || CV()) return; const d = trDraftGet(), id = qid(), mine = e => e.sid === settings.sheetId && e.r === x.r && e.k === k, was = (d.h || []).find(mine);
+  d.h = [...(d.h || []).filter(e => !mine(e)), { id, sid: settings.sheetId, b: isoDay(start), r: x.r, w: x.week, d: x.day, n: x.name, k, o: was ? was.o : stopSig(parseRow(D.log[x.r - 5], x.r - 5).s[k]), at: x.at || nowStamp(), z: x.s[k] }]; stopHeld.set(id, x.s[k]); ls.set("gl.tdraft", d);
+}
+function stopPut() {   // -> [entry, row] pairs; no row = there is nothing left to save
+  const d = PRACTICE || CV() ? null : ls.get("gl.tdraft", null); if (!d || !d.h) return [];
+  return d.h.filter(e => e.sid === settings.sheetId).map(e => {
+    const ys = e.b === isoDay(start) ? rows.filter(y => y.week === e.w && y.day === e.d) : [], same = ys.filter(y => y.name === e.n);
+    const x = same.length === 1 ? same[0] : (same.length ? same : ys).find(y => y.r === e.r && stripTags(y.name) === stripTags(e.n)); if (!x) return [e];   // same place, other badge: still this lift
+    if (saving.has(x) || x.s.includes(stopHeld.get(e.id))) return [e, x];
+    const cur = x.s[e.k], now = stopSig(cur); let k = e.k;
+    if (now !== e.o && now !== stopSig(e.z)) {   // another phone saved this slot since: a new set takes the next free one, an edit gives way
+      const old = () => document.querySelector(`#view .card[data-r="${x.r}"] .set[data-k="${e.k}"]`)?.remove();   // drawn with the kept value: the next draw must not read it as typed
+      if (e.o) { old(); return [e]; } if (cur.reps === e.z.reps && cur.rir === e.z.rir) { stopHeld.set(e.id, cur); return [e, x]; }
+      k = x.s.findIndex((z, j) => j > e.k && z.reps === ""); old(); if (k < 0) return [e]; }
+    if (!x.s.some((z, j) => j !== k && z.reps !== "")) x.load = e.z.load; x.at = x.at || e.at; stopHeld.set(e.id, x.s[k] = { ...e.z }); return [e, x]; });
+}
+function stopSend() {   // after a good read of the sheet
+  const p = stopPut().filter(([, x]) => !saving.has(x)); if (!p.length) return;
+  stopDrop(e => p.some(([q, x]) => !x && q.id === e.id)); new Set(p.map(([, x]) => x).filter(Boolean)).forEach(x => writeLog(x, "sets"));
 }
 function cacheLog(x, kind) {
   recMemo = null;
@@ -6991,7 +7022,7 @@ document.addEventListener("click", async ev => {
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
+    stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
@@ -7019,7 +7050,7 @@ document.addEventListener("click", async ev => {
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
+      stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
@@ -7033,7 +7064,7 @@ document.addEventListener("click", async ev => {
     const wasPR = isPR(x); trSetOpen = "";
     lastSave = { r: x.r, k, at: Date.now() };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
-    trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
+    stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
@@ -7089,12 +7120,12 @@ const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => 
 /* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
    closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
    since is drawn from x.s (putTyped only fills a row in the same saved state). */
-const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {} }; };
+const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {}, ...(d && d.h ? { h: d.h } : {}) }; };
 function trDraftTake() {
   if (PRACTICE || CV()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
   cs.forEach(c => { const x = rows.find(y => String(y.r) === c.dataset.r); if (!x) return; const k = typedSets(c, x).filter(o => o.part || o.rir || o.ins.some(([a, v]) => a !== "load" && String(v).trim()));
     if (k.length) d.r[x.r] = k; else delete d.r[x.r]; });
-  if (Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
+  if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
 }
 function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
 const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
@@ -9643,7 +9674,7 @@ function quickLog() {
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
   if (ask && !confirm(`Log ${load} × ${reps}${rir !== "" ? " at " + rir + " in reserve" : ""} on ${nice(shortName(x))}? This link has no key. Copy the log link again from Me › Shortcuts and it logs without asking.`)) return quickMsg("Nothing was logged.");
   if (!x.load) x.load = load;
-  x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
+  x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" }; stopKeep(x, k);
   stampSession(); markSessionDone(); writeLog(x, "sets");
   curEx = slideIx(rs, x); uiSave();
   quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${fmtL(mk(x), num(load) || 0)} × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
@@ -10050,7 +10081,7 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 }
 async function refresh(full, maySkip) {
   try {
-    await loadAll(maySkip);
+    await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
