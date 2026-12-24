@@ -118,3 +118,5 @@ exports.logSet = async (h, i, k, reps, rir, load) => { await exports.lift(h, i);
 exports.lines = async h => { await h.page.evaluate(() => document.querySelectorAll("#view .stl:not([open])").forEach(d => { d.open = true; })); await h.page.waitForTimeout(60); };
 // opens the lift of rows[i] on Train (a phone shows one lift open and the others as lines)
 exports.lift = (h, i) => h.page.evaluate(i => window.__ev(`(k => { if (k >= 0 && k !== curEx) goEx(k, false); return 1; })(slideIx(dayRows(week, day), rows[${i}]))`), i);   // h.page only: some tests pass { page }
+// opens More and More tools on every lift, so a test can read and tap what is folded there on a phone (nothing to open on a PC)
+exports.moreAll = async h => { await h.page.evaluate(() => window.__ev(`(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), route === "train" && render(), 1)`)); await h.page.waitForTimeout(60); };
