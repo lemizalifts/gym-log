@@ -15,7 +15,7 @@
    AF99  Plate check for 12 weeks: home plates against every barbell load from now to 12 weeks ahead.
    AF103 Entry pass: the gym's entry QR image kept on this phone only (IndexedDB "gymnut", deleted with the rest at sign-out),
          never sent anywhere. One tap shows it full screen on white. */
-window.GN_CG_V = "1.316.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CG_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CG = A => {
   const { esc, num, settings, ls } = A;
   const S = () => settings, save = () => A.saveSettings();
@@ -72,7 +72,8 @@ window.GN_CG = A => {
     const own = x.r3cut && A.r3Mode(x.week, x.day).some(e => e.r === x.r) ? A.r3Of(x) : null;
     if (!co.none && own) { fin = { ...co, load: A.r3Load(x, own.w), reps: co.reps || lo }; today = "Your first set today came in under your recent sessions, so the rest of today's sets go about 5 to 10% lighter."; }
     else if (!co.none && x.r3cut && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.r3Load(x, co.load) }; today = "An earlier first set today came in under your recent sessions, so this exercise starts about 5 to 10% lighter."; }
-    else if (!co.none && x.gap && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.gapLoad(x, co.load, x.gap) }; today = `You last trained this muscle ${x.gap} days ago, so today starts about ${x.gap >= 28 ? 25 : 10}% lighter while your body gets used to it again.`; }
+    else if (!co.none && x.gap && !(co.back && !co.back.now) && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.gapLoad(x, co.load, x.gap) }; today = `You last trained this muscle ${x.gap} days ago, so today starts about ${x.gap >= 28 ? 25 : 10}% lighter while your body gets used to it again.`; }
+    if (co.back && !today) today = `You were away from this muscle for ${co.back.days} days. The first session back uses half of your last weight, and then the coach adds at most about 10% a week until you are back at ${L(co.back.last)}. Your old best stays in your history.`;
     const terms = `<p class="cg-term"><b>RIR</b> means reps in reserve: how many more clean reps you could have done when you stopped. RIR 2 means you stopped 2 reps before you could not do another.</p>`;
     const p = A.prevDone(x);
     if (co.none || !p) {
@@ -109,7 +110,7 @@ window.GN_CG = A => {
     if (/gave out/.test(w)) return "Last time your form or range of motion gave out, so the weight does not go up until every rep is full and clean.";
     if (/off day/.test(w)) return "Last time looks like an off day, so the coach keeps the same weight instead of lowering it.";
     if (co.r6) return "The coach keeps last time's weight this week: " + esc(w.replace(/^Hold the load · /, "")) + ".";
-    if (co.top) return "The machine is at its heaviest setting, so the coach adds reps instead of weight, up to 30. After that it slows the lowering, then moves to one side at a time.";
+    if (co.top) return "The machine is at its heaviest setting, so the coach adds reps instead of weight, up to 30. After that it slows the reps, then moves to one side at a time, then to a harder version.";
     if (/ help · /.test(w)) return (/^↑/.test(w) ? "You had more reps left than the plan asked for, so you get less help" : "Last time was harder than planned, so you get more help") + (m ? ` (${esc(m[1])})` : "") + "." + st;
     if (/^↑ \+[\d.]+ reps? · same load/.test(w)) return "Last time fit the plan but a heavier weight would not fit your rep range yet, so you keep the weight and aim for more reps." + st;
     if (/^↑.*in the tank$/.test(w.replace(/ · Stalled .*$/, ""))) return `You had more reps left than the plan asked for, so the weight goes up${m ? " by " + esc(A.fmtL(A.mk(x), +m[1])) : ""}.` + st;
@@ -121,7 +122,8 @@ window.GN_CG = A => {
   const rtOf = y => +((String(y.flag || "").match(/\bRT(\d+)\b/) || [])[1]) || 0;
   const rtSkip = () => ls.get("gl.cgrtskip", {});
   function rtOk(x, co) {
-    if (x.week < 4 || A.isDlRow(x) || x.capped || x.gap || x.r3cut || x.lpd || co.none || co.load == null || co.r6 || co.top || /^(Pain|Hold|No reps)/.test(String(co.why || ""))) return false;
+    if (A.old70()) return false;   // Rulebook OL10: no max test from 70
+    if (x.week < 4 || A.isDlRow(x) || x.capped || x.gap || x.r3cut || x.lpd || co.none || co.load == null || co.back || co.r6 || co.top || /^(Pain|Hold|No reps)/.test(String(co.why || ""))) return false;
     if (A.illState(x.week, x.day)) return false;
     const i = A.dailyIndexFor(A.today0()), h = i >= 0 ? A.nightH(i) : null; if (h != null && h < 6) return false;   // 23.2: not after a night under 6 h
     if (!A.exInfo(x).compound || A.eqOf(x.plain) === "bw" || A.isAssist(A.mk(x)) || A.tagsOf(A.mk(x)).includes("band") || A.range(x.reps)[0] > 10) return false;
@@ -258,6 +260,7 @@ window.GN_CG = A => {
           : `<p class="sub">Add a screenshot of the gym's entry QR code. It stays on this phone and is never sent to your sheet or anywhere else.</p><button type="button" class="btn alt" data-cg="passadd" data-id="${esc(g.id)}">Add entry pass</button><input type="file" accept="image/*" id="cgf-${esc(g.id)}" data-cgpass="${esc(g.id)}" hidden>`}</section>`; }).join("");
   }
   function rtCard() {
+    if (A.old70()) return "";
     const v = S().cgRT;
     return `<section class="card" id="cg-rt"><div class="nutlabel">Coach</div><h2>Retest day</h2><p>Every 4 to 6 weeks the coach can make the last set of one main lift a test: as many clean reps as you can${teen() ? ", stopping with 1 good rep left" : ""}. That set resets the lift's estimated max. Never in a deload week, after a short night or while you feel ill.</p>
       <div class="chips sm"><button type="button" data-cg="rtset" data-v="1" class="${v === true ? "on" : ""}" aria-pressed="${v === true}">On</button><button type="button" data-cg="rtset" data-v="0" class="${v === false ? "on" : ""}" aria-pressed="${v === false}">Off</button></div></section>`;

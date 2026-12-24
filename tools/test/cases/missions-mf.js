@@ -1,7 +1,7 @@
 /* MF1-MF12 (Kyle 21 Dec, all marked Add): more weekly missions from the research books, shown by the person's goals.
    Clear Head (alcohol) and Caffeine Curfew are for adults only. A picked mission shows on Today as its name and exact line. */
-const { open, check } = require('../lib.js');
-const tiles = h => h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button b')].map(b => b.textContent));
+const { open, check, lines } = require('../lib.js');
+const tiles = async h => (await lines(h), await h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button b')].map(b => b.textContent)));
 (async () => {
   let h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { goals: ['muscle'] } }); await h.page.waitForTimeout(700);
   let t = await tiles(h);
