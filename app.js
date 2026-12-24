@@ -146,8 +146,8 @@ function revokeToken() {
 async function signOutAll(sure) {
   if (queue.length) { await flush().catch(() => false); }
   // Me hunt 22 Dec: one tap (a pocket tap) wiped the phone, with unsent feedback notes, and no question
-  if (!sure) { const n = queue.length, fb = ls.get("gl.fbq", []).length, lost = [n ? `${n} change${n === 1 ? " is" : "s are"} not in your sheet yet` : "", fb ? `${fb} feedback note${fb === 1 ? " is" : "s are"} not sent yet` : ""].filter(Boolean).join(" and ");
-    if (!confirm(`Sign out and delete the app's settings and data from this phone? Your sheet keeps your training.${lost ? " " + lost[0].toUpperCase() + lost.slice(1) + ". " + (n + fb === 1 ? "It is" : "They are") + " deleted too." : ""}`)) return; }
+  if (!sure) { const n = queue.length, fb = ls.get("gl.fbq", []).length, pk = parked().length, lost = [n ? `${n} change${n === 1 ? " is" : "s are"} not in your sheet yet` : "", fb ? `${fb} feedback note${fb === 1 ? " is" : "s are"} not sent yet` : "", pk ? `${pk} parked change${pk === 1 ? " is" : "s are"} on this phone only` : ""].filter(Boolean).join(" and ");
+    if (!confirm(`Sign out and delete the app's settings and data from this phone? Your sheet keeps your training.${lost ? " " + lost[0].toUpperCase() + lost.slice(1) + ". " + (n + fb + pk === 1 ? "It is" : "They are") + " deleted too." : ""}`)) return; }
   else if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken(); ls.off = true;   // a draw before the reload must not write the old person's keys back
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
@@ -155,13 +155,40 @@ async function signOutAll(sure) {
   history.replaceState(null, "", location.pathname); location.reload();
 }
 /* BS95 (Kyle 17 Dec 22:11 ✅ with wiggle room): an old app on a second phone must not write in an old layout.
-   LAYOUT_V goes up ONLY when a change moves or adds sheet columns or tabs; a normal update does not raise it.
-   The newest app writes its LAYOUT_V into 'App settings'!E2. An older app that reads a higher number keeps writing until
+   The layout number LV() goes up ONLY when a change moves or adds sheet columns or tabs; a normal update does not raise it.
+   The newest app writes its number into 'App settings'!E2. An older app that reads a higher number keeps writing until
    its session of today ends (or for 3 hours after its first set), then holds new changes and asks for an update. */
-const LAYOUT_V = 1, LAYOUT_GRACE = 3 * 3600000;
-let sheetLayoutV = 0;
+const LAYOUT_BASE = 1, LAYOUT_GRACE = 3 * 3600000;
+/* The upgrade list (Kyle, 22 Dec, decision 1). One step for each layout number above LAYOUT_BASE, in order; the sheet's number
+   ('App settings'!E2) is the last step done. UPGRADES[k] brings a sheet to layout LAYOUT_BASE + k + 1:
+     { name, moves, run }   run = async () => the value writes that are still missing (it READS the sheet first, so a
+                            second run returns nothing). They go to the sheet in ONE request with the new number, and one
+                            request is all or nothing. A structure change inside run (a new tab, more columns) must be
+                            safe to repeat. moves: true = the step moves or deletes data: a backup copy is made first,
+                            and with no copy the step does not run.
+   Never change or reorder a step that has shipped: add a new one at the end. Test each step as years-safety.js "U" does. */
+const UPGRADES = [];
+const LV = () => LAYOUT_BASE + UPGRADES.length;
+let sheetLayoutV = 0, upBusy = null, upHold = false, upPass = null;
+const upDue = () => UPGRADES.length > 0 && setTab === true && sheetLayoutV < LV() && !CV() && !PRACTICE;
+function runUpgrades() {
+  if (upBusy) return upBusy;
+  upBusy = (async () => {
+    if (CV() || PRACTICE || !setTab || sheetLayoutV >= LV()) return "none";
+    const stamp = v => ({ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [v]] });
+    const at = Math.max(sheetLayoutV, LAYOUT_BASE);
+    if (at >= LV()) { enqueueOnce([stamp(LV())]); return "stamped"; }
+    upHold = true;
+    try {
+      upPass = new Set(queue); let left; try { await flush(); left = queue.some(q => upPass.has(q)); } finally { upPass = null; }
+      if (left) return "wait";
+      return await impApiLoad() ? await impApi.upSteps(at, stamp) : "nofile";
+    } finally { upHold = false; if (queue.length && !upDue()) setTimeout(flush, 0); }
+  })().finally(() => { upBusy = null; });
+  return upBusy;
+}
 function layoutLocked() {
-  if (!(sheetLayoutV > LAYOUT_V)) return false;
+  if (!(sheetLayoutV > LV())) return false;
   const m = (ls.get("gl.sess", {}) || {})[typeof sessKey === "function" ? sessKey() : ""];
   const live = m && m.start && Date.now() - m.start < LAYOUT_GRACE;   // a session already under way may finish
   return !live;
@@ -296,6 +323,7 @@ let flushing = null;
 /* T35 (network hunt 22 Dec): writes that reached the sheet lately. A read sent before such a write can come back after it
    (slow or lost packets) with the old cells; the load puts these back on its copy, as it does with waiting writes. */
 let landed = [];
+let lastRefuse = "";
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
 // sec 22 Dec: Google refuses a cell over 50,000 characters, and a refused write stays first in the queue and holds back every
 // later one (a pasted essay in Notes stopped every set after it from saving). Control characters such as a null byte are dropped.
@@ -380,6 +408,17 @@ async function machPlace(q) {
   if (to !== m.i) rowsMoved = true;
   m.w.range = `Machines!A${to + 2}` + (m.end && m.end + (to + 2)); qKeep();
 }
+/* A change Google refused is parked, not deleted (Kyle, 22 Dec). "Skip this one change" moves it to gl.parked; Me > App lists it
+   with "Send again" and "Delete". The change leaves the queue only when the phone has kept the parked copy. */
+const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
+const parkedHere = () => parked().filter(it => it.sid === settings.sheetId);   // a change parked for another sheet is kept, and shown only when that sheet is open
+const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
+function parkBody() {
+  const p = parkedHere(); if (!p.length || CV() || PRACTICE) return "";   // enqueue() keeps nothing in coach view or practice, so the list is not offered there
+  return `<div class="f wide" data-k="parked changes refused skipped not saved google"><label>Parked changes<span class="u">${p.length === 1 ? "This change is" : `These ${p.length} changes are`} on this phone only, not in your sheet. Nothing is deleted until you ${tapWord()} Delete.</span></label>${p.map(it => `<div class="msg warn" style="margin-top:8px"><b>Made on ${esc(new Date(it.t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}.</b> Cells: ${esc(parkCells(it))}.${it.why ? ` ${it.own ? "" : "Google's answer: "}${esc(it.why)}` : ""}<br><button type="button" data-act="parksend" data-i="${esc(it.id)}">Send again</button> <button type="button" data-act="parkdel" data-i="${esc(it.id)}">Delete</button></div>`).join("")}</div>`;
+}
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
    behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
    have a session on that row, so this one goes to the first free row. */
@@ -407,10 +446,12 @@ function retryLater(e) {
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
+  if (upHold && !upPass) return Promise.resolve(false);
+  if (upDue() && !upHold) return runUpgrades().then(r => r === "done" ? flush() : false, () => false).then(ok => { if (!ok && upDue() && queue.length) syncBadge({ code: "step" }); return ok; });   // never a new-layout write into a sheet that has not had its steps
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
-    while (queue.length) {
+    while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
@@ -505,12 +546,16 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button>${full}</div>`;
   } else if (err?.code === "old") {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button>${full}</div>`;
+  } else if (err?.code === "step") {
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> The app must first update the layout of your sheet, and that did not finish. Your changes are kept on this phone.<br><button type="button" data-act="flush">Try again</button>${full}</div>`;
   } else if (err?.code === "offline") {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online. On a Wi-Fi network with a login page, sign in to it first.<br><button type="button" data-act="flush">Try now</button>${full}</div>`;
   } else if (err?.code === "noaccess") {   // the sheet is gone, not picked or read-only: to skip the change and enter it again cannot work
+    lastRefuse = err.msg || "";
     const again = `close the app and open it again, then ${tapWord()} Pick my sheet.`;
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status !== 403 ? "The app cannot open your sheet." : err.own ? esc(err.msg) : "This Google account cannot change your sheet. If someone else owns it, ask them for edit access, then try again."} ${n > 1 ? "The changes stay" : "The change stays"} on this phone.${err.status !== 403 ? " To save, " + again : err.own === "full" ? "" : " If the sheet is yours, " + again}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   } else if (err) {
+    lastRefuse = err.msg || "";
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.own ? esc(err.msg) : err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
@@ -581,7 +626,7 @@ function parseRow(v, i) {
 let digD = null, digTeen = false;   // the sheet copy that rows and start were read from
 function digest() {
   if (!D) return; digD = D; digTeen = u18();
-  biasCache = null; cdCache = null;
+  biasCache = null; cdCache = null; recMemo = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); saving.forEach((o, x) => rowNow(x, o));   // SH17
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
@@ -1063,7 +1108,8 @@ async function loadAll(maySkip) {
     if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
-    if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
+    if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
+    if (upDue()) runUpgrades().catch(() => {});
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
@@ -1075,12 +1121,13 @@ async function loadAll(maySkip) {
   const machAll = await readPast(mach, "Machines", "N", 200);
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
+  if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: cvSid(), at: Date.now(), s1 };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
   queueOnto(D, sent); tapeRepair();
-  setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
+  setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -1317,6 +1364,7 @@ function go() {
   const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); tabPill(); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
+  recMemo = null;
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
   if (digD && digTeen !== u18()) digest();
@@ -3599,8 +3647,8 @@ async function loadSettingsTab() {
   let lv = [];
   try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0; if (setTab) tabOk("set", { lv: sheetLayoutV });   // remembered for an open on an unchanged sheet
-  if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
-  if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
+  if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined);
+  if (sheetLayoutV < LV() && setTab) runUpgrades().catch(() => {});
   setStamp(); const up = setMerge(v) || setTab === null;
   fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
@@ -3641,7 +3689,7 @@ async function setSync(force) {
   if (setTab === undefined || !settings.sheetId || CV()) return;
   if (!setStamp() && !force) return;
   if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
-    setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
+    setTab = true; runUpgrades().catch(() => {}); }
   enqueueOnce(setRows());
 }
 /* SH12: a settings write holds every setting, so an older copy (another phone changed one since, or this write waited for a
@@ -4506,6 +4554,7 @@ async function writeLog1(x, kind) {
   return ok;
 }
 function cacheLog(x, kind) {
+  recMemo = null;
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
   else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
@@ -4548,6 +4597,7 @@ async function skipChange() {
   if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
     const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
   const q0 = head(); if (!q0) return; const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
     if (key(D.log[r - 5]) !== key(v)) { const hits = D.log.flatMap((l, k) => key(l) === key(v) ? [k + 5] : []); if (hits.length === 1) r = hits[0]; }   // the sheet was sorted, this phone has the old order
@@ -4558,19 +4608,23 @@ async function skipChange() {
       digest(); const y = rows.find(z => z.r === r), sig = (z, o) => [z.reps, z.rir, z.load || o.load, z.side, z.part].map(c => String(c ?? "")).join(), lost = [], back = [];
       was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${kg == null ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
       if (was.flag !== y.flag) lost.push("your flag"); if (was.notes !== y.notes) lost.push("your note");
-      if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
+      if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it. The change is kept in Me › App, where you can send it again.` + (lost.length ? ` This is removed from this phone's log: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
+      if (!parkAdd(it)) { D.log[r - 5] = now; digest(); noRoom(); return; }
       if (lastSave && lastSave.r === r) lastSave = null;
       const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
       if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d && !markOther(w, d, dateForIndex(i)))) {   // the day mark follows the sets that are left
-        drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
+        drop.push(...marks); if (marks.length && !parkAdd({ ...parkOf(drop, it.sid, it.why), id: it.id })) alert("This phone's storage is full, so the day mark of this session was not kept."); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
       const at = [week, day]; [week, day] = [w, d]; unmarkSessionDone(); [week, day] = at;   // the session clock and Finish of that session
       ls.set("gl.cache", D); if (tabBC) try { tabBC.postMessage({ sid: settings.sheetId, log: [r, l] }); } catch (_) {}
     }
   }
+  if (!parked().some(x => x.id === it.id) && !parkAdd(it)) return noRoom();
   for (const q of drop) { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); } qSent(drop.map(q => q.id));
-  movedQ = null; qKeep(); syncBadge(); if (u) render(); if (await flush() && u) refresh(false);   // the phone shows what the sheet has
+  movedQ = null; qKeep(); syncBadge();
+  { const bn = $("banner"); bn.dataset.kind = "park"; bn.innerHTML = `<div class="msg ok"><b>The change is kept, not deleted.</b> You can send it again or delete it in <a href="#me/app">Me › App</a>.</div>`; setTimeout(() => { if (bn.dataset.kind === "park") { bn.innerHTML = ""; bn.dataset.kind = ""; } }, 8000); }
+  if (u || location.hash.startsWith("#me")) render(); const mk1 = !u && dayMarkQ(q0); if (!mk1) ls.del("gl.mod"); if (await flush() && !mk1) refresh(false);   // the phone shows what the sheet has; gl.mod: with no signal now, the next open reads the sheet in full. A refused day mark stays on this phone, or each later set sends it again and waits behind it
 }
 
 /* rest timer */
@@ -5547,7 +5601,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -5628,7 +5682,11 @@ function sessHeadline(w, c) {
 }
 // AF202 fresh start for bests (Kyle's yes, 200-features page): settings.bestFrom = ISO day; records() and isPR() compare only sets since then
 const bestFromI = () => settings.bestFrom ? dailyIndexFor(new Date(settings.bestFrom + "T00:00:00")) : null;
-function records(gymId) {
+/* One Progress draw asks for the records 3 to 4 times (records card, strength page, badges, Me). Each ask walks every logged
+   row of every block, so the answer is kept for the length of one draw: render() and digest() drop it. */
+let recMemo = null;
+function records(gymId) { const k = (gymId || "") + "|" + (settings.bestFrom || ""); recMemo = recMemo || {}; return recMemo[k] || (recMemo[k] = records0(gymId)); }
+function records0(gymId) {
   // every logged session, newest first, with what it achieved
   const out = [], byEx = {}, bf = bestFromI();
   const sess = vrows().filter(y => loggedSets(y) && num(y.load) != null && (!gymId || rowGym(y) === gymId)).sort((a, b) => tkey(a) - tkey(b));
@@ -5819,6 +5877,7 @@ let bdQueue = [];
 // F3 (perf 21 Dec): the badge check takes seconds on a long history, so it runs after the next paint, not before the saved set shows
 function badgeSoon() { requestAnimationFrame(() => setTimeout(badgeCheck, 0)); }
 function badgeCheck() {
+  recMemo = null;
   if (!D || !rows.length || PRACTICE) return;
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
   if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", ls.get("gl.badgesSeen", []).filter(strip));
@@ -6158,8 +6217,9 @@ function viewMe() {
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
   if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
-  h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
-    ${!ls.get("gl.preview") ? `<div class="f" data-k="backup copy weekly drive restore version undo"><label>Weekly backup copy<span class="u">Once a week the app copies your sheet into the folder "Gym Nut backups" in your Google Drive. It keeps the newest 4 copies. <span id="bakLine">${bakLine()}</span></span></label><button type="button" class="btn alt" data-act="backupnow">Back up now</button></div>` : ""}
+  h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}${parkedHere().length ? " · " + parkedHere().length + " parked" : ""}`, `
+    ${parkBody()}
+    ${!ls.get("gl.preview") ? `<div class="f" data-k="backup copy weekly drive restore version undo"><label>Weekly backup copy<span class="u">Once a week the app copies your sheet into the folder "Gym Nut backups" in your Google Drive. It keeps the newest 4 copies and the first copy of each of the last 12 months. <span id="bakLine">${bakLine()}</span></span></label><button type="button" class="btn alt" data-act="backupnow">Back up now</button></div>` : ""}
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${D?.chk > D?.at ? " · checked " + new Date(D.chk).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ", no change" : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     ${u18() && !rirBias().n ? "" : `<div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>`}
@@ -7770,7 +7830,7 @@ function pbFx(i) {
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "import.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs: (...z) => plApi.planFromTabs(...z), qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, set sheetLayoutV(v) { sheetLayoutV = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs: (...z) => plApi.planFromTabs(...z), qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
   s.onerror = () => { impApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const IMP_FAIL = "This part of the app did not load. Check your signal and try again.";
 const histSay = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -9869,12 +9929,21 @@ async function refresh(full, maySkip) {
    own Google Drive and keeps the newest 4 copies (older ones go to the Drive bin). With drive.file the app can copy a
    sheet the person picked, and it can see and remove only the copies it made. The 7-day check reads Drive, so two
    phones do not each make a copy. Nothing runs in Practice mode or on a sheet the person only shares. */
-const BAK_DAYS = 7, BAK_KEEP = 4, DRV = "https://www.googleapis.com/drive/v3/files";
+const BAK_DAYS = 7, BAK_KEEP = 4, BAK_MONTHS = 12;
+/* Which copies stay (Kyle, 22 Dec): the newest 4, plus the first copy of each of the last 12 months that have a copy.
+   files = newest first. At most 16 stay; the rest go to the Drive bin. */
+function bakKeep(files) {
+  const keep = new Set(files.slice(0, BAK_KEEP).map(f => f.id)), first = {};
+  for (const f of files) first[String(f.createdTime || "").slice(0, 7)] = f.id;   // newest first, so the last one written is the month's first copy
+  Object.keys(first).sort().reverse().slice(0, BAK_MONTHS).forEach(m => keep.add(first[m]));
+  return keep;
+}
+const DRV = "https://www.googleapis.com/drive/v3/files";
 let bakBusy = false;
 const bakStamp = () => (ls.get("gl.bak", {}) || {})[settings.sheetId] || 0;
 async function bakList(sid) {
   const q = encodeURIComponent(`appProperties has { key='gn' and value='backup' } and appProperties has { key='src' and value='${sid}' } and trashed=false`);
-  const j = await (await gfetch(`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=50&fields=files(id,name,createdTime)`)).json();
+  const j = await (await gfetch(`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,createdTime)`)).json();
   return j.files || [];
 }
 async function bakFolder() {
@@ -9908,7 +9977,8 @@ async function backupSheet(now) { if (CV()) return;   // SC19: no backup while a
     if (!r.ok) throw { code: "http", status: r.status };
     mark(Date.now());
     have = await bakList(sid);
-    for (const f of have.slice(BAK_KEEP)) await gfetch(`${DRV}/${encodeURIComponent(f.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+    const keep = bakKeep(have);
+    for (const f of have.filter(z => !keep.has(z.id))) await gfetch(`${DRV}/${encodeURIComponent(f.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
     ls.del("gl.bakErr");
     return "made";
   } catch (e) { ls.set("gl.bakErr", { at: Date.now(), msg: errSay(e) }); throw e; }
@@ -9990,8 +10060,9 @@ const XLSX_TIP = "You can also do it yourself: open the file in Google Drive or 
 const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
-  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. Restore it from the Bin in Google Drive and pick it, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
+  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. Restore it from the Bin in Google Drive and pick it, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="bakpick">Use a backup copy</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=bakpick],[data-act=bakuse],[data-act=parksend],[data-act=parkdel]"); if (!b) return; ev.stopImmediatePropagation(); const pk = b.dataset.act.startsWith("park"); if (!await impApiLoad()) return pk ? alert(IMP_FAIL) : pickBanner(IMP_FAIL); if (pk) impApi.parkTap(b.dataset.act, b.dataset.i); else if (b.dataset.act === "bakpick") impApi.bakPick(); else impApi.bakUse(b.dataset.id, b.dataset.day); }, true);
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
   try {
@@ -10358,9 +10429,13 @@ function histRowsOf() {
 }
 // "10 Dec 26" or "10 Dec 2026" (the Daily tab's date column as shown) -> Date
 function parseDayText(t) { const m = String(t || "").trim().match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{2}|\d{4})$/); if (!m) return null; const mi = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; if (mi < 0 || mi % 1) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, mi, +m[1]); }
-async function loadBlocks() {
+async function loadBlocks(look) {
   if (!settings.sheetId || !D) return;
   const known = Object.assign({}, settings.blocks), last = (settings.lastBlock || {}).n || 0; for (let k = 1; k <= last; k++) known[k] = known[k] || {};
+  // look (a full load): the sheet's own tab names say which blocks exist. The settings can miss one (settings lost on a
+  // new phone with no App settings tab, or the answer to "Start the next block" lost), and its records were then never read.
+  if (look) try { for (const z of (await layoutRead()).sheets || []) { const k = +(String(z.properties.title).match(/^Block (\d+) Log$/) || [])[1]; if (k > 0 && !known[k]) known[k] = {}; } } catch (_) {}
+  const found = new Set(Object.keys(known).map(Number).filter(n => !(settings.blocks || {})[n] && n > last));
   const want = Object.keys(known).map(Number).filter(n => n > 0 && !(D.hist || []).some(b => b.n === n)); if (!want.length) return;
   const got = [];
   for (const n of want) {
@@ -10369,6 +10444,7 @@ async function loadBlocks() {
       const [log, d6] = await getRanges([`'Block ${n} Log'!A5:AV700`, ...(st ? [] : [`'Block ${n} Daily'!A6:A6`])]);
       if (!st) { const d = parseDay(((d6 || [])[0] || [])[0]) || parseDayText(((d6 || [])[0] || [])[0]); if (d) st = isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)); }
       if (!st) continue;
+      if (found.has(n) && start && st === isoOf(start)) continue;   // copy tabs of "Start the next block" that did not finish: they hold the live block, not a past one
       got.push({ n, start: st, log: (log || []).map(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== "") ? v : []) });
     } catch (_) {}   // no tab (deleted or renamed): that block is left out
   }
@@ -10384,7 +10460,31 @@ function startDateErr(v) {
   if (!(settings.wdays && settings.wdays.length) && d.getDay() !== 1) return "Week 1 must start on a Monday.";
   return "";
 }
-
+/* The answer to the one write of "Start the next block" can be lost (signal drops after Google applied it). The app then
+   could not tell "written" from "not written", said "Your block is as it was" and never recorded the archived block.
+   Before that write the app notes what it is about to do (gl.nbPending). The write's own answer settles it; with no
+   answer, the next read of the sheet does: the write landed when Week 1 start in Targets equals the new date AND the
+   Log holds no logged set (the same write clears them; the date alone proves nothing when the new block starts on the
+   old block's own start date). A read made at once after the lost answer can come before Google applies the write, so
+   a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
+function nbFinish(p) {
+  settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
+  for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.nbPending"]) ls.del(k);
+  /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
+     into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
+  // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
+  const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
+  for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
+  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
+}
+function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
+  const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;
+  const r = (tg || []).find(v => String((v || [])[0] || "").startsWith("Week 1 start")), d = r && (parseDay(r[1]) || parseDayText(r[1]));
+  const logged = (log || []).some(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== ""));
+  if (keep && !(d && isoOf(d) === p.date && !logged)) return false;
+  if (d && isoOf(d) === p.date && !logged) { if (p.wdays) { settings.wdays = p.wdays; settings.days = p.wdays.length; } nbFinish(p); return true; }
+  ls.del("gl.nbPending"); return false;
+}
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=nbcheck],[data-act=nbgo],[data-act=nbcancel]"); if (!b || b.disabled) return;
   ev.stopImmediatePropagation();

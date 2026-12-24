@@ -1,4 +1,4 @@
-/* SC14: weekly backup copy of the sheet into "Gym Nut backups", newest 4 kept. A fake Drive stands in for Google. */
+/* SC14: weekly backup copy of the sheet into "Gym Nut backups", newest 4 kept, plus the first copy of each of the last 12 months. A fake Drive stands in for Google. */
 const fs = require('fs'), path = require('path'), { open, check } = require('../lib.js');
 (async () => {
   const js = fs.readFileSync(path.join(__dirname, '../../../app.js'), 'utf8');
@@ -49,7 +49,8 @@ const fs = require('fs'), path = require('path'), { open, check } = require('../
   check('Me shows the date of the last copy', /The last copy is from 18 December 2026/.test(await h.page.evaluate(() => document.getElementById('bakLine').innerText)));
   await h.page.click('[data-act=backupnow]'); await h.page.waitForTimeout(500);
   check('Back up now makes a copy at once', D.copies === 3);
-  check('older copies go to the bin, 4 stay', D.trashed.slice().sort().join() === 'old2026-11-12,old2026-11-19' && D.files.filter(f => !f.trashed).length === 4, D.trashed);
+  // spec change 22 Dec (Kyle, decision 2): the first copy of each of the last 12 months also stays, so 12 Nov is kept
+  check('older copies go to the bin: the newest 4 and the first copy of each month stay', D.trashed.slice().sort().join() === 'old2026-11-19' && D.files.filter(f => !f.trashed).length === 5, D.trashed);
   check('a copy from another sheet is never touched', D.files.every(f => f.src === sid));
 
   // a failed copy is shown in Me and does not throw into the page

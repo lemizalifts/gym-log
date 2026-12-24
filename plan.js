@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.307.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
+const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -854,8 +854,11 @@ async function nbGo() {
   const plan = nb.plan; if (!plan || nb.st === "busy") return;
   const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
   nb.st = "busy"; nb.msg = ""; render();
-  let step = "check", written = false; const keep = { prog: G_.D.prog, targets: JSON.parse(JSON.stringify(G_.D.targets || [])) }, wdK = [settings.wdays, settings.days];
+  let step = "check", written = false, pend = null; const keep = { prog: G_.D.prog, targets: JSON.parse(JSON.stringify(G_.D.targets || [])) }, wdK = [settings.wdays, settings.days];
   try {
+    // a whole copy of the sheet in Drive before the largest write the app makes; a copy that fails does not stop the new block (Me > App says so)
+    await flush().catch(() => false);
+    try { await Promise.race([backupSheet(true), new Promise(ok => setTimeout(ok, 20000))]); } catch (_) {}
     if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
     let n = last + 1, have = false;
@@ -883,20 +886,23 @@ async function nbGo() {
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
     G_.D.targets[tr - 1][1] = nb.date; G_.D.prog = []; digest();
-    await writePlan(plan, { force: true, built: nb.built, extra, done: () => {
-      written = true;
-      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip"]) ls.del(k);
-      /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
-         into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
-      // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
-      const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
-      for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
-      delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: Object.keys(old).length ? { start: oldStart, old } : { start: oldStart } }); saveSettings(); } });
+    pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
+    ls.set("gl.nbPending", pend);
+    await writePlan(plan, { force: true, built: nb.built, extra, done: () => { written = true; nbFinish(pend); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); G_.week = pf && pf.week > 0 ? pf.week : 1; G_.day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {
     if (written) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet, but the app could not read it back. Open the app again when you are online.`; }
-    else { G_.D.prog = keep.prog; G_.D.targets = keep.targets; [settings.wdays, settings.days] = wdK; digest(); nb.st = ""; nb.msg = step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e); }
+    else {
+      G_.D.prog = keep.prog; G_.D.targets = keep.targets; [settings.wdays, settings.days] = wdK; digest(); nb.st = "";
+      // no answer (signal lost, Google busy): the write may be in the sheet. Ask the sheet now; with no signal, the next read settles it.
+      const unsure = step === "write" && e && (e.code === "offline" || retryable(e)); let landed = null;
+      if (unsure) try { if (pend) ls.set("gl.nbPending", pend); const [tg, lg] = await Promise.race([getRanges(["Targets!A1:B24", "Log!A5:R700"]), new Promise((_, no) => setTimeout(no, 6000))]); landed = nbSettle(tg, lg, true); } catch (_) {}   // false here = not in the sheet now; the note stays for the next full read, in case Google applies the write late
+      else if (pend) ls.del("gl.nbPending");   // only a note this press wrote; a press that failed before the write leaves an earlier note for the next read
+      if (landed) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet. Your last block is in the "Block ${(settings.lastBlock || {}).n} ..." tabs of your sheet.`; try { await loadAll(); } catch (_) {} }
+      else nb.msg = unsure && landed === null ? "The connection dropped while the new block was written, so the app cannot tell yet if it is in your sheet. It checks the next time it reads your sheet. Do not start the block again before then."
+        : step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e);
+    }
   }
   render();
 }
