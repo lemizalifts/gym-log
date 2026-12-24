@@ -1,0 +1,1 @@
+The reps box no longer covers the words "+1 partial" of a set.
