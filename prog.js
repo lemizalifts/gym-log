@@ -4,10 +4,10 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.305.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.311.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { plTop, BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
+const { plTop, BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -135,7 +135,7 @@ function riCards(w) {
     if (riI0(w + 1) <= t0) return now ? riCard(10, "Mission", "", now) : "";   // #315: the next week has started, so no mission is picked for it here
     const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra().filter(o => o !== "mf:volume" || rvVolOk(w + 1))], fm = f && rvMission(f);
     if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
-    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}${now}`); });
+    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small>${rvCounts(o) ? "" : `<small>The app cannot count this one. You keep count.</small>`}</button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}${now}`); });
   // RI11 cardio week
   safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((G.D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
     const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
@@ -284,6 +284,36 @@ function plMeetDay(D0, have, meet) {
   return h;
 }
 
+// a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
+const plNext = o => [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap)[0];
+/* US19 (Kyle 24 Dec): the three lifts side by side, phone only. A tap on a column picks the lift for the cards below. */
+function plTri(D0, meet, n, nowWk) {
+  const t0 = dailyIndexFor(today0()), bw = bwAt(), day = {};
+  for (const y of G.rows) { const i = riI0(y.week) + dayOff(y.day, y.week); if (i < t0 || i > t0 + 13 || loggedSets(y) || skipped(y.week, y.day)) continue; const c = compOf(y.plain); if (c && !(day[c[0]] <= i)) day[c[0]] = i; }
+  const spark = o => { const p = o.series.slice(-10), v = p.map(q => q[1]), lo = Math.min(...v), hi = Math.max(...v); return p.length < 2 ? "–" : `<svg viewBox="0 0 60 24" role="img" aria-label="From ${plKg(v[0])} to ${plKg(v[v.length - 1])} kg"><polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${p.map((q, i) => (2 + i * 56 / (p.length - 1)).toFixed(1) + "," + (hi > lo ? 21 - (q[1] - lo) / (hi - lo) * 18 : 12).toFixed(1)).join(" ")}"/></svg>`; };
+  const at = meet ? meet.date : dateForIndex(t0 + n * 7), rows = [
+    ["Best now", o => plKg(o.e1)],
+    u18() ? ["Top set", o => { const [r, q] = plTop(); return plKg(plN25(plLoadFor(o, o.e1, r, 10 - q))) + " × " + r; }] : ["Top set this week", o => { const w = plThisWk(o, n); return `${plKg(w.kg)} × ${w.reps}<small>${w.sets} set${w.sets > 1 ? "s" : ""}, ${w.eased ? "lighter" : PL_BLK[w.b][0].toLowerCase()}</small>`; }],
+    ["Next day", (o, k) => day[k] == null ? "–" : day[k] === t0 ? "Today" : dateForIndex(day[k]).toLocaleDateString("en-GB", day[k] < t0 + 7 ? { weekday: "short" } : { day: "numeric", month: "short" })],
+    ...(u18() ? [] : [["Milestone", o => { const x = plNext(o); return `${plKg(x.t)} × ${x.r}`; }],
+    ["To go", o => { const x = plNext(o); return x.cur ? "+" + plKg(x.t - x.cur) : "–"; }]]),
+    ["Forecast " + at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), o => { const F = plForecast(o, nowWk + n, nowWk); return F ? plKg(F.at) : "–"; }],
+    ...(u18() || calmMode() || !bw ? [] : [["× body weight", o => (o.e1 / bw).toFixed(1)]]),
+    ["Trend", spark]];
+  return `<section class="card pltri"><table><tr><td>Estimated, kg</td>${PL_KEYS.map(k => `<th scope="col" class="${k === G.plLift ? "on" : ""}">${D0[k] ? `<button type="button" data-pl="lift" data-v="${k}" aria-pressed="${k === G.plLift}">${PL_NAME[k]}</button>` : PL_NAME[k]}</th>`).join("")}</tr>${rows.map(([l, f]) => `<tr><th scope="row">${l}</th>${PL_KEYS.map(k => `<td class="num${k === G.plLift ? " on" : ""}"${D0[k] ? ` data-pl="lift" data-v="${k}"` : ""}>${D0[k] ? f(D0[k], k) : "–"}</td>`).join("")}</tr>`).join("")}</table></section>`;
+}
+/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds what the person opened or closed. */
+const plOpen = new Map();
+function plPhone(V) {
+  if (!V.querySelector(".pltri")) return;
+  const T = (s, q) => { const e = s.querySelector(q); return e ? e.textContent.trim() : ""; }, big = s => `${T(s, ".plbig")} ${T(s, ".plunit")}`.trim();
+  const A = { "Today's top set": big, "Forecast": s => T(s, ".pl3>div:nth-child(2) b") && T(s, ".pl3>div:nth-child(2) b") + " kg", "Next milestone": big, "Fatigue check": s => s.querySelector(".plwarn") ? "1 flag" : s.querySelector("table") ? "no flag" : "", "Workload": s => T(s, ".plmid"), "Overload": big,
+    "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => { const a = plCfg().att; return (a ? a.res.length : 0) + " of 9"; }, "Kit list": s => T(s, ".plmid") };
+  const f = V.querySelector(".plhome>.plfind"), x = document.createElement("section");
+  if (f && !G.plEdit) { x.className = "card plx"; x.innerHTML = "<h2>Find a meet</h2>"; f.firstChild.remove(); x.append(f); V.querySelector(".plhome").after(x); A["Find a meet"] = () => "3 calendars"; }
+  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = !!plOpen.get(t); }
+}
+document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen.set(t, d.open); }, true);
 function plView() {
   // Rulebook G2 and P15: under 18 no meet, no peak plan, no 1-rep test and no load above the estimated max
   const D0 = plData(), have = PL_KEYS.filter(k => D0[k]), teen = u18();
@@ -294,12 +324,13 @@ function plView() {
   const liftChips = plChips("lift", have.map(k => [k, PL_NAME[k]]), G.plLift);
   let h = "";
   // home: the meet drives the page
-  const thisWk = plThisWk(o, n);
-  if (!teen) h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${G.plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
+  const thisWk = plThisWk(o, n), dsk = document.documentElement.classList.contains("dsk");
+  if (!dsk) h += plTri(D0, meet, n, nowWk);
+  if (!teen) h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${G.plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>${!dsk && tot ? `<div class="plrow pltot"><span class="nutlabel">Total now</span><b class="num plmid">${plKg(tot)} kg</b></div>` : ""}
     ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
     ${G.plEdit ? `<div class="plform">${plLbHint()}<label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label>${G.plDateOld ? `<p class="hint">That date has passed. Pick a date from today on.</p>` : ""}<label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
       ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="text" inputmode="decimal" autocomplete="off" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="text" inputmode="decimal" autocomplete="off" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${G.plEdit || !meet ? plFind() : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">${!D0.bench && benchUnpaused() ? "Not counted yet" : "Not logged yet"}</div>${!D0.bench && benchUnpaused() ? `<p class="hint">${BENCH_TNG()}</p>` : ""}${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
-    <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[G.plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
+    ${dsk ? `<div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[G.plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div>` : ""}</section>`;
   const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
   // today's top set
   const [reps, rpe] = plTop(), tw = plN25(plLoadFor(o, o.e1, reps, 10 - rpe));
@@ -321,8 +352,7 @@ function plView() {
       <p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>` : `<p class="sub">Three weeks with a logged ${PL_NAME[G.plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
     <p class="hint">Each dot is the best estimated max of a week. The dashed line carries the rate of your last 8 weeks forward, held to 0.5% a week at most, because early jumps do not last. Our estimate, not research.</p></section>`;
   // milestones: the next one, and the ladder that fills itself
-  // a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
-  const cand = [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap), nx = cand[0];
+  const nx = plNext(o);
   const rungs = [[5, 0.25], [3, 0.5], [2, 0.75], [1, 1]].map(([r, f]) => { const e = o.e1 + (goal - o.e1) * f, w = r === 1 ? goal : plUp25(plLoadFor(o, e, r, 0)); return { r, w, done: (o.rep[r] || 0) >= w }; });
   if (!teen) h += `<section class="card plx"><h2>Next milestone</h2><div class="plbox"><div class="plrow"><span><span class="num plbig">${plKg(nx.t)}</span> <span class="plunit">kg × ${nx.r}</span></span>${nx.cur ? `<span class="plchip ok">+${plKg(nx.t - nx.cur)} kg on your best</span>` : ""}</div><div class="sub">${nx.cur ? `Your heaviest set of ${nx.r === 1 ? "1 rep" : nx.r + " reps"} or more is ${plKg(nx.cur)} kg.` : `No set of ${nx.r} or more logged yet.`} This one beats your estimated max. The app ticks it when you log the set.</div></div>
     <details class="more"><summary>Ladder to ${plKg(goal)} kg</summary><div class="plrungs">${rungs.slice().reverse().map(g => `<div class="${g.done ? "done" : ""}"><i></i><b class="num">${plKg(g.w)} × ${g.r}</b><span class="sub">${g.done ? "Done" : g.r === 1 ? (meet ? "Meet day" : "The goal") : (o.rep[g.r] ? "Best so far " + plKg(o.rep[g.r]) : "Not logged yet")}</span></div>`).join("")}</div></details></section>`;
@@ -378,7 +408,7 @@ function plTrend(o, goal, nowWk, meetWk, F) {
 /* ===== AF build batch 1 (Kyle's yes marks on the 200-features page; thread "Resume buildable roadmap items", 22 Dec):
    cards for Progress › Strength. AF39 this year's bests + AF202 fresh start for bests (Records), AF56 effort trend (Lifts),
    AF58 sets per muscle per month, AF43 push and pull sets, AF44 block against block (Totals). stCards() returns [tab, html]. */
-const { vrows, sLoad, trueLoad, keyOf, vk, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal } = G;
+const { vrows, sLoad, trueLoad, keyOf, vk, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, compOf } = G;
 const stMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const stDd = i => { const d = dateForIndex(i); return d.getDate() + " " + stMon[d.getMonth()] + (d.getFullYear() !== today0().getFullYear() ? " " + d.getFullYear() : ""); };
 const stAll = () => [...G.hrows.map(y => G.saneRow(y)), ...G.rows].filter(y => y && y.s && loggedSets(y));   // real rows: one per exercise row, earlier blocks first
@@ -463,6 +493,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 const stCards = () => (stCr = new Map(), 0) || [["records", yearBest()], ["lifts", effort()], ["totals", monthSets()], ["totals", balance()], ["totals", blockVs()]];
 /* US16 (Kyle 24 Dec): Strength on the phone. The two week tables become colour grids and every other Lifts card becomes one line
    with its answer, which opens to the same card. The PC keeps the cards. */
+const stLine = (s, ans, h = s.querySelector("h2")) => { const d = document.createElement("details"), b = document.createElement("div");
+  d.className = "stl"; d.innerHTML = `<summary><h2>${esc(h.textContent)}</h2><span>${esc(ans)}</span></summary>`; b.className = "stlb"; h.remove(); b.append(...s.childNodes); d.append(b); s.replaceChildren(d); s.classList.add("stln"); return d; };
 function stPhone(V, tab) {
   const lifts = [...V.querySelectorAll('[data-stt="lifts"]')], tabs = V.querySelector("[data-sttabs]");
   const val = td => parseFloat(td.textContent);
@@ -483,10 +515,8 @@ function stPhone(V, tab) {
     if (s.classList.contains("stg")) continue;
     const h = s.querySelector("h2"), sub = s.querySelector("summary .sub"), rows = n(s, ".dsrow, .plist button, .valrow"), nx = /^Next: (.+)\.$/.exec(sub ? sub.textContent : "");
     const ans = s.matches(".techcard") ? (nx ? nx[1] : "all used") : s.matches(".dsplat") ? (rows ? lift(rows) : "none") : s.matches(".dsfore") ? lift(n(s, "tr") - 1) : s.matches(".dsanch, .steff") ? "not yet" : s.querySelector(".exgrid") ? String(rows) : lift(rows);
-    const old = s.querySelector("details.more"), d = document.createElement("details"), b = document.createElement("div");
-    d.className = "stl"; d.innerHTML = `<summary><h2></h2><span>${esc(ans)}</span></summary>`; d.querySelector("h2").textContent = h.textContent; b.className = "stlb"; h.remove();
-    if (old) { if (sub && !s.querySelector(".exgrid")) b.append(sub); old.querySelector("summary").remove(); b.append(...old.childNodes); } else b.append(...s.childNodes);
-    d.append(b); d.open = s.matches(".dsanch"); s.replaceChildren(d); s.classList.add("stln");
+    const old = s.querySelector("details.more"); if (old) { if (s.querySelector(".exgrid")) sub.remove(); else old.before(sub); old.querySelector("summary").remove(); old.replaceWith(...old.childNodes); }
+    keep(stLine(s, ans, h), "st " + h.textContent, s.matches(".dsanch"));
   }
   const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
   if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }
@@ -496,5 +526,32 @@ function stPhone(V, tab) {
   if (tabs) V.append(tabs);
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
-return { riCards, plView, stCards, stPhone, attAct };
+const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const keep = (d, k, open) => { d.dataset.plo = k; d.open = !!(plOpen.get(k) ?? open); return d; };
+const wkHead = w => { const d = dailyIndexFor(today0()) - G.riI0(w); return d >= 0 && d < 7 ? "This week" : w === 0 ? "Intro" : "Week " + w; };
+/* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
+   The cards are drawn first and their parts move here, so the PC keeps the cards. */
+function ovPhone(V, w) {
+  const q = s => V.querySelector(s);
+  const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
+  const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
+  if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
+  const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
+  if (W || nut) {
+    const L = el("section", "ovc", `<h2>${wkHead(w)}</h2>`), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
+    if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
+    if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
+    L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
+  }
+  const A = el("section", "ovc ova" + (S.matches(".ssempty") ? " ssempty" : ""), "<h2>All time</h2>"); A.append(sg);
+  if (all.length > 10) { const d = keep(el("details", "ovall", `<summary>All ${all.length} muscles</summary><div class="sglist"></div>`), "sg"); d.lastChild.append(...all.slice(9)); A.append(d); }
+  if (cmp) { cmp.className = "ovcmp"; A.append(cmp); }
+  cols.append(A); W?.remove(); nut?.remove();
+  const h2 = t => el("h2", "", t), k = [...B.querySelectorAll(".kpi .v")].pop().textContent, nw = B.querySelectorAll(".bdtile.new").length;
+  keep(stLine(B, nw ? nw + " new" : k, h2("Badges")), "bd", !!nw);
+  if (R) keep(stLine(R, /goals: (.+ done)/.exec(R.textContent)?.[1] || ""), "rc");
+  V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
+}
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : stPhone(V, tab);
+return { riCards, plView, plPhone, stCards, phone, attAct };
 };

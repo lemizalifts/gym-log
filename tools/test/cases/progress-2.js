@@ -7,9 +7,9 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await h.ev('rows.filter(x => x.week <= 2 && x.day === "D1").forEach(x => { x.load = String(50 + 10 * x.week); x.s.forEach(z => { z.reps = "8"; z.rir = "1"; }); }); pWeek = 2; render(); 1');   // the strip follows the picked week (Kyle 20 Dec)
   await h.page.waitForTimeout(600);
   const nRec = +(await h.ev("records().filter(r => r.top && !r.y.arch && r.y.week === 2).length"));
-  const s = await h.page.evaluate(() => { const e = document.querySelector("#view .recstrip"); return e ? { h: e.getBoundingClientRect().height, n: e.querySelectorAll(".c").length, first: e === document.querySelector("#view").firstElementChild, w: e.scrollWidth <= e.clientWidth + 1 } : null; });
+  const s = await h.page.evaluate(() => { const e = document.querySelector("#view .recstrip"); return e ? { h: e.getBoundingClientRect().height, n: e.querySelectorAll(".c").length, first: e === document.querySelector(".ovcols").nextElementSibling, w: e.scrollWidth <= e.clientWidth + 1 } : null; });
   if (nRec) {
-    ok(s && s.first, "the records strip is the first thing on Progress");
+    ok(s && s.first, "the records strip is the line under the two columns (US46, Kyle 24 Dec)");
     ok(s && s.n === Math.min(3, nRec), "it shows " + Math.min(3, nRec) + " records of the picked week");
     ok(s && s.h <= 56 && s.w, "it is thin (" + (s && Math.round(s.h)) + " px) and does not overflow");
     await h.page.click("#view .recstrip"); await h.page.waitForTimeout(700);

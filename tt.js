@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.305.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.311.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -74,8 +74,16 @@ window.GN_TT = A => {
     const okHard = (k, grind) => (days[k].lift || days.some((d, j) => j !== k && !d.lift && !hardAt(j))) && !legsAt(k) && !legsAt(k - 1) && !hardAt(k) && !hardAt(k - 1) && !hardAt(k + 1) && hardN() < 2 && (!grind || (!legsAt(k + 1) && !legsAt(k + 2)));
     if (st.includes("iron") && ironSet() && !A.u18()) ironPlace(days, { legsAt, hardAt, okHard });
     if (st.includes("grind") && grindSet() && !A.u18()) grindPlace(days, { legsAt, hardAt, okHard });
-    goalPlace(days, { legsAt, hardAt, okHard });
+    hkIn++; try { goalPlace(days, { legsAt, hardAt, okHard }); } finally { hkIn--; }
     return days;
+  }
+  // C6, X26: the days (0 = Monday) this week where Hybrid, Conditioning or Sport plans a Hard session not done yet. The general cardio
+  // plan (app.js cardioDays) keeps its Hard sessions off these days and the days next to them, and to 2 a week with them.
+  // weekPlan asks cardioDays for its days, which asks here again: that inner call gets [] (it only needs which days have cardio).
+  let hkIn = 0;
+  function hardKs() {
+    if (hkIn || !((S().styles || []).some(s => s === "iron" || s === "grind") || A.hasGoal("sport"))) return [];
+    hkIn++; try { return weekPlan().filter(d => d.runs.some(r => r.hard && !r.done) || (d.grind && d.grind.hard && !d.grind.done) || (d.goal || []).some(g => g.hard)).map(d => d.k); } catch (e) { return []; } finally { hkIn--; }
   }
   /* Sport and Mobility goals (Conditioning 23.2): no minutes ladder, so the week gets the sessions the goal card counts.
      Sport: 1 sport or game session (Hard) and 1 sprints-and-jumps session, both kept by the hard-session rules; cardio to make
@@ -85,12 +93,14 @@ window.GN_TT = A => {
     const teen = A.u18(), sport = !teen && A.hasGoal("sport"), mob = !A.hasGoal("sport") && A.hasGoal("mobility"); if (!sport && !mob) return;
     const t = iso(today0()), wk = cRows().filter(r => r[0] >= days[0].iso && r[0] <= days[6].iso && num(r[2]) > 0);
     const n20 = wk.filter(r => num(r[2]) >= 20).length + days.reduce((a, d) => a + d.runs.filter(r => !r.done).length + (d.grind && !d.grind.done ? 1 : 0), 0);
+    const hold = r => mob && r[3] !== "hard" && (r[1] === "Other" || /mobil|stretch/i.test(r[1] + " " + r[4])), did = {}; wk.forEach(r => { if (num(r[2]) >= 20 || r[3] === "hard" || hold(r)) did[r[0]] = 1; });   // a day with a logged goal session gets no second one
     const want = [], hardN = wk.filter(r => r[3] === "hard").length;   // hard sessions done this week: the first counts as the sport session, the second as sprints
     if (sport && !A.sportWait()) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
-    if (mob) want.push({ lab: "Mobility holds, 10 min", sw: "cardio" });
+    if (mob && !wk.some(hold)) want.push({ hold: 1, lab: "Mobility holds, 10 min", sw: "cardio" });
     const cplan = A.cardioOn && A.cardioOn(); if (!cplan && !teen) for (let k = n20; k < 2; k++) want.push({ lab: "Cardio, 20 min", sw: "cardio" });
+    const taken = want.length && cplan ? A.cardioDays() : {};   // once: it does not change inside the loop, and it is slow
     for (const g of want) {
-      const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
+      const free = days.filter(d => d.iso >= t && !did[d.iso] && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
       const score = d => { if (g.hard && !P.okHard(d.k)) return 99; if (g.fast && (P.legsAt(d.k) || P.legsAt(d.k - 1))) return 99; return (d.lift ? 1 : 0) + (days.some(z => (z.goal || []).length && Math.abs(z.k - d.k) === 1) ? 1 : 0); };
       const best = free.map(d => [score(d), d]).sort((x, y) => x[0] - y[0])[0];
       if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && (P.legsAt(d.k - 1) || P.hardAt(d.k) || P.hardAt(d.k - 1)))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs or a Hard session for sprints
@@ -244,7 +254,7 @@ window.GN_TT = A => {
     const mv = b.moved && b.moved.d === t ? b.moved.m : [];
     const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since && !e.n), okAt = k => on.length >= k && meets(st, on[on.length - k], st[3]) && !on[on.length - k].p, passed = okAt(1) ? okAt(2) ? 2 : 1 : 0;
       const td = lg.find(e => e.d === t && e.i === s.i) || { s: [] }, wk = Math.floor(daysBetween(s.since, t) / 7) + 1, m = mv.find(z => z[0] === id);
-      if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">${A.u18() ? "One" : "One all-out"} set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. ${A.u18() ? st[4] === "s" ? "Stop just before the form breaks" : "Stop with 1 good rep left" : "Stop when the form breaks"}.</p>
+      if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">${A.noFail() ? "One" : "One all-out"} set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. ${A.noFail() ? st[4] === "s" ? "Stop just before the form breaks" : "Stop with 1 good rep left" : "Stop when the form breaks"}.</p>
         <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" id="tt-test-${id}" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
       const down = ill() && s.i > 0 ? stepsOf(id)[s.i - 1] : null;
       return `<div class="tt-sk"><div class="tt-skh"><b>${esc(skOf(id)[1])} · ${st[0]} ${esc(st[1].toLowerCase())}</b><span>${passed}/2 sessions passed</span></div>
@@ -311,7 +321,7 @@ window.GN_TT = A => {
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
   const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
-  const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().experience === "start" || !!G().unfit; };
+  const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().exp === "start" || !!G().unfit; };
   const foundWeeks = () => slowStart() ? 8 : 4;
   const kitOk = id => { const k = MV[id][5], g = G(); if (!k) return true; if (k === "bar") return g.pull === "1-4" || g.pull === "5+"; return (g.eq || []).includes(k); };
   function allowed(id) {
@@ -774,6 +784,11 @@ window.GN_TT = A => {
         const bb = a.querySelector("b"), hl = [...bb.querySelectorAll("small")]; bb.innerHTML = esc(parts[0][1]); parts.slice(1).forEach(p => bb.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); hl.forEach(h => bb.append(h)); }
       else parts.forEach(p => b.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); }
   }
+  function todayGoal() {   // #459: Today names the same goal session as Plan › Week
+    const b = document.querySelector("#view .plancard:not(.prestart) .plan b"), i = b && A.shownDay(), d = i === iso(today0()) && weekPlan().find(z => z.iso === i); if (!d || !(d.goal || []).length || document.querySelector("#view .tt-goal")) return;
+    b.insertAdjacentHTML("afterend", `<div class="ready rcardio tt-goal">${d.lift ? "Also today" : "Today"}: ${esc(d.goal.map(g => g.lab).join(" · "))}. <a class="linkbtn" href="#train" data-trsw="cardio">Log it</a></div>`);
+    if (d.goal[0].hold) document.querySelector("#view .tt-goal a").onclick = () => { A.cdForm.t = "Other"; A.cdForm.e = "easy"; };   // the quick log has no Mobility tile
+  }
   const need = () => { if (D().cardio === undefined) Promise.resolve(A.loadCardio()).then(go); };   // runs and sessions live in the Cardio tab
   const wrap = h => h ? `<div class="ttw" style="--tc:${A.trType()[3]}">${h}</div>` : "";
   function train() {
@@ -900,5 +915,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
+  return { train, planWeek, todayGoal, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, hardKs, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };
