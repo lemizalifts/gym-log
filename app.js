@@ -613,9 +613,9 @@ const FINSTEP = { RP: "Rest-pause: rest 20 s and go to failure again with the sa
   SH: "Stretch hold: after the last rep, hold the stretched position for 15 s." };
 function finText(mods) {
   const fin = FIN_ORDER.filter(k => mods.includes(k)), other = mods.filter(k => !fin.includes(k));
-  const one = k => `<div><b>${esc(MODFULL[k])}</b> ${k === "BFR" ? "Every set: " : "Last set: "}${MODFIN[k]}</div>`;
+  const one = k => `<div><b>${esc(MODFULL[k])}</b> ${k === "BFR" ? "Every set: " : "Last set: "}${softTxt(MODFIN[k])}</div>`;
   if (fin.length < 2) return `<div class="fin">${mods.map(one).join("")}</div>`;
-  return `<div class="fin">${other.map(one).join("")}<div><b>Last set, in this order:</b></div><ol class="finord"><li>Do the set to failure.</li>${fin.map(k => `<li>${FINSTEP[k]}</li>`).join("")}</ol></div>`;
+  return `<div class="fin">${other.map(one).join("")}<div><b>Last set, in this order:</b></div><ol class="finord"><li>${softTxt("Do the set to failure.")}</li>${fin.map(k => `<li>${softTxt(FINSTEP[k])}</li>`).join("")}</ol></div>`;
 }
 function parseRow(v, i) {
   v = v || [];
@@ -770,6 +770,7 @@ const stdF = () => settings.std === "f";   // women's strength standards and cla
 /* Rulebook G2 and L7 (Periodisation 4.5, App Feature Evidence 4.1): ages 13 to 17 stop every set with 1 or more reps in reserve,
    with no set to failure and no method that starts after failure. The sheet keeps the plan as written. */
 const noFail = () => u18() || ageNow() >= 60 || expLevel() === "new";   // Rulebook L7, OL5
+const softTxt = t => !noFail() ? t : t.replace("0 to 3 reps short", "1 to 3 reps short").replace(/after failure/g, "with 1 good rep left").replace("you cannot do one more full rep", "1 good full rep is left").replace(/to failure again/g, "again until 1 good rep is left").replace(/to failure/g, "until 1 good rep is left");
 const teenRir = r => !noFail() || r == null || r === "" ? r : (v => /\d/.test(v) ? v.replace(/^1(?:\.\d+)?\s*[-–]\s*1$/, "1") : "1")(String(r).replace(/,?\s*(?:last set )?F$/i, "").replace(/\d+(?:\.\d+)?/g, n => String(Math.max(1, +n))));
 const isTeen = () => u18(), hasGuardian = () => !!settings.ageOk?.guardian;
 const hasGoal = g => (settings.goals || []).includes(g);
@@ -3362,7 +3363,7 @@ function modsDrawer() {
     <section class="card"><div class="nutlabel">Execution</div><p class="sub">Did it a different way today? Name it. It gets its own history, so the coach does not compare it with the standard lift.</p>
     <div class="exrow"><input id="exIn" type="text" class="txt" maxlength="40" autocomplete="off" placeholder="e.g. somersault squat" value="${esc(x.ex || "")}"><button type="button" class="btn" data-act="exsave">Save</button></div>
     ${(p => p.length || x.ex ? `<div class="chips sm exold">${p.map(v => `<button type="button" data-act="exset" data-v="${esc(v)}" class="${x.ex === v ? "on" : ""}">${esc(v)}</button>`).join("")}${x.ex ? `<button type="button" data-act="exset" data-v="">Standard (clear)</button>` : ""}</div>` : "")([...new Set(rows.filter(y => y.plain === x.plain && y.ex).map(y => y.ex))])}</section>
-    <section class="card"><div class="nutlabel">Badge key</div><div class="modkey">${Object.keys(MODS).filter(modOk).map(k => `<div class="mkrow">${modBadge(k, 0)}<span><b>${esc(MODFULL[k])}.</b> ${esc(MODKEY[k])}</span></div>`).join("")}</div></section></div>`;
+    <section class="card"><div class="nutlabel">Badge key</div><div class="modkey">${Object.keys(MODS).filter(modOk).map(k => `<div class="mkrow">${modBadge(k, 0)}<span><b>${esc(MODFULL[k])}.</b> ${esc(softTxt(MODKEY[k]))}</span></div>`).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 async function setEx(x, v) {
@@ -5482,9 +5483,9 @@ function techUsed() {
 function techCard() {
   if (!featOn("techTree")) return "";
   if (!rows.some(loggedSets)) return "";
-  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => modOk(t.k) && !(t.k === "spec" && u18())), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
+  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => (u.has(t.k) ? modOk(t.k) : !(noFail() && PAST_FAILURE.includes(t.k))) && !(t.k === "spec" && u18())), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
   const row = t => { const st = u.has(t.k) ? "Used" : t.m <= mo ? "Suggested now" : `Suggested from month ${t.m}`;
-    return `<div class="tech ${u.has(t.k) ? "used" : t.m <= mo ? "now" : "later"}"><b>${esc(t.name)}</b><span class="techst">${st} · evidence ${t.g}</span><small>${esc(t.how)}</small></div>`; };
+    return `<div class="tech ${u.has(t.k) ? "used" : t.m <= mo ? "now" : "later"}"><b>${esc(t.name)}</b><span class="techst">${st} · evidence ${t.g}</span><small>${esc(softTxt(t.how))}</small></div>`; };
   return `<section class="card techcard" id="techc"><details class="more"><summary><h2>Techniques to try</h2><span class="sub">${next ? `Next: ${esc(next.name)}.` : "You have used every technique suggested for your training age."}</span></summary>
     <p class="sub">You have trained for about ${mo} month${mo === 1 ? "" : "s"}. The list is in the order the research suggests. Nothing is locked: you can use any of them now.</p>
     ${tree.map(row).join("")}</details></section>`;
@@ -8953,7 +8954,7 @@ function openMuscle(g) {
     let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     if (m.unit === "lb" && m.cal !== "scale") w = w / 0.4536;   // the stack shows lb: say it in lb
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
-    tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${R}</b> to failure gets you there.</div>`;
+    tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${noFail() ? `${R - 1}</b> with 1 good rep left` : `${R}</b> to failure`} gets you there.</div>`;
   }
   let el = $("muscle"); if (!el) { el = document.createElement("div"); el.id = "muscle"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
