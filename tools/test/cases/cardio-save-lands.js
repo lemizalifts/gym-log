@@ -5,7 +5,7 @@ const HEAD = ['Time', 'Workload', 'Conditions', 'Legs', 'More'], ME = ['2026-12-
 const old = (row, id, v = ME) => ({ data: [{ range: 'Cardio!G1:J1', values: [HEAD] }, { range: `Cardio!A${row}:J${row}`, values: [v] }], t: 1, k: {}, id, grew: 1 });
 const start = async (cardio, queue, cols) => { const D = JSON.parse(J(require('../seed.json'))); D.cardio = cardio; const S = F.make(D); if (cols) S.cols.Cardio = cols;
   const h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, google: S.handler, settings: { goals: ['muscle'], days: 4, mins: 60 }, ls: queue ? { 'gl.queue': queue } : {} });
-  h.S = S; h.left = async () => { let n; for (let i = 0; i < 40 && (n = await h.ev('queue.length')); i++) await h.page.waitForTimeout(200); return n; };   // one read decides: a settings save can join between two reads
+  h.S = S; h.left = async () => { let n; for (let i = 0; i < 40 && (n = await h.ev('queue.length + saving.size')); i++) await h.page.waitForTimeout(200); return n; };   // saving: a ticked set reads its row before it joins the queue. One read decides: a settings save can join between two reads
   h.rows = () => S.tabs.Cardio.rows.filter(r => r && r.some(c => c !== '')).map(r => r.slice(0, 3).join(' ')); return h; };
 const done = async h => { check('no page errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); };
 (async () => {
