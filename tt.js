@@ -85,12 +85,13 @@ window.GN_TT = A => {
     const teen = A.u18(), sport = !teen && A.hasGoal("sport"), mob = !A.hasGoal("sport") && A.hasGoal("mobility"); if (!sport && !mob) return;
     const t = iso(today0()), wk = cRows().filter(r => r[0] >= days[0].iso && r[0] <= days[6].iso && num(r[2]) > 0);
     const n20 = wk.filter(r => num(r[2]) >= 20).length + days.reduce((a, d) => a + d.runs.filter(r => !r.done).length + (d.grind && !d.grind.done ? 1 : 0), 0);
+    const hold = r => mob && r[3] !== "hard" && (r[1] === "Other" || /mobil|stretch/i.test(r[1] + " " + r[4])), did = {}; wk.forEach(r => { if (num(r[2]) >= 20 || r[3] === "hard" || hold(r)) did[r[0]] = 1; });   // a day with a logged goal session gets no second one
     const want = [], hardN = wk.filter(r => r[3] === "hard").length;   // hard sessions done this week: the first counts as the sport session, the second as sprints
     if (sport && !A.sportWait()) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
-    if (mob) want.push({ lab: "Mobility holds, 10 min", sw: "cardio" });
+    if (mob && !wk.some(hold)) want.push({ hold: 1, lab: "Mobility holds, 10 min", sw: "cardio" });
     const cplan = A.cardioOn && A.cardioOn(); if (!cplan && !teen) for (let k = n20; k < 2; k++) want.push({ lab: "Cardio, 20 min", sw: "cardio" });
     for (const g of want) {
-      const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
+      const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !did[d.iso] && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
       const score = d => { if (g.hard && !P.okHard(d.k)) return 99; if (g.fast && (P.legsAt(d.k) || P.legsAt(d.k - 1))) return 99; return (d.lift ? 1 : 0) + (days.some(z => (z.goal || []).length && Math.abs(z.k - d.k) === 1) ? 1 : 0); };
       const best = free.map(d => [score(d), d]).sort((x, y) => x[0] - y[0])[0];
       if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && (P.legsAt(d.k - 1) || P.hardAt(d.k) || P.hardAt(d.k - 1)))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs or a Hard session for sprints
@@ -774,6 +775,11 @@ window.GN_TT = A => {
         const bb = a.querySelector("b"), hl = [...bb.querySelectorAll("small")]; bb.innerHTML = esc(parts[0][1]); parts.slice(1).forEach(p => bb.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); hl.forEach(h => bb.append(h)); }
       else parts.forEach(p => b.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); }
   }
+  function todayGoal() {   // #459: Today names the same goal session as Plan › Week
+    const b = document.querySelector("#view .plancard:not(.prestart) .plan b"), i = b && A.shownDay(), d = i === iso(today0()) && weekPlan().find(z => z.iso === i); if (!d || !(d.goal || []).length || document.querySelector("#view .tt-goal")) return;
+    b.insertAdjacentHTML("afterend", `<div class="ready rcardio tt-goal">${d.lift ? "Also today" : "Today"}: ${esc(d.goal.map(g => g.lab).join(" · "))}. <a class="linkbtn" href="#train" data-trsw="cardio">Log it</a></div>`);
+    if (d.goal[0].hold) document.querySelector("#view .tt-goal a").onclick = () => { A.cdForm.t = "Other"; A.cdForm.e = "easy"; };   // the quick log has no Mobility tile
+  }
   const need = () => { if (D().cardio === undefined) Promise.resolve(A.loadCardio()).then(go); };   // runs and sessions live in the Cardio tab
   const wrap = h => h ? `<div class="ttw" style="--tc:${A.trType()[3]}">${h}</div>` : "";
   function train() {
@@ -900,5 +906,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
+  return { train, planWeek, todayGoal, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };
