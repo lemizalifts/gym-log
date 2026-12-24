@@ -1504,6 +1504,7 @@ function rvAuto() {
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
   const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
+  { const c = ls.get("gl.setsfx", null); if (!c || c.k !== setsFxKey() || c.fixed) rvMarkOld(); }   // before this step saves a decision, so that decision counts
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -3554,7 +3555,7 @@ function hcBody() {
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
 const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "planTabs"]),
-  SET_OBJ = new Set(["deloadAt", "plateMix", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides"]);
+  SET_OBJ = new Set(["deloadAt", "plateMix", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
   if (v === null) return true;
@@ -3585,7 +3586,7 @@ async function loadSettingsTab() {
   setStamp(); const up = setMerge(v) || setTab === null;
   fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
-  rvAuto();
+  rvSets(); rvAuto();
 }
 // the newer change wins per key; true = this phone has something the sheet does not
 function setMerge(v) {
@@ -3802,7 +3803,7 @@ function setFx(x, more, change) {
 }
 function setPlan(x, b) {
   const lg = D.log[x.r - 5]; dlC = null;
-  if (lg && setsFixed() && x.week > 1 && !x.added) {   // review decisions move the sets of this sheet: find the plan number that shows b sets (the ADD can move to another lift)
+  if (lg && rvOn() && x.week > 1 && !x.added) {   // review decisions move the sets of this sheet: find the plan number that shows b sets (the ADD can move to another lift)
     let best = b, d = 99; for (let raw = 1; raw <= REPS.length; raw++) { lg[3] = String(raw); x.setsPlan = raw; dlC = null; rvSets(); const e = Math.abs(x.sets - b); if (e < d) { d = e; best = raw; } }
     lg[3] = String(best); x.setsPlan = best; dlC = null; rvSets(); b = best; }
   else x.setsBase = x.sets = b;
@@ -4167,8 +4168,8 @@ const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).include
 const grpDl = y => !y.arch && y.week > 1 && rv(y.week - 1, reviewGroups()[rvSlot(y)][2]) === "DELOAD";
 const isDlRow = y => isDl(y.week) || grpDl(y);
 /* ===== Sunday review decisions in a plan whose Log sets are plain numbers (coach audit 22 Dec, Kyle's pick) =====
-   The template's Log has a formula in every Sets cell that reads the decisions (Stages tab). Every plan the app writes (setup,
-   builder, import, next block) has plain numbers there, so ADD and CUT were saved and changed nothing. For those plans the
+   The template's Log has a formula in every Sets cell that reads the decisions (Stages tab). A plan from the block builder has
+   plain numbers there, so ADD and CUT were saved and changed nothing. For those plans the
    app now works the sets out itself, from the decisions, on every phone alike. Nothing is written to the sheet: Log D stays
    the plan's number (x.setsPlan), so changing a decision back needs no undo.
    ADD  = from the next week on, 2 more sets a week for that muscle: 1 each on 2 of its lifts, on different days when the plan
@@ -4176,10 +4177,25 @@ const isDlRow = y => isDl(y.week) || grpDl(y);
           in a block (the template has 4 levels), never past 5 sets on a lift (the Log holds 5), not past 35 sets a week for a
           muscle (the plan check's limit, Hypertrophy 1.1), and not in a deload week. The lifts are picked in plan order.
           Hypertrophy Encyclopedia Part 6 (add 1-2 sets when the anchor sets hold).
-   CUT  = next week only (as in the template), three quarters of each lift's sets; when rounding leaves the muscle above 80%
-          of its sets (2-set lifts round back to 2), 1 set comes off its last lifts until it is there. Part 6: cut 20-30%.
+   CUT  = next week only (as in the template), the muscle goes to three quarters of its week's sets, to the nearest whole set.
+          Each set comes off the lift that has lost the smallest share so far, never the last set of a lift. Part 6: cut 20-30%.
+          Whole sets cannot give 25% when the muscle has few: 1 or 2 sets = no cut, 3 sets = 1 off (33%), 6 sets = 1 off (17%).
    DELOAD = grpDl above. A week that is over keeps what was done: a decision changed later never makes a finished session
-   look unfinished. A sheet that has the formulas is left alone: setsFixed() says which kind this sheet is. */
+   look unfinished. A sheet that has the formulas is left alone: setsFixed() says which kind this sheet is.
+   settings.revSets (synced) = { app: the plan came from the block builder, not from an import; from: the first week whose review
+   counts, so a decision saved before this rule existed changes nothing }. Off in coach view: those settings are the coach's. */
+const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true;
+function rvMark(app, fresh) {
+  let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
+  if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
+  settings.revSets = { app, from };
+}
+// a plan from before the mark: only the builder gives week 1 "2" and the last week "3-4" in reserve (an imported plan keeps its own numbers)
+function rvMarkOld() {
+  if (settings.revSets || CV() || PRACTICE || !start || (featOn("settingsSync") && setTab === undefined)) return;
+  const most = (w, v) => { const g = rows.filter(x => x.week === w && !x.added); return g.filter(x => String(x.rirBase ?? x.rir).replace("–", "-").trim() === v).length > g.length / 2; }, mw = maxWeek();
+  if (mw > 1 && most(1, "2") && most(mw, "3-4")) { rvMark(true); saveSettings(); }
+}
 // the review group of a Log row: the first of the person's 3 review muscles that the lift trains directly (or its main muscle group), else "Everything else" (3)
 function rvSlot(y) { const mus = reviewMuscles(), key = mus.join("|"); if (!rvSets.lib || rvSets.key !== key) { rvSets.lib = new Map(); rvSets.key = key; }
   let k = rvSets.lib.get(y.plain);
@@ -4199,25 +4215,25 @@ async function loadSetsMode() {
 }
 const rvRaw = x => Math.min(REPS.length, parseInt((D.log[x.r - 5] || [])[3]) || 0);   // the plan's own number, as the sheet holds it
 // the sets a moved row shows for a plan number: ADD first, then CUT; a week that is over keeps what was done
-function rvSetsOf(x, raw) { let v = Math.min(REPS.length, raw + (x.rvAdd || 0)); if (x.rvCut) v = Math.max(1, Math.round(v * 0.75) - (x.rvOff || 0));
+function rvSetsOf(x, raw) { let v = Math.min(REPS.length, raw + (x.rvAdd || 0)); if (x.rvCut) v = Math.max(1, v - (x.rvOff || 0));
   return x.rvPast ? Math.min(v, Math.max(raw, loggedSets(x))) : v; }
 function rvSets() {
-  rvSets.lib = null; const on = !!D && setsFixed(), byW = new Map();
+  rvSets.lib = null; if (D && setsFixed()) rvMarkOld(); const on = !!D && rvOn(), from = on ? Math.max(1, +settings.revSets.from || 1) : 1, byW = new Map();
   for (const x of rows) { if (x.setsPlan != null) { x.setsBase = x.sets = rvRaw(x); x.setsPlan = null; }
     if (on && x.week > 1 && !x.added && rvRaw(x) > 0) (byW.get(x.week) || byW.set(x.week, []).get(x.week)).push(x); }
   if (!on) return;
   const decs = reviewGroups().map(g => g[2]), now = (planFor(today0()) || {}).week || 0;
   for (const [W, rs] of byW) { if (isDl(W)) continue;
     decs.forEach((dec, k) => { const g = rs.filter(x => rvSlot(x) === k); if (!g.length) return;
-      let adds = 0; for (let w = 1; w < W; w++) if (rv(w, dec) === "ADD") adds++;
-      const cut = rv(W - 1, dec) === "CUT"; if (!adds && !cut) return;
+      let adds = 0; for (let w = from; w < W; w++) if (rv(w, dec) === "ADD") adds++;
+      const cut = W - 1 >= from && rv(W - 1, dec) === "CUT"; if (!adds && !cut) return;
       const n = new Map(g.map(x => [x, 0])), tot = list => list.reduce((t, x) => t + Math.min(REPS.length, rvRaw(x) + n.get(x)), 0);
       // one step: the lift with the fewest added sets so far, on a day not used in this step when there is one, in plan order
       const step = (list, take) => { const days = new Set(); for (let i = 0; i < take && tot(list) < 35; i++) { const c = list.filter(x => rvRaw(x) + n.get(x) < REPS.length).sort((a, b) => n.get(a) - n.get(b) || days.has(a.day) - days.has(b.day) || a.r - b.r)[0]; if (!c) return; n.set(c, n.get(c) + 1); days.add(c.day); } };
       for (let a = 0; a < Math.min(3, adds); a++) { if (k < 3) step(g, 2); else [...new Set(g.map(x => rvSets.lib.get(x.plain)[1]))].forEach(m => step(g.filter(x => rvSets.lib.get(x.plain)[1] === m), 1)); }
       for (const x of g) { x.rvAdd = n.get(x); x.rvCut = cut; x.rvOff = 0; x.rvPast = false; }
-      if (cut) { const lim = Math.round(tot(g) * 0.8), sum = () => g.reduce((t, x) => t + rvSetsOf(x, rvRaw(x)), 0);
-        for (let i = g.length - 1; i >= 0 && sum() > lim; i--) if (rvSetsOf(g[i], rvRaw(g[i])) > 1) g[i].rvOff = 1; }
+      if (cut) for (let left = tot(g) - Math.round(tot(g) * 0.75); left > 0; left--) {
+        const full = x => Math.min(REPS.length, rvRaw(x) + x.rvAdd), c = g.filter(x => full(x) - x.rvOff > 1).sort((a, b) => a.rvOff / full(a) - b.rvOff / full(b) || full(b) - full(a) || b.r - a.r)[0]; if (!c) break; c.rvOff++; }
       for (const x of g) { x.rvPast = W < now; const raw = rvRaw(x), v = rvSetsOf(x, raw); if (v !== raw || x.rvAdd || x.rvCut) { x.setsPlan = raw; x.setsBase = x.sets = v; } } }); }
 }
 function applyMode() {
@@ -10548,6 +10564,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift
+  rvMark(!!opt.built, !!opt.force);
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
   loadSetsMode.seen = null;   // the Log sets are plain numbers now: read which kind of sheet this is again
   await loadAll();
@@ -10654,7 +10671,7 @@ function planFold(plan, max) {
 }
 function viewImport() {
   const own = isOwnSheet();
-  { const k = ls.get("gl.impKeep"); if (k) { ls.del("gl.impKeep"); if (!imp && k.plan && Date.now() - k.at < 864e5) imp = { plan: k.plan, msg: "" }; } }   // SH7: back from the sign-in
+  { const k = ls.get("gl.impKeep"); if (k) { ls.del("gl.impKeep"); if (!imp && k.plan && Date.now() - k.at < 864e5) imp = { plan: k.plan, msg: "", built: k.built }; } }   // SH7: back from the sign-in
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: errSay(e, "Could not read your sheet.") }; render(); }); }
   const p = imp && imp.plan, chk = p ? planCheck(p) : null;
   if (imp && imp.file) return `<section class="card"><h2>Your plan from ${esc(imp.file)}</h2><p class="sub">Your days, exercises, sets and reps${p && p.weeks.length < 9 ? `, over the file's ${p.weeks.length} weeks` : ", the same every week"}.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
@@ -10686,18 +10703,18 @@ const listAnd = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.le
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
       <section class="card">${chk.err ? `<p class="msg warn">${esc(impNewBlock(p) ? (impLogged() ? "You have logged sets in this block, so this plan starts a new block." : `Your block started on ${fmtDate(start)}, so this plan starts a new block.`) + " Your current block is kept in your sheet." : chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">${impLogged() ? "These days start with the new block. Your current block keeps its days." : "Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves."}</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
-  const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? pb && pb.plan : imp && imp.plan; if (pl) nbFromImport(pl); return; }
+  const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? pb && pb.plan : imp && imp.plan; if (pl) nbFromImport(pl, nbb.dataset.act === "pbnb" || !!(imp && imp.built)); return; }
   const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); const d = dd.dataset.d.split(",").map(Number); if (impLogged()) settings.wdaysNext = d; else { settings.wdays = d; settings.days = d.length; } saveSettings(); haptic("tap"); render(); return; }
   const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (imp && imp.plan) { imp.plan = planFold(imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = impApi ? null : { msg: IMP_FAIL }; return render(); }
-  const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
+  const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, built = b.dataset.act === "pbuse" || !!(imp && imp.built), out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…"; const from = location.hash;   // T25: Back during the save leaves the person where they went
-  try { const warn = await writePlan(plan);
+  try { const warn = await writePlan(plan, { built });
     { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; if (location.hash === from) location.hash = "#plan/week"; }, 900); }
   catch (e) {
     if (e && e.code === "auth") {   // SH7: the sign-in ran out on this screen ("Could not save: auth", and Try again failed the same way). The plan is kept through the sign-in.
-      ls.set("gl.impKeep", { plan, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
+      ls.set("gl.impKeep", { plan, built, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
       b.dataset.act = "reauth"; history.replaceState(null, "", location.pathname + "#plan/import"); return; }
     out.textContent = errSay(e, "Could not save your plan."); b.disabled = false; b.textContent = "Try again"; }
 }, true);
@@ -11119,7 +11136,7 @@ async function nbCheck() {
     if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and ${tapWord()} Save to my sheet.` };
     const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
     if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
-    await nbReady(plan, last);
+    await nbReady(plan, last); nb.built = true;   // this tab holds only plans of the block builder (own or shared)
   } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render();
 }
@@ -11131,9 +11148,9 @@ async function nbReady(plan, last) {
     if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
 }
-async function nbFromImport(plan) {
+async function nbFromImport(plan, built) {
   nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
-  try { if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); imp = null; }
+  try { if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); nb.built = !!built; imp = null; }
   catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render(); const c = document.getElementById("nbcard"); if (c) c.scrollIntoView({ block: "start" });
 }
@@ -11170,7 +11187,7 @@ async function nbGo() {
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
-    await writePlan(plan, { force: true, extra, done: () => {
+    await writePlan(plan, { force: true, built: nb.built, extra, done: () => {
       written = true;
       for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip"]) ls.del(k);
       /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried

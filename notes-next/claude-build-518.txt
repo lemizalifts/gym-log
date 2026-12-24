@@ -1,1 +1,1 @@
-ADD and CUT in your Sunday review now change the sets in plans the app made for you.
+ADD and CUT in your Sunday review now change the sets in plans that the app built for you, from your next review on. A plan you imported keeps its own sets.
