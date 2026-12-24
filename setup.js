@@ -174,7 +174,7 @@ function obCardioPage() {
   const row = (l, v, d) => `<div class="obcrow"><span>${l}</span><b>${v}</b><small>${d}</small></div>`;
   const plan = `<div class="obcplan">${row("Cardio a week", `${P.a} min, building to ${P.b}`, "Easy or Moderate. Moderate: you can talk, but only in short sentences.")}
     ${P.hard ? row("Hard sessions", `${P.hard} a week`, "For example 4 × 4 min hard with 3 min easy between. They start once the minutes are in place.") : ""}
-    ${row("Daily steps", "Build to 7,000-8,000", "Add 1,000 every 2 weeks, from your own count.")}
+    ${row("Daily steps", "Build to 7,000-8,000", "Start from the steps your phone counts now. Add 1,000 a day every 2 weeks.")}
     ${P.test ? row("Fitness test", "Every 6 weeks", "The same session each time, as hard as you can hold.") : ""}</div>`;
   const pick = (a, b) => `<div class="oblist" data-obcd="1"><button type="button" class="obopt ${on ? "on" : ""}" data-v="1">${a}<i></i></button><button type="button" class="obopt ${on ? "" : "on"}" data-v="0">${b}<i></i></button></div>`;
   if (style) return `${st(0, `<h1>Your cardio plan</h1>`)}${st(1, `<p class="oblead">${esc((styleOf(G_.ob.styles.find(s => STYLE_CARDIO[s])) || [])[1] || "Cardio")} comes with a cardio plan. Hold the Train tab to switch to Cardio.</p>`)}${st(2, plan)}
