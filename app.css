@@ -2634,3 +2634,14 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 @media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
 /* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
 html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
+/* @container, not @media: larger text is a zoom on the body, which @media does not see */
+#top:has(.tbar){padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad));padding-bottom:7px}
+#top .tbar{container-type:inline-size}
+.tbar .tr,.tbar .ttl{align-items:center;gap:8px}.tbar .ttl{display:flex;max-width:260px}.tbar .trwrap .ttl{max-width:none}
+.tbar .tx,.tbar .sub{display:flex;flex-direction:column;align-items:center}.tbar .tx{flex:1;min-width:0;gap:2px}
+#top .tbar h1{max-width:100%;font-size:20px;line-height:22px;white-space:nowrap}#top .tbar .dt h1{font-size:16px}
+.tbar .sub,.tbar .sub .linkbtn{margin:0;font-size:13px;line-height:18px;white-space:nowrap}
+.tbar .wkring{width:18px;height:18px;margin:0;line-height:1;vertical-align:top}
+.tbar .iconbtn{flex:none;width:34px;height:38px;display:grid;place-items:center;color:var(--ink);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.tbar .iconbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.tbar .iconbtn:disabled{cursor:default}.tbar .iconbtn:disabled svg{opacity:.4}
+@container (max-width:334px){.tbar .tr,.tbar .ttl{gap:5px}.tbar .tbtns{gap:4px}#top .tbar h1{font-size:16px}.tbar .sub,.tbar .sub .linkbtn{font-size:12px}.tbar .iconbtn{width:29px}.tbar .wkl{display:none}}
