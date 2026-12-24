@@ -1913,7 +1913,8 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 /* 1.168.0 GC15: finish-time line under the Train progress bar, and the leave-by inputs in Session tools */
 .finline{margin-top:6px;font-size:13px;line-height:1.35}.finline span{color:var(--mut)}
 .finwarn{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--red,#e5484d) 14%,transparent);color:var(--ink)}
-.lbrow{display:grid;gap:8px}.lbrow label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}.lbrow input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.lbrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.lbrow label{display:grid;gap:5px;align-content:end;font-size:14px;font-weight:600}.lbbox{position:relative;display:block}.lbrow input{border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card))}
+.lbbox.none::after{content:"Set time";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:600;pointer-events:none}.lbbox.none:focus-within::after{content:none}.lbbox.none input:not(:focus){color:transparent}.attrow .lbbox{width:100%}.lbgym.lbgym{margin:8px 0 0;overflow-wrap:anywhere}
 
 /* D27 = L2: the setup wait lists the real steps; the current one spins, finished ones get a green tick */
 .stlist{list-style:none;margin:26px auto 0;padding:0;width:max-content;min-width:220px;text-align:left}
