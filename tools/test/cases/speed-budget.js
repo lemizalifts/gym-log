@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 // load on first use, and missed body.js)
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const FILES = ['index.html', ...[...HTML.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=/g)].map(m => m[1])];
-const GZ_BUDGET = 537 * 1024, APP_GZ_BUDGET = 322 * 1024, RENDER_MS = 5000;
+const GZ_BUDGET = 533 * 1024, APP_GZ_BUDGET = 318 * 1024, RENDER_MS = 5000;
 (async () => {
   const gz = f => zlib.gzipSync(fs.readFileSync(path.join(ROOT, f))).length;
   // app.js ships with its comments removed (tools/strip.js, deploy step): measure that file when esbuild is installed (CI)

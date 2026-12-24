@@ -5,7 +5,7 @@
      imp("code")       the same inside import.js (importHistory, saveHistory, setsCsv ...), which it loads first. It gets app.js
                        functions once, at load: a test that replaces one later sets impApi = null and impApiLoad.p = null
      ob("code")        the same as ev, with setup.js loaded first. After it has loaded, ev also knows its functions (obShow, obFoot ...)
-                       ev("code") that names a function of plan.js or cardio.js loads that file first
+                       ev("code") that names a function of plan.js, cardio.js or me.js loads that file first
      plan("code")      runs inside plan.js: use it to replace one of its functions with a stand-in
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
@@ -25,7 +25,7 @@ const { chromium } = require("./no-net.js"); const fs = require("fs"), path = re
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const topNames = s => [...s.matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]);
-const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"]].filter(([, f]) => fs.existsSync(path.join(REPO, f))).map(([l, f]) => [l, new RegExp("\\b(" + topNames(fs.readFileSync(path.join(REPO, f), "utf8")).join("|") + ")\\b")]);
+const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"], ["meApiLoad", "me.js"]].filter(([, f]) => fs.existsSync(path.join(REPO, f))).map(([l, f]) => [l, new RegExp("\\b(" + topNames(fs.readFileSync(path.join(REPO, f), "utf8")).join("|") + ")\\b")]);
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
@@ -71,7 +71,7 @@ exports.open = async (opt = {}) => {
     if (p === "/import.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__imp = s => eval(s);'));
     // a stand-in a test gives an app.js function (api = ...) also reaches the files loaded later
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__live = G => new Proxy(G, { get: (t, k) => { const v = t[k]; if (typeof v !== "function") return v; const now = eval("() => " + k); return new Proxy(v, { apply: (f, th, a) => Reflect.apply(now(), th, a) }); } });'));
-    const k = { "/setup.js": "ob", "/plan.js": "plan", "/cardio.js": "cardio" }[p];
+    const k = { "/setup.js": "ob", "/plan.js": "plan", "/cardio.js": "cardio", "/me.js": "me" }[p];
     if (k) { const n = topNames(body.toString()).filter(x => x !== "showOnboarding").join();
       if (k !== "ob" && !opt.csp) body = Buffer.from(body.toString().replace("} = G_;", "} = window.__live(G_);"));
       body = Buffer.from(body.toString().replace('"use strict";', `"use strict"; window.__${k} = s => eval(s); (window.__names = window.__names || {}).${k} = "let {${n}} = window.__${k}('({${n}})');";`)); }

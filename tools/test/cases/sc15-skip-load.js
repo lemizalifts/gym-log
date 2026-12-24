@@ -1,7 +1,7 @@
 /* SC15: on opening, skip the sheet reads when Drive says the sheet has not changed since this phone's last full load. */
 const fs = require('fs'), path = require('path'), { open, check } = require('../lib.js');
 (async () => {
-  const js = ['app.js', 'plan.js', 'cardio.js'].map(f => fs.readFileSync(path.join(__dirname, '../../..', f), 'utf8')).join('\n');
+  const js = ['app.js', 'plan.js', 'cardio.js', 'me.js'].map(f => fs.readFileSync(path.join(__dirname, '../../..', f), 'utf8')).join('\n');
   check('only the app-open load may skip', /await flush\(\); await refresh\(false, true\);/.test(js) && (js.match(/refresh\([^)]*, true\)/g) || []).length === 1);
   check('Reload never skips', /act === "reload"\) \{ await refresh\(true\); return; \}/.test(js));
 
