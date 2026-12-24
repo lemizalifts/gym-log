@@ -41,7 +41,7 @@ function weekSoFar() {   // this week's cardio sessions and heavy lower-body day
   return { n: cs.length, n20: cs.filter(r => num(r[2]) >= 20).length, hard: cs.filter(r => r[3] === "hard").length, legs };
 }
 function goalPlanCard() {
-  const gs = settings.goals || [], g = gs.includes("sport") ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!G_.D || !G_.D.cardio || !g || (g === "sport" && u18())) return "";
+  const gs = settings.goals || [], g = gs.includes("sport") && !u18() ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!G_.D || !G_.D.cardio || !g) return "";
   const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
   const sw = g === "sport" && sportWait();
   if (g === "sport") return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your sport plan</span><span class="cpl-goal">Sport · this week</span></div>

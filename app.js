@@ -9052,7 +9052,7 @@ function sessionFacts(rs) {
     if (!tops[x.name] || w1 > tops[x.name].w) tops[x.name] = { x, w: w1 };
     if (!top || w1 > top.w) top = { x, w: w1, r };
     if (!bigSet || w * r > bigSet.v) bigSet = { x, w, r, v: w * r, uni: w1 !== w };
-    if (+z.rir === 0 && (!fail || r * w1 > fail.r * fail.w)) fail = { x, w: w1, r }; }
+    if (+z.rir === 0 && !u18() && (!fail || r * w1 > fail.r * fail.w)) fail = { x, w: w1, r }; }
   return { bw, ton, reps, sets, rirN, near, tops, top, bigSet, bigLift, fail, parts, prs: rs.filter(isPR) };
 }
 // everything logged up to and including this session (kg), and steps on this day and up to it
