@@ -1,1 +1,0 @@
-Two fast taps on Save notes no longer save a voice note twice.
