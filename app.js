@@ -2643,7 +2643,8 @@ const otherMach = x => rows.some(y => y !== x && y.plain === x.plain && (y.vr ||
 const lastOf = x => x.last && otherMach(x) ? "" : x.last;
 const isMachLift = n => tagsOf(n).some(t => ["pin", "plate", "cable", "smith"].includes(t));
 /* the machine a card opens on: the one of the same day last time, else the last one used (earlier blocks count), else one saved for
-   this gym. A machine saved for another of the person's gyms does not count; a gym typed as free text says nothing. In a gym that is
+   this gym. A machine saved for another of the person's gyms does not count. A gym typed as free text, or the old name of a renamed
+   gym, matches none of them: then the gym mark of the day it was used says where it stands (rowGym). In a gym that is
    not the main one a machine lift with none yet stands on an entry named after the gym (no home numbers), saved with the first set.
    Free weights are the same in every gym. */
 const gymMach = g => txtClean(g.name.replace(/@|::/g, " "), 40), sameGym = (a, g) => normQ(String(a).slice(0, 30)) === normQ(g.name.slice(0, 30));   // the gym box of a machine holds 30 letters
@@ -2654,8 +2655,8 @@ function machDefault(x) {
   const pk = (ls.get("gl.machpick", {}) || {})[pickKey(x)]; if (pk === "" || (pk && variantsOf(x.plain).some(v => v.name === pk))) return pk;
   const now = CV() || PRACTICE ? null : gymNow(), p = planFor(today0()), vs = variantsOf(x.plain);
   const away = !!now && now.id !== settings.gymMain && isMachLift(x.plain) && ((x.week === week && x.day === day) || (!!p && p.week === x.week && p.code === x.day)), g = away ? now : now && gymBy(settings.gymMain);
-  const here = vr => { const v = vs.find(v => v.name === vr); return !vr || !v ? !away : !g || (away ? !!v.gym && sameGym(v.gym, g) : !v.gym || !gyms().some(o => o.id !== g.id && sameGym(v.gym, o))); };
-  const past = hrows.concat(rows).filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x) && here(y.vr || "")).sort((p, q) => tkey(q) - tkey(p)), y = past.find(y => y.day === x.day) || past[0];
+  const here = y => { const v = vs.find(v => v.name === y.vr); return !v ? !away : !g || (!!v.gym && sameGym(v.gym, g)) || rowGym(y) === g.id; };
+  const past = hrows.concat(rows).filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x) && here(y)).sort((p, q) => tkey(q) - tkey(p)), y = past.find(y => y.day === x.day) || past[0];
   if (y) return y.vr || "";
   const v = vs.find(v => v.gym && g && sameGym(v.gym, g)); return v ? v.name : away ? gymMach(g) : "";
 }
@@ -5795,13 +5796,14 @@ function lifeTags(y) {
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
 }
-/* BS85 bests per gym (Kyle 17 Dec 22:11 ✅): a session's gym = the gym of its machine variant if it has one, else the
+/* BS85 bests per gym (Kyle 17 Dec 22:11 ✅): a session's gym = the saved gym its machine variant names, else the
    day's "gym:" mark, else the main gym. Records can be filtered to one gym; the bests are then worked out from that gym's
    sessions only. Machine variants already keep their own bests. */
 let recGym = "";
 function rowGym(y) {
-  const v = y.vr && variantsOf(y.plain).find(v => v.name === y.vr); if (v && v.gym) return v.gym;
-  const i = sessIdx(y.week, y.day), m = i >= 0 ? ((ls.get("gl.marks", {}) || {})[dayKey(i)] || {}) : {}; return m.gym || settings.gymMain || "";
+  const v = y.vr && variantsOf(y.plain).find(v => v.name === y.vr), g = v && v.gym && gyms().find(g => sameGym(v.gym, g)); if (g) return g.id;
+  const t = atMs(y), i = sessIdx(y.week, y.day), M = marksAll(), at = k => (M[k] || {}).gym;   // the mark is on the day the sets were done; a set after midnight can belong to the evening before
+  return (t ? at(stampDay(t)) || at(isoDay(new Date(t))) : i >= 0 && at(dayKey(i))) || settings.gymMain || "";
 }
 /* BS86 session headlines (Kyle 17 Dec 22:11 ✅): each logged session in the plan list gets its biggest true fact as a
    plain sentence: a new best if there was one (the heaviest), else the heaviest set by estimated 1RM. */
