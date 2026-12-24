@@ -1,10 +1,10 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (obApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_SETUP_V = "1.338.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SETUP_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SETUP = G_ => {
 "use strict";
-const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel } = G_;
+const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel, ISSUES, KITS, issueKinds } = G_;
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
   const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
@@ -16,6 +16,7 @@ function showOnboarding() {
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
     act: settings.activity || "", age: Math.max(AGE_MIN, ageNow() || 30), dob: settings.dob || dobFromAge(Math.max(AGE_MIN, ageNow() || 30)), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "",
+    kit: "", hurt: "", sore: [],
     wear: settings.source || "", wearOther: settings.sourceName || "" };
   if (!G_.ob.wdays.length && G_.ob.days) G_.ob.wdays = (SPLIT_DAYS[G_.ob.days] || []).slice();
   if (!ls.get("gl.onboarded")) Object.assign(G_.ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
@@ -45,6 +46,8 @@ function obValid() {
   if (k === "start") return !!G_.ob.start;
   if (k === "split") return !!G_.ob.split;
   if (k === "wear") return !!G_.ob.wear;
+  if (k === "kit") return !!G_.ob.kit;
+  if (k === "pain") return G_.ob.hurt === "yes" ? G_.ob.sore.length > 0 : !!G_.ob.hurt;
   return true;
 }
 function obFoot() {
@@ -232,6 +235,12 @@ function obPage() {
     ${recs.map(([id, note], n) => st(2 + n, `<button type="button" class="obsplit ${G_.ob.split === id ? "on" : ""}" data-split="${id}">${n === 0 ? `<em>Best fit</em>` : ""}<b>${SPLITS[id].name}</b>${strip(id)}<span>${esc(note || SPLITS[id].why)}</span></button>`)).join("")}
     ${st(5, `<button type="button" class="obsplit own ${G_.ob.split === "own" ? "on" : ""}" data-split="own"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.${ownDays7(G_.ob.wdays.length)}</span></button>`)}`;
   }
+  // the plan that setup builds needs both answers; nothing is picked beforehand
+  if (k === "kit") return `${st(0, `<h1>What can you train with?</h1>`)}${st(1, `<p class="oblead">Your plan uses only lifts that you can do with it.</p>`)}
+    ${st(2, `<div class="oblist" data-obkit="1">${Object.entries(KITS).map(([v, l]) => `<button type="button" class="obopt ${G_.ob.kit === v ? "on" : ""}" data-v="${v}"><span>${l}</span><i></i></button>`).join("")}</div>`)}`;
+  if (k === "pain") return `${st(0, `<h1>Does anything hurt when you train?</h1>`)}${st(1, `<p class="oblead">Your plan leaves out lifts that load a sore place. The answer stays in your own Google Sheet.</p>`)}
+    ${st(2, `<div class="oblist" data-obhurt="1">${OB_HURT.map(([v, l]) => `<button type="button" class="obopt ${G_.ob.hurt === v ? "on" : ""}" data-v="${v}" aria-pressed="${G_.ob.hurt === v}"><span>${l}</span><i></i></button>`).join("")}</div>`)}
+    ${G_.ob.hurt === "yes" ? st(3, `<p class="obnote left">Where? Tap each place.</p><div class="chips" data-obsore="1">${ISSUES.map(([v, l]) => `<button type="button" class="${G_.ob.sore.includes(v) ? "on" : ""}" data-v="${v}" aria-pressed="${G_.ob.sore.includes(v)}">${l}</button>`).join("")}</div>`) : ""}`;
   if (k === "start") {
     const ds = obStarts(), t = today0(), lbl = d => { const n = Math.round((d - t) / dayMs); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "long" }); };
     return `${st(0, `<h1>When do you want to start?</h1>`)}${st(1, `<p class="oblead">Pick the day of your first session.</p>`)}
@@ -362,11 +371,14 @@ function obWords(pg) {
     t.replaceWith(f);
   }
 }
+const OB_HURT = [["no", "Nothing hurts"], ["yes", "Yes"], ["skip", "Rather not say"]];
+// not asked of a person with their own plan; bodyweight training needs no equipment question
+const obSkips = k => (G_.ob.split === "own" && (k === "kit" || k === "pain")) || (k === "kit" && G_.ob.styles[0] === "body");
 function obGo(d) {
   if (d > 0 && !obValid()) return;
   if (Date.now() - (G_.ob.t || 0) < 420) return; G_.ob.t = Date.now();   // one page per tap, even when a tap lands mid-transition
   document.activeElement?.blur?.();
-  G_.ob.dir = d; G_.ob.step = Math.max(0, Math.min(OB.length - 1, G_.ob.step + d));
+  G_.ob.dir = d; G_.ob.step = Math.max(0, Math.min(OB.length - 1, G_.ob.step + d)); while (obSkips(OB[G_.ob.step])) G_.ob.step += d;
   if (G_.ob.age < AGE_ADULT) { G_.ob.goals = G_.ob.goals.filter(g => g !== "fatloss"); G_.ob.styles = (G_.ob.styles || []).filter(s => !STYLE_CARDIO[s]); G_.ob.cardio = null; }   // under 18: no fat-loss goal (Fuel 24A.19), also when the age changes after the goals page
   haptic("tap"); obShow();
   if (d > 0 && !G_.reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
@@ -375,9 +387,9 @@ function obGo(d) {
    lifts and the plan is stamped ready. About 2.4 s; a tap anywhere skips it. */
 function planBuildFx(host) {
   if (G_.reduceMotion || !host || !host.animate) return Promise.resolve();
-  const steps = ["Reading your goals", "Picking your split", "Setting start loads"], P = [[64, "var(--red)"], [50, "var(--blu)"], [36, "var(--grn)"]];
+  const steps = ["Reading your goals", "Picking your split", "Choosing your exercises"], P = [[64, "var(--red)"], [50, "var(--blu)"], [36, "var(--grn)"]];
   const o = document.createElement("div"); o.className = "pbuild";
-  o.innerHTML = `<div class="pbin"><div class="pbb"><div class="pbbar"></div></div><ul>${steps.map(t => `<li><b></b>${t}</li>`).join("")}</ul><span class="pbstamp">Plan ready</span></div>`;
+  o.innerHTML = `<div class="pbin"><div class="pbb"><div class="pbbar"></div></div><ul>${steps.map(t => `<li><b></b>${t}</li>`).join("")}</ul><span class="pbstamp">Take a look</span></div>`;
   host.append(o);
   const bar = o.querySelector(".pbbar"), li = [...o.querySelectorAll("li")], st = o.querySelector(".pbstamp"), E = "cubic-bezier(.34,1.4,.5,1)";
   let done = false, tm = [];
@@ -439,8 +451,11 @@ async function obFinish(quick) {
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !(G_.ob.wTouched || !bwNow()) ? null : Math.round(G_.ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
     el = $("onboard"), sp = quick ? null : SPLITS[G_.ob.split];
-  // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { style: styleMain(), kit: styleMain() === "body" ? "bw" : ((k => k && k !== "bw" ? k : "full")(ls.get("gl.pb", {}).kit)), exp: (OB_EXP.find(e => e[0] === G_.ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: G_.ob.split, mins: G_.ob.mins || 60, pri: G_.ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); G_.pb = null; }
+  if (!quick && sp && /yes|no/.test(G_.ob.hurt)) {   // only active pain comes from this answer; a past surgery or a stiff side stays as it was
+    const ty = Object.assign({}, settings.issueType), sore = G_.ob.sore || [], keep = (settings.issues || []).filter(k => { const l = issueKinds(k).filter(t => t !== "pain"); if (sore.includes(k)) l.push("pain"); ty[k] = l; return l.length; });
+    sore.forEach(k => { if (!keep.includes(k)) { keep.push(k); ty[k] = ["pain"]; } }); settings.issues = keep; settings.issueType = ty; saveSettings(); }
+  // a picked split opens Plan › Build, which shows the plan; one tap there puts it in the sheet
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { style: styleMain(), kit: styleMain() === "body" ? "bw" : KITS[G_.ob.kit] ? G_.ob.kit : ((k => k && k !== "bw" ? k : "full")(ls.get("gl.pb", {}).kit)), exp: (OB_EXP.find(e => e[0] === G_.ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: G_.ob.split, mins: G_.ob.mins || 60, pri: G_.ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); G_.pb = null; }
   G_.ob = null; ls.del("gl.obDraft"); haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
@@ -471,7 +486,7 @@ function obClick(b) {
     G_.ob.std = ""; return obShow(true);
   }
   // one-tap pages: pick, show it, move on (the same pick moves on too, so Back never leaves anyone stuck)
-  const one = [["obexp", "exp"], ["obact", "act"], ["obfocus", "focus"], ["obstart", "start"]].find(([a]) => b.closest(`[data-${a}]`));
+  const one = [["obexp", "exp"], ["obact", "act"], ["obfocus", "focus"], ["obkit", "kit"], ["obstart", "start"]].find(([a]) => b.closest(`[data-${a}]`));
   if (one) { const [, key] = one, at = G_.ob.step; G_.ob[key] = b.dataset.v; haptic("tap");
     if (key === "focus" && b.dataset.v !== "own") G_.ob.prio = (OB_FOCUS.find(f => f[0] === b.dataset.v) || [])[3].slice();
     b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); obHop(b.parentElement); setTimeout(() => G_.ob && G_.ob.step === at && obGo(1), key === "exp" && !G_.reduceMotion ? 520 : 280); return; }
@@ -482,6 +497,8 @@ function obClick(b) {
   const nb = b.closest("[data-obn]"); if (nb) { haptic("tap");
     if (nb.dataset.obn === "days") { G_.ob.wdays = (SPLIT_DAYS[+b.dataset.v] || []).slice(); pop(); return syncDays(); }
     G_.ob[nb.dataset.obn] = +b.dataset.v; nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); obFoot(); return; }
+  if (b.closest("[data-obhurt]")) { G_.ob.hurt = b.dataset.v; if (b.dataset.v !== "yes") G_.ob.sore = []; haptic("tap"); return obShow(true); }
+  if (b.closest("[data-obsore]")) { const v = b.dataset.v, on = !G_.ob.sore.includes(v); G_.ob.sore = on ? [...G_.ob.sore, v] : G_.ob.sore.filter(x => x !== v); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); haptic("tap"); return obFoot(); }
   if (b.closest("[data-obwear]")) { G_.ob.wear = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => { q.classList.toggle("on", q === b); q.setAttribute("aria-pressed", String(q === b)); }); pop();
     const o = $("obWearO"), t = $("obWearTip"); if (o) o.classList.toggle("hide", G_.ob.wear !== "Other"); if (t) { t.innerHTML = "<b>Tip</b>" + esc(obWearTip(G_.ob.wear, G_.ob.wearOther)); t.classList.remove("hide"); }
     if (G_.ob.wear === "Other" && o && !G_.DSK) o.focus(); obFoot(); return; }

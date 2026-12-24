@@ -70,7 +70,7 @@ async function runPersona(P) {
     const pcSetup = await p.evaluate(() => !!document.querySelector("#onboard.obpc"));
     res.facts.setup = pcSetup ? "PC setup" : "phone setup";
     await audit(h, "setup-first", dir, res);
-    const ans = { name: P.who.split(",")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", wear: P.wear || "None", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : (P.std || "m") };
+    const ans = { kit: "full", hurt: "no", name: P.who.split(",")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", wear: P.wear || "None", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : (P.std || "m") };
     const steps = [];
     for (let i = 0; i < 45; i++) {
       const st = await ev("typeof ob !== 'undefined' && ob ? (ob.pc != null ? 'pc' + ob.pc : OB[ob.step]) : null"); if (!st) break; steps.push(st);
@@ -94,6 +94,7 @@ async function runPersona(P) {
     if (!/plan\/build/.test(res.facts.hash)) { note("after setup the app went to " + res.facts.hash + ", not the plan builder"); await p.evaluate(() => location.hash = "#plan/build"); await wait(600); }
     await audit(h, "builder", dir, res);
     const pbo = await ev("pb ? JSON.stringify(pb.o) : null"); res.facts.pb = pbo;
+    await p.evaluate(() => document.querySelector("[data-act=pbedit].btn")?.click()); await wait(400);
     await p.evaluate(() => document.querySelector("[data-act=pbbuild]")?.click()); await wait(800);
     const plan = await ev(`pb && pb.plan ? { warn: pb.plan.warn, ses: pb.plan.ses.map(s => ({ n: s.name, ex: s.ex.length, mins: s.mins, sets: s.ex.reduce((a, x) => a + x.peak, 0) })), peak: pbWeekly(pb.plan, Math.max(1, pb.plan.weeks.length - 1)), w1: pbWeekly(pb.plan, 1), weeks: pb.plan.weeks.length, first: pb.plan.weeks[0].sessions.map(s => s.ex.map(x => x.name + " " + x.sets + "x" + x.reps)) } : null`);
     res.facts.plan = plan; if (!plan) note("Build the block made no plan");

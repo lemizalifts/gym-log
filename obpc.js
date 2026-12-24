@@ -1,9 +1,9 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
-window.GN_OBPC_V = "1.338.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_OBPC_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, obKeep, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
+const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, obKeep, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY, ISSUES, KITS } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -23,7 +23,11 @@ function obpNutri() {
 }
 /* day, month, year typed on the PC: the age on that date, or null for a date that does not exist (31 February) */
 function obpDob([d, m, y]) { const t = new Date(y, m - 1, d); if (t.getMonth() !== m - 1 || t > today0()) return null; obpDob.iso = isoOf(t); return ageAt(obpDob.iso); }
-const obpValid = () => ({ you: hasText(G.ob.name) && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=bd]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
+/* equipment and pain, the same answers as the phone pages "kit" and "pain"; a person with their own plan gets neither */
+const obpKit = () => G.ob.split === "own" ? "" : `${G.ob.styles[0] === "body" ? "" : `<div class="op-fld"><label>What can you train with?</label>${obpOpts("kit", Object.entries(KITS), G.ob.kit)}</div>`}
+  <div class="op-fld"><label>Does anything hurt when you train? <span class="op-nudge">Your plan leaves out lifts that load a sore place</span></label>${obpOpts("hurt", [["no", "Nothing hurts"], ["yes", "Yes"], ["skip", "Rather not say"]], G.ob.hurt)}
+  ${G.ob.hurt === "yes" ? `<div class="chips" style="margin-top:12px">${ISSUES.map(([v, l]) => `<button type="button" class="${(G.ob.sore || []).includes(v) ? "on" : ""}" data-psore="${v}" aria-pressed="${(G.ob.sore || []).includes(v)}">${l}</button>`).join("")}</div>` : ""}</div>`;
+const obpValid = () => ({ you: hasText(G.ob.name) && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=bd]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split && (G.ob.split === "own" || ((G.ob.styles[0] === "body" || G.ob.kit) && G.ob.hurt && (G.ob.hurt !== "yes" || (G.ob.sore || []).length))), start: G.ob.start && G.ob.wear })[obpK()] ?? true;
 /* training styles and the cardio choice (19 Dec), the same answers as the phone pages "style" and "cardio" */
 const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals, G.ob.age < AGE_ADULT)]; G.ob.styAuto = true; }
   return styleList(G.ob.age < AGE_ADULT).map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
@@ -121,6 +125,7 @@ function obpPage() {
     "@" + obpWhy("Why we ask", "Plan only the days you can keep each week. Experience sets how many hard sets you start with and how fast the loads go up."));
   if (k === "plan") { const r = obpRecs(); if (!G.ob.split || (G.ob.split !== "own" && !r.some(x => x[0] === G.ob.split))) G.ob.split = r[0][0];
     parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.${ownDays7(G.ob.wdays.length)}</span></button></div>`,
+      `<div id="obpKit">${obpKit()}</div>`,
       "@" + obpWhy("How we picked", `<span id="obpWhyP">${obpPlanWhy()}</span>`)); }
   if (k === "start") { const ds = obStarts(), t = today0(); if (!G.ob.start && ds[0]) G.ob.start = isoDay(ds[0]);
     parts.push(kick(7), `<h1>Start, gym and wearable</h1>`,
@@ -279,7 +284,9 @@ function obpClick(b) {
   if (b.dataset.nd) { G.ob.wdays = (SPLIT_DAYS[+b.dataset.nd] || []).slice(); G.ob.split = ""; G.ob.start = ""; mark("[data-nd]"); pg.querySelectorAll("[data-day]").forEach(q => { const on = G.ob.wdays.includes(+q.dataset.day); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }
   if (b.dataset.day) { const n = +b.dataset.day; G.ob.wdays = G.ob.wdays.includes(n) ? G.ob.wdays.filter(x => x !== n) : [...G.ob.wdays, n].sort((x, y) => x - y); b.classList.toggle("on", G.ob.wdays.includes(n)); b.setAttribute("aria-pressed", G.ob.wdays.includes(n)); G.ob.split = ""; G.ob.start = "";
     pg.querySelectorAll("[data-nd]").forEach(q => { const on = +q.dataset.nd === G.ob.wdays.length; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }
-  if (b.dataset.split) { G.ob.split = b.dataset.split; mark("[data-split]"); }
+  if (b.dataset.split) { G.ob.split = b.dataset.split; mark("[data-split]"); $("obpKit").innerHTML = obpKit(); }
+  if (b.dataset.pk === "hurt") { if (G.ob.hurt !== "yes") G.ob.sore = []; $("obpKit").innerHTML = obpKit(); }
+  if (b.dataset.psore) { const v = b.dataset.psore; G.ob.sore = (G.ob.sore || []).includes(v) ? G.ob.sore.filter(x => x !== v) : [...(G.ob.sore || []), v]; $("obpKit").innerHTML = obpKit(); }
   if (b.dataset.psw) { const k = b.dataset.psw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (k === "sound" && on) { audioInit(); beep(); } }
   const sg = b.closest("[data-pseg]"); if (sg) { const k = sg.dataset.pseg; sg.querySelectorAll("button").forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); obpPill(sg);
     if (k === "theme") { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); }

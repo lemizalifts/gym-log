@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.338.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -67,14 +67,10 @@ window.GN_PT = G => {
   }
   const est = s => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
   const fract = (p, g) => p.ses.reduce((a, s) => a + s.ex.reduce((b, x) => b + x.peak * pbGcred(x.cred, g), 0), 0);
-  // the builder's own filters: equipment, "never suggest", lifts that load an area with active pain
-  const okEx = (o, e) => G.kitHas(o.kit, G.eqOf(e.name)) && !(settings.avoid || []).includes(e.name) && !G.painIssues(o.inj).some(k => G.PB_INJ[k] && G.PB_INJ[k].test(e.name));
   const mainG = e => GROUPS.reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
   const isComp = e => GROUPS.filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
   const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");
-  const stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[G.eqOf(e.name)] ?? 1;
-  const pool = (o, g) => { const lib = G.libList(), seen = new Set(lib.map(v => v.name.toLowerCase()));
-    return [...lib, ...G.CAT.filter(e => !seen.has(e.name.toLowerCase()))].filter(e => okEx(o, e) && pbGcred(e.cred, g) >= 1 && mainG(e) === g && !isComp(e)).sort((a, b) => stab(a) - stab(b)); };
+  const pool = (o, g) => G.pbPool(o)[g].filter(e => mainG(e) === g && !isComp(e));   // the builder's own list and order (plan.js)
   const isoReps = g => PB_LOW.includes(g) ? "12-20" : "10-15";
 
   function strTpl(p) {   // the app's own strength rule (goalMode "strength"; Hypertrophy 1.4, 1.8: heavy loads, longer rests)
@@ -119,7 +115,7 @@ window.GN_PT = G => {
       if (x.comp || !cur.has(x.name) || done.has(x.group)) return;
       // closest muscle credits first (a rear delt fly is swapped for another rear delt lift, not a lateral raise)
       const used = new Set(p.ses.flatMap(s => s.ex.map(y => patt(y.name)))), dist = e => e.cred.reduce((a, v, k) => a + Math.abs(v - (x.cred[k] || 0)), 0);
-      const e = pool(p.o, x.group).filter(e => !cur.has(e.name) && !used.has(patt(e.name))).sort((a, b) => dist(a) - dist(b) || stab(a) - stab(b))[0];
+      const e = pool(p.o, x.group).filter(e => !cur.has(e.name) && !used.has(patt(e.name))).sort((a, b) => (a.r > 2) - (b.r > 2) || dist(a) - dist(b))[0];
       if (!e) return; done.add(x.group);
       const old = x.name; p.ses.forEach(t => t.ex.forEach(y => { if (y.name === old) { y.name = e.name; y.cred = e.cred; } }));
       out.push(`${nice(e.name)} in place of ${nice(old)}`);

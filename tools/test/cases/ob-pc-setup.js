@@ -45,7 +45,9 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok((await h.ev("ob.wdays.join()")) === "0,1,2,4,5", "5 days first picks Mon Tue Wed Fri Sat, as on the phone");
   await go(); ok((await p.evaluate(() => [...document.querySelectorAll("[data-split]")].map(b => b.dataset.split).join())) .startsWith("lul5") && await p.evaluate(() => !!document.querySelector("[data-split=own]")), "5 days with lower body first = Lower / Upper, plus I have my own plan");
   await p.click("[data-split=own]"); ok((await h.ev("ob.split")) === "own", "own plan can be picked");
-  await p.click("[data-split=lul5]");
+  ok(!(await p.$("[data-pk=kit]")) && !(await dis()), "own plan: no equipment or pain question");
+  await p.click("[data-split=lul5]"); ok(await dis(), "a ready plan: Continue waits for equipment and pain");
+  await p.click("[data-pk=kit][data-v=full]"); await p.click("[data-pk=hurt][data-v=no]"); await W(100);
   await go(); ok(/Step 7/.test(await kick()) && !!(await h.ev("ob.start")), "page 7: start day picked by default");
   await p.fill("#obpGym", "PureGym Leeds"); await W(100); ok((await h.ev("ob.gym")) === "PureGym Leeds", "gym name is kept");
   ok(await p.evaluate(() => !!document.querySelector("[data-pa=gymfind]")), "Find it for me is there");
