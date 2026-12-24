@@ -8,6 +8,7 @@ const T = [
   async () => { for (const calm of [true, false]) {
     const mut = D => [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100], ['D3', 'Deadlift', 180]].forEach(([d, n, w0]) => { for (let w = 1; w <= 4; w++) { const r = D.log.find(r => r[0] === String(w) && r[1] === d); if (r) { fill(r, String(w0 + 2.5 * w), [['3', '2']]); r[26] = n; } } });
     const h = await open({ token: true, now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, settings: { sheetMode: 'own', sheetId: 'f', sheetReady: true, std: 'm', goals: ['strength'], styles: ['power'], trMode: 'str', calm, pl: { date: '2027-03-11', goal: {} } } }); await wait(h, 800);
+    await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; }));
     const t = await text(h), n = (t.match(/body weight/gi) || []).length; check(`#445 hide weight ${calm ? 'on: SBD shows no body weight, the scores stay' : 'off: SBD still shows it'}`, (calm ? n === 0 : n >= 5) && /DOTS/.test(t), n); await shot(h, '445-' + calm); await h.browser.close(); } },
   async () => {
     const h = await open({ ...P('friend-3wk').opt, ls: LS, hash: '#train' }); await h.ev('week = 2; day = "D1"; curEx = 0; render(); 1'); await wait(h, 600);
