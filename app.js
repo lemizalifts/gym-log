@@ -3679,11 +3679,12 @@ function setMerge(v) {
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
   return up;
 }
+const tabThere = e => !!e && e.status === 400 && /already exists/i.test(e.msg || "");   // #559: any other 400 is no proof of a tab: writes to a tab that is not there wait for ever. The next read tries again
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
   if (setTab === undefined || !settings.sheetId || CV()) return;
   if (!setStamp() && !force) return;
-  if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+  if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!tabThere(e)) return; }
     setTab = true; runUpgrades().catch(() => {}); }
   enqueueOnce(setRows());
 }
@@ -3732,7 +3733,7 @@ async function gymSync() {
   const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
   for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now > (g.upd || "") ? now : new Date((Date.parse(g.upd) || Date.now()) + 1).toISOString(); ch = true; }   // T56: always newer than the last change, as in setStamp
   if (!ch) return;
-  if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: 8, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+  if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: 8, frozenRowCount: 1 } } } }] }); } catch (e) { if (!tabThere(e)) return; }
     gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
   ls.set("gl.settings", settings);
   // AF97: notes and stars go to column H, once the tab has one (tabs made before 22 Dec have 7 columns)
