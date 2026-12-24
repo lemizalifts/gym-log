@@ -1,1 +1,0 @@
-A file you pick while the page refreshes is no longer lost.
