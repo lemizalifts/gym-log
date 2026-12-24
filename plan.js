@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (plApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_PLAN_V = "1.309.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PLAN_V = "1.310.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
 const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
@@ -817,6 +817,19 @@ function nbCard() {
   return h;
 }
 const nbErr = e => errSay(e, "Nothing was changed.");
+// deletes the empty rows and columns after the last value in the "Block n ..." copies: about 228,000 cells become about 52,000 (the Log keeps its 700 rows, because column Y has a formula in each), and Google allows 10 million in a sheet
+async function nbTrim(n) {
+  const tabs = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).map(z => z.properties).filter(z => NB_ARCH.some(t => z.title === `Block ${n} ${t}`));
+  const read = async () => ((await api("GET", "/values:batchGet?" + tabs.map(z => "ranges=" + encodeURIComponent(`'${z.title}'`)).join("&") + "&valueRenderOption=UNFORMATTED_VALUE")).valueRanges || []).map(v => v.values || []);
+  const was = await read(), reqs = [];
+  tabs.forEach((z, k) => { const g = z.gridProperties, v = was[k]; if (!v || !v.length) return;
+    // Google refuses to delete every row or column that is not frozen, and refuses a read that starts below the last row (the app reads from A5 and A6)
+    for (const [dimension, all, used, ice] of [["ROWS", g.rowCount, v.length, g.frozenRowCount], ["COLUMNS", g.columnCount, Math.max(...v.map(r => r.length)), g.frozenColumnCount]]) {
+      const startIndex = Math.max(used, (ice || 0) + 1, dimension === "ROWS" ? 6 : 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
+  if (!reqs.length) return;
+  await api("POST", ":batchUpdate", { requests: reqs });
+  if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so nothing was cleared. Your block is as it was. Delete the "Block ${n} ..." tabs, then try again.` };
+}
 async function nbMeta() {
   const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
   const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
@@ -874,6 +887,7 @@ async function nbGo() {
       const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
       if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
     }
+    try { await nbTrim(n); } catch (e) { if (e && e.code === "plan") throw e; }   // full-size copies are correct too, only larger
     step = "write";
     const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
     const tops = nbTops(), oldStart = isoOf(G_.start), extra = [
