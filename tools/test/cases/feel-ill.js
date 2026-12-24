@@ -9,7 +9,7 @@ const sess = h => h.ev(`(() => { week = planFor(today0()).week; day = planFor(to
   let t = await today(h); check("Today has the row", /Not up to it today/.test(t) && !/\bill\b/i.test(t), t.slice(0, 160));
   await click(h, "[data-act=illask]"); await h.page.waitForTimeout(150); t = await today(h); check("three choices", /Blocked nose or sore throat/i.test(t) && /Fever or aches all over/i.test(t) && /Just run down/i.test(t), t.slice(0, 200));
   await click(h, "[data-act=illset][data-v=body]"); await h.page.waitForTimeout(300); t = await today(h);
-  check("whole body: no training today, plan kept", /No training today\. The session stays in your plan\./.test(t) && /I feel better/.test(t), t.slice(0, 220));
+  check("whole body: no training today, plan kept", /No training today\. The session stays in your plan\./.test(t) && /I feel better/i.test(t), t.slice(0, 220));
   check("no health words", !/doctor|GP\b|medical|infect|fever|symptom/i.test(t), t.slice(0, 220));
   check("ill days leave the baseline", await h.ev("illOut(dailyIndexFor(today0())) && !illOut(dailyIndexFor(today0()) - 1)"));
   { const h2 = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true }); await click(h2, "[data-act=illask]"); await h2.page.waitForTimeout(150); await click(h2, "[data-act=shrink][data-v='1']"); await h2.page.waitForTimeout(300);

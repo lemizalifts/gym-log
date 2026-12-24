@@ -32,7 +32,7 @@ window.GN_PT = G => {
 .ptin{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px 10px;align-items:center;margin-top:8px}
 .ptin input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;padding:0 10px;min-width:0;text-align:right}
 .ptin label{font-size:14px}
-.linkbtn.ptlk{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+
 .ptlearn h2{margin-bottom:4px}.ptlearn .nutlabel{margin-bottom:2px}
 .ptlight{margin-top:12px;border-top:1px solid var(--line)}.ptlight summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:48px;padding-top:6px}
 .ptlight summary::-webkit-details-marker{display:none}.ptlight summary b{font-weight:500}.ptlight summary span{color:var(--mut);font-size:14px}.ptlight summary span::after{content:" ›"}.ptlight[open] summary span::after{content:" ⌄"}
@@ -53,7 +53,7 @@ window.GN_PT = G => {
     const pb = G.pb, o = pb.o, on = tplOf(o);
     return `<section class="card" id="pttpl"><h2>Ready plans</h2><p class="sub">Our own plans, made by the builder on this page for your equipment, training age and priority muscles. Pick one and it opens on this page. Change any answer and build again to make it yours.</p>
       <div class="ptt">${TPL.map(([k, n, d]) => `<button type="button" data-pt="tpl" data-k="${k}" class="${on === k ? "on" : ""}" aria-pressed="${on === k}"><b>${n}</b><span>${d}</span></button>`).join("")}</div>
-      ${o.tpl === "str" ? `<p class="hint">Strength ranges are on: main lifts at 5–8 reps with 2.5–3 min rest. <button type="button" class="linkbtn ptlk" data-pt="tploff" style="font-size:12px">Use muscle-building ranges</button></p>` : ""}</section>`;
+      ${o.tpl === "str" ? `<p class="hint">Strength ranges are on: main lifts at 5–8 reps with 2.5–3 min rest. <button type="button" class="linkbtn ptlk" data-pt="tploff">Use muscle-building ranges</button></p>` : ""}</section>`;
   }
   // builder questions: AF31 specialisation (Hypertrophy 7.3, 1.1: ADV 25-35 sets for 1-3 muscles in a specialisation block,
   // others at a maintenance dose; NOV not a specialisation case) and AF30 fresh accessories (Hypertrophy 2.4; Attendance 3.10)
@@ -248,7 +248,7 @@ window.GN_PT = G => {
   function wwBtn(x) {
     if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
     const sw = (settings.ptWW || {})[G.mk(x)];
-    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}" style="font-size:inherit">${sw ? "Find again" : "Find my working weight"}</button></div>`;
+    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}">${sw ? "Find again" : "Find my working weight"}</button></div>`;
   }
   let wwX = null, wwQ = 2;
   function wwOpen(x) {
@@ -342,7 +342,7 @@ window.GN_PT = G => {
     });
     return `<section class="card" id="pttape"><h2>Tape trend and sets</h2><p class="sub">Your tape trend and your sets. One tape cannot show which sets caused a change: growth differs along a muscle, and sleep, food and bodyweight change too.</p>
       ${rowsH.length ? `<table class="pttab"><tr><th>Site</th><th>First → latest, cm</th><th>Sets a week</th></tr>${rowsH.join("")}</table>` : `<p class="sub" style="margin-top:8px">No arm, thigh or calf readings yet. Measure in the morning, relaxed, at least 48 hours after training that muscle.</p>`}
-      <p class="hint">Chest and waist are left out: they mix muscle, fat and breathing. Flexed readings are left out too. <button type="button" class="linkbtn ptlk" data-pt="tape" data-v="0" style="font-size:12px">Switch off</button></p></section>`;
+      <p class="hint">Chest and waist are left out: they mix muscle, fat and breathing. Flexed readings are left out too. <button type="button" class="linkbtn ptlk" data-pt="tape" data-v="0">Switch off</button></p></section>`;
   }
   // AF153 (App Feature Evidence 6.1-6.3, 6.8): Mobility goal only. 3 self-run tests, best of 3; baseline = the mean of the
   // test days in the first 7 days; then 1 test day every 4 weeks (entry locked between, so nobody chases noise). Real

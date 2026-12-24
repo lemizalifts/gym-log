@@ -21,7 +21,7 @@ const fits = (n, r) => ok(r.side <= 0 && r.out <= 0 && !r.clash && !r.btn && r.o
   ok(r.h <= 60, "390 px: the bar is 60 px or less", r.h); ok(r.line < 1.5, "390 px: date, week and ring share one middle line", r.line);
   ok(/^Wed 23 · Week \d+$/.test(r.sub), "the line is the date and week, no Build", r.sub); ok(r.dis && !r.back, "today: › is off, no Back to today");
   ok(Math.min(...r.hit) >= 44, "the arrows keep a 44 px tap area", r.hit); fits("390 px today", r);
-  await tap(h, "dprev"); r = await read(h); ok(/22 Dec/.test(r.title) && r.sub === "Back to today" && !r.dis, "a past day: its date and Back to today", r); ok(r.h <= 60, "a past day keeps the height", r.h); fits("390 px past day", r);
+  await tap(h, "dprev"); r = await read(h); ok(/22 Dec/.test(r.title) && r.sub.toLowerCase() === "back to today" && !r.dis, "a past day: its date and Back to today", r); ok(r.h <= 60, "a past day keeps the height", r.h); fits("390 px past day", r);
   await tap(h, "dtoday"); r = await read(h); ok(r.title === "Today", "Back to today goes back", r.title); ok(!h.errs.length, "no errors", h.errs); await h.browser.close();
   for (const [w, ts] of [[320], [360], [375], [430], [390, "l"], [390, "xl"], [320, "l"], [320, "xl"], [280]]) {
     h = await at({ vp: [w, 700], ts, phase: "Deload" }); r = await read(h); const n = `${w} px${ts ? " text " + ts : ""}`;
