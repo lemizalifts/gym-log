@@ -66,6 +66,9 @@ const NOW = "2026-12-23T09:00:00", LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, 
   for (const w of [390, 320]) { await P.setViewportSize({ width: w, height: 844 }); await h.ev('(settings.ts = "", applyTheme(), 1)');
     const l = [await shutLine([S(120, 6, { part: "1" }), S(100, 9, { part: "1" }), S(100, 8), S(100, 8)]), await shutLine([S(100, 9), S(100, 8), S(100, 8)]), await shutLine([S(120, 6), S(100, 9), S(80, 10), S(60, 12)])];
     check(`${w} px: a closed lift shows one load on each line, and two lines at most`, JSON.stringify(l.map(z => z.t)) === JSON.stringify([["120 kg × 6", "100 kg × 9, 8, 8"], ["100 kg × 9, 8, 8"], ["120 kg × 6", "and 3 other sets"]]) && l.every(z => z.one && !z.wide), l); }
+  await h.ev(`(setTag(mk(rows[${i}]), "assist"), 1)`);
+  const as = await shutLine([S(40, 12), S(30, 9), S(20, 6), S(30, 8)]); check("assisted machine: the closed lift shows the set with the least help", as.t[0] === "20 kg × 6" && as.t[1] === "and 3 other sets", as);
+  await h.ev(`(setTag(mk(rows[${i}]), "assist"), 1)`);
   await h.ev(`(goEx(slides(dayRows(week, day)).findIndex(g => g.includes(rows[${i}])), false), 1)`); await W(300);
   const u = await under(); check("no button on Train is underlined text, also with More and More tools open", !u.length, u);
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();

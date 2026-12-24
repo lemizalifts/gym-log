@@ -17,8 +17,8 @@ const head = h => h.page.evaluate(() => ((document.querySelector("#top h1, #view
   let h = await open(Object.assign({}, friend.opt)); let t = "";
   for (let i = 0; i < 40; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k) break;
     await h.page.waitForTimeout(250); t += "\n" + await body(h);
-    await h.ev(`Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }); obFoot()`);
-    await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(400); }
+    await h.ev(`ob && Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }) && obFoot()`);
+    await h.page.evaluate(() => document.getElementById("obGo")?.click()); await h.page.waitForTimeout(400); }
   await h.page.waitForTimeout(600);
   for (const r of ROUTES) { await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(250); t += "\n" + await body(h); }
   await h.page.evaluate(() => { location.hash = "#today"; }); await h.page.waitForTimeout(300);
