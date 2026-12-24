@@ -8,9 +8,9 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.310.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.314.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
-  const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
+  const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
   const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -97,7 +97,7 @@ window.GN_PT = G => {
       const tgt = s.find(s => s.ex.some(x => x.group === g)) || s[0]; if (!tgt) break;
       const used = new Set(p.ses.flatMap(s => s.ex.map(x => patt(x.name)))), e = pool(o, g).find(e => !used.has(patt(e.name))) || pool(o, g).find(e => !tgt.ex.some(x => patt(x.name) === patt(e.name)));
       if (!e) break;
-      tgt.ex.push({ name: e.name, group: g, comp: false, cred: e.cred, peak: 2, reps: isoReps(g), rir: u18() ? "1" : "0-1", rest: "90 s" }); added += 2;
+      tgt.ex.push({ name: e.name, group: g, comp: false, cred: e.cred, peak: 2, reps: isoReps(g), rir: noFail() ? "1" : "0-1", rest: "90 s" }); added += 2;
       if (tgt.base && !tgt.base.has(g) && !tgt.ex.slice(0, -1).some(x => x.group === g)) tgt.name += (tgt.name.includes(" + ") ? " and " : " + ") + g.toLowerCase();   // the builder's own rule: the name says which muscle was added
     }
     // the same number of sets comes off other muscles: muscles outside the top 3 first, the one with the most sets first,
@@ -187,11 +187,11 @@ window.GN_PT = G => {
       <p class="hint">A pair of 0.5 kg plates adds 1 kg; a pair of 1.25 kg plates adds 2.5 kg. Reps lost: how many fewer reps the heavier bar allows, from the same estimate the coach uses for your loads.</p></section>`;
   }
   // AF28 switch (App Feature Evidence 4.9, 4.V): opt-in; the switch only shows where the table lists a finisher for a goal
-  const finFits = () => ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));
+  const finFits = () => u18() ? hasGoal("sport") || (settings.styles || []).includes("body") : ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));
   function extrasCard() {
     if (!finFits() && !hasGoal("mobility")) return "";
     return `<section class="card" id="ptextras"><h2>Session extras</h2>
-      ${finFits() ? `<p class="sub">An optional 5–10 min finisher at the end of a session, picked for your goals: a drop set for muscle, short intervals for fitness, or core work for sport. It never shows the day before the same muscles train again, or in a deload week.</p>
+      ${finFits() ? `<p class="sub">An optional 5–10 min finisher at the end of a session, ${u18() ? "with core work" : "picked for your goals: a drop set for muscle, short intervals for fitness, or core work for sport"}. It never shows the day before the same muscles train again, or in a deload week.</p>
       <div class="chips eq" style="--n:2;margin-top:8px">${[["0", "No finisher"], ["1", "Finisher on"]].map(([v, l]) => { const on = String(+!!settings.ptFin) === v; return `<button type="button" data-pt="fin" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; }).join("")}</div>` : ""}
       ${hasGoal("mobility") ? `<p class="sub" style="margin-top:10px">Mobility goal: a 4-minute stretch block shows at the end of each session, for one area you trained. About 10 minutes a week of holds for an area improves its range. Stretching after a session does not speed up recovery, so other goals do not get it.</p>` : ""}</section>`;
   }
@@ -208,7 +208,7 @@ window.GN_PT = G => {
     // 4.1, 4.2: set-extension for Muscle; not for under 18 (no failure methods), not for a new lifter's first 6 weeks,
     // not when the same muscle trains tomorrow, machines, cables and dumbbells only
     const iso = rs.slice().reverse().find(x => credOf(x.plain) && !isComp({ cred: credOf(x.plain) }) && G.eqOf(x.plain) !== "bar" && groupsOf(x.plain).length && !groupsOf(x.plain).some(g => tm.includes(g)));
-    if (hasGoal("muscle") && !u18() && !(expLevel() === "new" && w <= 6) && iso) { h = "Finisher: drop set";
+    if (hasGoal("muscle") && !noFail() && !(expLevel() === "new" && w <= 6) && iso) { h = "Finisher: drop set";
       t = `On your last set of ${esc(nice(iso.plain))}, when you reach the target, take about 20–25% off the weight and keep going to about 1 rep left. Do that twice. Log it as one set; each drop counts as about half a set.`; }
     else if (!u18() && (["fitness", "fatloss", "cardio"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind/.test(s)))) {
       // 4.4 rule 3: Strength goal, 1+ year of training, male or not given: no hard block after a lower-body day
