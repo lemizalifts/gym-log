@@ -90,9 +90,10 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
   check("a number with the cursor still in its box is saved on its own day when ‹ is tapped", r[0] === "222" && r[1] !== "222", r);
   await h.ev(`tDay = null; render(); 1`);
   // 8. type a number and close the app at once (the app goes to the background before the half-second save)
-  await put(h, "L", "163");
-  await h.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
-  r = await h.ev(`[JSON.parse(localStorage.getItem("gl.cache")).daily[${t}][colIdx("L")], JSON.stringify(queue).includes('"163"')]`);
+  // one page call: on a slow machine the half-second save ran between two calls, and the number had already left the queue for the sheet
+  r = await h.ev(`(() => { ${openAll}; const el = document.querySelector('#view input[data-col="L"]:not([data-hm=m])'); el.value = "163"; el.dispatchEvent(new Event("change", { bubbles: true }));
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide"));
+    return [JSON.parse(localStorage.getItem("gl.cache")).daily[${t}][colIdx("L")], JSON.stringify(queue).includes('"163"')]; })()`);
   check("a number typed just before the app is closed is kept on the phone and queued for the sheet", r[0] === "163" && r[1] === true, r);
   await h.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); Object.defineProperty(document, "hidden", { value: false, configurable: true }); });
   // 9. › stops at today: no weight or sleep for a day that has not happened
