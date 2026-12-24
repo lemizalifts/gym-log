@@ -1,1 +1,0 @@
-Train on your phone is now one list: every lift is one line, the lift you do is open with its sets, and the top bar is much smaller.

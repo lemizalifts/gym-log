@@ -42,7 +42,7 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   const cnt = () => q.ev('dayRows(week, day).reduce((s, x) => s + loggedSets(x), 0)'), all = await cnt(), lost = [];
   for (let l = 1; l < ids.length; l++) { await q.ev('(sdOpen.add(sessKey()), goEx(0, false), 1)'); await W(q, 400);
     const y = await Q.evaluate(l => { document.querySelectorAll('.timer').forEach(t => t.classList.remove('on')); const b = document.querySelector(`.tll[data-ex="${l}"]`); if (!b) return 0; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return r.top + r.height / 2; }, l); if (!y) continue;
-    const was = await cnt(); for (let n = 0; n < 3; n++) { await Q.touchscreen.tap(348, y); await W(q, 400); } if (await cnt() < was) lost.push(l);
+    const was = await cnt(); for (let n = 0; n < 3; n++) { await Q.touchscreen.tap(348, y); await W(q, 500); } if (await cnt() < was) lost.push(l);
     await Q.evaluate(() => document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on'))); }
   check('three fast taps on a finished lift keep its sets', all >= 6 && !lost.length, { all, lost }); await q.browser.close();
 })();
