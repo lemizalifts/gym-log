@@ -2651,7 +2651,8 @@ html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg{grid-column:1/-1;margin
 html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a{border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);height:44px;padding:0 3px}
 html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);box-shadow:inset 0 -5px 0 var(--red)}
 @media (max-width:379px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
-@media (max-width:259px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+@media (max-width:299px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+@media (max-width:379px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
 #view:has(>.sttabs:last-child){padding-inline:0;padding-top:0}
 #view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after{display:none}
 .stl>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px max(4vw,14px);cursor:pointer;list-style:none}.stl>summary::-webkit-details-marker{display:none}
@@ -2661,7 +2662,7 @@ html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);b
 #view:has(>.sttabs:last-child)>.stg{padding:12px 0 10px}.stg>:is(h2,.sub,.hint){padding-inline:max(4vw,14px)}.stg h2{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none}
 .stg table.t{table-layout:fixed}.stg table.t th{font:700 11px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);text-align:center;padding:6px 0}.stg table.t th:first-child{width:34%}
 .dsanch.stg table.t th:last-child:not(:first-child){background:var(--red);color:var(--onred)}.stg table.t th:first-child{font-size:0}
-.stg table.t td{border:1px solid var(--rule)}.stg table.t td.n{text-align:center;padding:0 2px;height:44px;font-size:17px;background:var(--card);color:var(--ink)}
+.stg table.t td{border:1px solid var(--rule)}.stg table.t td.n{text-align:center;padding:0 2px;height:44px;font-size:17px;background:var(--card);color:var(--ink)}@media (max-width:350px){.stg table.t td.n{font-size:15px}}
 .stg table.t td:first-child{border:0;padding:0 6px 0 max(4vw,14px)}.stg .sub{margin:2px 0 0}.steff.stg .stx{margin-top:0}.stg td>button{all:unset;display:block;font:600 13px/1.15 Inter,sans-serif;cursor:pointer;overflow-wrap:anywhere}.stg td>button:focus-visible{outline:2px solid var(--red)}.stg td .sub{font-size:11px;line-height:1.2;display:block}
 .stg td.up1,.stg .hint i.up1{background:color-mix(in srgb,var(--grn) 25%,var(--card))!important}.stg td.up2,.stg .hint i.up2{background:color-mix(in srgb,var(--grn) 55%,var(--card))!important}.stg td.dn,.stg .hint i.dn{background:color-mix(in srgb,var(--red) 38%,var(--card))!important}
 .stg td.dn{position:relative}.stg td.dn::before{content:"↓";position:absolute;right:2px;top:2px;font:600 10px/1 Inter,sans-serif}.stg td.no{background:none!important;color:var(--mut)!important}
