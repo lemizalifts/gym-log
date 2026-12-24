@@ -18,7 +18,7 @@ const { open, check } = require('../lib.js'), { PROFILES, onboard, importPlan } 
   check('the week-1 plan has chest and back sets', t.chest > 0 && t.back > 0, t);
   check('logged sets count as hard sets done', t.done > 0, t);
   await h.page.clock.setSystemTime(new Date('2026-12-20T10:00:00')); await h.page.evaluate(() => { location.hash = '#progress'; }); await h.page.waitForTimeout(400);
-  const strip = await h.page.evaluate(() => (document.querySelector('.stwin') || {}).innerText || '');
+  const strip = await h.page.evaluate(() => (document.querySelector('.stwin,.ovc') || {}).innerText || '');
   check('Progress shows Chest and Back groups', /Chest/.test(strip) && /Back/.test(strip), strip.replace(/\s+/g, ' ').slice(0, 200));
   check('no page errors (friend)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
