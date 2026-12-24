@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.335.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.336.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -75,14 +75,14 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (!on) R.style.removeProperty("--exoh"); };
 
   /* ===== AF6 rest alert while you are in another app. The app hands the end time to its service worker when it goes into
-     the background; the worker shows "Rest done" at that time unless the app came back first. Phones only allow this in
+     the background; the worker shows the alert at that time unless the app came back first. Phones only allow this in
      the installed app (iPhone iOS 16.4+, Android). Asked once on Train after a set; off switch in Me > Extra tools.
      Under 18: no out-of-app reminders (house rule), so it is never offered. */
   const canRest = () => "Notification" in window && "serviceWorker" in navigator && standalone() && !u18();
   const restOn = () => canRest() && ls.get("gl.exRest", false) && Notification.permission === "granted";
   const swPost = m => { try { navigator.serviceWorker.controller?.postMessage(m); } catch (_) {} };
   const restBody = () => { const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now() + 2000)) return null; const t = String(r.txt || "");
-    const m = t.match(/^Set (\d+) next · (.+?)(?: · .*)?$/); return { at: r.end, body: m ? `Rest done: set ${m[1]} of ${m[2]}.` : "Rest done. " + t.split(" · ")[0] + "." }; };
+    const m = t.match(/^Set (\d+) next · (.+?)(?: · .*)?$/); return Object.assign({ at: r.end }, A.restAlert() || { title: "Rest over", body: m ? `${m[2]}, set ${m[1]}` : t.split(" · ")[0] }); };   // not known: no weight
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { if (!restOn() || !$("timer")?.classList.contains("on") || $("timer").classList.contains("go")) return; const b = restBody(); if (b) swPost(Object.assign({ t: "rest" }, b)); }
     else swPost({ t: "rest", at: 0 });
@@ -93,7 +93,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (u18()) return "";
     const why = !("Notification" in window) || !("serviceWorker" in navigator) ? "This browser cannot show alerts." : !standalone() ? "Works only in the installed app (Add to Home Screen). Phones do not allow it in a browser tab." : Notification.permission === "denied" ? "Alerts are blocked for this app in your phone's settings. Allow them there, then turn this on." : "";
     const on = !why && restOn();
-    return `<div class="f wide" data-k="rest alert notification closed background another app timer done"><label>Rest alert when the app is closed<span class="u">${why || "When the rest timer ends while you are in another app, your phone shows “Rest done: set 3 of Bench press”. Only on this phone."}</span></label>${why ? "" : `<div class="chips eq" style="--n:2"><button type="button" data-xa="rest" data-v="0" class="${on ? "" : "on"}">Off</button><button type="button" data-xa="rest" data-v="1" class="${on ? "on" : ""}">On</button></div>`}</div>`;
+    return `<div class="f wide" data-k="rest alert notification closed background another app timer done"><label>Rest alert when the app is closed<span class="u">${why || "When the rest timer ends while you are in another app, your phone shows the next set, for example “Rest over: 70 kg × 8 to 10”. Only on this phone."}</span></label>${why ? "" : `<div class="chips eq" style="--n:2"><button type="button" data-xa="rest" data-v="0" class="${on ? "" : "on"}">Off</button><button type="button" data-xa="rest" data-v="1" class="${on ? "on" : ""}">On</button></div>`}</div>`;
   };
   const restCard = () => canRest() && Notification.permission === "default" && !ls.get("gl.exRestAsk", 0) && dayRows(G().week, G().day).some(loggedSets)
     ? `<section class="card exrestask"><h2>Rest alerts in other apps?</h2><p class="sub">When the rest timer ends while you are in another app, your phone can tell you. You can turn this off in Me › Extra tools.</p><div class="row2" style="display:flex;gap:10px;margin-top:10px"><button type="button" class="btn" data-xa="restask" data-v="1">Turn on</button><button type="button" class="btn alt" data-xa="restask" data-v="0">No thanks</button></div></section>` : "";

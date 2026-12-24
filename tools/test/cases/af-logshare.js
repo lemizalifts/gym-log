@@ -10,14 +10,14 @@ const mut = D => { let typo = false; D.log.forEach(r => { const w = +r[0]; if (w
 const GYM = { gyms: [{ id: 'g1', name: 'Iron Works', pts: [], has: {}, swaps: {} }], gymMain: 'g1' };
 const wait = (h, ms = 500) => h.page.waitForTimeout(ms);
 (async () => {
-  // ---------- AF6: the service worker shows "Rest done" at the end time, and not after a cancel ----------
+  // ---------- AF6: the service worker shows the alert at the end time, and not after a cancel ----------
   { const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'sw.js'), 'utf8'), H = {}, shown = [];
     const self = { addEventListener: (t, f) => { (H[t] = H[t] || []).push(f); }, registration: { showNotification: (t, o) => { shown.push([t, o.body]); return Promise.resolve(); } }, clients: { matchAll: async () => [], openWindow: async () => {} }, skipWaiting() {} };
     vm.runInNewContext(src, { self, caches: {}, fetch: () => Promise.reject(), URL, location: { origin: 'x' }, Response, setTimeout, clearTimeout, Date, Promise, String, Request: function () {} });
     check('AF6 sw.js lists extras.js for offline use', /"\.\/extras\.js"/.test(src));
     const msg = d => H.message.forEach(f => f({ data: d, waitUntil: () => {} }));
-    msg({ t: 'rest', at: Date.now() + 120, body: 'Rest done: set 3 of Bench press.' }); await new Promise(r => setTimeout(r, 300));
-    check('AF6 the worker shows the alert at the end time', shown.length === 1 && shown[0][0] === 'Rest done' && /set 3 of Bench press/.test(shown[0][1]), shown);
+    msg({ t: 'rest', at: Date.now() + 120, title: 'Rest over: 70 kg × 8 to 10', body: 'Bench press, set 3 of 4. RIR 1' }); await new Promise(r => setTimeout(r, 300));
+    check('AF6 the worker shows the alert at the end time', shown.length === 1 && shown[0][0] === 'Rest over: 70 kg × 8 to 10' && shown[0][1] === 'Bench press, set 3 of 4. RIR 1', shown);
     msg({ t: 'rest', at: Date.now() + 150, body: 'x' }); msg({ t: 'rest', at: 0 }); await new Promise(r => setTimeout(r, 300));
     check('AF6 coming back to the app calls the alert off', shown.length === 1, shown.length); }
 
@@ -25,7 +25,7 @@ const wait = (h, ms = 500) => h.page.waitForTimeout(ms);
   check('extras.js loads the first time Train opens', await h.ev('!!exApi && !!document.getElementById("exCss")'));
   // AF6 page side: the text handed to the worker, the Me row, no row under 18
   const rb = await h.ev('(ls.set("gl.rest", { end: Date.now() + 60000, txt: "Set 3 next · Bench press · easy set: shorter rest" }), exApi.restBody())');
-  check('AF6 the alert names the set and the lift', rb && rb.body === 'Rest done: set 3 of Bench press.', rb);
+  check('AF6 the alert names the set and the lift', rb && rb.title === 'Rest over' && rb.body === 'Bench press, set 3', rb);
   await h.ev('(ls.del("gl.rest"), 1)');
 
   // ---------- AF184 / AF108 / AF17 / AF154 on the Train card (the day with the Romanian deadlift: no pin stack) ----------
