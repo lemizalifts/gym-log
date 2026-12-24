@@ -1,0 +1,1 @@
+On Train, a short exercise name no longer leaves a gap above its sets line, and the gym line joins the lift.
