@@ -485,7 +485,7 @@ function stPhone(V, tab) {
     const old = s.querySelector("details.more"), d = document.createElement("details"), b = document.createElement("div");
     d.className = "stl"; d.innerHTML = `<summary><h2></h2><span>${esc(ans)}</span></summary>`; d.querySelector("h2").textContent = h.textContent; b.className = "stlb"; h.remove();
     if (old) { if (sub && !s.querySelector(".exgrid")) b.append(sub); old.querySelector("summary").remove(); b.append(...old.childNodes); } else b.append(...s.childNodes);
-    d.append(b); s.replaceChildren(d); s.classList.add("stln");
+    d.append(b); d.open = s.matches(".dsanch"); s.replaceChildren(d); s.classList.add("stln");
   }
   const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
   if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }

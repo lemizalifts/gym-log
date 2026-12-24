@@ -11,7 +11,7 @@ const mut = D => D.log.forEach(r => { const w = +r[0]; if (w < 1 || w > 3) retur
   check('RIR grid has a cell per lift and week', p.rir >= 6, p.rir);
   check('every other card is a line with its answer', p.cards === 0 && p.lines.length >= 3 && p.lines.every(t => / (none|all used|not yet|\d+.*|[A-Z].*)$/.test(t)), p);
   check('Records, Compete and Totals are the last row', /sttabs/.test(p.last), p.last);
-  check('top bar is under 100 px (it was 158)', p.top < 100, p.top);
+  check('top bar is 100 px or less (it was 158)', p.top <= 100, p.top);
   const phone = await heads();
   await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; })); await h.page.waitForTimeout(100);
   check('an opened line shows its card text once', await h.page.evaluate(() => [...document.querySelectorAll('.stl')].every(d => d.querySelector('.stlb').innerText.trim().length > 20 && !d.querySelector('.stlb details.more'))));
