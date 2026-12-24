@@ -270,11 +270,11 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .grp,table.t td{border-color:var(--rule)}
 /* halftone corner on cards */
 .card{position:relative;overflow:hidden}
+.card>p:last-child{margin-bottom:0}
+#holdcard .togrow{margin-top:0}
 .card::after{content:"";position:absolute;right:-10px;top:-10px;width:90px;height:90px;pointer-events:none;
   background:radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 1.2px,transparent 1.6px) 0 0/7px 7px;
   -webkit-mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);opacity:.7}
-.card>p:last-child{margin-bottom:0}
-#holdcard .togrow{margin-top:0}
 .deck>.card{box-shadow:none;border-left-width:0;border-right-width:0}
 /* buttons: tactile, hard shadow */
 .btn{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:3px 3px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em;text-transform:uppercase;transition:transform .06s,box-shadow .06s}
@@ -338,11 +338,11 @@ body:has(.splash){background:#0E0E0E}
 /* settings rows: buttons size to their label and never wrap */
 .f:has(> .btn){grid-template-columns:1fr auto}
 .f > .btn{white-space:nowrap;min-width:128px;padding:0 14px;font-size:17px}
+.f :is(.row,.row2) .btn,:is(.exask,.exform,.exbox .row2) .btn{padding:0 14px;font-size:17px}
 /* coach + warm-up lines on exercise cards */
 .coach{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .coach b,.wu b{font-family:"Space Mono",ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
 .coach .cv{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted 1px;text-underline-offset:4px}
-.f :is(.row,.row2) .btn,:is(.exask,.exform,.exbox .row2) .btn{padding:0 14px;font-size:17px}
 .coach .why{font-size:12px;color:var(--mut);flex-basis:100%}
 .wu{margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--line);font-size:14px}
 /* nutshell recaps */
@@ -397,10 +397,10 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .bump button{height:40px;padding:0 12px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:400 15px "Dela Gothic One",sans-serif;text-transform:uppercase;white-space:nowrap}
 /* ===== navigation 1.6 ===== */
 .top .tr{align-items:flex-start}
+.top .tr:not(:has(.sub)){align-items:center}
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .tr:not(:has(.sub)){align-items:center}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:var(--onred);font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
 .linkbtn{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:14px}
@@ -467,10 +467,10 @@ button:active,.seg a:active,.nudge:active,.dayrow:active{transform:scale(.96)}
 .tabs{position:fixed}
 .tabs::before{content:"";position:absolute;top:-2px;left:calc(var(--ti,0) * 25%);width:25%;height:4px;background:var(--orange,#FF5A1F);transition:left .38s var(--ease)}
 .tabs a.on{box-shadow:none}
+.tabs:not(:has(a.on))::before,.tabs:not(:has(a.on)) .tpill{opacity:0}
 .tabs a svg{transition:transform .25s var(--ease)}
 .tabs a.on svg{transform:translateY(-2px) scale(1.08)}
 .timer{transition:transform .38s var(--ease),background .3s}
-.tabs:not(:has(a.on))::before,.tabs:not(:has(a.on)) .tpill{opacity:0}
 .prog i{transition:width .5s var(--ease)}
 @media (prefers-reduced-motion:reduce){.in-left,.in-right,.in-fade,.rise{animation:none}}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
@@ -543,10 +543,10 @@ svg.body polygon[data-sg]{cursor:pointer}
 .shareimg{width:100%;max-width:420px;display:block;margin:0 auto;border:2px solid var(--line);border-radius:6px}
 .tape{display:grid;grid-template-columns:1fr repeat(3,58px) 46px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule,var(--line))}
 .tape b{font-size:14px}.tape input{height:42px;font-size:16px;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0;width:100%}
+#tapesheet .chips{margin-top:8px}
 .tm{font:400 15px/1 "Dela Gothic One",sans-serif;text-align:right}
 td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .vlast.push{border-left:3px solid var(--pink,#FF2E7E);margin-top:4px}
-#tapesheet .chips{margin-top:8px}
 .vlast{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--pink,#FF2E7E) 12%,var(--card));font-size:14px}.vlast b{font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:6px;color:var(--pink,#FF2E7E)}
 #vtext{width:100%;margin-top:12px;font:16px/1.4 Inter,sans-serif;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
 .vprev{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.vprev b{color:var(--orange,#FF5A1F);margin-right:6px}
@@ -2260,6 +2260,7 @@ html:not(.dsk) .btn.full{height:auto;min-height:48px;line-height:1.1;padding-top
 .avatar .pcnt{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--card);border:2px solid var(--ink);color:var(--ink);font:700 11px/14px "Space Mono",ui-monospace,monospace;font-style:normal;text-align:center;animation:pcntIn .25s cubic-bezier(.34,1.5,.5,1)}
 @keyframes pcntIn{from{transform:scale(0)}}
 html[data-motion=less] .privline.pcard{transition:none}
+body:has(.sheet.on)>.privline.pcard{display:none}
 @media (prefers-reduced-motion:reduce){.privline.pcard{transition:none}.avatar .pcnt{animation:none}}
 /* RW92 look E (Kyle 19 Dec): hold a tab for two shortcuts */
 .tabs a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-user-drag:none}
@@ -2267,7 +2268,6 @@ html[data-motion=less] .privline.pcard{transition:none}
 .holds{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}.holds.on{opacity:1}
 nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-events:none;transition:opacity .2s}
 .holdm{position:fixed;z-index:62;width:0;height:0}
-body:has(.sheet.on)>.privline.pcard{display:none}
 .holdm a{position:absolute;left:-32px;top:-58px;width:64px;display:grid;justify-items:center;align-content:start;gap:3px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
 .holdm a b{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
 .holdm svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
