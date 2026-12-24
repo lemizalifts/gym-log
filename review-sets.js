@@ -18,7 +18,7 @@
 "use strict";
 window.GN_RS_V = "1.299.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
-const { CV, REPS, ls, settings, saveSettings, api, render, featOn, planFor, today0, maxWeek, isDl, loggedSets, rv, rvMark, rvSlot, reviewGroups, setsFxKey, plDirty } = G;
+const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty } = G;
 const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true;
 function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
 // which kind of sheet: one small read per session, after a full load (formulas do not show in the normal read). A skipped load
