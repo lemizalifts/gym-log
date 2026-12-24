@@ -7864,6 +7864,11 @@ const WEAR_HOW = {
 const isoOf = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 let whoopMsg = "";
 
+/* A redraw while the phone's file window is open takes the file box out of the page, so the pick never reached the
+   listeners on document and was lost with no message. The box goes back, unseen, for that one event. */
+let fileBox = null;   // held, so the browser keeps a box that left the page
+document.addEventListener("click", ev => { const f = ev.target; if (f.type !== "file" || fileBox === f) return; fileBox = f;
+  f.addEventListener("change", () => { if (f.isConnected) return; const d = document.createElement("div"); d.hidden = true; d.append(f.closest("label") || f); document.body.append(d); f.dispatchEvent(new Event("change", { bubbles: true })); d.remove(); }); }, true);
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=dailycsv]"); if (!b || !D) return; ev.stopImmediatePropagation(); if (!await impApiLoad()) return alertMsg(IMP_FAIL);
