@@ -1,1 +1,0 @@
-Text and buttons no longer cut off or overlap on several pages, and the PC Progress page fills the screen again.
