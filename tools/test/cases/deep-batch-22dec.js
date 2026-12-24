@@ -1,5 +1,5 @@
 /* Deep-test batch (22 Dec), the reports with a wrong number or date: one block per report, #445 #447 #448. */
-const { open, check } = require('../lib.js');
+const lib = require('../lib.js'), { check } = lib, H = [], open = async o => { const h = await lib.open(o); H.push(h); return h; };
 const { PROFILES, fill } = require('../friends.js');
 const P = n => PROFILES.find(p => p.name === n), LS = { 'gl.onboarded': true, 'gl.dobAsked': 1 }, SHOT = process.env.SHOT;
 const text = h => h.page.evaluate(() => document.getElementById('view').innerText), wait = (h, ms) => h.page.waitForTimeout(ms);
@@ -26,4 +26,5 @@ const T = [
     const h = await open({ ...P('friend-3wk').opt, ls: LS, hash: '#progress' }); const how = () => h.ev('badges().find(b => b[1] === "Bench 1×")[5]');
     check('#448 the bench badge says what counts', /^No paused bench logged yet\. Only a paused or competition bench counts here\.$/.test(await how()), await how()); await h.browser.close(); },
 ];
-(async () => { const only = process.env.ONLY; const Q = only ? only.split(',').map(i => T[i]) : T.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (Q.length) { const f = Q.shift(); try { await f(); } catch (e) { check('block ran: ' + String(e.message).slice(0, 200) + ' ' + f.toString().slice(12, 80), false); } } })); })();
+(async () => { const only = process.env.ONLY; const Q = only ? only.split(',').map(i => T[i]) : T.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (Q.length) { const f = Q.shift(); try { await f(); } catch (e) { check('block ran: ' + String(e.message).slice(0, 200) + ' ' + f.toString().slice(12, 80), false); } } })); await Promise.all(H.map(h => h.browser.close().catch(() => {})));   // a block that threw left its browser open, and the file hung
+})();
