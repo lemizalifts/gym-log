@@ -29,13 +29,14 @@ const cardio = (start, weeks) => { const out = []; weeks.forEach((w, k) => w.for
     [[1, 'Bike', 45, 'mod'], [4, 'Run', 35, 'mod']], [[1, 'Bike', 45, 'mod'], [3, 'Run', 40, 'mod'], [5, 'Rower', 20, 'mod']], [[0, 'Bike', 45, 'mod']]];
   const plans = async (goal, cplan, rows, holds) => { const h = await open({ now: '2027-01-27T18:00:00', hash: '#plan/cardio', settings: { goals: [goal, 'muscle'], age: '34', cplan }, mut: D => { D.cardio = rows; } });
     await h.page.waitForTimeout(400);
-    const o = JSON.parse(await h.ev(`JSON.stringify(${JSON.stringify(holds)}.map(([hd, lg]) => { settings.hold = hd; settings.holdLog = lg; const c = cardioPlan(); render(); return { lvl: c.lvl, next: c.next, testIn: c.testIn, hardOn: !!c.hardOn, hardN: c.hardN, html: /Fitness test/i.test((document.querySelector(".cpl") || {}).textContent || "") }; }))`));
+    const o = JSON.parse(await h.ev(`JSON.stringify(${JSON.stringify(holds)}.map(([hd, lg]) => { settings.hold = hd; settings.holdLog = lg; const c = cardioPlan(); render(); return { lvl: c.lvl, next: c.next, testIn: c.testIn, hardOn: !!c.hardOn, hardN: c.hardN, rows: [...document.querySelectorAll(".cpl-row")].map(e => e.textContent).filter(t => /^(Next week|Hard)/.test(t)).join(" | "), html: /Fitness test/i.test((document.querySelector(".cpl") || {}).textContent || "") }; }))`));
     o.errs = h.errs; await h.browser.close(); return o; };
   let c = await plans('fitness', { start: '2026-12-21', goal: 'fitness', novice: false }, cardio('2026-12-21', fit), [['', []], ['2027-01-26', []], ['2026-12-22', []], ['', [['2027-01-26', '2027-01-27']]], ['', [['2027-01-11', '2027-01-25']]]]);
   check('CONTROL Hold off: week 6 target 90, next week 105, fitness test in 1 week', c[0].lvl === 90 && c[0].next === 105 && c[0].testIn === 1 && c[0].html, c[0]);
   check('Hold on this week: the minutes stay at 90 next week and no fitness test is due', c[1].lvl === 90 && c[1].next === 90 && c[1].testIn == null && !c[1].html, c[1]);
   check('Hold on since week 1: the minutes stay at the week 1 number (60)', c[2].lvl === 60 && c[2].next === 60 && c[2].testIn == null, c[2]);
   check('Hold off again: the plan is as before and the test comes back at its normal date', JSON.stringify(c[3]) === JSON.stringify(c[0]), c[3]);
+  check('the card says why: Hold on = "stays the same" and no "It goes up" or "They start"; Hold off = the old lines', /Hold progress is on: the target stays the same/.test(c[1].rows) && /no hard session is added/.test(c[1].rows) && !/goes up|They start/.test(c[1].rows) && !/Hold progress/.test(c[0].rows + c[4].rows), [c[0].rows, c[1].rows]);
   check('two weeks on Hold, now off: the minutes go on from the number of the hold (60), one step at a time', c[4].lvl === 60 && c[4].next === 75 && c[4].testIn === 1, c[4]);
   check('no errors on the cardio plan (Get fitter)', !c.errs.length, c.errs.slice(0, 2));
   const wk = [...Array(16)].map(() => [[0, 'Run', 60, 'mod'], [1, 'Bike', 60, 'mod'], [3, 'Run', 70, 'mod'], [5, 'Bike', 60, 'mod']]).concat([[[0, 'Run', 40, 'hard'], [1, 'Bike', 60, 'mod']]]);

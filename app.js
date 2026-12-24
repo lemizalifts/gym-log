@@ -10440,7 +10440,7 @@ function cardioPlan() {
   const next = nextHold || lvl >= P.b || held(wk) ? lvl : last4.filter(Boolean).length >= 3 ? Math.min(P.b, lvl + 15) : lvl;
   const hardOn = P.hard && (on ? Math.min(wk, Math.round((mon(settings.hold + "T00:00:00") - start) / 6048e5)) : wk) >= hardFrom && lvl >= P.b, hardN = hardOn ? (P.hard === 2 || hit.slice(-4).filter(Boolean).length >= 3 ? P.hard : 1) : 0;
   const testIn = P.test && !on ? 6 - (wk % 6) : null;
-  return { P, wk: wk + 1, lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
+  return { P, on, wk: wk + 1, lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
 }
 // DC3: this week's cardio, day by day (done, planned, leg day), hard sessions kept off leg days and the day before.
 // Split out of cardioWeek (SG2, Kyle 20 Dec) so Today and Train can read today's planned cardio with cardioToday().
