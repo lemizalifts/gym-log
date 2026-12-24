@@ -182,14 +182,7 @@ function runUpgrades() {
     try {
       upPass = new Set(queue); let left; try { await flush(); left = queue.some(q => upPass.has(q)); } finally { upPass = null; }
       if (left) return "wait";
-      for (let v = at + 1; v <= LV(); v++) { const st = UPGRADES[v - LAYOUT_BASE - 1];
-        if (st.moves && (await backupSheet(true)) !== "made") return "nobackup";
-        const data = (await st.run()) || [];
-        const send = () => api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...data, stamp(v)] }, 20000);
-        try { try { await send(); } catch (e) { if (!(e && e.code === "http" && e.status === 400 && (await growFor([...data, stamp(v)])))) throw e; await send(); } }   // a new column past the tab's last one: the tab grows, then one more try
-        catch (e) { const [lv] = await getRanges(["'App settings'!E2"]); if (+((lv || [])[0] || [])[0] !== v) throw e; }   // the answer was lost: the sheet itself says if the step landed
-        sheetLayoutV = v; tabOk("set", { lv: v }); }
-      return "done";
+      return await impApiLoad() ? await impApi.upSteps(at, stamp) : "nofile";
     } finally { upHold = false; if (queue.length && !upDue()) setTimeout(flush, 0); }
   })().finally(() => { upBusy = null; });
   return upBusy;
@@ -7838,7 +7831,7 @@ function pbFx(i) {
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "import.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, MON, NB_ARCH, REPS, SCI, SS, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, nb, nbBlank, nbDateErr, nbErr, nbFinish, nbMeta, nbSame, nbSettle, nbTops, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, textSafe, tgtRow, writePlan, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, set sheetLayoutV(v) { sheetLayoutV = v; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, NB_ARCH, NB_TAB, REPS, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, mk, nb, nbDateErr, nbErr, nbFinish, nbFirstDay, nbParse, nbSame, nbSettle, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planCheck, planClean, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, setsText, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, tapWord, textSafe, tgtRow, tkey, writePlan, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
   s.onerror = () => { impApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const IMP_FAIL = "This part of the app did not load. Check your signal and try again.";
 const histSay = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -11036,7 +11029,6 @@ document.addEventListener("click", ev => {
    The best set of each lift is kept in settings.lastBlock, so the first card of the new block shows "Last block: ...". */
 const NB_TAB = "Next block", NB_ARCH = ["Log", "Program", "Daily", "Weekly Review"];
 const nb = { st: "", msg: "", plan: null, n: 0, have: false, date: "" };
-const nbBlank = (r, c) => Array.from({ length: r }, () => Array(c).fill(""));
 /* Earlier blocks (1.11x, after "Start the next block"): the "Block N Log" tabs are read once each and kept in D.hist
    [{n, start, log}] (logged rows only). digest() turns them into hrows: read-only rows (x.arch = N, x.r = null) whose week is
    moved by the whole weeks between that block's start and this one's, so dates and the order of sessions stay true
@@ -11091,11 +11083,6 @@ function nbParse(v) {
   weeks.sort((a, b) => a.w - b.w);
   if (!weeks.length || weeks.some((W, i) => W.w !== i + 1)) return null;
   return { weeks };
-}
-function nbTops() {   // the last logged session of each lift in this block, as the card shows it
-  const best = {};
-  for (const y of rows) if (loggedSets(y) && num(y.load) != null) { const k = mk(y); if (!best[k] || tkey(y) > tkey(best[k])) best[k] = y; }
-  const out = {}; for (const k in best) out[k] = setsText(best[k]); return out;
 }
 /* Me › Week 1 start: a typing slip in the year (1926, 2062, 2100) moved the whole block decades away with no word */
 function startDateErr(v) {
@@ -11173,39 +11160,8 @@ function nbCard() {
   return h;
 }
 const nbErr = e => errSay(e, "Nothing was changed.");
-async function nbMeta() {
-  const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
-  const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
-  return { sh, last };
-}
 // U, V and W are worked out by the sheet, so a new formula there does not make a copied block "different" (it was archived twice)
 const nbSame = (a, b) => { const f = v => JSON.stringify((v || []).map(r => { r = (r || []).map((c, i) => i >= 20 && i <= 22 ? "" : String(c ?? "")); while (r.length && r[r.length - 1] === "") r.pop(); return r; }).filter((r, i, all) => all.slice(i).some(z => z.length))); return f(a) === f(b); };
-async function nbCheck() {
-  nb.st = "busy"; nb.msg = ""; render();
-  try {
-    if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
-    const { sh, last } = await nbMeta();
-    if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and ${tapWord()} Save to my sheet.` };
-    const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
-    if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
-    await nbReady(plan, last);
-  } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
-  render();
-}
-/* Friend 21 Dec: an imported plan met a block with a logged set and stopped at "Finish it first". It now goes to this same
-   card: the old block is copied to "Block N" tabs, checked, then cleared, and Archive and start is the confirm step. */
-async function nbReady(plan, last) {
-    const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
-    let have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
-    nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
-}
-async function nbFromImport(plan) {
-  nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
-  try { if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); imp = null; }
-  catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
-  render(); const c = document.getElementById("nbcard"); if (c) c.scrollIntoView({ block: "start" });
-}
 /* The answer to the one write of "Start the next block" can be lost (signal drops after Google applied it). The app then
    could not tell "written" from "not written", said "Your block is as it was" and never recorded the archived block.
    Before that write the app notes what it is about to do (gl.nbPending). The write's own answer settles it; with no
@@ -11231,7 +11187,7 @@ function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just 
   if (d && isoOf(d) === p.date && !logged) { if (p.wdays) { settings.wdays = p.wdays; settings.days = p.wdays.length; } nbFinish(p); return true; }
   ls.del("gl.nbPending"); return false;
 }
-async function nbGo() { if (!await impApiLoad()) { nb.msg = IMP_FAIL; render(); return; } return impApi.nbGo(); }
+const nbLazy = f => async p => await impApiLoad() ? impApi[f](p) : alert(IMP_FAIL), nbGo = nbLazy("nbGo"), nbCheck = nbLazy("nbCheck"), nbFromImport = nbLazy("nbFromImport");
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=nbcheck],[data-act=nbgo],[data-act=nbcancel]"); if (!b || b.disabled) return;
   ev.stopImmediatePropagation();

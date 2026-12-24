@@ -4,7 +4,7 @@
 window.GN_IMPORT_V = "1.299.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, MON, NB_ARCH, REPS, SCI, SS, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, nb, nbBlank, nbDateErr, nbErr, nbFinish, nbMeta, nbSame, nbSettle, nbTops, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, textSafe, tgtRow, writePlan, today0 } = G_;
+const { $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, NB_ARCH, NB_TAB, REPS, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, mk, nb, nbDateErr, nbErr, nbFinish, nbFirstDay, nbParse, nbSame, nbSettle, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planCheck, planClean, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, setsText, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, tapWord, textSafe, tgtRow, tkey, writePlan, today0 } = G_;
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
@@ -552,7 +552,55 @@ function parkTap(act, id) { const p = parked(), i = p.findIndex(x => String(x.id
   p.splice(i, 1); ls.set("gl.parked", p);
   if (act === "parksend") { syncBadge(); flush().then(ok => { if (ok) refresh(false); }); }
   render(); }
-// Plan > Start the next block: the button in app.js calls this
+// the steps of UPGRADES above layout number at; app.js runUpgrades() has sent the waiting changes and holds the new ones
+async function upSteps(at, stamp) {
+  for (let v = at + 1; v <= LV(); v++) { const st = UPGRADES[v - LAYOUT_BASE - 1];
+    if (st.moves && (await backupSheet(true)) !== "made") return "nobackup";
+    const data = (await st.run()) || [];
+    const send = () => api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...data, stamp(v)] }, 20000);
+    try { try { await send(); } catch (e) { if (!(e && e.code === "http" && e.status === 400 && (await growFor([...data, stamp(v)])))) throw e; await send(); } }   // a new column past the tab's last one: the tab grows, then one more try
+    catch (e) { const [lv] = await getRanges(["'App settings'!E2"]); if (+((lv || [])[0] || [])[0] !== v) throw e; }   // the answer was lost: the sheet itself says if the step landed
+    G_.sheetLayoutV = v; tabOk("set", { lv: v }); }
+  return "done";
+}
+// Plan > Start the next block
+const nbBlank = (r, c) => Array.from({ length: r }, () => Array(c).fill(""));
+async function nbMeta() {
+  const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
+  const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
+  return { sh, last };
+}
+function nbTops() {   // the last logged session of each lift in this block, as the card shows it
+  const best = {};
+  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) { const k = mk(y); if (!best[k] || tkey(y) > tkey(best[k])) best[k] = y; }
+  const out = {}; for (const k in best) out[k] = setsText(best[k]); return out;
+}
+async function nbCheck() {
+  nb.st = "busy"; nb.msg = ""; render();
+  try {
+    if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
+    const { sh, last } = await nbMeta();
+    if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and ${tapWord()} Save to my sheet.` };
+    const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
+    if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
+    await nbReady(plan, last);
+  } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
+  render();
+}
+/* Friend 21 Dec: an imported plan met a block with a logged set and stopped at "Finish it first". It now goes to this same
+   card: the old block is copied to "Block N" tabs, checked, then cleared, and Archive and start is the confirm step. */
+async function nbReady(plan, last) {
+    const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
+    let have = false;
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
+    nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
+}
+async function nbFromImport(plan) {
+  nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
+  try { if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); G_.imp = null; }
+  catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
+  render(); const c = document.getElementById("nbcard"); if (c) c.scrollIntoView({ block: "start" });
+}
 async function nbGo() {
   const plan = nb.plan; if (!plan || nb.st === "busy") return;
   const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
@@ -655,5 +703,5 @@ async function bakUse(id, day) {
   } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not make a sheet from that copy. Check your connection and try again."); }
   finally { bakGo = false; }
 }
-return { bakPick, bakUse, dailyCsv, deleteAll, exportAll, importHistory, importOwnTabs, importWhoop, nbGo, parkTap, planFromHistory };
+return { bakPick, bakUse, dailyCsv, deleteAll, exportAll, importHistory, importOwnTabs, importWhoop, nbCheck, nbFromImport, nbGo, parkTap, planFromHistory, upSteps };
 };
