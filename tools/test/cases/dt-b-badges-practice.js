@@ -108,7 +108,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
     await h.page.evaluate(() => { const s = document.querySelector('[data-sdex] summary'); if (s && !s.parentElement.open) s.click(); }); await sleep(h, 200);
     await h.page.evaluate(() => document.querySelectorAll('[data-act=sdopen]')[0].click()); await sleep(h, 400);
     const click = () => h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .set [data-a=save]`).click(), i);
-    await click(); await sleep(h, 300); await click(); await sleep(h, 600);
+    await click(); await sleep(h, 600); await click(); await sleep(h, 600);
     const mid = JSON.parse(await h.ev('JSON.stringify({ fin: sessFinished(1,"D3"), gl: ls.get("gl.fin",{}), bar: !!document.querySelector(".sdbackbar") })'));
     await h.ev('week=1; day="D3"; curEx=0; sdOpen.clear(); render()'); await sleep(h, 400);
     await logSet(h, i, 0, 8, 2, 55); await sleep(h, 300);
