@@ -43,6 +43,8 @@
  "plan/machines": [
   [null, "Every lift the app knows is here, grouped by muscle. The ones you use show their machine settings. Changes save as you make them."],
   ["#view details.mgrp:not([hidden])", "Tap a muscle group to open it. Each exercise you use shows its settings below."],
+  ["#view .exr", "Tap a muscle group to see its exercises. Mine holds the ones you use."],
+  ["#view .mrow.mine > summary", "Tap an exercise to open its settings: machine name and seat, how the machine shows the weight, the step it goes up by, and the heaviest weight it has. They show on the exercise card in Train, and the coach's loads follow them."],
   ["#view .mrow:not(.mlite) [data-mach]", "Type the machine name, seat and settings. They show on the exercise card in Train."],
   ["#view .mrow:not(.mlite) .eqtags", "Tap the tags that say how the lift is done. Mix and match, for example Cable and One arm at a time."],
   ["#view .mrow:not(.mlite) [data-pf='9']", "Pick how the machine displays the weight: kg, lb, a pin number, or a plain number. You always log what it shows."],
