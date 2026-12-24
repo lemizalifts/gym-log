@@ -528,16 +528,17 @@ function stPhone(V, tab) {
 }
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const keep = (d, k, open) => { d.dataset.plo = k; d.open = !!(plOpen.get(k) ?? open); return d; };
+const wkHead = w => { const d = dailyIndexFor(today0()) - G.riI0(w); return d >= 0 && d < 7 ? "This week" : w === 0 ? "Intro" : "Week " + w; };
 /* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
    The cards are drawn first and their parts move here, so the PC keeps the cards. */
-function ovPhone(V) {
+function ovPhone(V, w) {
   const q = s => V.querySelector(s);
   const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
   const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
   if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
   const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
   if (W || nut) {
-    const L = el("section", "ovc", "<h2>This week</h2>"), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
+    const L = el("section", "ovc", `<h2>${wkHead(w)}</h2>`), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
     if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
     if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
     L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
@@ -552,7 +553,7 @@ function ovPhone(V) {
   V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
 }
 /* US23 (Kyle 24 Dec): Body on the phone: the weight chart first, then a tape band, a food and recovery grid, and one line per card. */
-function boPhone(V) {
+function boPhone(V, w) {
   const T = s => (s.querySelector("h2") || {}).textContent, all = [...V.children], by = t => all.find(s => T(s) === t), txt = (s, q) => (s.querySelector(q) || {}).textContent || "";
   const W = by("Body weight"), tape = V.querySelector(".tapec"), food = by("Recovery and food"), sites = n => n + (n === 1 ? " site" : " sites"), band = (t, r = "") => `<div class="bobar"><h2>${t}</h2>${r}</div>`;
   if (W) {
@@ -573,7 +574,7 @@ function boPhone(V) {
   }
   if (food) {
     const r = [...food.querySelectorAll("tr")].slice(1).map(x => [...x.cells].map(c => c.textContent)); food.classList.add("bosec");
-    food.innerHTML = band("Food and recovery", "<span>This week</span>") + `<div class="bogrid">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>last wk ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
+    food.innerHTML = band("Food and recovery", `<span>${wkHead(w)}</span>`) + `<div class="bogrid">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>${wkHead(w) === "This week" ? "last wk" : "wk before"} ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
   }
   const A = { "Weigh-in calendar": s => s.querySelectorAll("rect > title").length - (s.textContent.match(/no weigh-in/g) || []).length + 1 + " weigh-ins", "Sleep and HRV": s => (/About (\S+) ms/.exec(s.textContent) || [])[1] ? "+" + /About (\S+) ms/.exec(s.textContent)[1] + " ms an hour" : "no clear link",
     "Food against target": s => (/(\d+ of \d+) logged/.exec(s.textContent) || ["", "14 days"])[1] + (/logged/.test(s.textContent) ? " days" : ""), "Training load and recovery": s => s.querySelectorAll("rect").length + " weeks", "Tape: change per site": s => sites(s.querySelectorAll("rect").length),
@@ -595,7 +596,7 @@ function rePhone(V, w) {
   const sheet = el("section", "card rewk", `<h2 class="vh">Week ${w}, day by day</h2><table><tr><td></td>${nm.map((d, k) => `<th scope="col"${i0 + k === t0 ? ' class="on" aria-current="date"' : ""}><span aria-hidden="true">${d[0]}</span><span class="vh">${d}</span></th>`).join("")}</tr>${rows.map(([l, u, v], j) => `<tr><th scope="row">${l}${u ? `<small>${u}</small>` : ""}</th>${v.map((x, k) => `<td class="${j < 2 ? done[k] ? "done" : "" : x === "" ? "" : "has"}">${x}</td>`).join("")}</tr>`).join("")}</table>`);
   const ld = /^(\d+) of (\d+)/.exec(txt(card(2), ".ris")), dl = deloadSug(w), N = Math.max(...G.rows.map(x => x.week)), grp = [...sun.querySelectorAll("[data-dec]")], ch = grp.filter(g => /ADD|CUT|DELOAD/.test(txt(g, ".on") || txt(g, ".sug"))).length, ask = [...sun.querySelectorAll(".dec")].filter(g => !g.querySelector(".on")).length;
   const n = (k, a, b = a + "s") => `${k} ${k === 1 ? a : b}`, half = (t, L) => `<div><h2>${t}</h2>${L.map(x => `<p>${x}</p>`).join("")}</div>`;
-  const two = el("section", "card retwo", half("This week", [n(Math.round(st.hard), "hard set"), n(st.pr, "new best"), `Week ${w} of ${N}`]) + half("Coach says", [ld ? n(+ld[1], "load changes", "loads change") : "No loads yet", dl ? `Deload week ${dl.on || dl.next}` : "No deload", ch ? n(ch, "set change") : "Same sets"]));
+  const two = el("section", "card retwo", half(wkHead(w), [n(Math.round(st.hard), "hard set"), n(st.pr, "new best"), `Week ${w} of ${N}`]) + half("Coach says", [ld ? n(+ld[1], "load changes", "loads change") : "No loads yet", dl ? `Deload week ${dl.on || dl.next}` : "No deload", ch ? n(ch, "set change") : "Same sets"]));
   const none = (s, a) => s.querySelector(".rif") && !s.querySelector("svg,.rikpi,ul") ? "nothing logged" : a, big = (s, q = "b") => txt(s, q);
   const A = { 1: s => big(s) + " sessions", 2: () => ld ? `${ld[1]} of ${ld[2]}` : "not yet", 3: s => none(s, "against your normal"), 4: s => none(s, (/out of (\d+) logged/.exec(s.textContent) || [])[1] + " of 7 logged"), 5: s => ((/^\d+ of \d+/.exec(txt(s, ".ris")) || ["not yet"])[0]) + ([...s.querySelectorAll(".richips")].some(c => !c.querySelector(".on")) ? " · add a reason" : ""),
     6: s => s.querySelector(".ripain") ? (/\d+ of 10/.exec(big(s)) || [""])[0] : "none", 7: s => big(s, "svg text") + " of 2 signs", 8: s => big(s), 9: () => `${w} of ${N}`, 10: s => big(s, "[data-rifoc].on b") || (s.querySelector("[data-rifoc]") ? "pick one" : "this week"), 11: s => /Minutes(\d+)/.exec(s.textContent)?.[1] ? /Minutes(\d+)/.exec(s.textContent)[1] + " min" : "",
@@ -605,6 +606,6 @@ function rePhone(V, w) {
   for (const s of L) { const k = s.dataset.ri; keep(stLine(s, A[k](s)), "ri" + k); }
   V.replaceChildren(sheet, two, sun, ...L);
 }
-const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V) : sub === "body" ? boPhone(V) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
 return { riCards, plView, plPhone, stCards, phone, attAct };
 };
