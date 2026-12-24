@@ -77,6 +77,14 @@ window.GN_TT = A => {
     goalPlace(days, { legsAt, hardAt, okHard });
     return days;
   }
+  // C6, X26: the days (0 = Monday) this week where Hybrid, Conditioning or Sport plans a Hard session not done yet. The general cardio
+  // plan (app.js cardioDays) keeps its Hard sessions off these days and the days next to them, and to 2 a week with them.
+  // weekPlan asks cardioDays for its days, which asks here again: that inner call gets [] (it only needs which days have cardio).
+  let hkIn = 0;
+  function hardKs() {
+    if (hkIn || !((S().styles || []).some(s => s === "iron" || s === "grind") || A.hasGoal("sport"))) return [];
+    hkIn = 1; try { return weekPlan().filter(d => d.runs.some(r => r.hard && !r.done) || (d.grind && d.grind.hard && !d.grind.done) || (d.goal || []).some(g => g.hard)).map(d => d.k); } catch (e) { return []; } finally { hkIn = 0; }
+  }
   /* Sport and Mobility goals (Conditioning 23.2): no minutes ladder, so the week gets the sessions the goal card counts.
      Sport: 1 sport or game session (Hard) and 1 sprints-and-jumps session, both kept by the hard-session rules; cardio to make
      2 sessions of 20 min. Mobility: 1 holds session (10 min for each tight area), and 2 cardio sessions of 20 min. A cardio minutes plan, when
@@ -899,5 +907,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, hardKs, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };

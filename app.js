@@ -11280,6 +11280,9 @@ function cardioDays(c) {
   pick.forEach(d => { d.plan = per; if (hardLeft && !d.leg && !d.legNext && d.k - lastHard >= 2) { d.planHard = true; hardLeft--; lastHard = d.k; } });
   const hp = pick.filter(d => d.planHard), ep = pick.filter(d => !d.planHard);   // a hard session is intervals of about 30 min; the rest of the minutes go to the other sessions
   if (hp.length && ep.length) { hp.forEach(d => d.plan = Math.min(per, 30)); const add = Math.ceil((left - hp.length * Math.min(per, 30) - ep.length * per) / ep.length / 5) * 5; if (add > 0) ep.forEach(d => d.plan += add); }
+  // C6: Hybrid, Conditioning and Sport keep their Hard days (tt.js hardKs), 2 Hard a week of all types: a cardio Hard day next to one, or over 2, is easy, same length. tt.js not loaded yet: all easy
+  const tk = !hp.length ? [] : ttApi?.hardKs ? ttApi.hardKs() : /iron|grind/.test(settings.styles) || hasGoal("sport") ? (ttLoad(), null) : []; let n2 = 2 - c.cur.hard - (tk || []).length;
+  hp.forEach(d => { if (!tk || tk.some(j => (j - d.k) ** 2 < 4) || n2-- < 1) d.planHard = false; });
   return { ds, left, pick };
 }
 // today's planned cardio from the cardio plan: { min, hard, easy } or null (no plan, done, a leg day or a day off cardio)
