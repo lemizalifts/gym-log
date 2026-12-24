@@ -180,10 +180,12 @@ html.dsk[data-r=today] #view>details.sec .g2{grid-template-columns:1fr;gap:0}
 html.dsk[data-r=today] #view:not(:has(>details.sec:nth-of-type(3)))>details.sec .g2{grid-template-columns:1fr 1fr;column-gap:28px}
 html.dsk[data-r=today] details.sec .f.tile{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;column-gap:12px;padding:8px 0;border-bottom:1px solid var(--line);margin:0}
 html.dsk[data-r=today] details.sec .f.tile>label{grid-column:1;margin:0}
-html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select{grid-column:2;width:132px;min-width:0;height:38px;padding:6px 10px;font-size:15px;text-align:right}
+html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select,html.dsk[data-r=today] details.sec .f.tile>.fghost{grid-column:2;width:132px;min-width:0;height:38px;padding:6px 10px;font-size:15px;text-align:right}
 html.dsk[data-r=today] details.sec .f.tile>.pmrow input,html.dsk[data-r=today] details.sec .f.tile>.hm input{height:38px;min-width:0}
-html.dsk[data-r=today] details.sec .f.tile>.fx,html.dsk[data-r=today] details.sec .f.tile>:not(label):not(input):not(.pmrow):not(.hm):not(select){grid-column:1/-1}
+html.dsk[data-r=today] details.sec .f.tile>.fx,html.dsk[data-r=today] details.sec .f.tile>:not(label):not(input):not(.pmrow):not(.hm):not(select):not(.fghost):not(.btn){grid-column:1/-1}
 html.dsk[data-r=today] details.sec .f.tile>.fx:empty{display:none}
+html.dsk[data-r=today] details.sec .f.tile>.fghost{padding:0;font-size:14px;text-align:center}html.dsk[data-r=today] details.sec .f.span2>.fghost{height:99px}   /* one box over both caffeine rows, so the rows below stay in place */
+html.dsk[data-r=today] details.sec .f.nwt{padding-top:0}html.dsk[data-r=today] details.sec .f.tile:has(+.nwt){border-bottom:0}html.dsk[data-r=today] details.sec .f.nwt>.btn{grid-column:2;height:38px;font-size:15px}
 html.dsk[data-r=today] details.sec .f.tile>.pmrow{display:flex;gap:6px;padding:0;height:auto;border:0}html.dsk[data-r=today] details.sec .f.tile>.pmrow input{flex:1;width:auto}
 /* Kyle 18 Dec 14:22: Me fills the page */
 html.dsk[data-r=me] #view{max-width:none}
@@ -383,8 +385,9 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 html.dsk[data-r=today] #view>details.sec{container-type:inline-size}
 @container (max-width:330px){
   html.dsk[data-r=today] details.sec .f.tile{grid-template-columns:minmax(0,1fr);row-gap:6px}
-  html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select{grid-column:1;width:100%;justify-self:stretch}
+  html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select,html.dsk[data-r=today] details.sec .f.tile>.fghost{grid-column:1;width:100%;justify-self:stretch}
   html.dsk[data-r=today] details.sec .f.tile>.hm{justify-content:flex-start}
+  html.dsk[data-r=today] details.sec .f.span2>.fghost{height:139px}html.dsk[data-r=today] details.sec .f.nwt>.btn{grid-column:1}
 }
 /* PC setup "Start, gym and wearable": the Other name box is smaller than the page's big inputs; the tip shows after a pick */
 html.dsk .obpc #obpWearO{font-size:24px;margin-top:12px}

@@ -752,8 +752,15 @@ html[data-skin=sugar] .dayok,html[data-skin=daisy] .dayok{border-radius:999px;co
 @keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}60%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) + 120px)) rotate(var(--r)) scale(1)}}
 /* plan card button: same size and centred for Train and Recap */
 .plan>.btn{flex:none;align-self:center;min-width:104px;height:48px;padding:0 16px;display:grid;place-items:center;margin:0;text-decoration:none}
-.f.skipped{opacity:.45}.f.skipped label::after{content:" · not today";font-size:11px;color:var(--mut)}
-.skiprest{display:block;margin:14px auto 4px;font-size:14px}
+.f.skipped input{border-style:dashed}.f.skipped .chips{opacity:.5}.f.skipped input[placeholder="Not today"]::placeholder{color:var(--ink);opacity:1;font:600 14px Inter,sans-serif}.f.skipped .pmrow input{padding:0}.f.skipped .pmrow input::placeholder{font-size:11px!important}
+.f.sktxt .u::after,.f.sktxt label:not(:has(.u))::after{content:" · not today";font-size:12px;font-weight:400;color:var(--mut)}
+.fghost{height:44px;display:grid;place-items:center;border:2px dashed color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:6px;font-size:14px;font-weight:600}
+.f.span2{grid-column:span 2}
+.nwt .btn{width:100%;min-width:0;height:44px;padding:0 6px;box-shadow:none;font-size:17px;white-space:nowrap}
+.nwt.has{visibility:hidden}
+html:not(.dsk) .g2:has(>.nwt){row-gap:4px}html:not(.dsk) .g2>.f.tile:has(+.nwt),html:not(.dsk) .g2>.nwt{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:1fr;gap:4px}html:not(.dsk) .nwt .btn{grid-row:2}
+html:not(.dsk) .g2>.f.cafpair{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:4px}   /* both boxes stay level when one label takes two lines (large text) */
+.secbody .linkbtn.skiprest{display:flex;width:fit-content;margin:14px auto 4px;padding:6px 10px;line-height:1.35;text-wrap:balance}
 .chips.ftog{flex-wrap:wrap;margin:6px 0 12px}.chips.ftog button{height:36px;font-size:13px}.chips.ftog button:not(.on){text-decoration:line-through;opacity:.55}
 svg.body .sil{fill:color-mix(in srgb,var(--ink) 14%,var(--card))}svg.body .neu{fill:color-mix(in srgb,var(--ink) 24%,var(--card))}svg.body .hair{fill:color-mix(in srgb,var(--ink) 60%,var(--card))}
 svg.body .bl{font-size:11px}
@@ -2495,7 +2502,8 @@ html:not(.dsk) #view>:is(.holdn,#gymslot,.stwin,.sttabs,.btn.full){max-width:640
 .trempty{display:grid;gap:10px;justify-items:start}.trempty .stic{display:block;width:40px;height:40px}.trempty .stic svg{width:100%;height:100%}.trempty h2{margin:0}.trempty .sub{margin:0}
 .trempty .tebtns{display:grid;gap:8px;width:100%;margin-top:6px}
 .trempty a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}.trempty .btn{height:auto;min-height:48px}
-.fx .nocaf{font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+/* the None tag and the pre-workout number on one line: it is wider than half a phone, so it runs under the empty space below Last caffeine */
+.f .cafx{display:flex;align-items:center;gap:4px 10px;min-height:34px;width:max-content;max-width:none}.f .cafx span{white-space:nowrap}.f .cafx.cafcol{flex-wrap:wrap;width:auto}.f .cafcol span{white-space:normal}
 /* RW116 look B (Kyle 20 Dec): friend pill docked to the right screen edge above the tab bar, round on the left, flat and flush on the right */
 .fpill{position:fixed;right:0;bottom:calc(var(--tabh) + 12px);z-index:90;display:flex;align-items:center;gap:9px;width:max-content;max-width:70vw;min-height:48px;box-sizing:border-box;padding:6px 16px 6px 6px;border:2px solid var(--line);border-right:0;border-radius:999px 0 0 999px;background:var(--card);color:var(--ink);box-shadow:0 3px 0 var(--shadow);text-align:left;font:inherit;cursor:pointer}
 body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
@@ -2556,7 +2564,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* change days for one week */
 .plan.two{flex-wrap:wrap}.plan.two>div:first-child{flex:1 0 100%}.plan.two>.btn{flex:3 1 0;min-width:0;height:52px}.plan.two>.swgo{flex:2 1 0;display:flex;align-items:center;justify-content:center;gap:8px}.swgo svg{flex:none}@media (max-width:340px){.plan.two>.btn{padding:0 8px}}
-.swwait{margin:8px 0}.swwait .linkbtn{margin-block:-3px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
+.swwait{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:7px 4px}.swwait .linkbtn{margin:-3px 0 -3px 2px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
 .swlist{display:grid;gap:6px;margin:10px 0 14px}.swlist~.btn{margin-top:8px}
 .swrow{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font:inherit}
 .swrow .dd{font:700 12px/1.25 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}.swrow b{font-weight:600;overflow-wrap:anywhere}.swrow small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.swrow i{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
@@ -2823,7 +2831,7 @@ html:not(.dsk) .tc .tfold .reset:not(.arm){width:auto;margin:9px 8px 9px 0}
 .tc :is(.set input,.load>input,.horn input){padding:0}
 /* Kyle 24 Dec 15:52: a button never looks like underlined text, anywhere. Each one has the look of the History and Modifiers tags.
    Links to a web page inside a sentence stay links. A name in a table is plain bold text. Test: cases/no-underlined-buttons.js */
-:is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg),html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)){appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;min-width:0;max-width:100%;height:auto;min-height:27px;padding:0 9px;border:2px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow,#121212);font:700 11px/1.1 "Space Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}
+:is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg),html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)){appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;min-width:0;max-width:100%;height:auto;min-height:27px;padding:3px 9px;border:2px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow,#121212);font:700 11px/1.1 "Space Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}
 :is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg):active,html:not(.dsk) .tc :is(.mo-setab button,.tfold .reset:not(.arm)):active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow,#121212)}
 :is(.linkbtn:not(:is(table.t,.pgt) *),.rc-lnk,.op-skip,.bohow>summary,.plchg):disabled{opacity:.4;box-shadow:none;cursor:default}
 /* the one button in the slim Today bar: a tag as high as the date line it replaces, so the bar does not grow */
