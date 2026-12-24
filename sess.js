@@ -56,7 +56,7 @@ window.GN_SESS = A => {
   function firstLoad(y) {
     let co = null; try { co = A.coach(y); } catch (e) { co = null; }
     // the card's own changes for today (app.js card()): a first set that came in low, or a muscle not trained for 14 days or more
-    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || y.gap)) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
+    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || (y.gap && !(co.back && !co.back.now)))) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
     const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(A.lastOf(y) || "").split(" kg")[0]);
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
