@@ -1,4 +1,5 @@
 [
+  ["1.302.2", "2026-12-24", "Under 18: the app no longer sets a cardio plan; your cardio log stays."],
   ["1.302.1", "2026-12-24", "Shared pictures of an older session show the day you trained, and SBD hides body weight when weight is hidden."],
   ["1.302.0", "2026-12-24", "The \"Window height check\" line is gone from the app settings on iPhone."],
   ["1.301.0", "2026-12-24", "Under 18: the plan no longer asks for sets to failure, drop sets or partials."],
