@@ -5403,7 +5403,7 @@ function techUsed() {
 function techCard() {
   if (!featOn("techTree")) return "";
   if (!rows.some(loggedSets)) return "";
-  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => modOk(t.k)), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
+  const mo = techMonths(), u = techUsed(), tree = TECHTREE.filter(t => modOk(t.k) && !(t.k === "spec" && u18())), next = tree.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
   const row = t => { const st = u.has(t.k) ? "Used" : t.m <= mo ? "Suggested now" : `Suggested from month ${t.m}`;
     return `<div class="tech ${u.has(t.k) ? "used" : t.m <= mo ? "now" : "later"}"><b>${esc(t.name)}</b><span class="techst">${st} · evidence ${t.g}</span><small>${esc(t.how)}</small></div>`; };
   return `<section class="card techcard" id="techc"><details class="more"><summary><h2>Techniques to try</h2><span class="sub">${next ? `Next: ${esc(next.name)}.` : "You have used every technique suggested for your training age."}</span></summary>
@@ -10780,6 +10780,7 @@ const PB_LAYS = [["ulppl5", "ULPPL"], ["pplul5", "PPLUL"], ["lul5", "LULUL"]];
 const pbLay = o => PB_LAYS.some(l => l[0] === o.lay) ? o.lay : lowerLead(pbPri(o.pri)) ? "lul5" : "ulppl5";
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
 function pbBuild(o) {
+  if (u18()) o = Object.assign({}, o, { exp: "new" });   // Rulebook G2: new-lifter rules under 18, whatever the training age
   const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
   const pri = pbPri(o.pri), priG = new Set(pri), rk = g => priG.has(g) ? pri.indexOf(g) : 9;
   const vol = PB_VOL[o.exp];
@@ -10917,7 +10918,7 @@ function viewBuilder() {
   if (!pb) pb = { o: pbDefaults(), plan: null };
   const o = pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from Plan › Exercises and the app's full exercise list, a ramp to the peak and a deload.${rows.length ? " Same rules as your current plan." : ""}</p>
-    <div class="pbq"><label>Training age</label>${ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
+    <div class="pbq"><label>Training age</label>${u18() ? `<p class="hint">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     ${o.days === 5 ? `<div class="pbq"><label>Split <span class="u">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</span></label><div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div></div>` : ""}
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
@@ -10943,7 +10944,7 @@ async function pbSave(btn) {
   const p = pb.plan; if (!p) return;
   const title = "Next block", rows = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Muscle"]];
   p.weeks.forEach(w => w.sessions.forEach(s => s.ex.forEach(x => rows.push([w.w + (w.deload ? " (deload)" : ""), s.code, s.name, x.name, x.sets, x.reps, x.rir, x.rest, x.group]))));
-  const o = p.o, note = [`Built ${isoDay(new Date())} · ${({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${painIssues(o.inj).length ? " · avoid: " + painIssues(o.inj).join(", ") : ""}${settings.issueNote ? " · note: " + settings.issueNote : ""}`];
+  const o = p.o, note = [`Built ${isoDay(new Date())} · ${u18() ? "new-lifter plan" : ({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${painIssues(o.inj).length ? " · avoid: " + painIssues(o.inj).join(", ") : ""}${settings.issueNote ? " · note: " + settings.issueNote : ""}`];
   btn.disabled = true; btn.textContent = "Saving…";
   try {
     const meta = await api("GET", "?fields=sheets.properties.title");

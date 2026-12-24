@@ -1,6 +1,6 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
-window.GN_OBPC_V = "1.304.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_OBPC_V = "1.305.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
 const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
@@ -56,7 +56,7 @@ const obpH = () => G.ob.hu === "cm" ? obpNum("cm", Math.round(G.ob.hcm), 100, 25
 const obpW = () => G.ob.wu === "kg" ? obpNum("kg", Math.round(G.ob.wkg * 10) / 10, 25, 350, 0.1, "kg", "Weight in kg") : G.ob.wu === "lb" ? obpNum("lb", Math.round(G.ob.wkg / 0.45359237), 56, 771, 1, "lb", "Weight in pounds") : (([a, b]) => obpNum("st", a, 4, 55, 1, "st", "Weight, stone") + obpNum("sl", b, 0, 13, 1, "lb", "Weight, pounds"))(obpStLb(G.ob.wkg));
 const obpWhy = (t, p, x) => `<div class="op-why ${x || ""}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><b>${t}</b><p>${p}</p></div>`;
 const obpStrip = id => { const sp = SPLITS[id], use = G.ob.wdays.slice(0, sp.days); return `<div class="op-strip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}">${at >= 0 ? sp.code[at] : l}</i>`; }).join("")}</div>`; };
-const obpRecs = () => splitRecs(G.ob.exp, G.ob.wdays.length, G.ob.mins, G.ob.prio);
+const obpRecs = () => splitRecs(G.ob.age < AGE_ADULT ? "start" : G.ob.exp, G.ob.wdays.length, G.ob.mins, G.ob.prio);
 const obpRank = () => G.ob.prio.map((m, n) => `${n === 3 ? '<li class="op-cut" aria-hidden="true">The rest</li>' : ""}<li class="op-rk ${n < 3 ? "top" : ""}" draggable="true" data-m="${m}"><em>${n + 1}</em><b>${m}</b><span class="op-arr"><button type="button" data-mv="-1" data-m="${m}" aria-label="Move ${m} up" ${n ? "" : "disabled"}>↑</button><button type="button" data-mv="1" data-m="${m}" aria-label="Move ${m} down" ${n < G.ob.prio.length - 1 ? "" : "disabled"}>↓</button></span></li>`).join("");
 /* under 18, and Lose fat under BMI 18.5 (Fuel 26A.18 E2): protein only, no calories or body weight */
 const obpHide = p => G.ob.age < AGE_ADULT || p.hold === "bmi";

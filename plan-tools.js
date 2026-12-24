@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.304.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.305.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -61,7 +61,7 @@ window.GN_PT = G => {
   function bq() {
     const o = G.pb.o, chip = (key, v, l) => { const on = String(o[key] || (key === "spec" ? "none" : "keep")) === v; return `<button type="button" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; };
     let h = "";
-    if (o.exp !== "new") h += `<div class="pbq"><label>Specialise one muscle <span class="u">optional. That muscle gets more sets this block; other muscles give up the same number, so the weekly total stays the same.</span></label><div class="chips" data-pb="spec">${chip("spec", "none", "None")}${GROUPS.map(g => chip("spec", g, g)).join("")}</div></div>`;
+    if (o.exp !== "new" && !u18()) h += `<div class="pbq"><label>Specialise one muscle <span class="u">optional. That muscle gets more sets this block; other muscles give up the same number, so the weekly total stays the same.</span></label><div class="chips" data-pb="spec">${chip("spec", "none", "None")}${GROUPS.map(g => chip("spec", g, g)).join("")}</div></div>`;
     if (curNames().size) h += `<div class="pbq"><label>Accessories <span class="u">Main lifts stay the same, so their numbers carry on. Fresh accessories swap one isolation lift per muscle for a similar one you have not done this block.</span></label><div class="chips eq" style="--n:2" data-pb="rot">${chip("rot", "keep", "Keep them")}${chip("rot", "rot", "Fresh accessories")}</div></div>`;
     return h;
   }
