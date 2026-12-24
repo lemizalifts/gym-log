@@ -1380,6 +1380,8 @@ function render() {
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
+  if (route === "train") { if (tAl) { tAl = null; tKept = 0; } }
+  else if (tEnd > Date.now() && document.querySelector("#view .card[data-i]")) { const a = restLive(); tAl = a && { ...a, sig: restSig() }; tKept = 0; }   // the Train cards are still on the page here
   trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
@@ -4459,7 +4461,7 @@ const uiSave = () => ls.set("gl.ui", { week, day, ex: curEx, on: isoDay(today0()
 let sessApi = null;
 const sessLoad = () => sessLoad.p || (sessLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "sess.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_SESS_V)) { sessLoad.p = null; s.remove(); return res(); } try { sessApi = window.GN_SESS({ e1Min, $, esc, num, setReps, r3Load, gapLoad, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, mk, lastOf, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, audioInit, beep, haptic, quickMsg, saveSettings, render,
-    get settings() { return settings; }, get rows() { return rows; }, get week() { return week; } }); if (route === "train" && !typedUnsaved()) render(); } catch (e) { console.error(e); } res(); };
+    get settings() { return settings; }, get rows() { return rows; }, get week() { return week; }, ssNext, isDlRow, isAssist, isUni, failDue, fmtRir, restKey }); if (route === "train" && !typedUnsaved()) render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { sessLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function viewTrain() {
   if (week == null) { const ui = ls.get("gl.ui", {}), same = ui.week != null && (!ui.on || ui.on === isoDay(today0())); [week, day] = same ? [ui.week, ui.day] : defaultPick(); curEx = same ? ui.ex || 0 : 0; }
@@ -4737,7 +4739,13 @@ async function skipChange() {
 }
 
 /* rest timer */
-let tEnd = 0, tInt = null, ac = null;
+let tEnd = 0, tInt = null, ac = null, tRow = null, tAl = null;   // tRow: the Log row this rest came after; tAl: its alert, kept when Train closes
+const restKey = x => [x.week, x.day, x.orig || x.plain].join("|");
+/* A short sum of what today's targets come from. The kept alert is used only while it is the same: a set from another phone, a check-in,
+   a changed plan or setting after Train closed can change the next set, and then the alert shows no weight. */
+const restSig = () => { const wd = tRow.k.split("|"), t = JSON.stringify([(D.log || []).filter(v => v && String(v[0]) === wd[0] && v[1] === wd[1]).map(v => v.filter((_, k) => k < 20 || k > 22)), D.prog, D.mach, D.daily, settings, ...["gl.mode", "gl.order", "gl.loaddraft"].map(k => ls.get(k, null))]);   // Log U to W: the sheet's own sums, they arrive later
+  let h = 0; for (let k = 0; k < t.length; k++) h = h * 31 + t.charCodeAt(k) | 0; return h; };
+const restLive = () => tRow && sessApi && sessApi.restAlert(tRow) || null;
 const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 // The rest time belongs to the plan row of this day (a lift on two days can rest 2 min on one and 90 s on the other; a swapped lift keeps
 // the row's rest). The cue belongs to the lift: a cue for another lift must not show. Intro week rows are read by name, as before.
@@ -4771,7 +4779,7 @@ function startRest(x, k) {
   const nx = ssNext(x), kind = nx && nx.n > 2 ? "Giant set" : "Superset";
   if (nx) txt = nx.round ? "Round done · rest, then " + shortName(nx.y) : kind + " · straight into " + shortName(nx.y);
   const sr = nx && !nx.round ? { sec: SS_GAP, why: "" } : smartRest(x, k, restSec(p.rest), !!nx);
-  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000; tTot = sr.sec * 1000; tLast = 0;
+  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000; tRow = { r: x.r, k: restKey(x) }; tAl = null; tTot = sr.sec * 1000; tLast = 0;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250); sessApi && sessApi.rest(x, k, nx && !nx.round ? 0 : restSec(p.rest));
 }
 /* The rest timer survives a reload (1.50.0): phones often restart the app when the screen locks or another app opens.
@@ -4779,7 +4787,7 @@ function startRest(x, k) {
    A rest that ended while the app was closed does not come back. */
 let tKept = 0;
 let tKeptAt = 0;   // the time left is kept every 5 s too, so a clock that goes back while the app is closed restores what was left
-function restKeep() { const n = Date.now(); if (tEnd !== tKept || Math.abs(n - tKeptAt) > 5000) { tKept = tEnd; tKeptAt = n; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent, at: n }); } }
+function restKeep() { const n = Date.now(); if (tEnd !== tKept || Math.abs(n - tKeptAt) > 5000) { tKept = tEnd; tKeptAt = n; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent, at: n, row: tRow, al: tAl }); } }
 function restRestore() {
   // Kyle 17 Dec 17:44: the phone closed the app during the rest and the timer was gone on return. A rest that ended up to
   // 15 min ago now comes back as "Go" (no beep), so the next set is one tap away.
@@ -4787,7 +4795,7 @@ function restRestore() {
   if (r && r.at > Date.now()) r.end = Date.now() + (r.end - r.at);   // T56/C40: the clock went back since it was kept: keep the time that was left
   if (!r || !(r.end > Date.now() - 15 * 60000) || r.end > Date.now() + 36e5) { ls.del("gl.rest"); return; }
   const over = r.end <= Date.now(), next = String(r.txt || "").replace(/^Rest over · /, "");
-  tEnd = r.end; tKept = 0; tLast = 0; $("tX").textContent = over ? "Rest over · " + (next || "next set") : r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.toggle("go", over); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+  tEnd = r.end; tRow = r.row || null; tAl = r.al || null; tKept = 0; tLast = 0; $("tX").textContent = over ? "Rest over · " + (next || "next set") : r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.toggle("go", over); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 let tLast = 0;
@@ -10775,7 +10783,7 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 /* Batch 6 (AF6, AF11, AF17, AF52, AF57, AF106, AF108, AF154, AF160, AF165, AF172, AF177, AF184, AF185, AF189) lives in
    extras.js, loaded the first time Train or Me opens (or at once when one of its switches is on). */
 function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "extras.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
+  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { s.remove(); setTimeout(() => exLoad.p = null, 1e4); res(); }; document.head.append(s); })); }
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
