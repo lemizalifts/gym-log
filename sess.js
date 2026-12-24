@@ -20,7 +20,7 @@
         1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
         loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
-window.GN_SESS_V = "1.316.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SESS_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
   const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -56,7 +56,7 @@ window.GN_SESS = A => {
   function firstLoad(y) {
     let co = null; try { co = A.coach(y); } catch (e) { co = null; }
     // the card's own changes for today (app.js card()): a first set that came in low, or a muscle not trained for 14 days or more
-    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || y.gap)) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
+    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || (y.gap && !(co.back && !co.back.now)))) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
     const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(A.lastOf(y) || "").split(" kg")[0]);
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
@@ -127,7 +127,7 @@ window.GN_SESS = A => {
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
-  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= 1 && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
+  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
     const z = x.s[0], w = A.sLoad(x, z), r = +z.reps, e1 = e1Of(x, z), fam = A.e1Kind(x.plain);
     if (!e1) return { bad: 1 };   // 5.6.1: not a valid top set (1-10 reps, RIR 0-3)

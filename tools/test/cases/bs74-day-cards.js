@@ -1,4 +1,4 @@
-/* BS74R1 = A (Kyle 18 Dec): Plan > Program on the phone is a deck of day cards; swipe between days; hold an exercise to
+/* BS74R1 = A (Kyle 18 Dec): Plan > Program on the phone has one block per day; hold an exercise to
    move it to another day (only before the block starts, as in the plan editor). */
 const { open, check } = require('../lib.js');
 (async () => {
@@ -6,17 +6,16 @@ const { open, check } = require('../lib.js');
   const n = await h.ev('weekCodes().length');
   check('one card per training day', await h.ev('document.querySelectorAll(".dkc").length') === n, n);
   check('each card has the weekday, the session and a numbered list', await h.ev('[...document.querySelectorAll(".dkc")].every(c => c.querySelector(".dkd").textContent && c.querySelector(".dks").textContent && c.querySelectorAll("ol li").length)'));
-  check('each card ends with exercises, sets and minutes', /\d+ exercises.*\d+ sets.*about \d+ min/s.test(await h.ev('document.querySelector(".dkc .dkf").innerText')));
-  check('the deck scrolls sideways with snap', await h.ev('getComputedStyle(document.getElementById("dkdeck")).scrollSnapType').then(v => /x/.test(v)));
-  check('today\'s card is in view', await h.ev('(c => { const d = document.getElementById("dkdeck"), b = c.getBoundingClientRect(); return b.left >= -2 && b.left < d.clientWidth / 2; })(document.querySelector(".dkc.today"))'));
-  check('day buttons sit above the cards, one per day, today marked', await h.ev('document.querySelectorAll("#dkpick [data-dkgo]").length') === n && await h.ev('document.querySelector("#dkpick .on").textContent.slice(0,3) === document.querySelector(".dkc.today .dkd").textContent.slice(0,3)'));
-  check('the old dots are gone', !(await h.ev('!!document.querySelector(".dkdots")')));
-  await h.ev('document.querySelector("#dkpick [data-dkgo=\'0\']").click()'); await h.page.waitForTimeout(700);
-  check('tapping a day button shows that day\'s card', await h.ev('(c => { const d = document.getElementById("dkdeck"), b = c.getBoundingClientRect(); return b.left >= -2 && b.left < d.clientWidth / 2; })(document.querySelectorAll(".dkc")[0])') && await h.ev('document.querySelector("#dkpick [data-dkgo=\'0\']").classList.contains("on")'));
-  await h.ev('(c => document.getElementById("dkdeck").scrollLeft = c.offsetLeft - document.getElementById("dkdeck").offsetLeft - 16)(document.querySelector(".dkc.today"))'); await h.page.waitForTimeout(400);
-  check('swiping moves the orange button', await h.ev('document.querySelector("#dkpick .on").textContent.slice(0,3) === document.querySelector(".dkc.today .dkd").textContent.slice(0,3)'));
+  check('each day ends with lifts, sets and minutes', /\d+ lifts.*\d+ sets.*~\d+ min/s.test(await h.ev('document.querySelector(".dkc .dkf").innerText')));
+  // US31 (Kyle 24 Dec): the whole week on one page, two days side by side
+  const at = () => h.page.evaluate(() => ({ cols: new Set([...document.querySelectorAll('.dkc')].map(e => Math.round(e.getBoundingClientRect().left))).size, side: document.scrollingElement.scrollWidth <= innerWidth, cut: [...document.querySelectorAll('.dkd,.dks,.dkx,.dkc li span,.dkf')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.textContent), low: Math.min(...[...document.querySelectorAll('.dkx')].map(e => e.offsetHeight)) }));
+  for (const [w, ts, cols] of [[260, '', 1], [320, '', 2], [320, 'xl', 1], [390, '', 2], [390, 'xl', 2], [430, 'l', 2], [768, '', 2]]) { await h.page.setViewportSize({ width: w, height: 800 }); await h.ev(`(settings.ts = "${ts}", applyTheme(), render(), 1)`); await h.page.waitForTimeout(250);
+    const r = await at(); check(`${w} px ${ts || 'normal'}: ${cols} days side by side, nothing cut, every lift at least 44 px high`, r.cols === cols && r.side && !r.cut.length && r.low >= 44, r); }
+  await h.page.setViewportSize({ width: 390, height: 844 }); await h.ev('(settings.ts = "", applyTheme(), render(), 1)'); await h.page.waitForTimeout(250);
+  check('every exercise of the week is on the page', await h.ev('document.querySelectorAll(".dkc li").length === weekCodes().reduce((a, c) => a + dayRows(planWeek, c).length, 0)'));
+  check('today is the one tinted day', await h.ev('(t => t.length === 1 && getComputedStyle(t[0]).backgroundColor !== getComputedStyle(document.querySelector(".dkc:not(.today)")).backgroundColor)(document.querySelectorAll(".dkc.today"))'));
   // hold an exercise (block not started in this test? check both cases)
-  const box = await h.page.evaluate(() => { const b = document.querySelector('.dkc.today .dkx').getBoundingClientRect(); return { x: b.x + 10, y: b.y + 5 }; });
+  const box = await h.page.evaluate(() => { document.querySelector('.dkc.today').scrollIntoView({ block: 'center' }); const b = document.querySelector('.dkc.today .dkx').getBoundingClientRect(); return { x: b.x + 10, y: b.y + 5 }; });
   await h.page.mouse.move(box.x, box.y); await h.page.mouse.down(); await h.page.waitForTimeout(700); await h.page.mouse.up(); await h.page.waitForTimeout(300);
   check('a hold opens the move sheet from the bottom, not the history', await h.ev('getComputedStyle(document.querySelector("#dkmove .dkmsh")).bottom') === '0px' && await h.ev('document.getElementById("dkmove")?.classList.contains("on")') && !(await h.ev('document.getElementById("history")?.classList.contains("on") || false')));
   const locked = await h.ev('pedLocked()'), t = await h.ev('document.getElementById("dkmove").innerText');

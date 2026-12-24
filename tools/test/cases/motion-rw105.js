@@ -13,7 +13,8 @@ const moving = h => h.page.evaluate(() => ({ wrap: document.querySelectorAll(".c
   numHidden: [...document.querySelectorAll(".card[data-i] .set .n")].some(n => n.style.color === "transparent") }));
 const two = (name, s) => {
   check(name + ": two buttons, Remove a set on the left and Add a set on the right", !s.oldCtl && s.less && s.more && /Remove a set/.test(s.lessTxt) && /Add a set/.test(s.moreTxt) && s.less.l < s.more.l && s.less.t === s.more.t, s);
-  check(name + ": both buttons are 48 px high and the same width", s.less.h >= 48 && s.more.h >= 48 && Math.abs(s.less.w - s.more.w) <= 1, [s.less, s.more]);
+  if (name === "phone") check(name + ": both are links with a tap area of 44 px", s.less.h >= 44 && s.more.h >= 44, [s.less, s.more]);   // Kyle 24 Dec: one row of links
+  else check(name + ": both buttons are 48 px high and the same width", s.less.h >= 48 && s.more.h >= 48 && Math.abs(s.less.w - s.more.w) <= 1, [s.less, s.more]);
 };
 (async () => {
   // ---- phone ----
