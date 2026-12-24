@@ -22,7 +22,7 @@ function png() {   // a 42 x 42 checker image as a stand-in QR
   /* ---------- AF26 + AF20 on the phone ---------- */
   let h = await go(); await day5(h);
   const card = await h.ev(`(() => { const x = rows.find(r => r.week === 5 && r.day === "D3" && r.plain === ${JSON.stringify(NAME)}), c = coach(x); return { i: rows.indexOf(x), load: c.load, reps: c.reps, cv: document.querySelector('.card[data-i="' + rows.indexOf(x) + '"] .cv')?.textContent }; })()`);
-  check("AF26: the coach's number is a button on the card, with a Why this weight? link", /70 kg × 9(, \d+)* · RIR 2/.test(card.cv || "") && await h.ev(`!!document.querySelector('.coach button.cv[data-cg=why]') && !!document.querySelector('.tools .linkbtn[data-cg=why]')`), card);
+  check("AF26: the coach's number is a button on the card, with a Why this weight? link", /70 kg × 9(, \d+)* · RIR 2/.test(card.cv || "") && await h.ev(`!!document.querySelector('.coach button.cv[data-cg=why]') && !!document.querySelector('.tc .linkbtn[data-cg=why]')`), card);
   await shot(h, "train-retest-offer-390");
   const rt = await h.ev(`document.querySelector(".card .cg-rt")?.textContent || ""`);
   check("AF20: the first main lift due offers a retest, opt-in (Turn on / No thanks)", /Retest day/.test(rt) && /set 3/.test(rt) && /next rep would not be clean/.test(rt) && await h.ev(`!!document.querySelector("[data-cg=rton]") && !!document.querySelector("[data-cg=rtno]")`), rt.slice(0, 120));

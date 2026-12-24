@@ -1117,6 +1117,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders(); const s1 = set1Done();
+  const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
@@ -1125,7 +1126,7 @@ async function loadAll(maySkip) {
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: cvSid(), at: Date.now(), s1 };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
   queueOnto(D, sent); tapeRepair();
@@ -1562,12 +1563,16 @@ const blkKey = () => start ? isoOf(start) : "";
 const BLK_TAGGED = "2026-12-22";   // stores written from this date on carry _b
 function lsBlk(k) { const o = ls.get(k, {}) || {}; return o._b ? (o._b === blkKey() ? o : {}) : blkKey() > BLK_TAGGED ? {} : o; }   // no _b = saved before the tags: kept for a block that began before them, stale for a later one (started on another phone)
 const lsBlkSet = (k, o) => ls.set(k, Object.assign(o, { _b: blkKey() }));
-function rvAuto() {
-  if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy || !D.s1) return;
+// The time from the app's own site, so a phone clock that is ahead cannot close a week early. null = offline or no answer in 8 s: the phone's clock is used.
+const siteTime = () => Promise.race([fetch("config.js", { method: "HEAD", cache: "no-store" }).then(r => Date.parse(r.headers.get("date")) || null, () => null), new Promise(r => setTimeout(r, 8000, null))]);
+function rvAuto(site) {
+  if (!D || !start || PRACTICE || !attOwn() || ls.get("gl.preview") || rvAuto.busy || !D.s1) return;
   const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w < 1) return;
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
   const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
+  if (site === undefined) { if (performance.now() < rvAuto.next) return; rvAuto.busy = true;
+    siteTime().then(t => { rvAuto.busy = false; if (t ? t < due : rvAuto.next) rvAuto.next = performance.now() + 18e5; else rvAuto(t); }); return; }
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -2353,7 +2358,9 @@ function reviewDayCard(rw) {
     <p class="sub">Next: ${esc(nx.k === "sets" ? "pick ADD, HOLD or CUT for each group. Accept all takes one tap." : nx.t + ".")}</p>
     <a class="btn full rvdgo" href="${nx.href}" data-rvstep="${nx.k}">Continue</a></section>`;
 }
-document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c || a.dataset.rvstep === "sets") return;
+document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c) return;
+  if (a.getAttribute("href") === "#progress/review") pWeek = pAuto = +c.dataset.rvw;   // on Monday the card is still about last week
+  if (a.dataset.rvstep === "sets") return;
   const all = lsBlk("gl.rvsteps"), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); lsBlkSet("gl.rvsteps", all); });
 // T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
 // saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
@@ -3125,14 +3132,19 @@ function coach(x) {
 const topOf = x => { const v = (settings.mtop || {})[mk(x)]; const n = v == null || v === "" ? null : num(v); return n > 0 ? n : null; };
 function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
 document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(ev.target.value)); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
+// the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
+const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
+const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
 function topCoach(x, top, hi) {
-  // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
+  // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow reps, 2 one side at a time. Rulebook H4: 31 reps on one side = 3, a harder version
   const at = sessionsOf(x).filter(y => { const L = num(y.load); return L != null && L >= top; }),
-    r30 = at.filter(y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && repsOf(z) >= 30; }).length, stage = Math.min(2, r30),
+    first = y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z ? repsOf(z) || 0 : 0; }, r30 = at.filter(y => first(y) >= 30), stage = Math.min(2, r30.length),
+    next = r30.length > 2 && r30.slice(0, -2).some(y => first(y) > 30) ? harderAlt(x) : "",
     z1 = at[0] && at[0].s.find(z => z.reps !== "" && !z.v), r1 = z1 ? repsOf(z1) || 0 : 0, lo = Math.max(hi, r1 + 1);
-  const why = stage === 0 ? "Machine maxed · add reps, up to 30"
-    : stage === 1 ? "Machine maxed · 30 reps reached: lower over 3 s and pause 2 s in the stretch"
-    : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
+  const why = stage === 0 ? `Heaviest weight · add reps, up to 30, to ${noFail() ? "1-2" : "0-1"} reps in reserve`
+    : stage === 1 ? "Heaviest weight · 30 reps reached. Lower over 3 seconds, lift over 3 seconds, and do not rest at the top"
+    : next ? `Heaviest weight · Move to a harder version: ${nice(next)}`
+    : "Heaviest weight · slow reps reached 30 too: one leg or one arm at a time";
   return { load: top, reps: stage < 2 ? Math.min(30, lo) : hi, t: 1, why, top: true };   // stage 1 moves on when slow reps reach 30, so its target is up to 30 too (was the range top: 10 reps at RIR 1 after 30 to failure)
 }
 /* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
@@ -3172,7 +3184,7 @@ function evKey(co, x) {
   if (co.stalled) return "2.4";
   return "7.1";
 }
-const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Research · grade ${e[1]}: book section ${k}">Research · grade ${e[1]}</button>` : ""; };
+const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Research · grade ${e[1]}: book section ${k}"><span class="xt">Research · </span><span class="gr">grade ${e[1]}</span></button>` : ""; };
 // Grade key: one compact row, this grade marked, once per sheet
 const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
 const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${String(g).split("-").includes(k) ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
@@ -3541,11 +3553,13 @@ function setupBox(x) {
    settings in Machines column M, shown on the card, instead of notes piling up on one exercise. */
 const SETUP_F = [["machine", "Machine"], ["seat", "Seat"], ["pad", "Pad"], ["handles", "Handles"], ["range", "Range"], ["other", ""]];
 function setupParse(t) { const o = {}; String(t || "").split(" · ").forEach(p => { const f = SETUP_F.find(([k, l]) => l && p.startsWith(l + " ")); if (f) o[f[0]] = p.slice(f[1].length + 1); else if (p) o.other = (o.other ? o.other + " " : "") + p; }); return o; }
-function setupLine(x, p) {
+function setupLine(x, p, part) {   // part: "text" or "edit" = the phone card, which has the words in view and the buttons under More tools
   /* Pinned note (Kyle 15 Dec, B3): one note of 40 characters per machine that stays on the card every week (straps, a cue).
      Machines column N. It is edited and cleared in the same box as the set-up. */
   const m = machOf(mk(x)), su = m.setup, pin = m.pin, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
-  const head = `<div class="mach">${who ? `<b>${esc(who)}</b> ` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
+  const words = `${who && !(part === "text" && pickTop(x)) ? `<b>${esc(who)}</b> ` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}`;
+  if (part === "text") return words ? `<div class="mach">${words}</div>` : "";
+  const head = `<div class="mach">${part ? "" : words}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
   if (!x._sedit) return head;
   const o = setupParse(su);
   return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your ${has || su ? "setup" : "note"}</div><div class="sgrid${has || su ? "" : " noteonly"}">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}<label class="pinf"><span>Pinned note</span><input type="text" class="txt" data-sf="pin" value="${esc(pin)}" maxlength="40" placeholder="Stays on the card, e.g. use straps"></label></div>
@@ -3872,7 +3886,8 @@ function varPick(x) {
    cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
 const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
-const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rvSetsOf(x, REPS.length) <= x.sets))}</div>`;
+const glancePill = x => sessApi ? sessApi.pill(x) : "";
+const setAdj = x => x.lpd === "skip" ? (isDsk() ? "" : `<div class="mo-setab">${glancePill(x)}</div>`) : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rsApi.of(x, REPS.length) <= x.sets))}${isDsk() ? "" : glancePill(x)}</div>`;
 /* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
    out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
    old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
@@ -3957,6 +3972,18 @@ async function fkCoach() {
   if (x.day === day && b <= REPS.length) { const fa = ls.get("gl.fkadd", {}); fa[x.r] = (fa[x.r] || 0) + p.n; ls.set("gl.fkadd", fa); setPlan(x, b); const rs = dayRows(week, day); curEx = slideIx(rs, x); return render(); }
   await addExercise(x.plain, p.n, x.reps, x.rir);
 }
+/* Kyle 24 Dec: the phone card looks like the drawing. What the drawing does not have (plate row, full coach reason, research
+   label) opens with More. A saved set is one line; a tap on it opens the boxes again. The PC card is unchanged. */
+const trMore = new Set(), trTools = new Set(); let trSetOpen = "";
+// only a step up and "Hold" are cut short: a lighter load, a held load or a full stack says all of its reason
+const whyLine = w => { w = String(w || ""); const [a, ...b] = /^(↑|Hold ·)/.test(w) ? w.split(" · ") : [w]; return `<span class="why">${esc(a)}${b.length ? `<span class="xt"> · ${esc(b.join(" · "))}</span>` : ""}</span>`; };
+const moreBtn = x => { const on = trMore.has(x.r); return `<button type="button" class="linkbtn morebtn" data-a="more" aria-expanded="${on}">${on ? "Less" : "More"}</button>`; };
+function setLine(x, k) {
+  const s = x.s[k], w = num(s.load || x.load), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
+  const reps = (sd ? [sd[0] && sd[0] + " L", sd[1] && sd[1] + " R"].filter(Boolean).join(", ") : s.reps) + (hold ? " s" : "");
+  const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
+  return `<button type="button" class="sline" data-a="setopen" aria-label="Change set ${k + 1}: ${esc(txt)}, ${s.v === "str" ? "Max" : "RIR " + esc(s.rir)}"><b>${esc(txt)}</b>${k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0) ? rpBadge(x) : ""}<span>${s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir))}</span></button>`;
+}
 function card(x, i) {
   machSet(x);
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsNow(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
@@ -3981,11 +4008,12 @@ function card(x, i) {
   // Kyle 22 Dec (TC3 C): what a set needs is above the sets, the tools are under them. A setup box opened from the load row stays there.
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
   const boxes = `${needsSetup(x) && (!machOf(mk(x)).unit || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}`, boxTop = x._setup === "load";
-  let h = `<section class="card tc ${done ? "done" : ""}" data-i="${i}" data-r="${x.r}">
+  const ph = !isDsk();
+  let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : skipped(x.week, x.day) ? "–" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
-  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${sessApi ? sessApi.card(x) : ""}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. ${swW ? "Your working weight is" : "Your plan file says"} ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <button type="button" class="cv" data-cg="why">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</button>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${sessApi ? sessApi.card(x) : ""}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. ${swW ? "Your working weight is" : "Your plan file says"} ${esc(fmtKg(sw0))} kg` : ""} ${ph ? "" : evChip(co, x)}` : `<b>Coach</b> <button type="button" class="cv" data-cg="why">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</button>${ph ? ` <span class="wg">${whyLine(co.why)}${ntLine(x)}</span>${topLine(x, co)}` : `${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}`}<div class="cprev">${ph ? `<div class="cl2">` : ""}<div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${ph ? " " + evChip(co, x) + "</div>" : ""}${wuLine(x, num(loadVal))}${ph ? moreBtn(x) : ""}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x) + (pickTop(x) ? machPick(x) : "");
@@ -3998,8 +4026,8 @@ function card(x, i) {
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     const nosv = saved && failK(x) === k;
-    h += `<div class="set ${saved ? "saved" : ""}${nosv ? " nosave" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
-    <span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (!co.miss && lastReps[k] || clo) : tg[k])}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
+    h += `<div class="set ${saved ? "saved" : ""}${nosv ? " nosave" : ""}${saved && trSetOpen === x.r + "|" + k ? " sopen" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
+    ${ph && saved && !nosv ? setLine(x, k) : ""}<span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (!co.miss && lastReps[k] || clo) : tg[k])}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Max: strength set, near your best, no RIR">Max</button>` : ""}</div>
     ${moGstCell(x, k)}<button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${nosv ? "Retry" : saved ? "✓" : "Save"}</button></div>${nosv ? NOSAVE : ""}`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
@@ -4016,15 +4044,16 @@ function card(x, i) {
   h += cgRt(x, co);
   if (co.none) h += pt("ww", x);
   if (co.big && (needsSetup(x) || (machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith")))) h += `<div class="wu bigstep">Smaller plates or pin steps make each jump smaller. <button type="button" class="linkbtn" data-a="msetup">Machine setup</button></div>`;
-  h += `<div class="tools"><div class="tl">${sessApi ? sessApi.pill(x) : ""}${co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`}${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}${varPick(x)}${setupLine(x, p)}</div>${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
+  const why = co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`, cue = p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : "";
+  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
-  h += `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
+  const chips = `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
     <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
     ${Object.entries(TECH).map(([k, [l]]) => `<button type="button" data-a="fT" data-v="${k}" class="${FATRX(k).test(fl) ? "on" : ""}" aria-label="${k === "FM" ? "Form broke down" : "Range got shorter"}">${ico(k)}${l}</button>`).join("")}
     <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">${ico("S")}Balance</button>
     <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10` : ""}</button>
-    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(x)}
+    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(x)}`, painBoxes = `
     <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="fatopts" data-grp="floc">${Object.entries(FATLOC).map(([k, [l, , d]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       ${fk === "OM" ? `<div class="pq">Which muscle?</div><div class="chips sm">${FGRP.map(([g], j) => `<button type="button" data-a="fom" data-v="${j}" class="${omOf(fl) === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>` : ""}
       <p class="sub">It counts as ½ set for the muscle you train, unless the set still reached its reps and load. The card shows the fix.</p>
@@ -4032,15 +4061,23 @@ function card(x, i) {
     <div class="painbox" hidden><div class="pq">Where?</div><div class="chips sm" data-grp="ploc">${Object.entries(PAINLOC).map(([k, l]) => `<button type="button" data-a="ploc" data-v="${k}" class="${ploc[0] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="pq">How bad? 1 = barely there, 10 = had to stop</div><div class="chips sm nums">${[1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}" class="${String(v) === pv ? "on" : ""}">${v}</button>`).join("")}</div>
-      ${pv ? `<button type="button" class="linkbtn" data-a="pv" data-v="0">Remove pain flag</button>` : ""}</div>
-  ${issueHint(x.plain)}
-  <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
-  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
+      ${pv ? `<button type="button" class="linkbtn" data-a="pv" data-v="0">Remove pain flag</button>` : ""}</div>`;
+  const notes = `<div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
+  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>`, state = `
   ${x._fwdDone ? `<div class="fwdbar done">Swapped in ${x._fwdDone} later session${x._fwdDone > 1 ? "s" : ""} too.</div>` : ""}${x._fwd ? `<div class="fwdbar"><span>Use ${esc(nice(x._fwd))} in the later weeks too?</span><button type="button" class="btn sm" data-a="fwdyes">Every week</button><button type="button" class="btn alt sm" data-a="fwdno">Just today</button></div>` : ""}
   <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : ""}${rowWaiting(x.r) && failK(x) < 0 ? "" : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
-  <div class="fb">${feedback(x)}</div>
-  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set, ${tapWord()} its ✓, then Clear.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
-  ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}${lastFin(x)}</section>`;
+  ${ph ? "" : `<div class="fb">${feedback(x)}</div>`}`, clear = `
+  ${loggedSets(x) || x.flag || x.notes ? `${ph && !loggedSets(x) ? "" : `<div class="hint">To clear one set, ${tapWord()} its ✓, then Clear.</div>`}<button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
+  ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}`;
+  if (!ph) h += `${chips}${painBoxes}
+  ${issueHint(x.plain)}
+  ${notes}${state}${clear}${lastFin(x)}</section>`;
+  else {   // the flags wait for a saved set (Pain is a link until then); what is not needed during a set is under More tools
+    const flagged = !!loggedSets(x) || !!pv || !!fl.trim(), on = trTools.has(x.r), own = x.notes.replace(/^swap:[^·]*(· )?/, "").trim();
+    h += `${issueHint(x.plain)}${own ? `<div class="wu ownnote"><b>Note</b> ${esc(own)}</div>` : ""}${flagged ? chips + painBoxes : ""}${state}
+  <div class="tfoot">${loggedSets(x) ? `<div class="fb">${feedback(x)}</div>` : ""}${flagged ? "" : `<button type="button" class="linkbtn" data-a="fP">Pain</button>`}${why}<button type="button" class="linkbtn" data-a="tools" aria-expanded="${on}">${on ? "Fewer tools" : "More tools"}</button></div>${flagged ? "" : painBoxes}
+  <div class="tfold"${on ? "" : " hidden"}>${flagged ? "" : chips}<div class="tl">${cue}${x._var ? "" : varPick(x)}${setupLine(x, p, "edit")}</div>${notes}${clear}</div>${lastFin(x)}</section>`;
+  }
   return exApi ? exApi.card(x, i, h) : h;
 }
 // Kyle 16 Dec 18:47: the last exercise of the day ends with Finish session, so finishing does not need the Add slide (PC; the phone has it under the list)
@@ -4440,6 +4477,7 @@ function dayRoll() {
   if (typedUnsaved() || Object.keys(pending).length || [...document.querySelectorAll(".sheet.on textarea, .sheet.on input[type=text]")].some(e => e.value.trim())) return;   // an open sheet with words in it (a voice note) stays on its session
   const f = document.activeElement; if (f && f.matches && f.matches("input,select,textarea")) return;
   const was = new Date(seenDay), wasPick = defaultPick(was), wasI = Math.min(Math.max(0, dailyIndexFor(was)), D.daily.length - 1); seenDay = t;
+  if (pWeek === pAuto && !(route === "progress" && subRoute === "review")) pWeek = null;   // Progress moves to the new week too; a week picked by hand, or a review being read, stays
   if (tDay === wasI) tDay = null;   // a day picked by hand (yesterday's check-in, an earlier session) stays where it is
   if (week != null && week === wasPick[0] && day === wasPick[1]) { [week, day] = defaultPick(); curEx = 0; } render();
 }
@@ -4912,7 +4950,7 @@ async function syncReview() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data });
   return true;
 }
-let pWeek = null;
+let pWeek = null, pAuto = null;   // pAuto: the week the app chose itself. A pWeek that differs was picked by hand
 const rv = (w, col) => (D.review[w] || [])[typeof col === "number" ? col : colIdx(col)] ?? "";
 /* Coach hunt 22 Dec: a decision typed in the sheet as "cut " or " Hold" lit no button and the 04:00 apply skipped it, but the
    Program formulas compare it exactly (BC7="CUT"), so the plan did not change. decOf reads it the way the person meant it. */
@@ -5086,7 +5124,7 @@ function viewProgress() {   // Progress reads the log with the impossible sets l
   const keep = rows; rows = keep.map(saneRow); try { viewProgress0(); } finally { rows = keep; vrMemo = null; }
 }
 function viewProgress0() {
-  if (pWeek == null) pWeek = progWeekDefault();
+  if (pWeek == null || (pWeek === pAuto && subRoute !== "review")) pWeek = pAuto = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
   $("top").innerHTML = head("Progress", isDsk() ? `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}` : rv(w, 1) ? "from " + esc(rv(w, 1)) : "",
@@ -5899,7 +5937,7 @@ let bdQueue = [];
 function badgeSoon() { requestAnimationFrame(() => setTimeout(badgeCheck, 0)); }
 function badgeCheck() {
   recMemo = null;
-  if (!D || !rows.length || PRACTICE) return;
+  if (!D || !rows.length || PRACTICE || !attOwn()) return;   // coach view, also on the way back: these are the lifter's badges
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
   if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", ls.get("gl.badgesSeen", []).filter(strip));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
@@ -5917,7 +5955,7 @@ function badgeCheck() {
 /* a badge that is new shows a NEW tag on Progress until it is tapped (no shake, no chest: Kyle 16 Dec) */
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
-  ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
+  if (attOwn()) ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
   if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
   b.classList.remove("bpulse");
@@ -5933,7 +5971,7 @@ document.addEventListener("click", ev => {
 const BD_LV = [["", 0], ["Bronze", 0.01], ["Silver", 0.4], ["Gold", 0.75], ["Prism", 1]];
 function bdLevel(f, fb) {
   const share = fb.filter(b => b[2]).length / fb.length; let k = 0; BD_LV.forEach(([, t], i) => { if (share >= t && t > 0) k = i; });
-  const seen = ls.get("gl.bdLv", {}) || {}, up = k > (seen[f] || 0) && f in seen; if (seen[f] !== k) { seen[f] = k; ls.set("gl.bdLv", seen); }
+  const seen = ls.get("gl.bdLv", {}) || {}, up = k > (seen[f] || 0) && f in seen; if (seen[f] !== k) { seen[f] = k; if (attOwn()) ls.set("gl.bdLv", seen); }
   return { k, n: BD_LV[k][0], up };
 }
 /* BD8: tap a badge and it flips to show how it is earned: the rule, your number, and the day (for badges earned from 1.107 on) */
@@ -6409,7 +6447,7 @@ const HOLD_T = {
   water: ["Water", "drop", "#today", () => !hiddenF("P"), holdBox("day", "P"), holdDay],
   tape: ["Measure", "tape", "#progress/body", () => !calmMode() && tapeRows().length > 0, () => openTape()],
   compare: ["Baseline vs now", "cmp", "#progress", () => strength("now")?.overall != null, () => openCompare()],   // as the Strength score card: its Baseline vs now button needs a score
-  focus: ["Pick a focus", "aim", "#progress/review", () => progWeekDefault() >= 1, () => holdFocus(document.querySelector('#view .rix[data-ri="10"]')), () => { pWeek = progWeekDefault(); }],
+  focus: ["Pick a focus", "aim", "#progress/review", () => progWeekDefault() >= 1, () => holdFocus(document.querySelector('#view .rix[data-ri="10"]')), () => { pWeek = pAuto = progWeekDefault(); }],
   addex: ["Add an exercise", "plus", "#train", () => !!holdSess(), () => openPicker("add"), () => { const p = holdSess(); week = p.week; day = p.code; curEx = 0; holdLift(); }],
   change: ["Change today", "swap", "#today", () => !!holdSess() && !illState(), () => { const b = document.querySelector('#view [data-act="illask"]'); if (!b) return; b.click(); holdFocus(document.querySelector("#view .illask")); }, holdDay],
   edit: ["Edit plan", "pen", "#plan", null, () => plApiLoad().then(ok => ok ? plApi.openPlanEditor() : alertMsg(IMP_FAIL))]
@@ -6869,6 +6907,10 @@ document.addEventListener("click", async ev => {
   if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
+  if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
+  if (a === "setopen") {
+    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen");
+    setEl.querySelector(".rir .on, .rir button")?.focus({ preventScroll: true }); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
@@ -6911,7 +6953,7 @@ document.addEventListener("click", async ev => {
     if (/^\d{1,3}\.\d{3}$/.test(lv)) { flash(setEl, `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.`); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x);
+    const wasPR = isPR(x); trSetOpen = "";
     lastSave = { r: x.r, k, at: Date.now() };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
@@ -10420,7 +10462,7 @@ const issueHits = n => (settings.issues || []).filter(k => PB_INJ[k] && PB_INJ[k
 function issueHint(n) {
   const h = issueHits(n); if (!h.length) return "";
   const nm = k => (ISSUES.find(i => i[0] === k) || [, k])[1].toLowerCase(), by = t => h.filter(k => issueKinds(k).includes(t)).map(nm).join(" and ");
-  return [by("pain") && `Loads your ${by("pain")}. If it hurts, use Swap below.`,
+  return [by("pain") && `Loads your ${by("pain")}. If it hurts, use Swap ${isDsk() ? "below" : "in More tools"}.`,
     by("past") && `Loads your ${by("past")} (past surgery or fracture). Warm it up well and add load in small steps. Stop if it hurts.`,
     by("asym") && `Loads your ${by("asym")} (asymmetry or limited mobility). Use the range you own without pain; a one-side version lets the weaker side set the reps.`,
     by("other") && `Loads your ${by("other")}${issOther().type ? " (" + issOther().type + ")" : ""}. Use only the range and load this area takes without pain.`].filter(Boolean).map(t => `<div class="issuehint">${t}</div>`).join("");

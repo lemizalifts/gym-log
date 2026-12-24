@@ -15,7 +15,7 @@
    AF99  Plate check for 12 weeks: home plates against every barbell load from now to 12 weeks ahead.
    AF103 Entry pass: the gym's entry QR image kept on this phone only (IndexedDB "gymnut", deleted with the rest at sign-out),
          never sent anywhere. One tap shows it full screen on white. */
-window.GN_CG_V = "1.326.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CG_V = "1.328.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CG = A => {
   const { esc, num, settings, ls } = A;
   const S = () => settings, save = () => A.saveSettings();
@@ -109,7 +109,7 @@ window.GN_CG = A => {
     if (/gave out/.test(w)) return "Last time your form or range of motion gave out, so the weight does not go up until every rep is full and clean.";
     if (/off day/.test(w)) return "Last time looks like an off day, so the coach keeps the same weight instead of lowering it.";
     if (co.r6) return "The coach keeps last time's weight this week: " + esc(w.replace(/^Hold the load · /, "")) + ".";
-    if (co.top) return "The machine is at its heaviest setting, so the coach adds reps instead of weight, up to 30. After that it slows the lowering, then moves to one side at a time.";
+    if (co.top) return "The machine is at its heaviest setting, so the coach adds reps instead of weight, up to 30. After that it slows the reps, then moves to one side at a time, then to a harder version.";
     if (/ help · /.test(w)) return (/^↑/.test(w) ? "You had more reps left than the plan asked for, so you get less help" : "Last time was harder than planned, so you get more help") + (m ? ` (${esc(m[1])})` : "") + "." + st;
     if (/^↑ \+[\d.]+ reps? · same load/.test(w)) return "Last time fit the plan but a heavier weight would not fit your rep range yet, so you keep the weight and aim for more reps." + st;
     if (/^↑.*in the tank$/.test(w.replace(/ · Stalled .*$/, ""))) return `You had more reps left than the plan asked for, so the weight goes up${m ? " by " + esc(A.fmtL(A.mk(x), +m[1])) : ""}.` + st;

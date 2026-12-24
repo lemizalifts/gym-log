@@ -9,7 +9,7 @@ const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2
   let h = await open({ hash: "#train", now: "2027-01-06T09:00:00", vp: [320, 568], token: true, ls: LS }); await h.page.waitForTimeout(900);
   const g = await h.page.evaluate(() => ({ inTop: !!document.querySelector("#top .gymq"), inView: !!document.querySelector("#view > #gymslot .gymq"), top: document.getElementById("top").getBoundingClientRect().height }));
   check("SP1 the gym question is at the top of the page, not in the part that stays on screen", !g.inTop && g.inView && g.top < 360, g);
-  await h.page.evaluate(() => scrollTo(0, 900)); await h.page.waitForTimeout(400);
+  await h.page.evaluate(() => scrollTo(0, 600)); await h.page.waitForTimeout(400);
   check("SP1 scrolled down, an exercise card shows under the top part", await h.page.evaluate(() => { const t = document.getElementById("top").getBoundingClientRect().bottom, c = [...document.querySelectorAll("#view .card[data-i]")].some(e => { const r = e.getBoundingClientRect(); return r.bottom > t + 80 && r.top < innerHeight - 60; }); return c; }));
   // SP2 replaced by Kyle 21 Dec 17:27 (Train top A, no collapse: "my page keeps moving"): the top is short and keeps one size
   const f = await h.page.evaluate(() => ({ h: Math.round(document.getElementById("top").getBoundingClientRect().height), list: [...document.querySelectorAll("#deck .tll")].filter(b => b.offsetHeight).length }));
