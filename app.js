@@ -3880,12 +3880,13 @@ function gymBar() {
   if (q && q.k === "new") return `<div class="gymq"><b>Trying out a new gym?</b><div class="row2">${B("name", "Yes")}${g ? B("here", "No, I'm at " + g.name) : B("pick", "No")}</div></div>`;
   if (q && q.k === "pick") return `<div class="gymq"><b>Where are you training today?</b>${list()}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="New gym name">${B("add", "Add")}</div></div>`;
   if (q && q.k === "name") return `<div class="gymq"><b>${q.first ? "Where do you train?" : "What's this gym called?"}</b>${q.first && q.pos === null ? `<span>Couldn't find you, so type the name.</span>` : ""}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="Gym name">${B("add", "Save")}</div>${list()}</div>`;
-  if (q && q.k === "trip") return `<div class="gymq"><b>Just today, or for a trip until...?</b><div class="row2">${B("today", "Just today")}<input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}">${B("trip", "Until then")}</div></div>`;
+  if (q && q.k === "trip") return `<div class="gymq"><b>How long are you at ${esc(q.g ? q.g.name : "this gym")}?</b><div class="row2">${B("today", "Just today")}</div><div class="row2 gytrip"><label for="gymUntil">Or until</label><input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}" value="${esc(q.u ?? isoDay(addD(today0(), 1)))}">${B("trip", "Save")}</div></div>`;
   const away = g && settings.gymAt && settings.gymAt.id !== settings.gymMain && gymBy(settings.gymAt.id) === g;
   const ep = g && ls.get("gl.cgpass", {})[g.id] ? `<button type="button" class="linkbtn" data-cg="pass" data-id="${esc(g.id)}">Entry pass</button>` : "";
   return g && (gyms().length > 1 || away || ep) ? `<div class="gymat"><span>At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0")) : ""}</span><span class="gybt">${ep}<button type="button" class="linkbtn" data-gym="pick">Change</button></span></div>` : "";
 }
 // after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
+document.addEventListener("input", ev => { if (ev.target.id === "gymUntil" && gymQ) gymQ.u = ev.target.value; });   // a redraw before Save keeps the picked date
 function gymPicked(g) { setGymToday(g); gymQ = g.id !== settings.gymMain ? { k: "trip", g } : null; if (!gymQ) gymDone(); render(); }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-gym]"); if (!b) return; const a = b.dataset.gym; haptic("tap");
