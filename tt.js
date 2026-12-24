@@ -770,10 +770,6 @@ window.GN_TT = A => {
         const bb = a.querySelector("b"), hl = [...bb.querySelectorAll("small")]; bb.innerHTML = esc(parts[0][1]); parts.slice(1).forEach(p => bb.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); hl.forEach(h => bb.append(h)); }
       else parts.forEach(p => b.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); }
   }
-  function todayGoal() {   // #459: Today names the same goal session as Plan › Week
-    const b = document.querySelector("#view .plancard:not(.prestart) .plan b"), i = b && A.shownDay(), d = i === iso(today0()) && weekPlan().find(z => z.iso === i); if (!d || !(d.goal || []).length || document.querySelector("#view .tt-goal")) return;
-    b.insertAdjacentHTML("afterend", `<div class="ready rcardio tt-goal">${d.lift ? "Also today" : "Today"}: ${esc(d.goal.map(g => g.lab).join(" · "))}. <a class="linkbtn" href="#train" data-trsw="cardio">Log it</a></div>`);
-  }
   const need = () => { if (D().cardio === undefined) Promise.resolve(A.loadCardio()).then(go); };   // runs and sessions live in the Cardio tab
   const wrap = h => h ? `<div class="ttw" style="--tc:${A.trType()[3]}">${h}</div>` : "";
   function train() {
@@ -899,5 +895,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, todayGoal, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };
