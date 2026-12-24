@@ -34,5 +34,6 @@ const PAGES = ['today', 'train', 'progress/overview', 'progress/body', 'plan/wee
   const h = await open({ hash: '#today', token: true, now: '2026-12-23T09:00:00', vp: [402, 812], settings: { goals: ['muscle'], ex: { one: 1 } }, route: phone(0) }), P = h.page; await P.waitForFunction(() => document.querySelector('#top').getBoundingClientRect().top > 400, null, { timeout: 8000 });   // one-hand mode: the header is at the bottom
   for (const x of PAGES) { await P.evaluate(v => { location.hash = v; }, '#' + x); await P.waitForTimeout(450); const s = await strip(P), top = await P.evaluate(() => { scrollTo(0, 0); return document.querySelector('main').getBoundingClientRect().top; });
     check(`one-hand mode, ${x}: its own strip in the page colour, and the page starts below it`, s.ok && s.bg === s.page && s.who === 'own strip' && top >= 12, { ...s, top }); }
+  await P.setViewportSize({ width: 1366, height: 1000 }); await P.waitForTimeout(400); check('one-hand mode, wide iPad: the header is at the top, with no gap above it', await P.evaluate(() => parseFloat(getComputedStyle(document.body).paddingTop) === 0 && Math.round(document.querySelector('#top').getBoundingClientRect().top) === 0));
   check('one-hand mode: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
