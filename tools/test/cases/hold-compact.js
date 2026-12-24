@@ -2,7 +2,7 @@
 // the held tab, the orange shadow still 3px 3px down and to the right (Kyle 19:15), a tap area of at least 44 x 44, and no name
 // running into another name, a circle or the screen edge. Every menu: Today, Progress, Plan (one, two or three shortcuts), adult
 // and under 18, and the six Train types, at 390 and 320 px.
-const { open, check } = require("../lib.js");
+const { open, check, settle } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const OWNER = PROFILES.find(p => p.name === "owner").opt;
 const LS = { "gl.holdDone": 1, "gl.holdHint": 1, "gl.privacySeen": "2099-01-01", "gl.gymAsk": "2027-01-06", "gl.trHoldHint": 1 };
@@ -11,7 +11,7 @@ const who = (age, w) => Object.assign({}, OWNER, { ls: LS, vp: [w, 844], setting
   for (const w of [390, 320]) for (const age of [30, 16]) {
     const h = await open(who(age, w)), tag = `${w} px, ${age < 18 ? "under 18" : "adult"}`; await h.page.waitForTimeout(800);
     for (const r of ["today", "progress", "plan", "train"]) {
-      await h.ev(`(holdOpen(document.querySelector("#tabs a[data-r=${r}]")), 1)`); await h.page.waitForTimeout(600);
+      await h.ev(`(holdOpen(document.querySelector("#tabs a[data-r=${r}]")), 1)`); await h.page.waitForTimeout(600); await settle(h.page, ".holdm a, .holdm b");
       const g = await h.page.evaluate(() => {
         const R = e => e.getBoundingClientRect(), tab = R(document.querySelector("#tabs a.held")), links = [...document.querySelectorAll(".holdm a")];
         const b = links.map(a => R(a.querySelector("b"))), s = links.map(a => R(a.querySelector("span") || a)), pill = links.every(a => a.querySelector("span") && getComputedStyle(a.querySelector("span")).backgroundColor !== "rgba(0, 0, 0, 0)"), a = links.map(R);
