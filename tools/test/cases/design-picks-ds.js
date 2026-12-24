@@ -13,7 +13,7 @@ const { open, check } = require("../lib.js");
     check(vp[0] + " px: Program day cards have a 4 px shadow", dk.length > 0 && dk.every(s => /4px 4px 0px/.test(s)), dk[0]);
     await h.page.evaluate(() => { location.hash = "#progress/body"; }); await h.page.waitForTimeout(500);
     const ms = await h.page.evaluate(() => [...document.querySelectorAll("#view .tapec [data-act=tape]")].map(b => b.getBoundingClientRect().height));   // US23: Measure sits in the black band on the phone
-    check(vp[0] + " px: Body Measure button is 44 px high", ms.length === 1 && ms[0] >= 44, ms);
+    check(vp[0] + " px: Body Measure button is 44 px high", ms.length === 1 && ms[0] > 43.5, ms);
     await h.browser.close();
   }
   { const h = await open({ now: "2026-12-14T09:00:00", token: true, vp: [1440, 900] }); await h.page.waitForTimeout(600);

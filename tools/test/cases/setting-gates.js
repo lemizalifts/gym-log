@@ -41,7 +41,7 @@ const go = async (h, r, w = 700) => { await h.page.evaluate(r => location.hash =
   for (const [u, want] of [["lb", "176.4"], ["st", "12,8"]]) {
     await h.ev(`(settings.units = { h: "ftin", w: "${u}" }, saveSettings(), render(), 1)`); await go(h, "today");
     check(`SG1 ${u}: Today shows 80 kg as ${want}`, await h.ev(`[...document.querySelectorAll('#view [data-col="I"] input')].map(e => e.value).join(",")`) === want);
-    t = await go(h, "progress/body"); check(`SG1 ${u}: Progress › Body has no kg`, /7-day avg lb/.test(t) && !/\d kg\b/.test(t), (t.match(/.{20}\d kg\b/g) || []).slice(0, 2));
+    t = await go(h, "progress/body"); check(`SG1 ${u}: Progress › Body has no kg`, /7-day avg lb|(?:lb|st), 7-day average/.test(t) && !/\d kg\b/.test(t), (t.match(/.{20}\d kg\b/g) || []).slice(0, 2));
   }
   await h.ev(`(settings.units = { h: "ftin", w: "lb" }, saveSettings(), 1)`); await go(h, "today");
   await h.page.evaluate(() => { const e = document.querySelector('[data-wu="lb"]'); e.value = "180"; e.dispatchEvent(new Event("change", { bubbles: true })); }); await h.page.waitForTimeout(400);

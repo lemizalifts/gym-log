@@ -32,7 +32,7 @@ const text = h => h.page.evaluate(() => document.querySelector("#view").innerTex
       h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut, settings: { motion: "less" } });   // else the number counts up from 0 at each redraw, and a slow machine reads it half way
       await h.ev(`(() => { const i = dailyIndexFor(today0()); D.daily[i - 2][8] = "${bad}"; for (let k = i - 2; k <= i; k++) D.daily[k][9] = "${J}"; })()`);
       await go(h, "body");
-      const kpi = await h.page.evaluate(() => { const k = [...document.querySelectorAll("#view .kpi")].find(k => /7-day avg/i.test(k.innerText)); return k ? k.querySelector(".v").innerText.trim() : null; });
+      const kpi = await h.page.evaluate(() => { const k = [...document.querySelectorAll("#view .kpi")].find(k => /7-day avg/i.test(k.innerText)); const n = document.querySelector("#view .bonow b"); return k ? k.querySelector(".v").innerText.trim() : n && n.innerText.trim(); });   // US23: .bonow on the phone
       const me = await h.ev("String(bwNow())");
       check(`${tag} S2 a ${bad} kg weigh-in: Progress shows the same 7-day average as Me`, parseFloat(kpi) === 80 && parseFloat(me) === 80, { progress: kpi, me });
       await go(h, "pl");
