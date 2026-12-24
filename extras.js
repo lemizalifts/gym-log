@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.302.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.305.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -252,7 +252,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
      date (a holiday, a wedding) and shows the next one of all of them on Plan: days and weeks left, and where it falls
      against this block. */
   const events = () => { const out = (X().ev || []).map((e, i) => ({ n: e.n, d: new Date(e.d + "T00:00:00"), i }));
-    const p = settings.pl; if (p && p.date) out.push({ n: p.name || "Your meet", d: new Date(p.date + "T00:00:00"), src: "meet" });
+    const p = settings.pl; if (p && p.date && !u18()) out.push({ n: p.name || "Your meet", d: new Date(p.date + "T00:00:00"), src: "meet" });
     const r = (settings.ttIron || {}).race; if (r && r.d) out.push({ n: "Your race", d: new Date(r.d + "T00:00:00"), src: "race" });
     return out.filter(e => !isNaN(e.d)).sort((a, b) => a.d - b.d); };
   const evLine = () => { const t = today0(), e = events().find(v => v.d >= t); if (!e) return "";
