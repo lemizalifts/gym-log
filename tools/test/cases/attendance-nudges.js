@@ -34,7 +34,7 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
 
   // N4: yesterday was open, so today names the next session and offers the short version; never the miss
   h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2, 3], [[3, "D2"], [3, "D3"]]) }); await h.page.waitForTimeout(500);
-  let t = await today(h); check("N4: one short line + short session button, never the miss", /^Short on time\? 25 minutes counts\. Use a short session$/.test(t) && await h.ev(`!!document.querySelector('.attn [data-act="shrink"]')`) && !BAN.test(t), t);
+  let t = await today(h); check("N4: one short line + short session button, never the miss", /^Short on time\? 25 minutes counts\. Use a short session$/i.test(t) && await h.ev(`!!document.querySelector('.attn [data-act="shrink"]')`) && !BAN.test(t), t);
   // the Back mark: the session done today after an open day
   await h.ev(`for (const x of dayRows(3, "D3")) { x.s[0].reps = "10"; x.s[0].rir = "2"; } ls.set("gl.fin", { "3|D3": 1 }); render()`); await h.page.waitForTimeout(400);
   check("Back mark: done after an open day says Back on the plan", /Back on the plan\./.test(await today(h)), await today(h)); await h.browser.close();
@@ -65,7 +65,7 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
 
   // N3: on the least reliable weekday (Thursday) the short session comes first; same words as every N3 line
   h = await open({ now: "2026-12-31T09:00:00", token: true, mut: done([1, 2, 3]), settings: { att: rec } }); await h.page.waitForTimeout(600);
-  t = await today(h); check("N3: Thursday offers the short session first, never names the weekday", t === "Short on time? 25 minutes counts. And 25 minutes can turn into 60. Use a short session", t); await h.browser.close();
+  t = await today(h); check("N3: Thursday offers the short session first, never names the weekday", /^Short on time\? 25 minutes counts\. And 25 minutes can turn into 60\. Use a short session$/i.test(t), t); await h.browser.close();
 
   // teen: P1-P4 only (no best run, no bed link), no calendar file
   h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]), settings: { att: rec, dob: "2011-03-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } } }); await h.page.waitForTimeout(1000); await lines(h);

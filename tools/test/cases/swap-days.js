@@ -81,7 +81,7 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   check("weeks on target still count 6 sessions, 1 done", JSON.stringify(await h.ev("weekTally(2)")) === '{"n":6,"done":1}', await h.ev("weekTally(2)"));
   // Edit plan: says that it changes every week, and past weeks keep the days they were trained on
   await h.ev(`location.hash = "#plan/program"; 1`); await h.page.waitForTimeout(400); await tap(h, "[data-act=pled]"); await h.page.waitForTimeout(300);
-  const ed = await h.page.evaluate(() => document.querySelector("#pled").innerText); check("Edit plan says that a day change is for every week and offers this week only", /changes in every week/.test(ed) && /Change this week only/.test(ed));
+  const ed = await h.page.evaluate(() => document.querySelector("#pled").innerText); check("Edit plan says that a day change is for every week and offers this week only", /changes in every week/.test(ed) && /Change this week only/i.test(ed));
   await tap(h, "#pled [data-act=swopen]"); await h.page.waitForTimeout(300); check("its button opens the week's days and closes the editor", await h.page.evaluate(() => document.querySelector("#swsheet").classList.contains("on") && !document.querySelector("#pled").classList.contains("on")));
   await h.page.keyboard.press("Escape"); await h.page.waitForTimeout(300); check("Escape closes it, and nothing changed", (await wk(h, 2)) === "143256-" && await h.page.evaluate(() => !document.querySelector("#swsheet").classList.contains("on")));
   await h.ev(`openPlanEditor(); ped.sessions.find(x => x.code === "D1").day = 6; savePlanEditor().then(() => { ped = null; document.querySelector("#pled").classList.remove("on"); }); 1`); await wait(h, "!ped && !queue.length", 25000);

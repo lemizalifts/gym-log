@@ -401,7 +401,7 @@ function css() {
 .rc-ax i{display:block;height:8px;border-radius:4px;background:color-mix(in srgb,currentColor 25%,transparent);position:relative;margin:4px 0}.rc-ax i::after{content:"";position:absolute;top:-4px;left:calc(var(--p) * 100% - 8px);width:16px;height:16px;border-radius:50%;background:currentColor}.rc-ax small{font-size:13px;line-height:1.35;display:block}
 .rc-q{display:flex;flex-direction:column;gap:8px}.rc-opt{min-height:48px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:17px;font-weight:600;text-align:left;padding:10px 14px}
 .rc-opt.ok{outline:3px solid var(--ink);outline-offset:1px;font-weight:800}.rc-opt.no{opacity:.6;text-decoration:line-through}.rc-ans{font-size:17px;line-height:1.4;margin:6px 0 0;min-height:24px}
-.rc-lnk{background:none;border:0;padding:8px 0;min-height:44px;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
+.rc-lnk{margin:8px 0}
 .rc-nav{display:flex;justify-content:space-between;gap:10px;padding:10px 14px 0}.rc-row{display:flex;flex-wrap:wrap;gap:8px}
 .rc-chip{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-weight:700;font-size:15px}.rc-chip[disabled]{opacity:.4}
 .rc-entry .rc-row{margin-top:10px}.rc-entry .btn{flex:1 1 auto}.rc-entry.slim h2{font-size:17px}
