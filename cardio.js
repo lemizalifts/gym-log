@@ -81,7 +81,7 @@ function cardioPlanCard() {
     <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.back ? c.back === 3 ? "Your plan starts again after a long break. " : "Lower target after your break. " + (c.on ? "" : "It goes up again from here. ") : ""}${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
     ${cardioWeek(c)}<div class="cplrows">${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", /* SG3 (Kyle 20 Dec): a step goal the person set wins over the research range */ hasStepGoal() ? `Aim for ${nf(+settings.stepGoal)} a day, your own goal (7-day average).` : "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
     ${(() => { const lh = legHeavyRecent(); return lh ? row("Legs", `Heavy ${lh}`, `You did a heavy leg session ${lh}. Leave 48 h after it before a long run, a fitness test or an event.`) : ""; })()}
-    ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
+    ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. Write down the workload and compare it with last time.") : ""}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
 function progCardioView() {
