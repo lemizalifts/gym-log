@@ -78,6 +78,8 @@
     return '<div class="gcard p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
   }
   // effects play once when the card is revealed; each is its own page, shown in a frame
+  // the back of a card: one finished picture per type (CL138 K, tools/cards/backs.py), nothing to load first
+  const back = type => TYPES.includes(type) ? '<img class="gback" src="cards/img/back_' + type + '.webp" alt="Card back" style="display:block;width:100%;aspect-ratio:2/3">' : "";
   const effect = name => Object.hasOwn(FX, name) ? "cards/fx/" + FX[name] : "";
-  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, effect, TYPES };
+  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, back, effect, TYPES };
 })();

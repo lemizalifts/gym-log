@@ -49,6 +49,10 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("doodles stay on the picture, clear of the numbers", !off.length, off.slice(0, 5));
   const face = () => kept.filter(a => { const e = dd[a].alien.filter(x => x[0] === "alien1"), m = dd[a].alien.find(x => x[0] === "alien2"), mid = x => x[2] + x[4] / 2; return !(e.length && mid(m) > Math.max(...e.map(mid)) + 1); });
   check("the mouth is under the eyes on every art", !face().length, face());
+  // the back (CL138 K) and the drawings that pieces point at: the lab export once left both behind
+  const backs = D.pieces.filter(p => p.kind === "back"); check("the card back is a picture for each of the six types", backs.map(p => p.type).join() === "power,pump,grind,engine,iron,body" && backs.every(p => /src="cards\/img\/back_\w+\.webp"/.test(p.html)), backs.map(p => p.type));
+  const ids = s => [...s.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]), all = new Set(ids(D.defs)), lost = D.pieces.flatMap(p => { const own = new Set(ids(p.html)); return [...(p.html + D.defs).matchAll(/(?:url\(["']?|href=["'])#([\w-]+)/g)].filter(m => !own.has(m[1]) && !all.has(m[1])).map(m => p.id + " #" + m[1]); });
+  check("no piece points at a drawing that is not here", !lost.length, lost.slice(0, 5));
   // 3. scoped: every rule of cards.css starts with .gcard, so it cannot change the app
   const sels = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|})\s*([^{}@][^{}]*)\{/g)].map(m => m[1].trim()).filter(s => !/^(from|to|\d+%)/.test(s) && !/^@/.test(s));
   const loose = sels.flatMap(s => s.split(/,(?![^(]*\))/)).map(s => s.trim()).filter(s => s && !s.startsWith(".gcard"));
@@ -85,11 +89,11 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
       }
     }
     out.innerHTML = GymCards.render("iron", Object.assign({}, S, { art: "IR218" })) + GymCards.render("power", Object.assign({}, S, { art: "PW98" }), { wear: "CL213" })
-      + GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: "alien" }) + GymCards.render("grind", Object.assign({}, S, { art: "GR197" }), { wear: "CL244" }) + GymCards.render("body", Object.assign({}, S, { art: "BO04" }), { wear: "CL169" });
+      + GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: "alien" }) + GymCards.render("grind", Object.assign({}, S, { art: "GR197" }), { wear: "CL244" }) + GymCards.render("body", Object.assign({}, S, { art: "BO04" }), { wear: "CL169" }) + GymCards.TYPES.map(GymCards.back).join("");
     await new Promise(r => setTimeout(r, 800));
     const card = out.querySelector(".gcard .fin136").getBoundingClientRect(), imgs = [...out.querySelectorAll("img")];
     const ticks = [...out.querySelector(".gcard .fin136bw").querySelectorAll("i")].map(i => getComputedStyle(i).backgroundColor), mask = getComputedStyle(out.querySelector(".wr167burn .wr167m")).maskImage;
-    return { res, early, first, wrong, ticks, mask, ratio: card.height / card.width, broken: imgs.filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute("src")),
+    return { backs: GymCards.TYPES.map(GymCards.back), noBack: GymCards.back('"><b>'), backBox: (b => b.height / b.width)(out.querySelector(".gback").getBoundingClientRect()), res, early, first, wrong, ticks, mask, ratio: card.height / card.width, broken: imgs.filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute("src")),
       text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause"),
       odd: GymCards.render("power", Object.assign({}, S, { art: "PW98", block: '"><img src=x onerror=alert(1)>', week: "<svg/onload=1>", weeks: 1e9, level: "abc" })),
       dood: ["pirate", "alien", "pencil", "constructor"].map(w => GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: w })),
@@ -120,6 +124,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
     const want = a === "card_r2.webp" ? a : own + ".webp"; if (!seen.includes(want) || seen.some(x => /evil|icon-192/.test(x)) || seen.filter(x => pics.includes(x)).length !== 1) ownBad.push(n + " " + a + ": " + seen.join(" ")); }
   check("an effect page opens only a card picture, never one from another site or folder", !ownBad.length, ownBad.slice(0, 4));
   check("the effects are the ones Kyle accepted", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => { const m = D.pieces.find(p => p.kind === "effect" && p.name === n).html.match(/src="([^"]+)"/)[1].replace(/&amp;/g, "&"); return m === fxOf[n] && fs.existsSync(path.join(REPO, m.split("?")[0])); }), fxOf);
+  check("the back in card.js is the stored one, 2:3, and an unknown type gives none", JSON.stringify(r.backs) === JSON.stringify(backs.map(p => p.html)) && r.noBack === "" && Math.abs(r.backBox - 1.5) < 0.01, [r.noBack, r.backBox]);
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);
   check("every image on the rendered cards loads", !r.broken.length && !bad.length, { broken: r.broken.slice(0, 3), bad: bad.slice(0, 3) });

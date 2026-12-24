@@ -40,6 +40,7 @@ def tmpl(h):
 pieces = []
 for f in frags:
     if f['code'] == 'CL200' and f['key'][1:] not in keep: continue   # no pencil drawing of an art Kyle dropped
+    if f['code'] == 'CL138': continue   # the card back: backs.py below
     h = tmpl(f['html']); x = {k: f[k] for k in ('id', 'code', 'key', 'kind', 'name', 'type')} | {'html': h}
     if f['code'] == 'CL200': x['fixedText'] = True   # the pencil card is a drawing of the lab sample card, text and all
     elif f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
@@ -56,7 +57,8 @@ for i, t in enumerate(['power', 'pump', 'grind', 'engine', 'iron', 'body']):
 # CL244 B Early bird and CL246 Doodled, decided 22 Dec 20:12-20:13: the live card with frost over it, and the live card with
 # wax scribbles on the art ({{doodle}}: card.js puts pirate, alien or pencil there, placed for that art).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import doodles, early
+import backs, doodles, early
+pieces += backs.build(APP)
 early.build(APP); DOODLES = doodles.build(APP, keep)
 for L, k, t in zip('ABCDEF', ['PW', 'PU', 'GR', 'EN', 'IR', 'BO'], ['power', 'pump', 'grind', 'engine', 'iron', 'body']):
     card = next(p['html'] for p in pieces if p['id'] == 'CL165~' + k)
