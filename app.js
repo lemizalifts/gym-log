@@ -1471,10 +1471,10 @@ function fitTitle() {
   const tr = h.closest(".trrow"); if (tr) { tr.classList.remove("nar"); tr.classList.toggle("nar", h.scrollWidth > h.clientWidth || tr.querySelector(".trwk").scrollWidth > h.parentElement.clientWidth); }   // no room: the type chip goes to the second line
   h.style.fontSize = ""; const words = () => { const out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
-  const broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1);
+  const tx = h.closest(".tx"), broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) || !!tx && Math.max(h.scrollWidth, h.nextElementSibling.offsetWidth) > tx.clientWidth;
   const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
   const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
-  shrink(18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
+  shrink(tx ? 10 : 18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
   if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); }
   h._fit = key;
 }
@@ -1920,11 +1920,19 @@ const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSi
    Now Today names the real date, says which days the block holds and saves nothing. The arrows still open the block's
    own days. dayOut(): -1 before the first row, 1 after the last, 0 inside. */
 const dayOut = () => { if (!start || !D || !D.daily || !D.daily.length) return 0; const i = dailyIndexFor(today0()); return i < 0 ? -1 : i > D.daily.length - 1 ? 1 : 0; };
+const dayNum = d => esc(fmtDate(d)).replace(new RegExp("\\b" + d.getDate() + "\\b"), `<span class="mo-dnum">${d.getDate()}</span>`);
+function dayTop(title, date, week, phase = "", back = false) {
+  const link = back ? `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>` : "", btn = (act, label, body) => `<button class="iconbtn" type="button" data-act="${act}" aria-label="${label}">${body}</button>`;
+  if (isDsk()) return head(title, `${date} · ${week}${phase ? " · " + phase : ""}`, `<div class="row2"><div class="daynav">${btn("dprev", "Previous day", "‹")}${btn("dnext", "Next day", "›")}</div>${link}</div>`);
+  const arrow = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const inBlock = !/^(Before|After)/.test(week), day = title !== "Today" ? "" : inBlock ? date.replace(/\s\S+$/, "") : date;
+  const line = link || (inBlock ? [[day, week].filter(Boolean).join(" · "), phase === "Build" ? "" : phase] : [day, week]).filter(Boolean).map(x => `<span>${x}</span>`).join("");
+  return `<div class="wrap tbar"><div class="tr"><div class="ttl">${btn("dprev", "Previous day", arrow("M15 5l-7 7 7 7"))}<div class="tx${title === "Today" ? "" : " dt"}"><h1>${title}</h1><div class="sub">${line}</div></div>${btn("dnext", "Next day", arrow("M9 5l7 7-7 7"))}</div>${avatarBtn()}</div></div>`;
+}
 function viewDayOut(t0, out) {
   document.documentElement.classList.remove("restday");
   const first = dateForIndex(0), last = dateForIndex(D.daily.length - 1);
-  $("top").innerHTML = head("Today", `${esc(fmtDate(t0))} · ${out < 0 ? "Before your start" : "After the block"}`,
-    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div></div>`);
+  $("top").innerHTML = dayTop("Today", dayNum(t0), out < 0 ? "Before your start" : "After the block");
   $("view").innerHTML = privacyLine() + (out < 0
     ? `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. The days in your sheet start on ${esc(fmtDate(first))}. Until then the app has no day to save your weight, food or sleep to.</div><button type="button" class="linkbtn" data-act="dnext" style="margin-top:12px">Open ${esc(fmtDate(first))}</button></div></div></section>`
@@ -1940,8 +1948,8 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime(), offEnd = !isToday && i === tClamp && tI !== tClamp;   // today is past the block's last day (or before its first): "Back to today" has nowhere to go
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
-    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday || (offEnd && !dayOut()) ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
+  $("top").innerHTML = dayTop(isToday ? "Today" : esc(fmtDate(dt)), isToday ? dayNum(dt) : esc(fmtDate(dt)), p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? `W<span class="wkl">eek</span> ${wkRing(wk)}` : "After the block",
+    phase && phase !== "Intro" && !(p && p.pre) ? esc(phase) : "", !isToday && !(offEnd && !dayOut()));
   if (isToday) moDayFlip(t0);
   { const nx = document.querySelector("#top [data-act=dnext]"); if (nx) nx.disabled = i >= todayMax(); }   // Today bug hunt: › stops at today
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
