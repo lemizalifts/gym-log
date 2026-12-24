@@ -338,6 +338,7 @@ body:has(.splash){background:#0E0E0E}
 .coach{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .coach b,.wu b{font-family:"Space Mono",ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
 .coach .cv{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted 1px;text-underline-offset:4px}
+.f :is(.row,.row2) .btn,:is(.exask,.exform,.exbox .row2) .btn{padding:0 14px;font-size:17px}
 .coach .why{font-size:12px;color:var(--mut);flex-basis:100%}
 .wu{margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--line);font-size:14px}
 /* nutshell recaps */
@@ -525,7 +526,7 @@ svg.body polygon[data-sg]{cursor:pointer}
 .nexttip{margin-top:12px;padding:10px 12px;border-left:4px solid var(--cyan,#19D3DA);border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--cyan,#19D3DA) 10%,var(--card));font-size:14px}
 .cmp{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.cmp .arrow{font:400 40px/1 "Dela Gothic One",sans-serif;color:var(--orange,#FF5A1F)}
 .cmp .num{font:400 30px/1 "Dela Gothic One",sans-serif}.cmp svg.body{max-width:150px;margin:6px auto}
-.cmprow{display:grid;grid-template-columns:86px 1fr 14px 1fr 34px;gap:6px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--rule,var(--line))}.cmprow span:last-child{text-align:right;font-weight:700}
+.cmprow{display:grid;grid-template-columns:72px 1fr 8px 1fr 30px;gap:6px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--rule,var(--line))}.cmprow span:last-child{text-align:right;font-weight:700}
 .eqs{margin-top:16px;display:flex;flex-direction:column;gap:10px}
 .eqs p{margin:0;padding:10px 12px 10px 14px;border-left:4px solid var(--orange,#FF5A1F);background:var(--card);border-radius:0 6px 6px 0;font-size:15px;line-height:1.35;opacity:0;animation:eqin .5s var(--ease,ease) forwards}
 .eqs p:nth-child(2){animation-delay:.18s;border-color:var(--cyan,#19D3DA)}.eqs p:nth-child(3){animation-delay:.36s;border-color:var(--pink,#FF2E7E)}
@@ -553,10 +554,10 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .swatches button i{display:block;width:100%;height:8px}.swatches button i:first-child{height:18px}
 .swatches button.on{box-shadow:3px 3px 0 var(--ink);transform:translate(-1px,-1px)}
 .editbtn{height:30px;padding:0 8px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;color:var(--ink)}
-.pegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.pegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .pegrid2{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pe{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.pe.wide{margin-top:10px}
-.pe .row{display:grid;grid-template-columns:40px 1fr 40px;gap:4px}
+.pe .row{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
 .pe input,.pe textarea{height:42px;font-size:16px;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;padding:0 6px}
 .pe textarea{height:auto;text-align:left;padding:8px;font-family:Inter,sans-serif}
 .pcmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
@@ -566,7 +567,9 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 
 .cmplist{margin-top:14px}.cmp .sst{font-size:11px;padding:3px 5px}
 .cmprow span:nth-child(2),.cmprow span:nth-child(4){font:700 11px/1.2 "Space Mono",monospace;text-transform:uppercase}
-.cmprow .tl{border-left:6px solid var(--tc);padding-left:5px}
+html[data-ts=xl] .cmprow{grid-template-columns:1fr 6px 1fr 24px}html[data-ts=xl] .cmprow>:first-child{grid-column:1/-1}
+@media (max-width:374px){.cmprow{grid-template-columns:66px 1fr 6px 1fr 24px;gap:5px;font-size:12px}}
+.cmprow .tl{border-left:5px solid var(--tc);padding-left:4px;margin-left:-6px}
 .ch .btn{flex:none;height:42px;padding:0 14px;font-size:15px;white-space:nowrap}
 .calst{display:block;margin-top:4px;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}.calst.warn{color:var(--orange,#FF5A1F)}.calst.ok{color:var(--grn)}
 .calbtn{height:38px;font-size:15px;margin:-2px 0 6px}
@@ -1413,7 +1416,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 /* 1.76.0 H3d stats sticker: shown over a dark "photo" with a checker so the see-through parts read */
 .stkstage{display:grid;place-items:center;padding:26px 18px;border-radius:14px;min-height:260px;background:linear-gradient(160deg,#5a4a3c,#1d2228 60%,#3a2e2a);overflow:hidden}
 .stkimg{max-width:82%;height:auto;display:block}
-.nut .ssbtns:has(> :nth-child(3)){grid-template-columns:1fr 1fr 1fr}
+.nut .ssbtns:has(> :nth-child(3)):not(:has(> :nth-child(4))){grid-template-columns:1fr 1fr 1fr}
 
 .ldeach{line-height:1.05}.ldeach small{display:block;font:500 11px/1.1 "Space Mono",monospace;color:var(--mut);text-transform:none}
 .cl-week>button{background:var(--card);color:inherit;font:inherit;border-top:0;border-bottom:0;border-left:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1935,7 +1938,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:color-mix(in srgb,var(--red,#FF5A1F) 60%,var(--ink))}   /* #275: plain orange was 2.8:1 on the card; 60% reaches 4.5:1 in every skin but arcade */
 html[data-skin=arcade] .dks{color:color-mix(in srgb,var(--red) 50%,var(--ink))}
 .dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:var(--mut)}   /* #275: was 25% ink, under 4.5:1 */
-.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
+.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
 /* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
 .dkdeck{align-items:flex-start}.dkc{min-height:0}.dkc .dkmore{margin-top:-10px}.dkc ol[hidden]{display:none}.dkmorebtn{display:inline-flex;align-items:center;justify-self:start;font-size:14px;color:var(--mut);min-height:44px}
@@ -1966,7 +1969,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
 /* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
-.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
+.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px max(4vw,14px,50vw - 320px) 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
 .dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
 .dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
 .dkpick button.on{background:var(--red,#FF5A1F);color:var(--onred)}.dkpick button.on small{color:var(--onred)}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -2257,6 +2260,7 @@ html[data-motion=less] .privline.pcard{transition:none}
 .holds{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}.holds.on{opacity:1}
 nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-events:none;transition:opacity .2s}
 .holdm{position:fixed;z-index:62;width:0;height:0}
+body:has(.sheet.on)>.privline.pcard{display:none}
 .holdm a{position:absolute;left:-32px;top:-58px;width:64px;display:grid;justify-items:center;align-content:start;gap:3px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
 .holdm a b{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
 .holdm svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -2561,7 +2565,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #top .tr.trwrap{flex-wrap:wrap}#top .tr.trwrap>.ttl{flex:1 1 100%}
 /* Narrow screens: the 0 1 2 3 4+ buttons get their own line under the set when they would be under 24 px wide. */
 @media (max-width:300px){.set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}.set>.rir button{min-width:30px}.set>.mo-gstc{grid-row:3}}
-@media (max-width:400px){html[data-ts=xl] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=xl] .set>.rir button{min-width:30px}html[data-ts=xl] .set>.mo-gstc{grid-row:3}}
+@media (max-width:400px){html[data-ts=xl] #top .trwk .wkf{display:none}html[data-ts=xl] #top .trwk .wks{display:inline}html[data-ts=xl] #top .trwk{padding:8px;font-size:13px}html[data-ts=xl] #top .trrow{gap:6px}html[data-ts=xl] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=xl] .set>.rir button{min-width:30px}html[data-ts=xl] .set>.mo-gstc{grid-row:3}}
 @media (max-width:340px){html[data-ts=l] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=l] .set>.rir button{min-width:30px}html[data-ts=l] .set>.mo-gstc{grid-row:3}}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
