@@ -53,7 +53,7 @@ const sheetHalf = f => SHEETRX.reduce((n, rx) => n + rx.test(f), 0) * 0.5;
   await logSet(h, e, 2, 6, 0, 50); await idle(h); check('set 3 saved short of its reps: half a set', S.get('Log', er)[18] === 'G#3' && await h.ev(`hardLocal(rows[${e}])`) === 2.5, S.get('Log', er)[18]);
   // a cleared set takes its flag with it; a note from another device stays
   S.set('Log', er, 19, 'note typed on the PC'); await h.page.waitForTimeout(1200);
-  for (const n of [0, 1]) { await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-k="2"] [data-a=save]`).click(), e); await h.page.waitForTimeout(300); } await idle(h);
+  for (const n of [0, 1]) { await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-k="2"] [data-a=save]`).click(), e); await h.page.waitForTimeout(600); } await idle(h);
   check('set 3 cleared: its flag is gone, 2 full sets, the other device\'s note is still in the sheet', S.get('Log', er)[18] === '' && S.get('Log', er)[12] === '' && await h.ev(`hardLocal(rows[${e}])`) === 2 && S.get('Log', er)[19] === 'note typed on the PC', S.get('Log', er).slice(8, 20));
   // the same weight and reps as last week is a full set, when the coach asked for more
   check('the coach asks for more than last week on Seated leg curl', ct[0] > 40 || ct[1] > 10, ct);

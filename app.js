@@ -4021,7 +4021,7 @@ function card(x, i) {
   ${x._fwdDone ? `<div class="fwdbar done">Swapped in ${x._fwdDone} later session${x._fwdDone > 1 ? "s" : ""} too.</div>` : ""}${x._fwd ? `<div class="fwdbar"><span>Use ${esc(nice(x._fwd))} in the later weeks too?</span><button type="button" class="btn sm" data-a="fwdyes">Every week</button><button type="button" class="btn alt sm" data-a="fwdno">Just today</button></div>` : ""}
   <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : ""}${rowWaiting(x.r) && failK(x) < 0 ? "" : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   <div class="fb">${feedback(x)}</div>
-  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set, ${tapWord()} its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
+  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set, ${tapWord()} its ✓, then Clear.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}${lastFin(x)}</section>`;
   return exApi ? exApi.card(x, i, h) : h;
 }
@@ -6814,7 +6814,7 @@ document.addEventListener("click", async ev => {
   }
   if (a === "fresh") {   // first time on this lift, logged 4+: how many were left? The real number goes in the RIR cell
     const k = x._fresh, v = +b.dataset.v; x._fresh = null;
-    if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓ twice), then try single reps with more load until one feels like a real set of 10–15."; }
+    if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓, then Clear), then try single reps with more load until one feels like a real set of 10–15."; }
     rerender(); await writeLog(x, "sets"); rerender(); return;
   }
   if (a === "msetup") { x._setup = x._setup === "load" ? false : "load"; rerender(); return; }
