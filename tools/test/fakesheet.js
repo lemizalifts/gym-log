@@ -3,7 +3,7 @@
    person on a PC would. Pass sheet.handler as open({ google }) and token: true.
    sheet.tabs[name] = { r0: first row number, rows: [[cell, ...], ...] }; sheet.get(tab, row) / sheet.set(tab, row, col, v);
    sheet.mode: "ok", "offline" (every Google request fails), "status:NNN" (every Sheets request answers NNN),
-   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost). sheet.reads / sheet.writes record traffic. */
+   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost). sheet.onAppend runs just before a row is appended. sheet.reads / sheet.writes record traffic. */
 const fs = require("fs"), path = require("path");
 const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const LOGH = (() => { const s = fs.readFileSync(path.join(__dirname, "..", "..", "SHEET.md"), "utf8").split("## Log")[1].split("\n## ")[0];
@@ -42,9 +42,11 @@ exports.make = (D) => {
       const b = JSON.parse(route.request().postData() || "{}");
       if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
-      if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0], t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); S.writes.push([{ range: tab + "!append", values: b.values }]);
+      if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0], t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); if (S.onAppend) S.onAppend(); S.writes.push([{ range: tab + "!append", values: b.values }]);
         (b.values || []).forEach(v => t.rows.push(v.map(String))); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       for (const q of b.requests || []) { const a = q.appendDimension, tab = a && a.dimension === "COLUMNS" && Object.keys(tabs)[a.sheetId - 1]; if (tab && S.cols[tab]) S.cols[tab] += a.length; }
+      for (const q of b.requests || []) { const t = q.addSheet && q.addSheet.properties.title; if (!t) continue;   // Google refuses a second tab with the same name
+        if (tabs[t]) return json(route, 400, { error: { message: "A sheet with the name " + t + " already exists" } }); put(t, 1, []); }
       return json(route, 200, { replies: [] });
     } catch (bad) { return json(route, 400, { error: { message: "Unable to parse range: " + bad } }); }
   };

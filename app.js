@@ -195,7 +195,7 @@ function layoutLocked() {
 }
 /* BS94 remote switches: switches.json on the site can turn one feature off on every phone at once, with no new version.
    If the file is missing or slow, the phone uses the last file it got; with none, every feature is on.
-   Names: effects (pixel effects), settingsSync (App settings tab), practice, enjoy, sheetCheck, techTree, evidence (BS75 chips).
+   Names: effects (pixel effects), settingsSync (App settings tab), practice, enjoy, sheetCheck, techTree, evidence (BS75 chips), cards.
    To turn one off: put its name in "off" in switches.json and merge; to turn it on again, take it out. */
 let SW_ON = ls.get("gl.switches", {}) || {};
 const featOn = k => SW_ON[k] !== false;
@@ -1153,7 +1153,7 @@ async function loadAll(maySkip) {
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
     if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
     if (upDue()) runUpgrades().catch(() => {});
-    setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
+    setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0); setTimeout(() => cardsRun("sync"), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
   layoutP = null; await ensureGrid();
@@ -1177,6 +1177,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
+  setTimeout(() => cardsRun("sync"), 0);
   migCred();   // before digest, so this load already counts the new credits
   digest();
   try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); rvSets(); } } catch (_) {}   // next load tries again
@@ -7207,7 +7208,7 @@ function stampSession(newSet = true) {
   try { stampGym(); } catch (_) {} if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
   m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
-  delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
+  delete e.pausedAt; e.end = n; ls.set("gl.sess", m); ls.set("gl.cardFin", Object.assign({}, ls.get("gl.cardFin", {}), { [k]: 1 }));   // cardsRun makes its card once it is finished
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
 /* RW94 (TN24 + TN15, Kyle YES 19 Dec): there is no Start button; the first saved set of today's session starts it. That
@@ -7516,6 +7517,7 @@ function sessDone(rs, sl) {
 }
 function finishSess() { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); if (!lastSetOf(week, day) && !sessPast(week, day) && dayRows(week, day).some(loggedSets)) lastSetWrite(week, day, clockOf(Date.now()), null);   /* Finish long after the last set: the end time still goes to the sheet, so another device sees the session as finished */ }
 function nutshell() {
+  cardsRun("done");
   const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
   const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR);
@@ -10950,6 +10952,15 @@ const frLoad = () => frApi ? Promise.resolve() : frLoad.p || (frLoad.p = new Pro
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invkeep]")) { ev.stopImmediatePropagation(); imp = null; location.hash = "#plan/week"; return; }
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
+/* Card system, step 1 (Kyle 22 Dec, CS15 A): a finished session makes one card in the hidden Cards tab; nothing in the app shows it yet.
+   The rules live in cardmaker.js, loaded on the done screen, or at a load when a card still waits for a signal. "cards" in switches.json turns it off. */
+let cmApi = null;
+const cmLoad = () => cmApi ? Promise.resolve() : cmLoad.p || (cmLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardmaker.js?v=" + (CFG.version || "");
+  s.onload = () => { if (cmLoad.k === "done" ? verGt(window.GN_CM_V, CFG.version) : lazyStale(window.GN_CM_V)) { cmLoad.p = null; s.remove(); return res(); }   /* a newer app is live: no reload on the done screen, the marked session waits for the next open */ try { cmApi = window.GN_CM({ ls, num, settings, api, getRanges, layoutLocked, readOnly: () => PRACTICE || !!CV(), loggedSets, hardLocal, mk, sLoad, trueLoad, isoDay, today0, dateForIndex, dIndexOf, tkey, isAssist, bwLift, restSec, prog: () => prog,
+    dayShift: () => Math.max(dayEndH(), lateShiftH()), dayRows, sessFinished, sessMins, rowsAll: () => hrows.concat(rows), weekCodes, maxWeek, planFor, expLevel, gymNow, geoOn, u18, runOff, streaks, strength, tierOf, isPR, eqOf, modsOf, ssOf, ssLive, shortName,
+    sessName: (w, d) => (w === 0 ? (INTRO[d] || [])[1] : sessNames[d]) || d, block: () => ((settings.lastBlock || {}).n || 0) + 1 }); } catch (e) { console.error(e); cmLoad.p = null; } res(); };
+  s.onerror = () => { cmLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+function cardsRun(k) { if (PRACTICE || CV() || !settings.sheetId || ls.get("gl.preview") || !featOn("cards") || !(arrOf("gl.cardWait").length || Object.keys(ls.get("gl.cardFin", {}) || {}).length)) return; cmLoad.k = k; cmLoad().then(() => { if (cmApi) cmApi[k](); }).catch(() => {}); }
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
