@@ -5766,6 +5766,7 @@ function attClean(x) { if (!x || typeof x !== "object" || typeof x.d0 !== "strin
   return { d0: x.d0, s: x.s, t: m.join("") }; }
 function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) return b && b.s ? b : a || b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
   const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
+  if (n > ATT_MAX) { const gap = x => Math.abs(addD(attD0(x), x.s.length) - today0()); return gap(b) < gap(a) ? b : a; }   // a wrong year in one copy: attClean would drop the join, so keep the copy that ends nearest today
   for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
     s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }
   return { d0, s, t }; }
@@ -9591,7 +9592,11 @@ async function savePlan0() {
   if (ped.locked) {
     // same rows; new weekday in col B, swapped names in D/Q and in this and later weeks' unlogged Log rows
     const cw = Math.max(1, planFor(today0())?.week || 1), own = planStr(), moved = ped.sessions.some(S => S.day !== ((start.getDay() + 6) % 7 + dayOff(S.code)) % 7);
-    if (moved) { for (let w = 1; w < cw; w++) settings[wkKey(w)] = isoDay(start) + "|" + (wkDays(w) || own); saveSettings(); }   // past weeks keep the days they were trained on
+    if (moved) { for (let w = 1; w < cw; w++) settings[wkKey(w)] = isoDay(start) + "|" + (wkDays(w) || own);   // past weeks keep the days they were trained on
+      if (!wkDays(cw)) { const a = Array(7).fill("-"), s0 = (start.getDay() + 6) % 7; for (const S of ped.sessions) a[(S.day - s0 + 7) % 7] = S.code[1];
+        for (const S of ped.sessions) if (swHas(cw, S.code)) { const i = own.indexOf(S.code[1]), j = a.indexOf(S.code[1]); a[j] = a[i]; a[i] = S.code[1]; }   // so do this week's sessions with logged sets: the two days swap
+        settings[wkKey(cw)] = isoDay(start) + "|" + a.join(""); }
+      saveSettings(); }
     for (const S of order) for (const x of S.ex) { const v = D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
       if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
         v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
