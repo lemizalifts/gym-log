@@ -1416,7 +1416,7 @@ function fitTitle() {
   const tx = h.closest(".tx"), broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) || !!tx && Math.max(h.scrollWidth, h.nextElementSibling.offsetWidth) > tx.clientWidth;
   const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
   const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
-  shrink(tx ? 11 : 18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
+  shrink(tx ? 10 : 18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
   if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); }
   h._fit = key;
 }

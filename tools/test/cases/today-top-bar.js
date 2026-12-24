@@ -30,6 +30,9 @@ const fits = (n, r) => ok(r.side <= 0 && r.out <= 0 && !r.clash && !r.btn && r.o
   }
   for (const [now, t] of [["2026-10-01T09:00:00", "Before your start"], ["2028-01-05T09:00:00", "After the block"]]) for (const w of [320, 390]) {
     h = await at({ now, vp: [w, 700] }); r = await read(h); ok(r.title === "Today" && r.sub.includes(t), `${w} px outside the block: ${t}`, r.sub); fits(`${w} px ${t}`, r); await h.browser.close(); }
+  h = await at({ now: "2028-01-05T09:00:00", vp: [320, 700] }); const tall = [], days = await h.ev("D.daily.length");
+  for (let i = 0; i < days; i++) { await h.ev(`tDay = ${i}; render(); 1`); const [px, t] = await h.page.evaluate(() => [document.getElementById("top").offsetHeight, document.querySelector("#top h1").textContent]); if (px > 60) tall.push(t + " " + px); }
+  ok(days > 100 && !tall.length, `320 px: all ${days} days of the block keep one row, also the widest dates`, tall); await h.browser.close();
   h = await at({ vp: [1280, 900] }); r = await h.page.evaluate(() => [!!document.querySelector("#top .row2 .daynav"), !!document.querySelector("#top .tbar"), document.querySelector("#top .sub").textContent]);
   ok(r[0] && !r[1] && /^Wed,? 23 Dec · Week \d+ · Build$/.test(r[2]), "the PC bar is as before", r); await h.browser.close();
   console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);
