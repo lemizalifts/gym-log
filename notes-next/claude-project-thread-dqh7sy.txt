@@ -1,1 +1,0 @@
-Progress on the phone has a smaller top bar, and Strength shows six weeks as a colour grid.
