@@ -16,7 +16,8 @@ async function look(ua, home) {
   const nb = await p.$('.card[data-i] .set.saved .n'); await nb.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); const bb = await nb.boundingBox();
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(400);
   const n = await p.evaluate(() => ({ open: !!document.querySelector('#exvoice.on'), btn: !!document.querySelector('#exvoice [data-xa=vnmic]'), box: !!document.getElementById('exvtext'), text: document.getElementById('exvoice')?.innerText || '' }));
-  const errs = h.errs.slice(0, 3); await h.browser.close(); return { v, f, n, errs };
+  const row = await h.ev(`/Speak instead of typing/.test(accRows())`), last = await h.ev(`/Screen readers/.test(accRows())`);
+  const errs = h.errs.slice(0, 3); await h.browser.close(); return { v, f, n, row, last, errs };
 }
 (async () => {
   const [home, tab, android] = await Promise.all([look(IPHONE, true), look(IPHONE, false), look(ANDROID, undefined)]);
@@ -27,6 +28,7 @@ async function look(ua, home) {
   check('Home Screen app, Feedback: the same line', why.test(home.f.text), home.f.text);
   check('Home Screen app, note on one set: no Start talking button, the text box stays, the same line', home.n.open && !home.n.btn && home.n.box && why.test(home.n.text), home.n);
   check('iPhone Safari and Android keep the button in the note on one set', tab.n.open && tab.n.btn && android.n.open && android.n.btn && !why.test(tab.n.text + android.n.text), [tab.n, android.n]);
+  check('App settings: the row "Speak instead of typing" is gone only in the Home Screen app', !home.row && home.last && tab.row && android.row, [home.row, home.last, tab.row, android.row]);
   check('iPhone Safari keeps both buttons and shows no such line', tab.v.btn && tab.f.btn && !why.test(tab.v.text + tab.f.text), tab);
   check('Android keeps both buttons and shows no such line', android.v.btn && android.f.btn && !why.test(android.v.text + android.f.text), android);
   check('no page errors', !home.errs.length && !tab.errs.length && !android.errs.length, [home.errs, tab.errs, android.errs]);

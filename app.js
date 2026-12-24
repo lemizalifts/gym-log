@@ -6177,7 +6177,7 @@ function accRows() {
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
     <div class="f wide" data-k="rest timer beep audio sound hearing"><label>Rest timer sound<span class="u">A beep when rest is over.</span></label>${chipsRow("sound", [[true, "On"], [false, "Off"]], settings.sound)}</div>
     <div class="f wide" data-k="haptics vibrate vibration buzz tap"><label>Haptics<span class="u">A small tap when you save a set.</span></label>${chipsRow("haptics", [[true, "On"], [false, "Off"]], settings.haptics !== false)}</div>
-    <div class="f wide" data-k="dictation diction speak voice talk typing microphone mic"><label>Speak instead of typing<span class="u">Tap the mic on your keyboard in any text box.</span></label></div>
+    ${IOS_HOME ? "" : `<div class="f wide" data-k="dictation diction speak voice talk typing microphone mic"><label>Speak instead of typing<span class="u">Tap the mic on your keyboard in any text box.</span></label></div>`}
     <div class="f wide" data-k="screen reader voiceover talkback blind read aloud"><label>Screen readers<span class="u">VoiceOver (iPhone) and TalkBack (Android) read the app aloud. Turn them on in your phone's Accessibility settings.</span></label></div>`;
 }
 /* Me hunt (Kyle 22 Dec): a question typed as a sentence ("how do I change my weight unit") found nothing, because every word had
