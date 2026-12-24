@@ -35,10 +35,18 @@ const restore = async (at, how, other) => {
 };
 
 (async () => {
-  const jobs = []; for (const other of [false, true]) for (const how of ["abort", "lost", "close"]) for (let at = 0; at < 5; at++) jobs.push([at, how, other]);
+  const jobs = []; for (const other of [false, true]) for (const how of ["abort", "lost", "close"]) for (let at = 0; at < 7; at++) jobs.push([at, how, other]);
   const bad = [], seen = []; const run = async () => { for (let j; (j = jobs.shift());) { const r = await restore(...j).catch(e => ({ ok: false, e: String(e).slice(0, 200) })); seen.push(r.hit); if (!r.ok) bad.push([j, r]); } };
   await Promise.all([run(), run(), run()]);
-  check("S 30 restores stopped at one of their first 5 requests: the waiting set is in its own row, or parked when the copy holds another block", !bad.length && seen.filter(Boolean).length === 30, bad.length ? bad : seen.length);
+  check("S 42 restores stopped at one of their first 7 requests: the waiting set is in its own row, or parked when the copy holds another block", !bad.length && seen.filter(Boolean).length === 42, bad.length ? bad : seen.length);
+
+  // M: the mark of an app-built plan (review-sets.js). The phone holds the mark of its own plan; after a restore, the mark of the plan in the copy counts
+  for (const [name, inCopy, want] of [["of this built plan keeps ADD and CUT on", { app: true, from: 2, sid: "x" }, true], ["with an imported plan keeps them off", { app: false, from: 1, sid: "x" }, false], ["with no mark keeps them off", null, false], ["with a mark of a third sheet keeps them off", { app: true, from: 1, sid: "z" }, false]]) {
+    const { h, S } = await start(); const mine = { app: true, from: 1, sid: "x" }; await h.ev(`rsLoad().then(() => { settings.revSets = ${JSON.stringify(mine)}; saveSettings(); })`);
+    const t = JSON.parse(JSON.stringify(S.tabs)); t["App settings"] = { ...(t["App settings"] || { rows: 300, cols: 5 }), v: [["Setting (app)", "Value (JSON)", "Changed at"], ...(inCopy ? [["revSets", JSON.stringify(inCopy), "5"]] : [])] }; S.backups[0].tabs = t;
+    S.gone = true; await h.ev("refresh(true).catch(() => {})"); await until(h, () => h.page.$("#banner [data-act=bakpick]")); await tap(h, "#banner [data-act=bakpick]"); await until(h, () => h.page.$("#banner [data-act=bakuse]")); await tap(h, "#banner [data-act=bakuse]");
+    await until(h, async () => (await h.ev("settings.sheetId")) === "restored1"); await wait(h, 1500); const m = await h.ev(`(ls.set("gl.setsfx", { k: setsFxKey(), fixed: true }), [rsApi.on(), settings.revSets])`);
+    check("M a copy " + name, m[0] === want && !h.errs.length, [m, h.errs.slice(0, 2)]); await h.browser.close(); }
 
   { const { h, S } = await start(); const n = S.backups.length;   // A
     S.fail = q => /\/copy$/.test(q.path) || (S.out && /googleapis/.test(q.url)) ? (S.out = true, 401) : undefined;
