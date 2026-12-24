@@ -23,7 +23,7 @@ const { open, check } = require('../lib.js');
   check(locked ? 'block started: the sheet says moves wait for the next block' : 'block not started: the sheet lists every day with its exercises and sets', locked ? /next block/i.test(t) : /move here/i.test(t) && /\d+ exercises · \d+ sets/.test(t), t.slice(0, 120));
   await h.ev('document.querySelector("#dkmove [data-act=dkmclose]").click()');
   // unlocked: a move goes through the plan editor
-  await h.ev('rows.forEach(x => x.s.forEach(s => s.reps = "")); window.__saved = null; savePlanEditor = async () => { window.__saved = ped.sessions.map(S => [S.code, S.ex.map(e => stripTags(e.name))]); }');
+  await h.ev('rows.forEach(x => x.s.forEach(s => s.reps = "")); 1'); await h.plan('window.__saved = null; savePlanEditor = async () => { window.__saved = G_.ped.sessions.map(S => [S.code, S.ex.map(e => stripTags(e.name))]); }');
   const r = await h.ev('dayRows(1, weekCodes()[0])[0].r'), nm = await h.ev(`rows.find(y => y.r === ${r}).plain`), to = await h.ev('weekCodes()[1]');
   await h.ev(`dkMoveOpen(${r})`); await h.page.waitForTimeout(200);
   await h.ev(`document.querySelector('#dkmove [data-dkto="${to}"]').click()`); await h.page.waitForTimeout(300);

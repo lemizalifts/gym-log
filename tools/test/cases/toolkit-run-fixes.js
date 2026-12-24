@@ -2,7 +2,7 @@
 // Fuel 2.1 (U6), Hypertrophy 2.10 (U3, U8). Kyle's rule: under 18, no comparison with other lifters (U4).
 const { open, check } = require("../lib.js");
 const fs = require("fs"), path = require("path");
-const SRC = ["app.js", "setup.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
+const SRC = ["app.js", "setup.js", "plan.js", "cardio.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
 const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240" };
 (async () => {
   // U3, U8: a Strength-style block from the builder

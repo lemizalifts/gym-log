@@ -83,7 +83,7 @@ for (const r of refs) {
 const apply = (text, base, list) => list.sort((a, b) => b[0] - a[0]).reduce((t, [a, b, x]) => t.slice(0, a - base) + x + t.slice(b - base), text);
 // a moved statement takes the comment lines right above it
 const lead = s => { const prevEnd = s.i ? stm[s.i - 1].end : fn.body.start + 1, gap = src.slice(prevEnd, s.start), m = gap.match(/\n((?:[ \t]*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/)[ \t]*\n)+)[ \t]*$/); return m ? s.start - m[0].length + 1 : s.start; };
-const pieces = moved.map(s => { const a = lead(s); return { a, b: s.end, text: apply(src.slice(a, s.end), a, edits.filter(e => e[0] >= a && e[1] <= s.end)) }; });
+const pieces = moved.map(s => { const a = lead(s), b = s.end + src.slice(s.end).match(/^([ \t]*\/\/[^\n]*)?/)[0].length; return { a, b, text: apply(src.slice(a, b), a, edits.filter(e => e[0] >= a && e[1] <= b)) }; });
 const apiKeys = [...inn].sort().map(([n, o]) => o.kind === 'let' ? `get ${n}() { return ${n}; }${o.write ? `, set ${n}(v) { ${n} = v; }` : ''}` : n);
 const ver = (fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8').match(/version: *"([\d.]+)"/) || [])[1] || '0.0.0';
 const modText = `/* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
