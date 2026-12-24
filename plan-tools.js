@@ -43,7 +43,7 @@ window.GN_PT = G => {
 .ptblk li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:12px;line-height:1.5;white-space:nowrap}
 .ptblk li b{font-size:13px;font-variant-numeric:tabular-nums}.ptblk li i{width:100%;background:var(--ink);border-radius:3px 3px 0 0}
 .ptblk li>span{width:100%;border-top:1.5px solid var(--ink);font-weight:600}.ptblk li em{font-style:normal;color:var(--mut)}
-.ptblk .now i,.ptblk i.now{background:var(--red)}.ptblk .dl i,.ptblk i.dl{background:var(--grn)}.ptblk p span{white-space:nowrap}.ptblk p i{display:inline-block;width:.8em;height:.8em;border-radius:2px}.ptblk .now.dl i{background:linear-gradient(var(--grn) 50%,var(--red) 50%)}.ptblk .now>span{text-decoration:underline;text-underline-offset:3px}
+.ptblk .now i,.ptblk i.now{background:var(--red)}.ptblk .dl i,.ptblk i.dl{background:var(--grn)}.ptblk p span{white-space:nowrap}.ptblk p i{display:inline-block;width:.8em;height:.8em;border-radius:2px}.ptblk .now.dl i{background:linear-gradient(var(--grn) 50%,var(--red) 50%)}.ptblk .now>span{box-shadow:inset 0 -2px var(--ink)}
 .ptend{text-align:left;margin:16px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
 .ptend h3{font-size:16px;margin:0 0 4px}.pttime{font-size:30px;font-weight:700;line-height:1.1;margin:8px 0 2px;font-variant-numeric:tabular-nums}
 `; document.head.append(st); }
