@@ -20,7 +20,7 @@
         1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
         loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
-window.GN_SESS_V = "1.323.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SESS_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
   const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -56,7 +56,7 @@ window.GN_SESS = A => {
   function firstLoad(y) {
     let co = null; try { co = A.coach(y); } catch (e) { co = null; }
     // the card's own changes for today (app.js card()): a first set that came in low, or a muscle not trained for 14 days or more
-    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || y.gap)) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
+    if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || (y.gap && !(co.back && !co.back.now)))) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
     const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(A.lastOf(y) || "").split(" kg")[0]);
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
@@ -109,11 +109,13 @@ window.GN_SESS = A => {
     el.hidden = false; glanceDraw(); G.iv = setInterval(glanceDraw, 250); el.focus();
   }
   function glanceShut() { if (!G) return; clearInterval(G.iv); G = null; const el = $("sglance"); if (el) el.hidden = true; }
+  // the weight in the box of this lift's card: null = empty, undefined = the card is not on the screen
+  const boxLoad = x => { const card = document.querySelector(`.card[data-i="${A.rows.indexOf(x)}"]`); return card ? num((card.querySelector("[data-a=load]") || {}).value) : undefined; };
   function glanceDraw() {
     const el = $("sglance"); if (!el || !G) return;
     let x = A.rows[G.i]; if (x && A.loggedSets(x) >= x.sets) { const y = nextOf(x); if (y) { x = y; G.i = A.rows.indexOf(y); } }
     if (!x) return glanceShut();
-    const card = document.querySelector(`.card[data-i="${G.i}"]`), ld = card && num((card.querySelector("[data-a=load]") || {}).value);
+    const ld = boxLoad(x);
     let co = null; try { co = A.coach(x); } catch (e) { co = null; }
     const w = ld != null && ld > 0 ? A.fmtL(A.mk(x), ld) : firstLoad(x) || "Your load", bo = boOk(x) && boOn(x) && x.s[0] && x.s[0].reps !== "" && A.loggedSets(x) < x.sets ? backoff(x) : null, reps = bo && !bo.bad ? bo.bR : co && !co.none && co.reps ? A.setReps(x, co)[Math.min(A.loggedSets(x), x.sets - 1)] || co.reps : x.reps;   // the target of the next set, as on the card
     const tm = $("timer"), on = tm.classList.contains("on"), n = Math.min(A.loggedSets(x) + 1, x.sets), done = A.loggedSets(x) >= x.sets;
@@ -121,13 +123,33 @@ window.GN_SESS = A => {
     [lift(x), w, `× ${reps}${hold(x) ? " s" : ""}`, on ? $("tT").textContent : "Go"].forEach((v, k) => put(el, `.sline span:nth-child(${k + 1})`, String(v)));
     put(el, ".ssub", `${done ? "Every set of this lift is done." : `Set ${n} of ${x.sets}.`} ${on ? (el.dataset.k === "rest" ? "Rest left." : "Rest is over.") : "No rest running."} Tap anywhere to close.`);
   }
+  /* The rest alert (AF6, extras.js): the next set after row r, weight first. An iPhone cuts a title after about 34 characters,
+     so the words that explain the number are in the body. It reads the card on the screen. No card, another lift on the row (the
+     sheet was sorted), or rows read again and not drawn yet (no setsBase: today's changes are not on them): null. */
+  function restAlert({ r, k }) {
+    const x = A.rows.find(y => y.r === r); if (!x || A.restKey(x) !== k || x.setsBase == null) return null;
+    const nx = A.ssNext(x), y = nx ? nx.y : A.loggedSets(x) < x.sets ? x : nextOf(x);
+    if (!y) return { title: "Rest over", body: "Every set of this session is logged." };
+    const to = t => t.replace(/\s*[-–]\s*/, " to "), n = A.loggedSets(y), u = A.mk(y), box = boxLoad(y); if (box === undefined) return null;
+    const co = A.coach(y), was = num(([...y.s].reverse().find(z => z.reps !== "" && z.load) || {}).load);
+    let w = box;
+    const [lo, hi] = A.range(y.reps), aim = co.none ? null : A.setReps(y, co)[n]; let reps = to(String(y.reps).replace(/\s*(s|sec|secs|seconds)$/i, "")), rir = co.none ? A.rirT(y.rir) : co.t;
+    if (/\d/.test(reps) && aim > 0 && (A.isDlRow(y) || aim < lo || aim > hi)) reps = String(aim);
+    const b = n && boOk(y) && boOn(y) ? backoff(y) : null;
+    if (b && !b.bad && !(b.stop && n > b.stop + 1)) { if (w === was) w = b.W; reps = String(b.bR); rir = b.bQ; }
+    const bw = A.bwLift(y), unit = hold(y) || /\ds$|\d\s*sec/i.test(String(y.reps).replace(/\s+s$/i, "s")) ? " s" : "", load = w > 0 ? (bw ? "+" : A.unitOf(u) === "num" ? "number " : "") + A.fmtL(u, w) : bw && w === 0 ? "bodyweight" : "";
+    const name = lift(y).replace(/\s*\(.*?\)/g, ""), short = name.length > 40 ? name.slice(0, 41).replace(/\s+\S*$/, "") : name;
+    const fail = n === y.sets - 1 && !(b && !b.bad) && (/set F$/.test(y.rir) || A.failDue(y));
+    return { title: `Rest over: ${load ? `${load} × ${reps}${unit}` : reps + (unit || " reps")}`,
+      body: `${y === x ? "" : "Next: "}${short}, set ${n + 1} of ${y.sets}${bw && w > 0 ? ", added weight" : A.isAssist(u) && w > 0 ? ", assisted" : ""}${A.isUni(y) ? ", each side" : ""}${y === x ? `. ${fail ? "To failure" : "RIR " + (rir === A.rirT(y.rir) && /\d/.test(y.rir) ? to(String(y.rir).match(/\d+(\s*[-–]\s*\d+)?/)[0]) : A.fmtRir(rir))}` : ""}` };
+  }
   const pill = x => `<button type="button" class="cpill sgl" data-sess="glance" data-i="${A.rows.indexOf(x)}" aria-label="Glance view of ${esc(lift(x))}">Glance</button>`;
 
   const boOk = x => !S().hold && x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
-  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= 1 && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
+  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
     const z = x.s[0], w = A.sLoad(x, z), r = +z.reps, e1 = e1Of(x, z), fam = A.e1Kind(x.plain);
     if (!e1) return { bad: 1 };   // 5.6.1: not a valid top set (1-10 reps, RIR 0-3)
@@ -198,5 +220,5 @@ window.GN_SESS = A => {
 @media (max-width:359px){.sline{font-size:52px}}
 .sx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:24px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:20px}`;
   document.head.append(css);
-  return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen };
+  return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen, restAlert: safe(restAlert) };
 };

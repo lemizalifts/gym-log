@@ -19,7 +19,7 @@ const { open, check } = require('../lib.js');
   await g.ev('(week = 1, day = "D6", curEx = 1, render())'); await g.page.waitForTimeout(600);
   const t = await g.page.evaluate(() => { const e = [...document.querySelectorAll('.tags .tag')].find(e => /Instead of/i.test(e.textContent)); return e && [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth]; });
   check('a long "Instead of" tag shows all its text (no cut-off)', t && t[0] <= t[1] + 1 && t[2] <= t[3] + 1, t);
-  await g.page.click('.evchip'); await g.page.waitForTimeout(500);
+  await g.page.click('.tli.on .evchip'); await g.page.waitForTimeout(500);
   const ev = await g.page.evaluate(() => { const h2 = document.querySelector('#evsheet .sheethead h2, .sheet.on .sheethead h2'); const k = document.querySelectorAll('.evkey span'); const on = document.querySelector('.evkey span.on b');
     return { title: h2 && [h2.textContent, h2.scrollWidth <= h2.clientWidth + 1], n: k.length, on: on && on.textContent, rows: new Set([...k].map(s => Math.round(s.getBoundingClientRect().top))).size }; });
   check('the evidence sheet title fits on the phone', ev.title && ev.title[1], ev.title);

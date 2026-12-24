@@ -147,7 +147,7 @@ html.dsk .pghead>*{grid-row:1!important}
 html.dsk .pghead .pgwd{grid-column:1}html.dsk .pghead h2{grid-column:2;margin:0;font-size:18px}html.dsk .pghead .pgsum{grid-column:3}
 html.dsk .pghead .pgmus{grid-column:4;display:flex;flex-wrap:wrap;gap:5px}.pghead .pgmus i{font-style:normal;font-size:12.5px;border:1.5px solid var(--line);border-radius:99px;padding:2px 9px}
 html.dsk .pghead .pgst{grid-column:5}
-html.dsk .pghead:hover h2{text-decoration:underline}
+html.dsk .pghead:hover h2{opacity:.7}
 html.dsk table.pgt{margin:0 18px 14px;width:calc(100% - 36px);display:table}html.dsk .pgt tbody{display:table-row-group}
 html.dsk .pgt tr,html.dsk .pgt tr:first-child{display:table-row}
 html.dsk .pgt th,html.dsk .pgt .w{display:table-cell}
@@ -261,7 +261,6 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc h1 .hl{color:var(--o)}
 .obpc .op-lead{color:var(--mut);font-size:17px;margin:0;max-width:620px}.obpc .op-mx.open .op-lead{font-size:19px}
 .obpc .op-logo img{width:min(240px,26vh);display:block}
-:root[data-theme=light] .obpc :is(.op-logo,.op-rail) img{content:url(icons/lockup.svg#ink)}
 .obpc .op-kick{font:600 11px/1 Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--o)}
 .obpc .op-q2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(28px,3vw,48px);align-items:start}
 .obpc .op-q{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -357,7 +356,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-go{margin-left:auto;padding:0 40px;background:var(--o);color:#111}.obpc .op-back{padding:0 36px;background:var(--card)}
 .obpc .op-go:active,.obpc .op-back:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .obpc .op-go[disabled]{opacity:.35;cursor:default}
-.obpc .op-skip{border:0;background:none;color:var(--mut);font-weight:600;text-decoration:underline;padding:8px 0}
+
 .obpc .op-mx.open .op-go{margin-left:0}
 .obpc .op-keys{max-width:1180px;margin:28px auto 0;color:var(--mut);font-size:12px;font-weight:600}
 .obpc .op-keys kbd{border:1.5px solid var(--hov);border-radius:4px;padding:2px 6px;margin:0 2px;font:inherit}

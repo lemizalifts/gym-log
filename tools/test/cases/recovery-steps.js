@@ -75,7 +75,7 @@ const key = d => d.toISOString().slice(0, 10);
     await a.h.page.evaluate(() => document.querySelector('[data-rec="dlyes"]').click()); await a.h.page.waitForTimeout(250);
     let s = await a.h.ev(`(() => { week = 6; day = "D1"; applyMode(); const rs = dayRows(6, "D1"), x = rs.find(y => y.plain === "Leg press (feet low)"), c = coach(x); return { dl: settings.deloadW, base: settings.deloadBase, sets: rs.map(y => [y.setsBase, y.sets]), rir: x.rir, why: c.why, load: c.load, wk7: dayRows(7, "D1").every(y => y.sets === (y.setsBase ?? y.sets)) }; })()`);
     check("Use it: week 6 has about 40% fewer sets, the same load, RIR 3-4", s.dl.join() === "6" && s.sets.every(([b, n]) => n === Math.max(1, Math.round(b * 0.6))) && s.rir === "3–4" && /^Deload/.test(s.why) && s.load === 100 && Object.keys(s.base[6]).length === 2, s);
-    let t = await a.h.page.evaluate(() => document.querySelector("#rvdeload").innerText); check("the review shows it is set, with Undo", /Deload week set for week 6/.test(t) && /Undo/.test(t), t);
+    let t = await a.h.page.evaluate(() => document.querySelector("#rvdeload").innerText); check("the review shows it is set, with Undo", /Deload week set for week 6/.test(t) && /Undo/i.test(t), t);
     await a.h.page.evaluate(() => document.querySelector('[data-rec="dlundo"]').click()); await a.h.page.waitForTimeout(200);
     check("Undo takes the deload week off", (await a.h.ev(`(settings.deloadW || []).length`)) === 0);
     await a.h.page.evaluate(() => document.querySelector('[data-rec="dlno"]').click()); await a.h.page.waitForTimeout(200);

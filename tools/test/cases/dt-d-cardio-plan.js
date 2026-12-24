@@ -72,6 +72,7 @@ T[305] = async () => {
   const h = await open(Object.assign({}, nf, { hash: "#today" }));
   await onboard(h, { split: "fb3", wdays: [0, 2, 4], goals: ["muscle"] });
   await cacheWrites(h); await go(h, "#plan/build");
+  await h.page.evaluate(() => document.querySelector("[data-act=pbedit].btn")?.click()); await h.page.waitForTimeout(400);
   await h.page.locator("[data-act=pbbuild]").click(); await h.page.waitForTimeout(800);
   await h.page.locator("[data-act=pbuse]").click(); await h.page.waitForTimeout(2500);
   const kcal0 = await h.ev('tgt("Calorie target, now")');
@@ -89,14 +90,14 @@ T[327] = async () => {
   for (const now of ["2026-12-14T09:00:00", "2026-12-16T09:00:00"]) {   // Sun 20 Dec has no week 1 session left: Train opens on the next one, Tue of week 2
     const h = await open(Object.assign({}, nf, { vp: [390, 844], now }));
     await onboard(h, { name: "Sam", gender: "female", age: 30, goals: ["muscle"], styles: ["pump"], exp: "start", act: "some", wdays: [1, 3], mins: 60, wear: "None", split: "fb2", start: "2026-12-14" });
-    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/Week \d+/g) || []).slice(0, 2).join(" ; ")));
+    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/W(?:ee)?k \d+/g) || []).slice(0, 2).join(" ; ").replace(/Wk/g, "Week")));
     await h.browser.close();
   }
   check("#327 Train shows Week 1 on the rest days of week 1 that have a week 1 session after them (Tue/Thu plan)", out.every(s => !/Week 2/.test(s) && /Week 1/.test(s)), out);
 };
 
 T[328] = async () => {
-  const A = { name: "Sam", gender: "female", hu: "cm", wu: "kg", start: "2026-12-14", styles: ["pump"], exp: "start", act: "some", wdays: [0, 2, 4], mins: 60, wear: "None", split: "fb3" };
+  const A = { kit: "full", hurt: "no", name: "Sam", gender: "female", hu: "cm", wu: "kg", start: "2026-12-14", styles: ["pump"], exp: "start", act: "some", wdays: [0, 2, 4], mins: 60, wear: "None", split: "fb3" };
   const h = await open(Object.assign({}, nf, { vp: [390, 844] })), pg = h.page, seen = {};
   const fwd = async () => { await pg.evaluate(() => document.getElementById("obGo").click()); await pg.waitForTimeout(450); };
   const back = async () => { await pg.evaluate(() => document.querySelector("[data-ob=back]").click()); await pg.waitForTimeout(450); };

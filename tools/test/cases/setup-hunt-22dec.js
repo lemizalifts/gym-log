@@ -35,6 +35,12 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     await h.page.fill("#obName", "Ria"); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
     const d = await h.ev("(ls.get('gl.obDraft') || {})"); check("the setup draft holds the name and the page just reached", d.name === "Ria" && OB_STEP(d) === "gender", { name: d.name, step: d.step });
     await h.browser.close(); }
+  // 4c. The same on a PC, whose setup has its own pages. Before: a browser crash lost every answer.
+  { const h = await open({ ls: { "gl.onboarded": false }, vp: [1440, 900] }), p = h.page; await p.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 });
+    const go = async () => { await p.click("#onboard .op-page:not(.leaving) #obpGo"); await p.waitForTimeout(500); };
+    await go(); await p.fill("#obpName", "Ria"); await p.click("[data-pk=gender][data-v=female]"); await p.fill("[data-tn=by]", "1990"); await p.dispatchEvent("[data-tn=by]", "input"); await go();
+    const d = await h.ev("(ls.get('gl.obDraft') || {})"); check("PC setup: the draft holds the name and the page just reached", d.name === "Ria" && d.pc === 2, { name: d.name, pc: d.pc });
+    check("no page errors (4c)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
   // 5. Initials: an emoji name keeps its whole emoji, punctuation is not an initial ("<S" and 'O"' before).
   { const h = await open({});
     const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["Sam\\tLee", "SL"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initials(), want]; })`);

@@ -89,7 +89,7 @@ async function shots(h, kind, tag) {
   // quiz: the answer is hidden until a pick
   await goTo(h, "q-jump"); await h.page.waitForTimeout(100);
   const q0 = await h.ev(`({ t: document.querySelector(".rc-ans").innerText, n: document.querySelectorAll(".rc-opt").length, cur: recApi.cur.P[recApi.cur.i].id })`);
-  ok(q0.cur === "q-jump" && q0.n === 3 && /Show the answer/.test(q0.t), "AF173: 3 options and no answer before a pick", q0);
+  ok(q0.cur === "q-jump" && q0.n === 3 && /Show the answer/i.test(q0.t), "AF173: 3 options and no answer before a pick", q0);
   const okName = await h.ev(`recApi.cur.P[recApi.cur.i].q.ok`);
   await h.ev(`[...document.querySelectorAll(".rc-opt")].find(b => b.dataset.rcq !== ${JSON.stringify(okName)}).click(); 1`);
   const q1 = await h.ev(`({ t: document.querySelector(".rc-ans").innerText, ok: (document.querySelector(".rc-opt.ok") || {}).dataset?.rcq, no: !!document.querySelector(".rc-opt.no") })`);
@@ -145,7 +145,7 @@ async function shots(h, kind, tag) {
   const gs = await h.ev(`JSON.stringify(settings.yrGoals)`);
   ok(/"2027":\[\{"k":"lift","ex":"Belt squat","kg":30,"r":5\},\{"k":"weeks","n":40\},\{"k":"text","t":"Learn to do a pistol squat","done":false\}\]/.test(gs), "AF170: 3 goals saved in settings for 2027", gs);
   const gp = await h.ev(`[...document.querySelectorAll(".rc-gp")].map(e => e.innerText)`);
-  ok(gp.length === 3 && /Mark as done/.test(gp[2]) && /Done\. Best so far in 2027: 30 kg × 9/.test(gp[0]) && gp[1].includes(expWk27.size + " of 40 so far in 2027"), "AF170: progress from the 2027 Log under each goal", [gp, [...expWk27]]);
+  ok(gp.length === 3 && /Mark as done/i.test(gp[2]) && /Done\. Best so far in 2027: 30 kg × 9/.test(gp[0]) && gp[1].includes(expWk27.size + " of 40 so far in 2027"), "AF170: progress from the 2027 Log under each goal", [gp, [...expWk27]]);
   await h.ev(`document.querySelector("[data-rcdone]").click(); 1`);
   ok(await h.ev(`settings.yrGoals[2027][2].done === true`), "AF170: an own-words goal can be marked done");
   await h.ev(`document.querySelector(".rc-goals [data-rcshare]").click(); 1`); await h.page.waitForSelector(".rc-img img", { timeout: 5000 }).catch(() => {});

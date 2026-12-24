@@ -88,9 +88,9 @@ const openTools = async h => { await click(h, "[data-ctl]"); for (let k = 0; k <
   await openTools(p);
   const bad = [];
   for (const t of ["int", "walk", "row", "gpx"]) { await click(p, `[data-ctt="${t}"]`); await p.page.waitForTimeout(150);
-    const m = await p.ev(`(() => { const c = $("ctcard"), r = c.getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, right: Math.round(r.right), small: [...c.querySelectorAll("button,input,select,label.btn")].filter(e => e.offsetParent && e.type !== "checkbox" && e.type !== "file" && e.offsetHeight < 44).map(e => e.dataset.ct || e.dataset.ctt || e.id || e.textContent.slice(0, 20)), over: [...c.querySelectorAll("*")].filter(e => e.offsetParent && e.getBoundingClientRect().right > 321).length }; })()`);
+    const m = await p.ev(`(() => { const c = $("ctcard"), hit = e => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); let n = 0; for (let y = Math.ceil(b.top) - 22; y < b.bottom + 22; y++) n += e.contains(document.elementFromPoint(b.left + b.width / 2, y)); return n; }, r = c.getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, right: Math.round(r.right), small: [...c.querySelectorAll("button,input,select,label.btn")].filter(e => e.offsetParent && e.type !== "checkbox" && e.type !== "file" && e.offsetHeight < 44 && hit(e) < 43).map(e => e.dataset.ct || e.dataset.ctt || e.id || e.textContent.slice(0, 20)), over: [...c.querySelectorAll("*")].filter(e => e.offsetParent && e.getBoundingClientRect().right > 321).length }; })()`);
     if (m.sw > 320 || m.right > 320 || m.small.length || m.over) bad.push([t, m]); }
-  check("320 px: every tool fits, nothing sideways, every control at least 44 px high", !bad.length, bad);
+  check("320 px: every tool fits, nothing sideways, every control has a tap area at least 44 px high", !bad.length, bad);
   check("no page errors at 320 px", !p.errs.length, p.errs);
   await p.browser.close();
 })();

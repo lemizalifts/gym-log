@@ -21,6 +21,7 @@ async function run(tag, vp, finish) {
   const pre = await h.ev(DAYS);
   check(`${tag}: before the build, 14-20 Dec are D1 rest D2 rest D3 rest rest`, pre === "D1 rest D2 rest D3 rest rest", pre);
   await cacheWrites(h); if (!/#plan\/build/.test(await p.evaluate(() => location.hash))) { await p.evaluate(() => { location.hash = "#plan/build"; }); await p.waitForTimeout(600); }
+  await p.evaluate(() => document.querySelector("[data-act=pbedit].btn")?.click()); await p.waitForTimeout(400);   // the plan page after setup: Change something opens the full builder
   await p.locator("[data-act=pbbuild]").click(); await p.waitForTimeout(800);
   await h.ev("window.__w.length = 0"); await p.locator("[data-act=pbuse]").click(); await p.waitForTimeout(2500);
   const data = await h.ev("window.__w.flatMap(b => (b && b.data) || [])");

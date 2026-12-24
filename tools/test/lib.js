@@ -80,7 +80,7 @@ exports.open = async (opt = {}) => {
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
   const GUIDES_SEEN = { today: 1, train: 1, "plan/week": 1, "plan/program": 1, "plan/machines": 1, "plan/cardio": 1, "plan/build": 1, "progress/overview": 1, "progress/strength": 1, "progress/pl": 1, "progress/body": 1, "progress/review": 1, me: 1 };   // every guide seen, on the phone and in its synced settings (as on a phone that has synced), so no guide opens over a test and no first upload of the list waits in the queue. A test that sets gl.guides itself gets no synced list
-  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.ls && "gl.guides" in opt.ls ? {} : { guides: GUIDES_SEEN }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": GUIDES_SEEN, "gl.migW5": { x: 1 }, "gl.migVW": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
+  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" }, tplOk: 1 }, opt.ls && "gl.guides" in opt.ls ? {} : { guides: GUIDES_SEEN }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": GUIDES_SEEN, "gl.migW5": { x: 1 }, "gl.migVW": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.route) await opt.route(page, ctx);
@@ -108,11 +108,15 @@ exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.no
   return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
-exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
+exports.logSet = async (h, i, k, reps, rir, load) => { await exports.lift(h, i); return h.page.evaluate(([i, k, reps, rir, load]) => {
   const c = document.querySelector('.card[data-i="' + i + '"]'), set = [...c.querySelectorAll("[data-a=reps]")].map(r => r.closest("[data-k]"))[k], fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
   const ld = c.querySelector("[data-a=load]"); if (ld && load != null) { ld.value = String(load); fire(ld, "input"); fire(ld, "change"); }
   const r = set.querySelector("[data-a=reps]"); r.value = String(reps); fire(r, "input");
   set.querySelector('.rir button[data-v="' + rir + '"]').click(); set.querySelector("[data-a=save]").click();
-}, [i, k, reps, rir, load]);
+}, [i, k, reps, rir, load]); };
 // opens every closed line on a phone screen, so a test can read and tap what is inside
 exports.lines = async h => { await h.page.evaluate(() => document.querySelectorAll("#view .stl:not([open])").forEach(d => { d.open = true; })); await h.page.waitForTimeout(60); };
+// opens the lift of rows[i] on Train (a phone shows one lift open and the others as lines)
+exports.lift = (h, i) => h.page.evaluate(i => window.__ev(`(k => { if (k >= 0 && k !== curEx) goEx(k, false); return 1; })(slideIx(dayRows(week, day), rows[${i}]))`), i);   // h.page only: some tests pass { page }
+// opens More and More tools on every lift, so a test can read and tap what is folded there on a phone (nothing to open on a PC)
+exports.moreAll = async h => { await h.page.evaluate(() => window.__ev(`(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), route === "train" && render(), 1)`)); await h.page.waitForTimeout(60); };

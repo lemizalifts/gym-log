@@ -1,7 +1,7 @@
 /* Coach faults found by the 52-week run (tools/test/year/, 22 Dec 2026). Each check is one week of one made-up lifter
    where the coach said something an expert coach would not.
    Y1 deload week: the Train card and the review treat the plan's own deload week as the deload (was: always week 9, so a
-      12-week block got "Deload" in week 9 with full sets, and the real last week of 6, 8 and 12 week blocks got none)
+      12-week block got "Deload" in week 9 with full sets, and the real last week of 8 and 12 week blocks got none)
       (Periodisation Models PZ8; Recovery 23.1).
    Y2 "Stalled": only after 3 weeks with no gain, never in a deload week (was: after any 3 sessions, so a lifter who
       trains a lift 3 times a week and did what "Hold" said was told to swap it after 5 days) (Hypertrophy 2.4: keep an
@@ -14,16 +14,16 @@ const { fakeSheet } = require("../year/sheet.js"), { FRIEND } = require("../year
 const fill = (v, load, sets, at) => { while (v.length < 48) v.push(""); v[7] = String(load); sets.forEach(([r, q], k) => { v[8 + 2 * k] = String(r); v[9 + 2 * k] = String(q); v[29 + k] = String(load); }); if (at) v[47] = at; };
 const day = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const START = "2026-12-14";   // week 1 of the seed block (a Monday)
-/* a builder block of n weeks on a friend's own sheet, written by the app itself */
-async function block(weeks, now) {
+/* a builder block of n weeks on a friend's own sheet, written by the app itself. swap: [muscle, lift] = this lift takes the place of the first day's second lift for that muscle */
+async function block(weeks, now, swap) {
   const h = await open({ now: now || START + "T09:00:00", token: true, settings: Object.assign({}, FRIEND, { wdays: [0, 2, 4], days: 3, exp: "1to3", goals: ["muscle"] }), hash: "#plan/build" });
-  await fakeSheet(h);
-  await h.ev(`(async () => { const o = Object.assign(pbDefaults(), { days: 3, exp: "int", mins: 60, weeks: ${weeks} }); await writePlan(pbBuild(o)); render(); })()`);
+  await fakeSheet(h); await h.ev(`loadAll()`); await h.page.waitForTimeout(500);   // the first load brings the Library credits up to date, as on a phone
+  await h.ev(`(async () => { const o = Object.assign(pbDefaults(), { days: 3, exp: "int", mins: 60, weeks: ${weeks} }); const p = pbBuild(o), sw = ${JSON.stringify(swap || null)}; if (sw) p.weeks.forEach(w => w.sessions[0].ex.forEach(x => { if (x.group === sw[0] && x.name !== w.sessions[0].ex.find(y => y.group === sw[0]).name) x.name = sw[1]; })); await writePlan(p); render(); })()`);
   return h;
 }
 (async () => {
   // ---- Y1 ----
-  for (const n of [6, 8, 9, 12]) {
+  for (const n of [8, 9, 12]) {   // 6 weeks: no deload week since Rulebook P6 (no-deload-566.js)
     const h = await block(n);
     const r = await h.ev(`(() => { const sets = w => rows.filter(x => x.week === w).reduce((a, x) => a + x.sets, 0), mw = maxWeek(), dl = [...Array(mw)].map((_, k) => k + 1).filter(w => isDl(w));
       const x = rows.find(y => y.week === mw), p = rows.find(y => y.week === mw - 1 && y.plain === x.plain); x.s; fillRow(p); const c = coach(x);
@@ -71,7 +71,7 @@ async function block(weeks, now) {
   check("Y2 no stall line in the deload week", a.dl && !/Stalled/.test(a.why), a);
   // ---- Y3 ---- a row with the elbows wide trains the back directly; its first-listed muscle is the rear delts
   {
-    const h = await block(9, day(START, 28 + 4) + "T18:00:00");   // Friday of week 5
+    const h = await block(9, day(START, 28 + 4) + "T18:00:00", ["Back", "Chest-supported machine row (elbows wide)"]);   // Friday of week 5
     const r = await h.ev(`(() => { const lib = n => (D.lib || []).find(e => e && e[0] === n), back = k => MGROUP[k] === "Back";
       const direct = rows.filter(x => x.week === 5).filter(x => { const e = lib(x.plain); return e && libCredOf(e).some((c, k) => c >= 1 && back(k)); });
       const lead = direct.filter(x => exInfo(x).group === "Back"), other = direct.filter(x => exInfo(x).group !== "Back");

@@ -14,7 +14,7 @@
    Storage: settings.ctB (last build), settings.ctWalk (presets). Sessions are rows of the Cardio tab with the extra
    fields as JSON in column K ("More"), written by tt.js's addRow (the same save path as runs and conditioning). */
 "use strict";
-window.GN_CT_V = "1.323.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CT_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CT = A => {
   const { $, esc, num } = A, S = () => A.settings;
   const st = { open: true, tool: "int", res: null, gpx: null, eff: "mod", gEff: "easy" };
@@ -238,7 +238,7 @@ window.GN_CT = A => {
 .ct-file{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:48px;cursor:pointer;margin-top:6px}.ct-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .ct-file:focus-within{outline:2px solid var(--ink);outline-offset:2px}
 .ct-map{display:block;width:100%;max-width:420px;height:auto;margin:6px auto 0;color:var(--ink);border:1.5px solid var(--line);border-radius:8px}.ct-map .ct-s{fill:var(--orange)}
-.ct-k{margin-top:10px}.ct .iconbtn,.ct .linkbtn{min-height:44px;min-width:44px}.ct .cl-in.t{text-align:left}`;
+.ct-k{margin-top:10px}.ct .iconbtn{min-height:44px;min-width:44px}.ct .cl-in.t{text-align:left}`;
   document.head.append(css);
   return { card, parseGpx, W, SP, spTxt, toSess, total };
 };

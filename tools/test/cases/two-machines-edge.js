@@ -50,6 +50,22 @@ const all = {
     r = S.tabs.Machines.rows.map(v => v && v[0]).filter(n => /^(My press|Converging chest)/.test(n)).sort(); check('a rename takes its machines along', J(r) === '["My press","My press @ Press A","My press @ Press B"]', J(r));
     r = JSON.parse(await h.ev(`(() => { const x = rows[${i}]; eqOpen.add(x.plain); x._vnew = true; const c = document.querySelector('.card[data-i="${i}"]'); c.outerHTML = card(x, ${i}); const b = document.querySelector('.card[data-i="${i}"] .vnew'); b.querySelector("[data-vn=name]").value = "Press :: X"; b.querySelector("[data-a=vsave]").click(); const v = x.vr, k = vrPart(D.log[x.r - 5][45], 0); return JSON.stringify([v, k]); })()`)); check('a "::" typed in a machine name does not cut the name in the sheet', r[0] === r[1] && !/::/.test(r[0]), J(r)); await stop(h);
   },
+  // Kyle 24 Dec: machines saved with a gym typed by hand, before that gym had its name in the app. The day's gym mark tells where they stand.
+  async typedGym() {
+    const { S, at } = make({ gym: 'Trip place, old name' }), l = S.get('Log', at(1, 'D4') + 5), D4 = '2026-12-17'; S.set('Log', at(1, 'D4') + 5, 47, D4 + 'T15:43');
+    const mark = h => h.ev(`(() => { const a = ls.get("gl.marks", {}) || {}; a["${D4}"] = { gym: "g2" }; ls.set("gl.marks", a); markMemo = null; for (const x of rows) if (x._vdef) { x.vr = ""; x._vdef = null; } render(); })(); 1`);
+    let h = await start(S, '2026-12-24T09:00:00', TRIP); await mark(h); let a = await see(h, await go(h, 2, 'D4'));
+    check('a gym name typed another way: back in that gym the machine used there opens', a.vr === 'Press B' && /50 kg/.test(a.last) && a.load > 45, J([a, l[45]]));
+    a = JSON.parse(await h.ev(`JSON.stringify([rowGym(rows.find(x => x.week === 1 && x.day === "D4" && x.plain === ${J(L)})), rowGym(rows.find(x => x.week === 1 && x.day === "D2" && x.plain === ${J(L)}))])`));
+    check('records count each set in the gym of its day', J(a) === '["g2","g1"]', J(a)); await stop(h);
+    S.set('Log', at(1, 'D4') + 5, 47, '2026-12-18T00:20'); h = await start(S, '2026-12-24T09:00:00', TRIP); await mark(h); a = await see(h, await go(h, 2, 'D4'));
+    check('a set after midnight belongs to the gym of that evening', a.vr === 'Press B', J(a)); await stop(h);
+    h = await start(S, '2027-01-07T09:00:00', TRIP); await mark(h); a = await see(h, await go(h, 4, 'D4')); check('home again: that machine does not open', a.vr === 'Press A', J(a)); await stop(h);
+  },
+  async recordsGym() {
+    const { S } = make({ gym: 'Trip Gym' }), h = await start(S, '2026-12-24T09:00:00', TRIP), n = JSON.parse(await h.ev(`JSON.stringify([rowGym(rows.find(x => x.week === 1 && x.vr === "Press A")), vrows().filter(y => loggedSets(y) && y.plain === ${J(L)} && rowGym(y) === "g2").length])`));
+    check('the records of a gym hold the sets on the machines saved for it', J(n) === '["g2",2]', J(n)); await stop(h);
+  },
   async quick() {
     const { S, at } = make({ quick: true }), h = await start(S, '2026-12-24T09:00:00', HOME, '#today'); await h.ev('location.hash = "#quick"; 1'); await h.page.waitForTimeout(1500); await drain(h);
     const l = S.get('Log', at(2, 'D4') + 5); check('the quick link logs on the machine of the day', l[7] === '52.5' && l[45] === 'Press B', J([l[7], l[45]]));

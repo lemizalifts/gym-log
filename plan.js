@@ -1,10 +1,10 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (plApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_PLAN_V = "1.323.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PLAN_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf } = G_;
+const { pbLen, planDl, minReps, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -145,7 +145,7 @@ async function peClick(ev) {
     const data = [{ range: `Program!G${5 + i}:O${5 + i}`, values: [v.slice(6, 15).map(x => textSafe(String(x)))] }];
     if (old[0] !== v[11] || old[1] !== v[12]) {
       const cur = planFor(today0()), cw = cur ? cur.week : 0, name = stripTags(v[3]);
-      for (const x of G_.rows) if (x.day === v[0] && x.orig === name && x.week >= Math.max(1, cw) && !loggedSets(x)) { x.reps = v[11]; x.rir = teenRir(v[12]); const L = G_.D.log[x.r - 5]; if (L) { L[4] = v[11]; L[5] = v[12]; } data.push({ range: `Log!E${x.r}:F${x.r}`, values: [[textSafe(v[11]), textSafe(v[12])]] }); }
+      for (const x of G_.rows) if (x.day === v[0] && x.orig === name && x.week >= Math.max(1, cw) && !loggedSets(x)) { x.reps = minReps(v[11]); x.rir = teenRir(v[12]); const L = G_.D.log[x.r - 5]; if (L) { L[4] = v[11]; L[5] = v[12]; } data.push({ range: `Log!E${x.r}:F${x.r}`, values: [[textSafe(v[11]), textSafe(v[12])]] }); }
     }
     if (G_.prog[v[16]]) { G_.prog[v[16]].rest = v[13]; G_.prog[v[16]].cue = v[14]; }
     ls.set("gl.cache", G_.D); $("planedit")?.classList.remove("on"); render();
@@ -302,9 +302,9 @@ async function savePlan0() {
       v[0] = code; v[1] = WDN3[S.day]; v[2] = xi === 0 ? S.name : ""; v[3] = x.name; v[16] = pl; prog.push(v); }); });
     while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
     const w1 = G_.rows.filter(x => x.week > 0).map(x => x.r), w0 = G_.rows.filter(x => x.week === 0).map(x => x.r);
-    const r0 = w1.length ? Math.min(...w1) : w0.length ? Math.max(...w0) + 1 : 5, W = Math.max(1, ...G_.rows.map(x => x.week)), log = [], logX = [];
+    const r0 = w1.length ? Math.min(...w1) : w0.length ? Math.max(...w0) + 1 : 5, W = Math.max(1, ...G_.rows.map(x => x.week)), dl = planDl(), log = [], logX = [];
     const oldSets = (w, S, x) => { const y = G_.rows.find(z => z.week === w && z.day === S.code && z.orig === stripTags(x.was || x.name)); return y ? [(G_.D.log[y.r - 5] || [])[3] || y.sets || "", y.reps, (G_.D.log[y.r - 5] || [])[5] || y.rir] : null; };
-    for (let w = 1; w <= W; w++) { let k = 0; order.forEach(S => S.ex.forEach(x => { const v = prog[k++], ph = w <= 2 ? 6 : w <= 4 ? 7 : w <= 6 ? 8 : w < W ? 9 : 10, o = x.src >= 0 ? oldSets(w, S, x) : null;
+    for (let w = 1; w <= W; w++) { let k = 0; order.forEach(S => S.ex.forEach(x => { const v = prog[k++], ph = w <= 2 ? 6 : w <= 4 ? 7 : w <= 6 ? 8 : w < W || !dl ? 9 : 10, o = x.src >= 0 ? oldSets(w, S, x) : null;
       log.push([w, codeOf.get(S), x.name, (o && o[0]) || v[ph], (o && o[1]) || v[11], (o && o[2]) || v[12]]); logX.push([stripTags(x.name), k, STAGE_G[v[17] || guessGroup(x.name)] || 4]); })); }
     const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
     while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
@@ -347,6 +347,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (G_.queue.length && (!(await flush()) || G_.queue.length)) throw { code: "plan", msg: `${G_.queue.length} change${G_.queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
+  await freshRows("Library", LIB0, LIBN, "AL");   // rows and credits that another phone changed since this copy was read
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset(undefined, !opt.force);   // a new block keeps them for its archive (rvMiss in opt.done)
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
@@ -357,14 +358,16 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   const prog = [], log = [], logX = [];
   /* two quick swaps per lift (Program E:F, the Swap menu on the card): the closest muscle match in the Library that is not
      in the same session, fits the builder's equipment and is not on the never-suggest list. An owner's plan names its own. */
-  const avoid = new Set(settings.avoid || []), kit = pbo && pbo.kit;
+  const swapOk = pbFits({ kit: pbo && pbo.kit, inj: pbo ? pbo.inj : settings.issues }), hard = v => pbo && (pbo.exp === "new" || noFail()) && PB_HARD.test(v.name) && !PB_EASY.test(v.name);
+  // the Library first; where it has too few, the app's well-known lifts
+  const inLib = new Set(lib.map(v => v.name)), more = pbo ? Object.values(pbPool(pbo)).flat().filter((v, i, a) => v.r <= 1 && !inLib.has(v.name) && a.findIndex(w => w.name === v.name) === i) : [];
   const altsFor = (e, ses) => { if (!e) return ["", ""]; const inS = new Set(ses.ex.map(y => stripTags(y.name)));
-    return lib.filter(v => v.name !== e.name && !inS.has(v.name) && !avoid.has(v.name) && kitHas(kit, eqOf(v.name))).map(v => [v.name, simil(e.cred, v.cred)])
-      .filter(v => v[1] > 0.8).sort((a, b) => b[1] - a[1]).slice(0, 2).map(v => v[0]).concat(["", ""]).slice(0, 2); };
+    return [...lib, ...more].filter(v => v.name !== e.name && !inS.has(v.name) && swapOk(v) && !hard(v)).map(v => [v.name, simil(e.cred, v.cred)])
+      .filter(v => v[1] > 0.8).sort((a, b) => inLib.has(b[0]) - inLib.has(a[0]) || b[1] - a[1]).slice(0, 2).map(v => v[0]).concat(["", ""]).slice(0, 2); };
   order.forEach((sl, k) => {
-    const x = sl.x, plain = stripTags(x.name), g = x.group || guessGroup(x.name), e = lib.find(v => v.name === plain) || lib.find(v => v.name === libMatch(plain));
+    const x = sl.x, plain = stripTags(x.name), g = x.group || guessGroup(x.name), e = lib.find(v => v.name.toLowerCase() === plain.toLowerCase()) || catOf(plain) || lib.find(v => v.name === libMatch(plain));
     const cred = e ? e.cred.slice(0, 19) : Array.from({ length: 19 }, (_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : "");
-    prog.push([sl.code, newDayName(sl.code, base.sessions.length), k === 0 || order[k - 1].code !== sl.code ? sl.s.name : "", x.name, ...(x.alts ? [...new Set(x.alts.concat(altsFor(e, sl.s)))].filter(Boolean).concat(["", ""]).slice(0, 2) : altsFor(e, sl.s)), setsAt(1, sl), setsAt(3, sl), setsAt(5, sl), setsAt(7, sl), dl ? setsAt(dl, sl) : Math.max(1, Math.ceil(x.sets / 2)),
+    prog.push([sl.code, newDayName(sl.code, base.sessions.length), k === 0 || order[k - 1].code !== sl.code ? sl.s.name : "", x.name, ...(x.alts ? [...new Set(x.alts.concat(altsFor(e, sl.s)))].filter(Boolean).concat(["", ""]).slice(0, 2) : altsFor(e, sl.s)), setsAt(1, sl), setsAt(3, sl), setsAt(5, sl), setsAt(7, sl), dl ? setsAt(dl, sl) : Math.max(1, Math.ceil(setsAt(lastW, sl) / 2)),
       String(x.reps), String(x.rir ?? ""), x.rest || "", "", "", plain, g, "", "", ...cred.map(v => v === 0 ? "" : v)]);
   });
   for (let w = 1; w <= chk.weeks; w++) order.forEach((sl, k) => {
@@ -376,6 +379,10 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     while ((G_.D.lib || [])[li] && G_.D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
     const g = sl.x.group || guessGroup(sl.x.name), m = catMatch(plain) || lib.find(v => v.name === libMatch(plain));
     libRows.push([li++, plain, m ? m.cred.slice() : MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : 0)]); }
+  // a new sheet's Library takes its credits from the plan rows by name (a formula): a lift that leaves the plan would lose them, so there they become numbers
+  let fml = []; try { fml = (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) {}
+  const stay = new Set(order.map(sl => stripTags(sl.x.name).toLowerCase()));
+  const kept = (G_.D.lib || []).flatMap((v, i) => { const c = libCredOf(v); return v && v[0] && /^=/.test(String((fml[i] || [])[0])) && c.some(Boolean) && !stay.has(v[0].toLowerCase()) ? [libCredRanges(LIB0 + i, c)[0]] : []; });
   while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
@@ -385,7 +392,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   try {
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
-    ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
+    ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (G_.D.lib = G_.D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift
@@ -449,7 +456,8 @@ function planFromTabs(tabs, sched) {
   const wkN = t => +(String(t).match(/^\s*(?:week|wk|w)\s*(\d{1,2})\s*$/i) || [])[1] || 0, lab = t => days.filter(s => s.tab === t && s.wk === 1).map(s => s.name.toLowerCase()).join("|");
   const tabsW = [...new Set(days.map(s => s.tab))].filter(t => wkN(t) >= 1 && wkN(t) <= 52);
   if (tabsW.length > 1 && tabsW.every(t => lab(t) === lab(tabsW[0]))) { for (let i = days.length - 1; i >= 0; i--) if (!tabsW.includes(days[i].tab)) days.splice(i, 1); const w0 = Math.min(...tabsW.map(wkN)) - 1; days.forEach(s => s.wk = wkN(s.tab) - w0); }
-  const nW = Math.max(...days.map(s => s.wk)), ses = days.filter(s => s.wk === Math.min(...days.map(z => z.wk)));
+  const wk0 = Math.min(...days.map(s => s.wk)) - 1; days.forEach(s => s.wk -= wk0);   // a Week column that starts at 5 is a plan from week 1, as with tabs
+  const nW = Math.max(...days.map(s => s.wk)), ses = days.filter(s => s.wk === 1);
   const weekOf = k => ses.map(b => days.find(s => s.wk === k && s.name.toLowerCase() === b.name.toLowerCase()) || b);
   if (nW > 1) ses.forEach(b => b.ex.forEach((x, xi) => { for (let k = nW; k > 1; k--) { const y = weekOf(k)[ses.indexOf(b)].ex[xi]; if (y && y.start && words(y.name).join() === words(x.name).join()) { x.start = y.start; break; } } }));
   // that kind of block named for a muscle ("Chest: DB bench press / chest press machine") gives the Swap options of that muscle's lifts
@@ -522,9 +530,10 @@ async function impClick(ev) {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { G_.imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); G_.imp = G_.impApi ? null : { msg: IMP_FAIL }; return render(); }
   const plan = b.dataset.act === "pbuse" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan, built = b.dataset.act === "pbuse" || !!(G_.imp && G_.imp.built), out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
+  const first = b.dataset.act === "pbuse" && pbFirst(); if (first) G_.pb.first = true;   // the page stays while the sheet is read again
   b.disabled = true; b.textContent = "Saving…"; const from = location.hash;   // T25: Back during the save leaves the person where they went
   try { const warn = await writePlan(plan, { built });
-    { const add = b.dataset.act !== "pbuse" || !G_.pb ? "" : G_.pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { G_.imp = null; if (location.hash === from) location.hash = "#plan/week"; }, 900); }
+    { const add = b.dataset.act !== "pbuse" || !G_.pb ? "" : G_.pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { G_.imp = null; if (first && G_.pb) delete G_.pb.first; if (location.hash === from) location.hash = first ? "#today" : "#plan/week"; }, 900); }
   catch (e) {
     if (e && e.code === "auth") {   // SH7: the sign-in ran out on this screen ("Could not save: auth", and Try again failed the same way). The plan is kept through the sign-in.
       ls.set("gl.impKeep", { plan, built, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
@@ -546,9 +555,75 @@ const PB_SPLITS = {
 // set up before the split page could not change it after)
 const PB_LAYS = [["ulppl5", "ULPPL"], ["pplul5", "PPLUL"], ["lul5", "LULUL"]];
 const pbLay = o => PB_LAYS.some(l => l[0] === o.lay) ? o.lay : lowerLead(pbPri(o.pri)) ? "lul5" : "ulppl5";
+/* The builder may use the app's whole exercise list (Kyle 24 Dec), not only the Library tab. PB_KNOWN = the well-known lifts of each
+   muscle, in the order the builder tries them: steady machines and cables first, then free weights, then bodyweight. A lift the person
+   already logs goes before all of these. The other lifts of exercises.js are the reserve, for a person whose equipment, pain or
+   "Not available" list leaves a muscle short. Names are the names in exercises.js; a Library name counts through its other names. */
+const PB_KNOWN = {
+  Chest: "Machine chest press|Incline DB press (30 deg)|Machine incline chest press|Flat DB press|Barbell bench press|Incline barbell bench press (30 deg)|Plate-loaded chest press|Plate-loaded incline press|Smith machine incline press|Smith machine bench press|Converging machine chest press|Push-up|Feet-elevated push-up|Incline push-up (hands elevated)|Wide push-up|Knee push-up|Chest dip (parallel bars, forward lean)|Machine fly|Seated cable fly (cable pec fly machine)|Cable fly (mid height)|Low-to-high cable fly|DB fly|Incline DB fly",
+  Back: "Seated row|Lat pulldown (close neutral V-bar)|Lat pulldown (wide overhand)|Machine row (neutral grip)|Chest-supported T-bar row|One-arm DB row (bench-supported)|Chest-supported DB row|Bent-over DB row (two-arm)|Barbell row (overhand)|Machine pulldown|Assisted pull-up machine|Pull-up|Inverted row|Chin-up|Neutral-grip pull-up|Inverted row (underhand)|Feet-assisted pull-up|Straight-arm cable pulldown|DB pullover",
+  Quads: "Leg press (feet mid)|Hack squat (machine)|Leg press (feet low and narrow)|High-bar back squat|Smith machine squat|Goblet squat|Bulgarian split squat (DB)|Split squat (DB)|Horizontal leg press|Pendulum squat|Belt squat (plate-loaded)|Walking lunge (DB)|Reverse lunge (DB)|Step-up (DB)|Front squat|Bodyweight squat|Pistol squat (assisted)|Pistol squat|Leg extension|Leg extension (reclined seat)|Single-leg leg extension|Sissy squat|Reverse Nordic",
+  Hamstrings: "Romanian deadlift|Dumbbell Romanian deadlift|Smith machine Romanian deadlift|Seated leg curl|Lying leg curl|Dumbbell lying leg curl|Standing single-leg curl|Single-leg seated leg curl|Single-leg Romanian deadlift (DB)|45-deg back extension|Stiff-leg deadlift|Single-leg hamstring bridge (heel on box)|Sliding leg curl|Hamstring bridge walkout|Nordic curl",
+  Glutes: "Hip thrust machine|Barbell hip thrust|Smith machine hip thrust|Cable pull-through|Hip abduction machine|Cable hip abduction|Glute kickback machine|Cable glute kickback|B-stance hip thrust|Single-leg hip thrust|Single-leg glute bridge|Side-lying hip abduction|Glute bridge (bodyweight)|Sumo squat (DB)",
+  Shoulders: "Single-arm cable lateral raise|Reverse pec deck|Standing DB lateral raise|Cable reverse fly|Machine lateral raise|Bent-over DB reverse fly|Seated DB lateral raise|Face pull|Single-arm DB lateral raise|Seated bent-over DB reverse fly|Incline prone DB reverse fly|Suspension rear delt fly|Suspension high row",
+  Biceps: "Machine curl|Cable curl (straight bar)|Incline DB curl|DB hammer curl|EZ-bar curl|Standing DB curl|Cable rope hammer curl|Seated alternating DB curl|Barbell curl|DB preacher curl|Bayesian cable curl|Barbell preacher curl|Concentration curl|Bodyweight biceps curl (inverted, bar or rings)",
+  Triceps: "Rope pushdown|Overhead rope extension|Straight-bar pushdown|Machine triceps extension|Two-hand DB overhead extension|EZ-bar skull crusher|DB skull crusher|Cross-body cable triceps extension|Single-arm cable pushdown|Machine dip (seated)|Single-arm DB overhead extension|DB kickback|Close-grip push-up|Diamond push-up|Triceps dip (parallel bars, upright)|Bench dip|Bodyweight triceps extension",
+  Calves: "Standing calf raise (machine)|Seated calf raise|Leg press calf raise|Smith machine calf raise|Single-leg DB calf raise|Seated dumbbell calf raise|Single-leg bodyweight calf raise (step)",
+  Abs: "Cable crunch (kneeling)|Machine crunch|Hanging knee raise|Cable woodchopper|Weighted crunch (plate)|Reverse crunch|Crunch (floor)|Ab wheel rollout|Hanging leg raise|Bicycle crunch|Sit-up (bent-knee)|Dead bug"
+};
+Object.keys(PB_KNOWN).forEach(g => PB_KNOWN[g] = new Map(PB_KNOWN[g].split("|").map((n, i) => [n, i])));
+const PB_STARTER = ["Atlantis standing lateral raise machine", "Seated tricep pushdown"];   // in every new sheet's Library, so not a sign that the person uses them
+// never picked for a person who does not already log it: gymnastic skills, holds and carries (the plan counts reps), jumps, Olympic and strongman
+// lifts, bands, rehab drills, part-range and overload versions
+const PB_NOT = /planche|maltese|lever|\bflag\b|muscle[- ]up|iron cross|handstand|\bring\b|climb|carry|\bhold\b|\bhang\b|plank|(neck|back|wrestler's) bridge|[lv]-sit|wall sit|jump|\bhop|bound|plyo|kipping|butterfly|typewriter|one-arm p|explosive|chain|\bband|board press|slingshot|pin press|lockout|behind.the.neck|behind-neck|guillotine|partial|half squat|negative|21s|cheat|clean|snatch|jerk|stone|axle|sandbag|keg|kettlebell|sled|swing|jefferson|zercher|anderson|reeves|dimel|deficit|rotation|isometric|eccentric|swiss|stability ball|windshield|toes-to-bar|soleus push|ghd|knee extension|straight-leg raise|deadlift with|car deadlift|block pull|hindu|archer|frenchies|commando|towel|jumping|scapular|cobra/i;
+// a new lifter, a person under 18 or from 60 gets none of these: they need strength or skill first
+const PB_HARD = /pull[- ]?up|chin[- ]?up|\bdips?\b|pistol|shrimp|nordic|sissy|good morning|single-leg romanian|razor|feet-elevated push|bodyweight triceps|ab wheel|hanging leg|rollout/i, PB_EASY = /assist|machine|bench dip/i;
+// small back lifts: they follow the rows and pulldowns, also when the person logs them
+const PB_SMALL = /face pull|pullover|straight-arm|raise|\bfly\b|rear delt|shrug|pull-apart/i;
+// lifts that load a sore joint and whose names PB_INJ does not hold (it was written for the shorter Library list)
+const PB_OHP = /shoulder press|arnold|pike push|javelin/i, PB_SORE = { shoulder: PB_OHP, neck: PB_OHP, collarbone: PB_OHP, knee: /pistol|shrimp|nordic/i, back: /back extension|hyperextension/i, elbow: /lying.*extension|(bodyweight|suspension|rolling|decline).*(triceps|skull)|tate|jm press|pjr|california|sphinx|katana/i };
+/* The movements that each week has when equipment, pain and time let it: name, muscle, how the name reads. Before 24 Dec, 72 of 72 tested
+   first-year plans had no pulldown and no overhead press: all back sets were rows, and no muscle here counts the front delts. */
+const PB_MOVES = [["squat or leg press", "Quads", /squat|leg press|lunge|step-up/i], ["hip hinge", "Hamstrings", /romanian|deadlift|good morning|back extension|pull-through|hamstring bridge/i], ["chest press", "Chest", /press|push-up|\bdip/i],
+  ["row", "Back", /\brow\b/i], ["pulldown or pull-up", "Back", /^(?!.*straight-arm).*(pulldown|pull[- ]?up|chin[- ]?up)/i], ["overhead press", "Press", /(overhead|shoulder|arnold) press|pike push-up/i]];
+const PB_PRESS = "Machine shoulder press|Seated DB shoulder press|Plate-loaded shoulder press|Smith machine shoulder press|Barbell overhead press|Standing DB shoulder press|Cable shoulder press|Pike push-up".split("|");
+const PB_SQM = /leg press|hack squat|pendulum|belt squat|v-squat|smith machine squat|squat machine/i;   // one of these a session is enough: the next quad lift is another movement
+const PB_FIRST = /^incline push-up|^knee push-up|feet-assisted|^bodyweight squat|^pistol squat \(assisted|^assisted pull-up/i;   // first steps: a trained person gets the harder step before these
+const pbKey = n => (catMatch(n) || { name: n }).name;
+// what no plan may hold: other equipment, "Not available" (also at the main gym), a lift that loads a place with active pain
+function pbFits(o) {
+  const avoid = new Set((settings.avoid || []).flatMap(n => [n, pbKey(n)])), pain = painIssues(o.inj), gone = (gymBy(settings.gymMain) || {}).has || {}, sore = pain.map(p => PB_SORE[p]).filter(Boolean);
+  return e => { const n = e.name, k = pbKey(n); return kitHas(o.kit, eqOf(n)) && !avoid.has(n) && !avoid.has(k) && gone[n] !== false && gone[k] !== false && !pain.some(p => PB_INJ[p] && (PB_INJ[p].test(n) || PB_INJ[p].test(k))) && !sore.some(p => p.test(n + "|" + k)); };
+}
+/* The exercises the builder may use, best first, per muscle. r: 0 = the person's own, 1 = well known, 2 = in their Library, 3 = the reserve */
+function pbPool(o) {
+  const lib = libList(), fits = pbFits(o), have = new Set(lib.filter(e => e.cred.some(Boolean)).map(e => pbKey(e.name))), logged = new Set(vrows().filter(loggedSets).map(x => pbKey(x.plain)));
+  const easy = o.exp === "new" || noFail(), bare = o.kit === "bw" || o.kit === "db";
+  const did = e => logged.has(pbKey(e.name)), own = e => did(e) || (!catMatch(e.name) && !PB_STARTER.includes(e.name));   // a name that they typed themselves is theirs too, but only a logged lift skips the rules below
+  const ok = e => { const n = e.name + "|" + pbKey(e.name);
+    return fits(e) && (did(e) || !(PB_NOT.test(n) || (easy && PB_HARD.test(n) && !PB_EASY.test(n)) || (bare && /back extension|hyperextension|glute-ham|captain|decline|machine/i.test(n)) || (o.kit === "bw" ? /weighted/i : bare ? /pistol|bodyweight squat/i : /pistol|bodyweight squat|hamstring bridge|sliding leg curl/i).test(n))); };
+  const main = e => Object.keys(PB_GROUPS).reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs"), stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[eqOf(e.name)] ?? 1;
+  const all = [...lib.map(e => [e, 2]), ...CAT.filter(e => !have.has(e.name)).map(e => [e, 3])].filter(([e]) => ok(e));
+  const press = [...all.map(([e]) => e).filter(e => did(e) && PB_MOVES[5][2].test(pbKey(e.name))), ...PB_PRESS.map(catOf).filter(e => e && ok(e))];
+  return Object.fromEntries([["Press", press], ...Object.keys(PB_GROUPS).map(g => { const known = PB_KNOWN[g], big = ["Chest", "Back", "Quads"].includes(g);
+    return [g, all.filter(([e]) => pbGcred(e.cred, g) >= 1).map(([e, r]) => { const i = known.get(pbKey(e.name));
+      const lead = main(e) === g; return { ...e, r: own(e) && (lead || g !== "Shoulders") ? 0 : i != null ? 1 : r, i: (i ?? 99) + (o.kit === "db" && /pull-up|chin-up|\bdip|inverted|hanging/i.test(e.name) ? 50 : 0) + (!easy && PB_FIRST.test(pbKey(e.name)) ? 50 : 0), lead, iso: big && !(lead && !(g === "Back" && PB_SMALL.test(pbKey(e.name))) && Object.keys(PB_GROUPS).filter(h => pbGcred(e.cred, h) >= 0.5).length >= 2), s: stab(e) }; })
+      .sort((a, b) => (a.r > 2) - (b.r > 2) || a.iso - b.iso || a.r - b.r || a.i - b.i || b.lead - a.lead || a.s - b.s)]; })]);
+}
+// PZ7 (Rulebook P6): the last week is a deload only for a trained lifter in a block of 8 weeks or more. A new lifter and a short block get none.
+const pbDlEnd = o => u18() || (o.exp !== "new" && o.weeks >= 8);   // plans for ages 13 to 17 stay as they were
+// weeks: start at 65% of the peak and reach it in the last training week; week 1 at RIR 2 (calibration)
+function pbWeeks(o, ses) {
+  const W = o.weeks, end = W - (pbDlEnd(o) ? 1 : 0), weeks = [];
+  for (let w = 1; w <= W; w++) {
+    const deload = w > end, f = deload ? 0.5 : W <= 2 ? 1 : 0.65 + 0.35 * Math.min(1, (w - 1) / Math.max(1, end - 1));
+    weeks.push({ w, deload, sessions: ses.map(s => ({ code: s.code, name: s.name, ex: s.ex.map(x => ({ name: x.name, group: x.group, sets: Math.max(deload ? 1 : 2, Math.round(x.peak * f)), reps: x.reps, rir: deload ? "3-4" : w === 1 ? "2" : x.rir, rest: x.rest, comp: x.comp })) })) });
+  }
+  return weeks;
+}
 function pbBuild(o) {
   if (u18()) o = Object.assign({}, o, { exp: "new" });   // Rulebook G2: new-lifter rules under 18, whatever the training age
-  const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
+  const lib = libList(), warn = [];
   const pri = pbPri(o.pri), priG = new Set(pri), rk = g => priG.has(g) ? pri.indexOf(g) : 9;
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
@@ -563,30 +638,25 @@ function pbBuild(o) {
     }
   }
   ses.forEach(s => s.groups.sort((a, b) => rk(a) - rk(b)));
-  // exercise pool per group, best direct credit first, compounds first for big groups
-  const ok = e => kitHas(o.kit, eqOf(e.name)) && !avoid.has(e.name) && !painIssues(o.inj).some(k => PB_INJ[k] && PB_INJ[k].test(e.name));
   // compound = real work for 2+ muscle groups, led by a big one (a rear delt fly that touches the upper back stays isolation)
   const mainG = e => Object.keys(PB_GROUPS).reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
   const isComp = e => Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
-  const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");   // same movement, other tool
-  const stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[eqOf(e.name)] ?? 1;   // plan: stable machines and cables first
-  // bodyweight only (Calisthenics style): a new Library holds few bodyweight lifts, so the built-in catalogue joins the pool
-  const src = o.kit === "bw" ? [...lib, ...CAT.filter(e => !lib.some(v => v.name.toLowerCase() === e.name.toLowerCase()))] : lib;
-  const pool = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, src.filter(e => ok(e) && pbGcred(e.cred, g) >= 1).sort((a, b) => (isComp(b) - isComp(a)) || (stab(a) - stab(b)) || (b.cred.reduce((x, y) => x + y, 0) - a.cred.reduce((x, y) => x + y, 0)))]));
-  // a ranked muscle leads with exercises where it is the main muscle (§2.4 anchors per muscle); with fewer than 4 in the Library, the catalogue adds them
-  const lead = (e, g) => pbGcred(e.cred, g) >= 1 && mainG(e) === g;
-  priG.forEach(g => { const own = pool[g].filter(e => lead(e, g)), seen = new Set(own.map(e => patt(e.name)));
-    const add = CAT.filter(e => ok(e) && lead(e, g) && !lib.some(v => v.name.toLowerCase() === e.name.toLowerCase())).sort((a, b) => stab(a) - stab(b)).filter(e => !seen.has(patt(e.name)) && seen.add(patt(e.name))).slice(0, Math.max(0, 4 - own.length));
-    pool[g] = [...own, ...add, ...pool[g].filter(e => !lead(e, g))]; });
+  const patt = n => pbKey(n).toLowerCase().replace(/seated( dumbbell)? calf raise/, "soleus raise").replace(/\b(bodyweight|db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");   // same movement, other tool
+  const pool = pbPool(o), ok = pbFits(o);
+  // a ranked muscle leads with exercises where it is the main muscle (§2.4 anchors per muscle)
+  priG.forEach(g => { pool[g] = [...pool[g].filter(e => e.lead), ...pool[g].filter(e => !e.lead)]; });
   // Equipment 9.5 and 10.7: squats and hinges grow glute max about as much as hip thrusts (Plotkin 2023, 34 beginners) but grow the side glutes (medius, minimus) little;
   // hip abduction grew the upper glutes most (Attarieh 2026). Ranked glutes get one abduction lift when the compounds already cover glute max
   const abd = e => /abduct/i.test(e.name);
-  if (priG.has("Glutes") && !pool.Glutes.some(abd)) pool.Glutes.unshift(...CAT.filter(e => ok(e) && abd(e) && pbGcred(e.cred, "Glutes") >= 1).sort((a, b) => stab(a) - stab(b)).slice(0, 1));
   Object.entries(pool).forEach(([g, p]) => { if (!p.length && peak[g] > 0) warn.push(`No ${g.toLowerCase()} exercise in your exercise list fits this equipment. Add one in Plan › Exercises.`); });
   // allocate peak-week sets, big groups first; each group only gets what its earlier compounds have not already given it
   // (indirect work counts at its Library credit, so squats feed glutes and rows feed biceps); max 4 sets an exercise, 11 a group a session
   const uses = {};   // the best exercises repeat (plan: anchors stay the same all block), at most twice a week each
-  const pick = (g, s, f, dry) => { for (const e of pool[g]) { if ((f && !f(e)) || (uses[e.name] || 0) >= 2 || s.ex.some(x => x.name === e.name || patt(x.name) === patt(e.name))) continue; if (dry) return e; uses[e.name] = (uses[e.name] || 0) + 1; return e; } return null; };
+  // sore knees: one quad lift a session; else one squat machine and one leg curl a session, unless nothing else is left
+  const knee = painIssues(o.inj).includes("knee"), CURL = /leg curl|single-leg curl/i, mach2 = (s, e) => [PB_SQM, CURL].some(t => t.test(e.name) && s.ex.some(x => t.test(x.name)));
+  const pick = (g, s, f, dry) => { if (g === "Quads" && knee && s.ex.some(x => x.group === g)) return null;
+    if (g === "Quads" && !f && !dry && (o.exp === "new" || noFail()) && s.ex.some(x => x.group === g)) { const e = pick(g, s, e => /leg extension/i.test(e.name)); if (e) return e; }   // a new lifter learns one squat a day
+    for (const lvl of [0, 1, 2]) for (const e of pool[g]) { if ((lvl < 2 && e.r > 2) || (f && !f(e)) || (uses[e.name] || 0) >= 2 || (!lvl && mach2(s, e)) || s.ex.some(x => x.name === e.name || patt(x.name) === patt(e.name))) continue; if (dry) return e; uses[e.name] = (uses[e.name] || 0) + 1; return e; } return null; };
   const credOf = (g, list) => list.reduce((a, x) => a + x.peak * pbGcred(x.cred, g), 0);
   const all = () => ses.flatMap(s => s.ex);
   ses.forEach(s => s.ex = []);
@@ -623,6 +693,15 @@ function pbBuild(o) {
       const s = sg.find(s => credOf(g, s.ex) < 11 && (s.ex.some(x => x.group === g && x.peak < 4 && solo(g)(x)) || pick(g, s, solo(g), true))); if (!s) break;
       const x = s.ex.find(x => x.group === g && x.peak < 4 && solo(g)(x)), e = !x && pick(g, s, solo(g));
       if (x) x.peak++; else s.ex.push({ name: e.name, group: g, comp: isComp(e), cred: e.cred, peak: 2 }); } });
+  // a movement that is missing: it takes the place of a lift of the same muscle whose movement the week has twice; the overhead press comes in as an extra lift
+  const moves = PB_MOVES.map(m => o.kit === "db" && m[0] === "pulldown or pull-up" ? [m[0], m[1], /pulldown|pull[- ]?up|chin[- ]?up|pullover/i] : m);   // dumbbells and a bench: no bar is promised, so the pullover takes this place
+  const moveOf = x => moves.find(m => (m[1] === "Press" ? "Shoulders" : m[1]) === x.group && m[2].test(pbKey(x.name))), gone = m => !all().some(x => m[2].test(pbKey(x.name)));
+  const only = x => { const m = moveOf(x); return !!m && pbGcred(x.cred, x.group) > 0 && all().filter(y => m[2].test(pbKey(y.name))).length < 2; };
+  moves.forEach(m => { if (!gone(m)) return; const g = m[1], fit = s => pool[g].find(e => m[2].test(pbKey(e.name)) && !(o.kit === "db" && e.r > 0 && /pull-up|chin-up/i.test(e.name)) && !s.ex.some(x => patt(x.name) === patt(e.name)));
+    if (g === "Press") { const s = ses.filter(s => s.groups.includes("Shoulders") && fit(s)).sort((a, b) => b.base.has("Chest") - a.base.has("Chest") || a.ex.length - b.ex.length)[0], e = s && fit(s);
+      if (e) s.ex.push({ name: e.name, group: "Shoulders", comp: true, cred: e.cred, peak: o.exp === "new" ? 2 : 3 }); return; }
+    const x = all().filter(x => x.group === g && !x.sbd && !only(x) && fit(ses.find(s => s.ex.includes(x)))).pop(), s = x && ses.find(s => s.ex.includes(x)); if (!s) return;
+    const e = fit(s); Object.assign(x, { name: e.name, comp: isComp(e), cred: e.cred }); });
   let tot = fract();
   // order: priority first, then compounds before isolation; reps, RIR and rest from the plan rules
   const strong = goalMode() === "strength";   // goal rule: heavier compounds, longer rests (see goalMode)
@@ -633,7 +712,7 @@ function pbBuild(o) {
     s.code = "B" + (si + 1);
     s.ex.forEach((x, k) => {
       const first = k === 0 && x.comp, low = PB_LOW.includes(x.group);
-      x.reps = x.sbd ? (o.exp === "new" ? "6-8" : "2-5") : x.comp ? (strong ? "5-8" : first ? "6-10" : "8-12") : low ? "12-20" : "10-15";   // PZ3 and PZ4: new lifters 6-8, trained a top set of 2-5
+      x.reps = x.sbd ? (o.exp === "new" ? "6-8" : minReps("2-5")) : x.comp ? (strong ? "5-8" : first ? "6-10" : "8-12") : low ? "12-20" : "10-15";   // PZ3 and PZ4: new lifters 6-8, trained a top set of 2-5
       x.rir = x.comp ? (/romanian|\bRDL\b|deadlift/i.test(x.name) ? "2" : "1-2") : teenRir("0-1");
       x.rest = (strong || x.sbd) && x.comp ? (first ? "3 min" : "2.5 min") : first ? "2.5 min" : x.comp ? "2 min" : "90 s";
     });
@@ -643,11 +722,11 @@ function pbBuild(o) {
     let guard = 60; while (est() > o.mins && guard-- > 0) { const c = [x => rk(x.group) > 2 && !x.comp, x => rk(x.group) > 2, x => !x.comp, () => true].reduce((c, f) => c || s.ex.slice().reverse().find(x => x.peak > 2 && f(x)), null); if (!c) break; c.peak--; }
     const g0 = new Set(s.ex.map(x => x.group));
     // still too long: drop the last exercise of a muscle outside the top 3 that another session also trains (§7.3: 1 session a week maintains)
-    while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => !x.sbd && rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
+    while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => !x.sbd && !only(x) && rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
     // still too long (1-2 day plans): one exercise per muscle before any muscle goes (§8.2 full body, §7.3 1-3 sets a week keep a muscle).
     // A muscle's extra exercise goes first, lowest rank first, and its sets move to the exercise kept (at most 4)
     const twin = x => s.ex.find(y => y !== x && y.group === x.group);
-    while (est() > o.mins) { const c = s.ex.slice().reverse().filter(x => !x.sbd && twin(x)).sort((a, b) => rk(b.group) - rk(a.group))[0]; if (!c) break; const k = twin(c); k.top = Math.min(4, k.top + c.top); s.ex.splice(s.ex.indexOf(c), 1); }
+    while (est() > o.mins) { const c = s.ex.slice().reverse().filter(x => !x.sbd && twin(x)).sort((a, b) => (pbGcred(a.cred, a.group) > 0) - (pbGcred(b.cred, b.group) > 0) || only(a) - only(b) || rk(b.group) - rk(a.group))[0]; if (!c) break; const k = twin(c); k.top = Math.min(4, k.top + c.top); s.ex.splice(s.ex.indexOf(c), 1); }
     // then a muscle outside the top 3 goes: calves and abs first, then the one the other lifts already train most (presses feed triceps)
     const fed = x => credOf(x.group, s.ex.filter(y => y !== x));
     while (est() > o.mins) { const c = s.ex.filter(x => !x.sbd && rk(x.group) > 2).sort((a, b) => (PB_LOW.includes(b.group) - PB_LOW.includes(a.group)) || (fed(b) - fed(a)) || (a.comp - b.comp))[0]; if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
@@ -660,7 +739,11 @@ function pbBuild(o) {
   // then a lower-ranked muscle's own sets come down to the ranked muscle's weekly sets (the time cap may have cut those);
   // with every exercise at 2 sets its last exercise goes, keeping one for the muscle and one for each session
   pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
-    const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; const d = s.ex.filter(x => x.group === h && !x.sbd).pop(); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); } }));
+    const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; const d = s.ex.filter(x => x.group === h && !x.sbd).sort((a, b) => only(b) - only(a)).pop(); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); } }));
+  // a movement that the week still does not have is named, with the reason
+  const none = moves.filter(gone), noFit = none.filter(m => !pool[m[1]].some(e => m[2].test(pbKey(e.name)))), noTime = none.filter(m => !noFit.includes(m)), orJ = l => l.map(m => m[0]).join(" and no ");
+  if (noFit.length) warn.push(`No ${orJ(noFit)}: none fits your equipment${painIssues(o.inj).length ? " and the pain you marked" : ""}.`);
+  if (noTime.length) warn.push(`No ${orJ(noTime)}: the week has no room for ${noTime.length > 1 ? "them" : "it"}. Add a day or pick a longer session.`);
   // a day that took a ranked muscle from outside its split says so in its name, so Today, Train and Cardio describe the same day
   ses.forEach(s => { const add = [...new Set(s.ex.filter(x => !s.base.has(x.group)).map(x => x.group.toLowerCase()))]; if (add.length) s.name += " + " + add.join(" and "); });
   // TT14A (Training Types 4.2): no skill hold in every session. A skill block opens Train only for a person who picked a skill (tt.js).
@@ -668,16 +751,12 @@ function pbBuild(o) {
   // a muscle the compounds already cover: say which lifts train it and how to add more (Kyle 19 Dec: the person should see why)
   const notes = [], feeders = g => [...new Set(all().filter(x => x.group !== g && pbGcred(x.cred, g) >= 0.5).sort((a, b) => pbGcred(b.cred, g) * b.peak - pbGcred(a.cred, g) * a.peak).map(x => nice(stripTags(x.name))))].slice(0, 3);
   const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  if (knee) { const q = andJ([...new Set(all().filter(x => x.group === "Quads").map(x => nice(stripTags(x.name))))]); if (q) notes.push(`You marked knee pain, so no session has more than one lift that loads the knee hard: ${q}. If it hurts, use Swap on Train.`); }
   if (o.style === "body") notes.push("Each exercise shows its ladder step on Train. Skills such as the handstand or front lever are picked on Train under Calisthenics, and come first in the session.");
   Object.keys(PB_GROUPS).forEach(g => { const f = andJ(feeders(g)), gl = g.toLowerCase();
     if (g === "Glutes" && priG.has(g) && covered[g] && f) notes.push(`Your ${f} already give your glutes about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}. In a 9-week study of 34 beginners, squats and hip thrusts grew the glutes by a similar amount, and squats grew the front and inner thighs more. Neither grew the side glutes much, so the plan adds hip abduction for them. You can still add hip thrusts with Edit plan in Plan › Program.`);
     else if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g) && f) notes.push(`Your ${f} already give your ${gl} about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}, so the plan has no separate ${gl} exercise. You can add one with Edit plan in Plan › Program.`); });
-  // weeks: start at 65% of the peak, reach it the week before the deload; week 1 at RIR 2 (calibration); last week deload
-  const W = o.weeks, weeks = [];
-  for (let w = 1; w <= W; w++) {
-    const deload = w === W, f = deload ? 0.5 : W <= 2 ? 1 : 0.65 + 0.35 * Math.min(1, (w - 1) / Math.max(1, W - 2));
-    weeks.push({ w, deload, sessions: ses.map(s => ({ code: s.code, name: s.name, ex: s.ex.map(x => ({ name: x.name, group: x.group, sets: Math.max(deload ? 1 : 2, Math.round(x.peak * f)), reps: x.reps, rir: deload ? "3-4" : w === 1 ? "2" : x.rir, rest: x.rest, comp: x.comp })) })) });
-  }
+  const weeks = pbWeeks(o, ses);
   return { o, ses, weeks, tot, peak, priG: [...priG], warn, notes };
 }
 function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = 0); plan.weeks[w - 1].sessions.forEach(s => s.ex.forEach(x => { const e = libList().find(v => v.name === x.name) || catOf(x.name); Object.keys(PB_GROUPS).forEach(g => t[g] += x.sets * (e ? pbGcred(e.cred, g) : (x.group === g ? 1 : 0))); })); return t; }
@@ -685,11 +764,11 @@ function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t
 const pbOpen = new Map();
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches?.("[data-pbl]") && d.isConnected) pbOpen.set(d.dataset.pbl, d.open); }, true);
 const pbLine = (k, t, ans, body, open) => body ? `<details class="stl pbln" data-pbl="${k}"${open || pbOpen.get(k) ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>` : "";
-function pbLive(o) {
+function pbLive(o, lab) {
   const p = G_.pb.plan || (G_.ptApi ? G_.ptApi.fix : p => p)(pbBuild(o)), to = trainOrder(p.ses.length), days = planDays(p.weeks[0].sessions).map(d => WDN3[to ? to[d - 1] : d - 1]), all = p.ses.flatMap(s => s.ex), tot = g => all.reduce((a, x) => a + x.peak * pbGcred(x.cred || (catOf(x.name) || {}).cred || {}, g), 0);
   const names = Object.keys(PB_GROUPS), pri = p.priG.slice(0, 3), rest = names.filter(g => !pri.includes(g)), rows = [...pri.map(g => [g, tot(g)]), [pri.length ? "Others, each" : "Each muscle", rest.reduce((a, g) => a + tot(g), 0) / rest.length]], top = Math.max(1, ...rows.map(r => r[1]));
   const short = s => s.name.split(" + ")[0].replace("Full body", "Full");
-  return `<section class="pblive"><div class="cl-lab">Your next block, live</div>
+  return `<section class="pblive"><div class="cl-lab">${lab || "Your next block, live"}</div>
     <div class="pbwk">${WDN3.map(d => { const s = p.ses[days.indexOf(d)]; return `<div class="${s ? /leg|lower/i.test(short(s)) ? "on low" : "on" : ""}"><b>${s ? esc(short(s)) : "–"}</b><small>${d}</small></div>`; }).join("")}</div>
     <div class="pbsum"><span><b>${all.reduce((a, x) => a + x.peak, 0)}</b> sets, top week</span><span><b>${new Set(all.map(x => x.name)).size}</b> lifts</span><span><b>${o.weeks}</b> weeks</span></div>
     ${rows.map(([g, v]) => `<div class="pbmus"><span>${g}</span><i><u style="width:${Math.round(100 * v / top)}%"></u></i><b>${Math.round(v)}</b></div>`).join("")}</section>`;
@@ -712,10 +791,26 @@ function pbPhone(o, ch, res) {
     ${pbLine("shp", "Share a plan", "", sharePlanCard(), shp.msg)}
     ${pbLine("plates", "Small plates", "", plates)}${pbLine("extras", "Session extras", settings.ptFin ? "on" : "", extras)}`;
 }
+/* The end of setup for a new person: their plan on one page, and one tap puts it in the sheet. Before 24 Dec the tap came after two more
+   buttons, 1,600 px down, and until then the sheet kept the example plan. "Change something" opens the full builder with the same answers. */
+const pbFirst = () => !!G_.pb && !G_.pb.edit && (G_.pb.first || (planIsTemplate() && !!SPLITS[settings.split] && !!ls.get("gl.pb") && !planOver(G_.pb.plan || (G_.pb.plan = pbFix(pbBuild(G_.pb.o))))));
+const pbFix = p => G_.ptApi ? G_.ptApi.fix(p) : p;
+function pbFirstView() {
+  const o = G_.pb.o, p = G_.pb.plan = pbFix(pbBuild(o)), pain = painIssues(o.inj).map(k => (ISSUES.find(i => i[0] === k) || [, k])[1].toLowerCase());
+  const line = (l, v) => `<div class="pb1"><span>${l}</span><b>${esc(v)}</b><button type="button" class="linkbtn" data-act="pbedit" aria-label="Change ${l.toLowerCase()}">Change</button></div>`;
+  return `${pbLive(o, "Your plan")}<section class="card"><p class="sub">It starts on ${esc(fmtDate(G_.start))}. Week 1 has fewer sets, so you can find your loads.</p>${line("Equipment", KITS[o.kit])}${line("Pain", pain.join(", ") || "none marked")}
+    ${p.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}</section>
+    <section class="card"><h2>Your sessions</h2><p class="sub">Sets in week 1 → top week, then reps.</p>${pbSesHTML(p, true)}</section>
+    ${p.notes.length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
+    <section class="card"><button type="button" class="btn alt full" data-act="pbedit">Change something</button></section>
+    <div class="pbuse1"><button type="button" class="btn full" data-act="pbuse">Use this plan</button><div class="fx" id="pbmsg" role="status"></div></div>`;
+}
+const pbSesHTML = (p, open) => p.ses.map((s, si) => `<details class="pbs"${open ? " open" : ""}><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("");
 function viewBuilder() {
   if (!G_.pb) G_.pb = { o: pbDefaults(), plan: null };
+  if (pbFirst()) return pbFirstView();
   const o = G_.pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from Plan › Exercises and the app's full exercise list, a ramp to the peak and a deload.${G_.rows.length ? " Same rules as your current plan." : ""}</p>
+  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from Plan › Exercises and the app's full exercise list, a ramp to the peak${pbDlEnd(o) ? " and a deload" : ""}.${G_.rows.length ? " Same rules as your current plan." : ""}</p>
     <div class="pbq"><label>Training age</label>${u18() ? `<p class="hint">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     ${o.days === 5 ? `<div class="pbq"><label>Split <span class="u">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</span></label><div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div></div>` : ""}
@@ -723,16 +818,16 @@ function viewBuilder() {
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3, in the order you pick them</span></label>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}</div>
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</span></label>${issuesHTML()}</div>
-    <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
+    <div class="pbq"><label>Block length <span class="u">weeks${pbDlEnd(o) ? ", deload included" : ""}</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     ${pt("bq")}<button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
   const p = G_.pb.plan; let res = "";
   if (p) {
-    const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
+    const dl = p.weeks[p.weeks.length - 1].deload, w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - (dl ? 1 : 0))), wd = pbWeekly(p, p.weeks.length);
     const gm = goalMode(), pbLogged = G_.rows.some(x => x.week > 0 && loggedSets(x)), pbOver = !pbLogged && planOver(p), pbUse = isOwnSheet() && !pbLogged && !pbOver;   // writePlan refuses while the block has logged sets, or when the plan's weeks are already over
     res = `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}${(p.notes || []).length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
-      <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
-      <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
-      <section class="card"><h2>Use it</h2><p class="sub">${isOwnSheet() ? (pbLogged ? "Your current block has logged sets, so this block cannot replace it. " : pbOver ? `Your block started on ${fmtDate(G_.start)}, so this block's weeks would already be over. Start a new block with it instead. ` : G_.rows.length ? "Use as my plan puts this block in place of the plan you have now. Nothing is logged in that plan yet, so nothing is lost. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${G_.rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
+      <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak${dl ? " → deload" : ""}.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])}${dl ? ` → ${Math.round(wd[g])}` : ""}</span></div>`).join("")}</div></section>
+      <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${pbSesHTML(p)}</section>
+      <section class="card"><h2>Use it</h2><p class="sub">${isOwnSheet() ? (pbLogged ? "Your current block has logged sets, so this block cannot replace it. " : pbOver ? `Your block started on ${fmtDate(G_.start)}, so this block's weeks would already be over. Start a new block with it instead. ` : G_.rows.length ? `Use as my plan puts this block in place of the plan you have now. ${planIsTemplate() ? "That is the example plan that came with your sheet. Nothing is logged in that plan yet, so nothing is lost. " : "Nothing is logged in it yet, but changes you made to it are replaced too. "}` : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${G_.rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
       ${pbUse ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : isOwnSheet() && pbOver ? `<button type="button" class="btn full" data-act="pbnb">Start a new block with this plan</button>` : ""}<button type="button" class="btn ${pbUse ? "alt " : ""}full" data-act="pbsave"${pbUse ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return document.documentElement.classList.contains("dsk") ? pt("tpl") + h + pt("tools") + nbCard() + sharePlanCard() + res : pbPhone(o, ch, res);
@@ -752,13 +847,16 @@ async function pbSave(btn) {
   } catch (e) { $("pbmsg").textContent = errSay(e, "Could not save your plan."); btn.disabled = false; btn.textContent = "Save to my sheet"; }
 }
 function pbClick(ev) {
-  const b = ev.target.closest("[data-pb] button,[data-act=pbbuild],[data-act=pbsave]"); if (!b || !G_.pb) return;
+  const b = ev.target.closest("[data-pb] button,[data-act=pbbuild],[data-act=pbsave],[data-act=pbedit]"); if (!b || !G_.pb) return;
   ev.stopImmediatePropagation();
-  if (b.dataset.act === "pbbuild") { ls.set("gl.pb", G_.pb.o); G_.pb.plan = (G_.ptApi ? G_.ptApi.fix : p => p)(pbBuild(G_.pb.o)); render(); setTimeout(() => document.querySelector(".pbvol")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return; }
+  if (b.dataset.act === "pbedit") { G_.pb.edit = true; haptic("tap"); render(); scrollTo(0, 0); return; }
+  if (b.dataset.act === "pbbuild") { migCred();   // still waiting when an earlier read failed; it takes a lift that a plan adds as the sign that it already ran
+    ls.set("gl.pb", G_.pb.o); G_.pb.plan = (G_.ptApi ? G_.ptApi.fix : p => p)(pbBuild(G_.pb.o)); render(); setTimeout(() => document.querySelector(".pbvol")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return; }
   if (b.dataset.act === "pbsave") return pbSave(b);
   const g = b.parentElement, key = g.dataset.pb, v = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v;
   if (g.dataset.multi) { const a = new Set(G_.pb.o[key]); a.has(v) ? a.delete(v) : a.add(v); if (key === "pri" && a.size > 3) return; G_.pb.o[key] = [...a]; if (key === "inj") { settings.issues = [...a]; saveSettings(); } }
   else G_.pb.o[key] = v;
+  if (key === "weeks") G_.pb.len = true; else if (key === "exp" && !G_.pb.len && !ls.get("gl.pb", {}).weeks) G_.pb.o.weeks = pbLen(v);
   G_.pb.plan = null; render();
 }
 /* ================= Start the next block (1.103.0) =================
@@ -963,5 +1061,5 @@ async function nbGo() {
   }
   render();
 }
-return { exForm, exPhone, dayDeck, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport };
+return { exForm, exPhone, dayDeck, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool };
 };
