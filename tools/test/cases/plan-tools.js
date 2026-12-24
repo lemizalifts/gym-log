@@ -3,7 +3,7 @@
 // AF209 working weight on a new lift, AF203 learn cards on a rest day, AF55 tape trend (adults who switch it on), AF153
 // mobility checks (Mobility goal only, every 4 weeks). Rules: App Feature Evidence parts 4, 6, 7; Hypertrophy 1.1, 2.4, 7.3;
 // Recovery 1.5, 13.2.
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 const OWN = { sheetMode: "own", sheetId: "f", sheetReady: true };
 const wait = h => h.page.waitForFunction(() => window.GN_PT && window.__ev("!!ptApi"), null, { timeout: 8000 }).then(() => h.page.waitForTimeout(200));
 const txt = (h, sel) => h.ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
@@ -16,7 +16,7 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   await wait(h);
   // AF21: four ready plans; a tap opens a built block in the builder with that many days
   check("AF21: four ready plans above the builder", await h.ev(`document.querySelectorAll("#pttpl [data-pt=tpl]").length`) === 4);
-  await h.page.click("[data-pt=tpl][data-k=ul4]"); await h.page.waitForTimeout(400);
+  await lines(h); await h.page.click("[data-pt=tpl][data-k=ul4]"); await h.page.waitForTimeout(400);
   const ul = await h.ev(`[pb.o.days, pb.plan && pb.plan.ses.map(s => s.name), !!document.querySelector(".pbvol"), document.querySelector("[data-pt=tpl][data-k=ul4]").getAttribute("aria-pressed")]`);
   check("AF21: Upper and lower opens a 4-day upper/lower block in the builder", ul[0] === 4 && ul[1].map(n => n.split(" + ")[0]).join() === "Upper 1,Lower 1,Upper 2,Lower 2" && ul[2] && ul[3] === "true", ul);
   await h.page.click("[data-pt=tpl][data-k=str4]"); await h.page.waitForTimeout(400);
@@ -24,7 +24,7 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   check("AF21: Strength plan puts the main lifts at 5-8 reps", st.length && st.every(r => r === "5-8"), st);
   check("AF21: Strength plan says why", /Strength plan: main lifts at 5–8 reps/.test(await txt(h, "#pbnotes")));
   // a ready plan does not keep an earlier specialisation or accessory answer (review 22 Dec)
-  await h.ev(`pb.o.spec = "Chest"; pb.o.rot = "rot"; pb.o.exp = "int"; 1`); await h.page.click("[data-pt=tpl][data-k=fb3]"); await h.page.waitForTimeout(400);
+  await h.ev(`pb.o.spec = "Chest"; pb.o.rot = "rot"; pb.o.exp = "int"; 1`); await lines(h); await h.page.click("[data-pt=tpl][data-k=fb3]"); await h.page.waitForTimeout(400);
   const fb = await h.ev(`[pb.o.spec, pb.o.rot, ls.get("gl.pb", {}).spec, pb.plan.notes.filter(n => /^(Specialise|Fresh accessories)/.test(n)).length]`);
   check("AF21: Full body 3 days after a chest build comes out even (spec None, accessories kept)", fb[0] === "none" && fb[1] === "keep" && fb[2] === "none" && fb[3] === 0, fb);
   // AF31: specialise one muscle: more sets there, the same weekly total
@@ -65,13 +65,13 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   check("AF33: full body on Mon, Tue, Wed: the builder says two hard days are next to each other", b2b.a.some(t => /\(Monday\) and .+\(Tuesday\) both give your .+ 6 or more sets, on days next to each other/.test(t) && /48 hours/.test(t)), b2b.a);
   check("AF33: full body on Mon, Wed, Fri: no back-to-back note", !b2b.b.some(t => /next to each other/.test(t)), b2b.b);
   // AF34: small plates for a barbell lift with logged loads
-  await h.ev(`(${logRdl}, render())`); await h.page.waitForTimeout(200);
+  await h.ev(`(${logRdl}, render())`); await lines(h); await h.page.waitForTimeout(200);
   const pl = await txt(h, "#ptplates");
   check("AF34: small-plate card shows the 3 plate sizes and the reps a step costs", /0\.5 kg/.test(pl) && /1\.25 kg/.test(pl) && /Reps lost/i.test(pl), pl.slice(0, 300));
   check("AF34: 12-week forecast from the lift's own trend since week 3 (+1 kg a week: about 12 kg of working weight)", /about 12 kg to that working weight over 12 weeks/.test(pl) && /12 weeks/i.test(pl), pl.slice(0, 400));
   // AF28 switch: shown for a Muscle goal, opt-in, saved
   check("AF28: finisher is off until switched on", (await h.ev(`!settings.ptFin`)) && /No finisher/.test(await txt(h, "#ptextras")));
-  await h.page.click("[data-pt=fin][data-v='1']"); await h.page.waitForTimeout(300);
+  await lines(h); await h.page.click("[data-pt=fin][data-v='1']"); await h.page.waitForTimeout(300);
   check("AF28: the switch turns finishers on", await h.ev(`settings.ptFin === true`));
   check("Plan › Build: no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // AF28 hidden for a strength-only goal
@@ -168,7 +168,7 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   // 320 px: no card wider than the screen
   for (const [hash, s, now] of [["#plan/build", Object.assign({ goals: ["muscle", "mobility"] }, OWN), "2026-12-14T09:00:00"], ["#today", {}, "2026-12-20T09:00:00"], ["#progress/body", { goals: ["mobility"], ptTape: true }, "2027-02-08T09:00:00"], ["#train", { goals: ["muscle", "mobility"], ptFin: true }, "2026-12-22T09:00:00"]]) {
     h = await open({ now, token: true, hash, settings: s, vp: [320, 700], mut: tape }); await wait(h);
-    if (hash === "#plan/build") { await h.ev(`(${logRdl}, render())`); await h.page.click("[data-pt=tpl][data-k=fb3]"); await h.page.waitForTimeout(300); }
+    if (hash === "#plan/build") { await h.ev(`(${logRdl}, render())`); await lines(h); await h.page.click("[data-pt=tpl][data-k=fb3]"); await h.page.waitForTimeout(300); }
     check(`320 px ${hash}: no plan-tools card overflows`, !(await overflow(h)).length && await h.ev(`document.documentElement.scrollWidth <= 320`), await overflow(h));
     await h.browser.close();
   }

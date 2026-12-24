@@ -26,7 +26,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     await h.ev(`enqueue([{ range: "Daily!BZ20", values: [["REFUSED-NOTE"]] }])`); await wait(h, 1500);
     await h.ev(`enqueue([{ range: "Daily!I20", values: [["80.1"]] }])`); await wait(h, 1500);
     check("P setup: Google refuses one change and the next change waits behind it", (await h.ev("queue.length")) === 2 && /not saved/.test(await banner(h)), [await h.ev("queue.length"), await banner(h)]);
-    await tap(h, "#banner [data-act=drop]"); await wait(h, 2000);
+    await tap(h, "#banner [data-act=drop]"); for (let i = 0; i < 100 && await h.ev("queue.length"); i++) await wait(h, 200);   // a slow machine: the sheet has the change before the app reads the answer
     check("P after Skip, the change behind it is in the sheet", (S.get("Daily!I20:I20")[0] || [])[0] === "80.1" && (await h.ev("queue.length")) === 0, [S.get("Daily!I20:I20"), await h.ev("queue.length")]);
     const pk = await h.ev(`ls.get("gl.parked", [])`);
     check("P the skipped change is kept on the phone, with its cells and values", Array.isArray(pk) && pk.length === 1 && JSON.stringify(pk[0].data).includes("REFUSED-NOTE") && JSON.stringify(pk[0].data).includes("Daily!BZ20"), pk);

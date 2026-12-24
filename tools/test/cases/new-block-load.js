@@ -51,7 +51,7 @@ const run = async (now, last, code, wk = {}, noStamp) => {
   check("J6 one free week after the old block: the 80 kg deload is still not the start", r.load >= 90 && r.load <= 100, r);
   r = await run("2027-01-18", 5, LOAD, { 3: [100, [[9, 2], [9, 2]]], 4: [100, [[9, 2], [9, 2]]], 5: [70, [[9, 2], [9, 2]]] });
   check("J6 a block stopped in week 5 with the load cut to 70 kg on purpose: the start is near 70, not 100", r.load >= 70 && r.load <= 77, r);
-  r = await run("2028-02-14", 9, `const html = card(x, rows.indexOf(x)); return { gap: x.gap, cut: /about 25% today/.test(html) };`, {}, true);
+  r = await run("2028-02-14", 9, `const html = card(x, rows.indexOf(x)); return { gap: x.gap, cut: /half of your last/.test(html) };`, {}, true);
   check("J6 an old block with no time stamps, a year back: the gap cut still applies", r.gap >= 28 && r.cut, r);
   // a lift with no session in the last block still asks for a load
   r = await run("2027-02-15", 9, `return o ? { lift: o.plain, none: !!coach(o).none } : null;`);

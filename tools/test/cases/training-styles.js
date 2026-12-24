@@ -1,6 +1,6 @@
 /* Training styles (Kyle 19 Dec 19:46-19:56): six one-word styles matched to the card types, a cardio page in setup,
    Train in the main style's colour with a Muscle/Cardio switch, and a bodyweight plan for Calisthenics. Phone and PC. */
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 (async () => {
   const st = { styles: ["pump", "engine"], goals: ["muscle"], trMode: "lift" };
   // ---- phone setup: the two new pages after goals
@@ -62,13 +62,13 @@ const { open, check } = require("../lib.js");
   await n.ev('(trainHeader(), 1)'); await n.page.waitForTimeout(100);
   check("the type name stays when the header redraws on its own, as after logging a set", await n.page.evaluate(() => /Strength/.test(document.querySelector("#top .trchip")?.textContent || "")));
   await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
-  await n.ev('(settings.cardioPlan = true, render(), 1)'); await n.page.waitForTimeout(300);
+  await n.ev('(settings.cardioPlan = true, render(), 1)'); await n.page.waitForTimeout(300); await lines(n);
   await n.page.click('[data-act=cdplan][data-v="0"]'); await n.page.waitForTimeout(300);
   check("removing the cardio plan keeps a Strength pick (only Cardio goes back to Muscle)", await n.ev("settings.trMode") === "str");
   await n.ev('(delete settings.cardioPlan, settings.cardioPlan = false, settings.trMode = "lift", location.hash = "#train", render(), 1)'); await n.page.waitForTimeout(300);
   await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
-  const addB = await n.page.$('[data-act=cdplan][data-v="1"]'); check("Plan › Cardio offers 'Add a cardio plan' after 'Not now'", !!addB);
-  if (addB) { await addB.click(); await n.page.waitForTimeout(400); }
+  await lines(n); const addB = await n.page.$('[data-act=cdplan][data-v="1"]'); check("Plan › Cardio offers 'Add a cardio plan' after 'Not now'", !!addB);
+  if (addB) { await addB.click(); await n.page.waitForTimeout(400); await lines(n); }
   check("adding it there gives a plan and a Remove button", await n.ev("cardioGoal()") === "fitness" && !!(await n.page.$('[data-act=cdplan][data-v="0"]')));
   await n.page.click('[data-act=cdplan][data-v="0"]'); await n.page.waitForTimeout(400);
   check("removing it there turns the plan off", await n.ev("settings.cardioPlan") === false && await n.ev("cardioGoal()") === undefined);

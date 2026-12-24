@@ -201,17 +201,8 @@ table.t td.n{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
 @keyframes vin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .sk{height:16px;border-radius:4px;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--soft) 60%,var(--card)) 50%,var(--soft) 75%);background-size:300% 100%;animation:shim 1.2s infinite linear}
 @keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
-.exstrip{display:flex;gap:6px;overflow-x:auto;padding:8px 0 0;scrollbar-width:none}
-.exstrip::-webkit-scrollbar,.days::-webkit-scrollbar{display:none}
-.exstrip button{flex:none;height:32px;padding:0 10px;border-radius:4px;border:1.5px solid var(--line);background:var(--card);font-size:12px;font-weight:600;white-space:nowrap}
-.exstrip button.done{color:var(--grn)}
-.exstrip button.done::before{content:"✓ "}
-.exstrip button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days::-webkit-scrollbar{display:none}
 main:has(.deck){padding-left:0;padding-right:0}
-.deck{display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;align-items:flex-start}
-.deck::-webkit-scrollbar{display:none}
-.deck>.card{flex:0 0 100%;max-width:none;margin:0;scroll-snap-align:center;scroll-snap-stop:always;border-left-width:0;border-right-width:0;border-radius:0}
-@media (min-width:700px){.deck>.card{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
 .addcard{text-align:center;padding:28px 16px}
 .addcard .btn{margin-top:12px}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + var(--blurpad))}
@@ -276,7 +267,6 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .card::after{content:"";position:absolute;right:-10px;top:-10px;width:90px;height:90px;pointer-events:none;
   background:radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 1.2px,transparent 1.6px) 0 0/7px 7px;
   -webkit-mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);opacity:.7}
-.deck>.card{box-shadow:none;border-left-width:0;border-right-width:0}
 /* buttons: tactile, hard shadow */
 .btn{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:3px 3px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em;text-transform:uppercase;transition:transform .06s,box-shadow .06s}
 .btn:active,.save:active,.step:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
@@ -456,7 +446,7 @@ html.ioshome{min-height:calc(100% + var(--sat,env(safe-area-inset-top)))}   /* i
 .onboard{transition:opacity .4s var(--ease)}
 details.sec>summary{transition:background .2s}
 details.sec[open] .secbody{animation:inF .3s var(--ease)}
-button,.btn,.seg a,.chips button,.rir button,.dec button,.days button,.exstrip button,.nudge,.dayrow{transition:transform .16s var(--ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+button,.btn,.seg a,.chips button,.rir button,.dec button,.days button,.nudge,.dayrow{transition:transform .16s var(--ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
 button:active,.seg a:active,.nudge:active,.dayrow:active{transform:scale(.96)}
 .btn:active,.save:active{transform:translate(2px,2px) scale(.98)}
 .rir button.on,.chips button.on,.dec button.on{animation:pop .22s var(--ease)}
@@ -813,8 +803,7 @@ html[data-skin] .pm{border-radius:inherit}
 .warnc{border-color:var(--amb,#F5A524)!important}.warnc p{margin:4px 0;font-size:14px}
 .seg a{padding-left:6px;padding-right:6px}
 /* superset: both exercises on one slide */
-.deck>.ssgroup{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column}
-@media (min-width:700px){.deck>.ssgroup{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
+.ssgroup{display:flex;flex-direction:column}
 .ssgroup>.card{max-width:none;margin:0;border-radius:0;border-left-width:0;border-right-width:0;box-shadow:none}
 .ssgroup>.card+.card{border-top:3px solid var(--ink)}
 .ssgroup>.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
@@ -1940,18 +1929,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
 /* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
-.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 calc(-1 * max(4vw,14px));scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
-.dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:4px 4px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
-.dkc.today{border-color:var(--red,#FF5A1F)}
-.dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
-.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:color-mix(in srgb,var(--red,#FF5A1F) 60%,var(--ink))}   /* #275: plain orange was 2.8:1 on the card; 60% reaches 4.5:1 in every skin but arcade */
-html[data-skin=arcade] .dks{color:color-mix(in srgb,var(--red) 50%,var(--ink))}
-.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:var(--mut)}   /* #275: was 25% ink, under 4.5:1 */
-.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
-/* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
-.dkdeck{align-items:flex-start}.dkc{min-height:0}.dkc .dkmore{margin-top:-10px}.dkc ol[hidden]{display:none}.dkmorebtn{display:inline-flex;align-items:center;justify-self:start;font-size:14px;color:var(--mut);min-height:44px}
-.dkf{display:flex;gap:6px;flex-wrap:wrap}.dkf span{border:1.5px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
 /* SC19 coach view: one bar at the top of every tab; logging controls are off (read-only) */
 .cvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card));border:1.5px solid var(--line);font-weight:700;font-size:15px}
 .cvbar .btn{flex:none;padding:8px 12px;font-size:13px}
@@ -1978,10 +1956,6 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
 /* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
-.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
-.dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
-.dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
-.dkpick button.on{background:var(--red,#FF5A1F);color:var(--onred)}.dkpick button.on small{color:var(--onred)}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .dkmv{position:fixed;inset:0;z-index:90;pointer-events:none}.dkmv.on{pointer-events:auto}
 .dkmbg{position:absolute;inset:0;background:rgba(17,17,17,.45);opacity:0;transition:opacity .2s}.dkmv.on .dkmbg{opacity:1}
 .dkmsh{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#E8E3DD);border-top:2px solid var(--ink);border-radius:22px 22px 0 0;padding:10px 18px calc(26px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease}
@@ -2026,7 +2000,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .rigoal>div{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.rigoal b{text-align:right}.rinb{font-size:13px;color:var(--mut)}
 .ribar{height:10px;background:var(--ri-c);border-radius:5px;overflow:hidden}.ribar i{display:block;height:100%;background:var(--red)}
 .rimeet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:14px}
-.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock small{display:block;font-size:10px;color:var(--mut)}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
+.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
 .riprev{margin-top:12px;border-left:4px solid var(--red);padding:6px 10px;background:var(--ri-soft)}.riprev span{display:block;font-size:12px;color:var(--mut)}
 .rilist{list-style:none;margin:0;padding:0}.rilist button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:1fr auto;padding:9px 0;border-bottom:1px solid var(--line)}.rilist button:focus-visible{outline:2px solid var(--ink)}.rilist span{grid-column:1;font-size:13px;color:var(--mut)}.rilist i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:20px}
 /* weekly mission (Kyle 21 Dec, look G1): game tiles with a colour icon; the Today card uses the same parts */
@@ -2037,7 +2011,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @media (max-width:340px){.rimsn{grid-template-columns:1fr}}
 .rvfocus{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}.rvfocus i{width:48px;height:48px;border-radius:10px}.rvfocus span{display:block;font:700 11px "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .rvfocus b{display:block;font:400 22px/1.05 "Dela Gothic One",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}.rvfocus small,.riprev small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
-.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
+.ritab :is(th,td):first-child{padding-left:0}.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */
@@ -2185,7 +2159,7 @@ body:has(#view>.tline){padding-bottom:var(--tabh)}
 body:has(#view>.tline) main{padding-bottom:0}
 #view>.tline{padding-bottom:14px}
 #view>.tline::before{bottom:0}
-body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
+body:has(#view>.tline):has(.timer.on:not(.away)){padding-bottom:calc(var(--tabh) + 90px)}
 /* Kyle 19 Dec (NB1, look C): the active tab is lit as a full block from the orange line down. The icon stays in place, so it is always inside the lit area. */
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
@@ -2207,11 +2181,11 @@ body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .nosavemsg{margin:10px 0 6px;padding:6px 10px;border-left:3px solid #C62828;font-size:13px;line-height:1.35}
 @media (prefers-reduced-motion:reduce){.set.nosave::after{animation:none}}
 /* Tap targets (testers 19 Dec): every control gets a 44 x 44 hit area on a phone; an invisible ::after grows it, the drawn size stays */
-html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
-html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 html:not(.dsk) .set>.n{margin-left:-16px;padding-left:16px}   /* the set number column is 28 px; the button reaches into the 16 px card padding, so it stays 44 px wide */
-html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
-html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
+html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
+html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}
 /* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
 .valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
 /* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */
@@ -2413,7 +2387,7 @@ html[data-cv] .op-sty{border-left-color:transparent;background:linear-gradient(1
 .trsw button svg{width:16px;height:16px;color:inherit}
 .trsw button::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--sg);opacity:0}
 .trsw button.on{color:var(--ink)}.trsw button.on svg{color:var(--sc)}.trsw button.on::after{opacity:1}
-html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top #exstrip,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
+html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
 @media (prefers-reduced-motion:no-preference){.trsw button::after{transition:opacity .2s}}
 .op-h2{font-size:18px;margin:22px 0 8px}.op-stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
 .op-sty{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-left:8px solid var(--sc);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -2489,14 +2463,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* SP1: the gym question sits at the top of the Train page, under the top part */
 #gymslot{margin:0 0 10px}#gymslot .gymq{margin-top:0}
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
-#top .trtop .tr{align-items:center}#top .trtop .ttl h1{font-size:clamp(22px,7vw,30px)}
-#top .trrow{display:flex;align-items:center;gap:8px;margin-top:8px}#top .trrow .trchip{margin:0}
-#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:600 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
-#top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
-#top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
-#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}#top .trrow .trchip>span.pill{padding:0 6px;gap:4px;font-size:11px}#top .trrow .trchip b{display:none}#top .trrow .trtools{padding:0 8px}}@media (max-width:340px){#top .trrow .trchip i{display:none}#top .trrow>*{flex-shrink:0}#top .trrow{gap:4px}}
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
-#top .trtop .prog{margin-top:10px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
 /* SP4 (Kyle 20 Dec, "shrink the text and see if it fits"): Progress muscle tiles on a 320-374 px phone */
 @media (max-width:374px){
@@ -2538,8 +2505,8 @@ body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
 .megrp{border:2px solid var(--ink);border-radius:12px;background:var(--card);overflow:hidden}
 .merow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .merow:first-child{border-top:0}
-.merow b{flex:1 1 auto;font-size:17px;font-weight:600}
-.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+.merow b{flex:1 0 auto;max-width:62%;font-size:17px;font-weight:600}
+.merow>span{flex:0 1 auto;margin-left:auto;min-width:min-content;color:var(--mut);font-size:14px;text-align:right;max-width:66%}
 .merow i{font-style:normal;color:var(--mut);font-size:20px}
 .merow:focus-visible{outline:3px solid var(--orange,#FF5A1F);outline-offset:-3px}
 html.mepg details.msec>summary{display:none}
@@ -2558,7 +2525,7 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 @media (prefers-reduced-motion:reduce){#guide .gspot{transition:none}}
 .gdbtn{font:600 18px/1 Inter,sans-serif}
 /* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
-#top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}
+#top:has(.tbtns .mo-clk,.mo-gstini) .gdbtn{display:none}
 .icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}
 /* solid below 26 px: the hold menu (20 px) and the PC type bar (16 px); setup and the Train card keep the detailed one (Kyle DS5 B, DS6 B, 22 Dec) */
 .holdm .icbody,.trsw .icbody{-webkit-mask-image:url(icons/body-solid.svg);mask-image:url(icons/body-solid.svg)}
@@ -2646,34 +2613,52 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 @media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
 /* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
 html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
+/* @container, not @media: larger text is a zoom on the body, which @media does not see */
+#top:has(.tbar){padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad));padding-bottom:7px}
+#top .tbar{container-type:inline-size}
+.tbar .tr,.tbar .ttl{align-items:center;gap:8px}.tbar .ttl{display:flex;max-width:260px}.tbar .trwrap .ttl{max-width:none}
+.tbar .tx,.tbar .sub{display:flex;flex-direction:column;align-items:center}.tbar .tx{flex:1;min-width:0;gap:2px}
+#top .tbar h1{max-width:100%;font-size:20px;line-height:22px;white-space:nowrap}#top .tbar .dt h1{font-size:16px}
+.tbar .sub,.tbar .sub .linkbtn{margin:0;font-size:13px;line-height:18px;white-space:nowrap}
+.tbar .wkring{width:18px;height:18px;margin:0;line-height:1;vertical-align:top}
+.tbar .iconbtn{flex:none;width:34px;height:38px;display:grid;place-items:center;color:var(--ink);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.tbar .iconbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.tbar .iconbtn:disabled{cursor:default}.tbar .iconbtn:disabled svg{opacity:.4}
+@container (max-width:334px){.tbar .tr,.tbar .ttl{gap:5px}.tbar .tbtns{gap:4px}#top .tbar h1{font-size:16px}.tbar .sub,.tbar .sub .linkbtn{font-size:12px}.tbar .iconbtn{width:29px}.tbar .wkl{display:none}}
 
+/* US31 (Kyle 24 Dec): Plan > Program on the phone: the whole week, two days side by side */
+#view:has(>.dkwk){padding-inline:0;padding-top:0;max-width:640px;margin-inline:auto}.dkwk{container-type:inline-size;display:flex;flex-wrap:wrap;gap:3px;background:var(--line);border-bottom:3px solid var(--line)}
+.dkc{flex:1 1 calc(50% - 2px);min-width:0;box-sizing:border-box;padding:10px 10px 8px;background:var(--bg);display:flex;flex-direction:column}.dkc.today{background:color-mix(in srgb,var(--red) 16%,var(--bg))}@container (max-width:299px){.dkc{flex-basis:100%}}
+.dkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin-bottom:4px}.dkd{font:400 15px/1.1 "Dela Gothic One",Inter,sans-serif;text-transform:uppercase}.dks{font:700 15px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.dkc ol{margin:0;padding:0;list-style:none}.dkc li{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:30px;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent);font-size:13px;line-height:1.2}.dkc li span{flex:none;font:700 14px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.dkf{margin:7px 0 0;font-size:12px;line-height:1.3;color:var(--mut)}.dkedit{padding:14px max(4vw,14px)}.dkedit .btn{margin:0}
+.dkc .dkx{min-height:44px;padding:0;flex:1;box-sizing:border-box;display:flex;align-items:center}
 /* US16 (Kyle 24 Dec): Progress on the phone: title, week and buttons on one line, tabs as an underlined row; Strength as grids and lines */
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;padding-right:0}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tr{display:contents}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-area:1/1}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:clamp(13px,3.7vw,18px)}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl .sub{font-size:11px;line-height:1.2}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:1/2;margin:0;justify-content:flex-end}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:1/3;gap:12px;min-height:44px;margin-left:5px}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) :is(.fbbtn,.gdbtn,.avatar){width:32px;height:32px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .avatar{font-size:12px}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .avcog{width:16px;height:16px;right:-5px;bottom:-5px}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk{gap:3px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk button{width:30px;height:32px;font-size:17px;box-shadow:none}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .wk .num{font-size:16px;min-width:0;white-space:nowrap}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg{grid-column:1/-1;margin:0 -4px -10px;gap:0}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a{border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);height:44px;padding:0 3px}
-html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);box-shadow:inset 0 -5px 0 var(--red)}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;padding-right:0}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tr{display:contents}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl{grid-area:1/1}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl h1{font-size:clamp(13px,3.7vw,18px)}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl .sub{font-size:11px;line-height:1.2}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:1/2;margin:0;justify-content:flex-end}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tbtns{grid-area:1/3;gap:12px;min-height:44px;margin-left:5px}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) :is(.fbbtn,.gdbtn,.avatar){width:32px;height:32px}html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .avatar{font-size:12px}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .avcog{width:16px;height:16px;right:-5px;bottom:-5px}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .wk{gap:3px}html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .wk button{width:30px;height:32px;font-size:17px;box-shadow:none}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .wk .num{font-size:16px;min-width:0;white-space:nowrap}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg{grid-column:1/-1;margin:0 -4px -10px;gap:0}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg a{border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);height:44px;padding:0 3px}
+html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg a.on{color:var(--ink);box-shadow:inset 0 -5px 0 var(--red)}
 /* Text size zooms the page, so 390 px acts like 348 (Large) or 312 (Larger): the same steps come earlier */
-@media (max-width:379px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
-@media (max-width:479px){html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
-@media (max-width:559px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl h1{font-size:18px}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
-@media (max-width:299px){html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
-@media (max-width:339px){html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=l]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
-@media (max-width:379px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .ttl{grid-column:1/-1}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .tbtns{grid-area:2/3}html[data-ts=xl]:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .row2{grid-area:3/1/4/-1}}
+@media (max-width:379px){html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl h1{font-size:18px}html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:479px){html[data-ts=l]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl h1{font-size:18px}html[data-ts=l]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:559px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl h1{font-size:18px}html[data-ts=xl]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:2/1/3/-1;justify-content:flex-start;min-height:44px}}
+@media (max-width:299px){html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl{grid-column:1/-1}html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tbtns{grid-area:2/3}html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:3/1/4/-1}}
+@media (max-width:339px){html[data-ts=l]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl{grid-column:1/-1}html[data-ts=l]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tbtns{grid-area:2/3}html[data-ts=l]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:3/1/4/-1}}
+@media (max-width:379px){html[data-ts=xl]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .ttl{grid-column:1/-1}html[data-ts=xl]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .tbtns{grid-area:2/3}html[data-ts=xl]:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .row2{grid-area:3/1/4/-1}}
 #view:has(>.sttabs:last-child,>.pltri){padding-inline:0;padding-top:0}
 #view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg,#view:has(>.pltri)>.card{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after,#view:has(>.pltri)>.card::after{display:none}
 .stl>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px max(4vw,14px);cursor:pointer;list-style:none}.stl>summary::-webkit-details-marker{display:none}
 .stl>summary h2{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0}
-.stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:" ›";color:var(--mut)}.stl[open]>summary span::after{content:" ×"}
+.stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:"\a0›";color:var(--mut)}.stl[open]>summary span::after{content:"\a0×"}
 .stlb{padding:0 max(4vw,14px) 14px}.stlb>:first-child{margin-top:0}
 #view:has(>.sttabs:last-child)>.stg{padding:12px 0 10px}.stg>:is(h2,.sub,.hint){padding-inline:max(4vw,14px)}.stg h2{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none}
 .stg table.t{table-layout:fixed}.stg table.t th{font:700 11px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);text-align:center;padding:6px 0}.stg table.t th:first-child{width:34%}
@@ -2688,6 +2673,17 @@ html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);b
 #view:has(>.sttabs:last-child)>.sttabs{margin:0;gap:0;grid-template-columns:repeat(calc(var(--n) - 1),1fr)}#view:has(>.sttabs:last-child)>.sttabs [data-v=lifts]{display:none}
 #view:has(>.sttabs:last-child)>.sttabs button{height:52px;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none;font:700 19px/1 "Barlow Condensed",sans-serif}#view:has(>.sttabs:last-child)>.sttabs button::before{content:none}#view:has(>.sttabs:last-child)>.sttabs button+button+button{border-left:2px solid var(--line)}
 #view:has(>.sttabs:last-child)>.badsets{margin:12px max(4vw,14px)}
+/* US40 (Kyle 24 Dec): Plan > Build on the phone. The week it makes at the top, one row of answers each, the rest in lines */
+#view:has(>.pblive){padding-inline:0;padding-top:0;max-width:640px;margin-inline:auto}
+.pblive{container-type:inline-size;margin:0;padding:12px max(4vw,14px) 14px;background:var(--card);border-bottom:3px solid var(--line)}
+.pbwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}.pbwk div{display:grid;align-content:space-between;justify-items:center;min-height:54px;padding:6px 1px 5px;border:2px dashed var(--line);border-radius:5px;box-sizing:border-box;text-align:center}.pbwk b{font:700 min(15px,4.6cqi)/1.05 "Barlow Condensed",sans-serif}.pbwk small{font:600 11px/1 Inter,sans-serif}
+.pbwk .on{border-style:solid;background:color-mix(in srgb,var(--red) 28%,var(--card))}.pbwk .low{background:var(--red);color:var(--onred)}
+.pbsum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px;margin-bottom:6px}.pbsum b{font:700 21px/1 "Barlow Condensed",sans-serif}
+.pbmus{display:grid;grid-template-columns:minmax(0,28%) 1fr 26px;align-items:center;gap:10px;min-height:23px;font-size:14px}.pbmus i{height:9px;border:2px solid var(--line)}.pbmus u{display:block;height:100%;background:var(--red)}.pbmus b{font:700 17px/1 "Barlow Condensed",sans-serif;text-align:right}
+.pbqs{padding:12px max(4vw,14px);border-bottom:2px solid var(--line);display:grid;gap:8px}.pbrow{display:grid;grid-template-columns:max(64px,22%) minmax(0,1fr);align-items:center;gap:10px}.pbrow>span{font:700 18px/1.05 "Barlow Condensed",sans-serif}.pbrow .chips{margin:0}.pbqs .hint{margin:0}
+.pbln{border-bottom:2px solid var(--line)}.pbln .card{overflow:visible}.pbln .card>h2+*{margin-top:0}.pbln .card,#view:has(>.pblive)>.card{margin:0;border:0;border-radius:0;box-shadow:none;background:none}.pbln .card{padding:0}.pbln .card::after,#view:has(>.pblive)>.card::after{display:none}.pbln .card>h2:first-child{display:none}.pbln .pbq:first-child{margin-top:0}
+#view:has(>.pblive)>.card{padding:14px max(4vw,14px);border-bottom:2px solid var(--line);background:var(--card)}
+.pbgow{padding:14px max(4vw,14px) 18px;border-bottom:3px solid var(--line)}.pbgow .btn{margin:0}
 /* US19 (Kyle 24 Dec): SBD on the phone: three lifts side by side, then lines */
 #view:has(>.pltri)>:is(.plhome,.plroad){padding:12px max(4vw,14px)}.pltri table{width:100%;border-collapse:collapse;table-layout:fixed}
 .pltri tr>:first-child{width:27%;text-align:left;font:500 14px/1.15 Inter,sans-serif;padding:4px 6px 4px max(4vw,14px)}.pltri tr:first-child>td{font-size:11px;color:var(--mut)}
@@ -2696,14 +2692,36 @@ html:not(.dsk) #top:has(.seg>a[href^="#progress/"]) .seg a.on{color:var(--ink);b
 .pltri td.on{background:color-mix(in srgb,var(--red) 18%,var(--card))}.pltri td small{display:block;font:500 11px/1.2 Inter,sans-serif}.pltri svg{width:80%;height:24px;vertical-align:middle}.pltri{container-type:inline-size}@container (max-width:290px){.pltri tr>:first-child{width:28%;font-size:12px;padding:4px 2px 4px 10px}}@container (max-width:230px){.pltri tr>:first-child{width:31%;font-size:11px;padding-left:6px}}
 #view:has(>.pltri)>.plhead{margin:0;padding:16px max(4vw,14px) 6px;border-bottom:2px solid var(--line)}#view:has(>.pltri) .plhome .plbig{font-size:40px}#view:has(>.pltri) .plhome{display:grid;gap:10px}#view:has(>.pltri) .plhome>*{margin:0}#view:has(>.pltri) .plroad .hint{margin-bottom:0}.pltot{order:1}
 html:not(.dsk) .plempty .plstart{grid-template-columns:repeat(3,1fr)}html:not(.dsk) .plempty .plstart label{display:grid;gap:6px;align-content:end;font-size:13px}html:not(.dsk) .plempty .plstart input{width:100%;height:48px}html:not(.dsk) .plempty .plstart ::placeholder{font-size:12px}
+/* US47 (Kyle 24 Dec): Plan > Week on the phone: one block per day, today open with its exercises */
+#view:has(>.wkp){max-width:640px;margin-inline:auto}.wkp{container-type:inline-size}.wkp .plist{display:grid;gap:7px;margin-top:0}.wkp .swbtn:not(.btn){margin-top:8px}.wkdl{margin:0 0 8px}
+.wkp .wkd{grid-template-columns:48px minmax(0,1fr);gap:8px;padding:0;border:0;background:none;box-shadow:none;align-items:stretch;min-height:0}.wkp .wkd::before,.wkp .wkd::after{inset:0 0 0 56px}.wkd .dd{align-self:center;text-align:center;letter-spacing:0}
+.wkb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;min-width:0;min-height:44px;box-sizing:border-box;padding:8px 11px;border:2px solid var(--line);border-radius:6px;background:var(--card)}.wkb>b{flex:1 1 130px;min-width:0;font:700 20px/1.1 "Barlow Condensed",sans-serif}.wkb small{display:block;font:400 13px/1.3 Inter,sans-serif;margin-top:2px;color:var(--ink)}.wkb .hl{color:var(--mut)}
+.wkr{flex:none;display:grid;gap:4px;justify-items:end;text-align:right;font:700 15px/1.1 "Barlow Condensed",sans-serif}.wkb .st:empty{display:none}.wkd .wkb .st{color:var(--ink)}
+.wkd.done .wkb{background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}.wkd.done .st::before{content:"✓ "}.wkd.rest .wkb{border-style:dashed;background:none}.wkd.today:not(.done,.rest) .wkb{background:var(--red);color:var(--onred)}.wkd.today:not(.done,.rest) .wkb :is(small,.st){color:inherit}.wkd.today .dd{color:var(--ink)}
+.wkd.open .wkb{border-radius:6px 6px 0 0}.wko{margin:-7px 0 5px 56px;padding:4px 11px 13px;border:2px solid var(--line);border-top:0;border-radius:0 0 6px 6px;background:var(--card);box-shadow:4px 4px 0 var(--shadow,#121212)}.wko ol{margin:0;padding:0;list-style:none}.wko li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px;border-bottom:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}.wko li b{font:700 17px/1.1 "Barlow Condensed",sans-serif}.wko li span{flex:none;font:700 15px/1 "Barlow Condensed",sans-serif;color:var(--mut)}
+.wkbt{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.wkp .wkbt .btn{flex:1 1 40%;min-width:max-content;display:grid;place-items:center;margin:0;padding:0 8px;font:700 19px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.03em;text-transform:uppercase;border:2px solid var(--line);border-radius:6px;min-height:46px;height:auto;text-align:center;text-decoration:none;white-space:nowrap}
+.wkp+#holdcard{margin:14px calc(-1*max(4vw,14px)) 0;padding:8px max(4vw,14px) 12px;border:0;border-block:2px solid var(--line);border-radius:0;box-shadow:none;background:none}.wkp+#holdcard::after{display:none}.wkp+#holdcard .sub{margin:2px 0 0}
+.wkp .wkbt .btn:not(.alt){background:var(--red);color:var(--onred)}
+@container (max-width:270px){.wkp .wkr{justify-items:start}}
 /* US23 (Kyle 24 Dec): Body on the phone: weight chart first, bands and grids, then lines */
-#view:has(>.bosec){padding-inline:0;padding-top:0}#view:has(>.bosec)>.card{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none}#view:has(>.bosec)>.card::after{display:none}#view:has(>.bosec)>.stln{border-bottom:2px solid var(--line)}
+#view:has(>:is(.bosec,.rewk)){padding-inline:0;padding-top:0}#view:has(>:is(.bosec,.rewk))>.card{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none}#view:has(>:is(.bosec,.rewk))>.card::after{display:none}#view:has(>:is(.bosec,.rewk))>.stln{border-bottom:2px solid var(--line)}
 #view:has(>.bosec)>.bowt{padding:14px max(4vw,14px) 10px;background:var(--card)}.bonow{display:flex;align-items:center;gap:0 12px;margin-bottom:12px}.bonow>b{font:700 56px/.9 "Barlow Condensed",sans-serif;letter-spacing:-.01em}.bonow>div{display:grid;gap:5px;font-size:13px}.bonow>div:last-child{margin-left:auto;text-align:right}.bonow div b{font:700 18px/1 "Barlow Condensed",sans-serif}
 .bohow>summary{min-height:44px;display:flex;align-items:center;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;list-style:none;color:var(--mut)}.bohow>summary::-webkit-details-marker{display:none}
 .bobar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 max(4vw,14px);background:var(--ink);color:var(--bg)}.bobar h2,.bobar>:not(h2){margin:0;font:700 13px/1.2 "Space Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:inherit}.bobar .linkbtn{min-height:44px;text-decoration:none}
 .bogrid{display:grid;grid-template-columns:repeat(4,1fr)}.bogrid.two{grid-template-columns:1fr 1fr}.bogrid>div{display:grid;gap:4px;align-content:center;padding:12px 4px;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}.bogrid>div:last-child,.bogrid>div:nth-child(4n){border-right:0}.bogrid b{font:700 23px/1 "Barlow Condensed",sans-serif}.bogrid span{font-size:12px;line-height:1.15}.bogrid small{font-size:11px;color:var(--mut)}
 .bogrid.two>div{text-align:left;padding:12px max(4vw,14px)}.bogrid.two b{font-size:25px}.bogrid.two i{font-style:normal;font-size:17px}.bogrid.two i:is(.up,.down)::before{content:"▲ ";content:"▲ " / "";color:var(--grn);font-size:.8em}.bogrid.two i.down::before{content:"▼ ";content:"▼ " / "";color:var(--red)}
 .bosec .stl{border-bottom:2px solid var(--line)}.bosec>.sub{margin:0;padding:8px max(4vw,14px) 10px;border-bottom:2px solid var(--line);font-size:12px}
+/* US34 (Kyle 24 Dec): Plan > Exercises on the phone: groups at the left, lifts at the right */
+#view:has(>.exw){padding-inline:0;padding-top:0}.exs{padding:10px max(4vw,14px);border-bottom:3px solid var(--line)}#view .exs #machSearch{margin:0;height:46px}.exw+.hint{padding:12px max(4vw,14px) 0;margin:0}
+.exw{display:grid;grid-template-columns:minmax(84px,24%) minmax(0,1fr);align-items:start}.exw.find{display:block}.exw.find .exr{display:none}
+.exr{position:sticky;top:var(--extop,0px);max-height:calc(100dvh - var(--extop,0px) - 74px);overflow-y:auto}
+.exr button{all:unset;box-sizing:border-box;display:block;width:100%;min-height:54px;padding:8px 8px 6px 14px;border-bottom:2px solid var(--line);background:color-mix(in srgb,var(--ink) 7%,var(--bg));cursor:pointer}.exr b{display:block;font:700 18px/1.05 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}.exr span{font-size:12px;color:var(--mut)}
+.exr [aria-pressed=true]{background:var(--red);color:var(--onred)}.exr [aria-pressed=true] span{color:inherit}.exr button:focus-visible{outline:3px solid var(--ink);outline-offset:-4px}
+.exm{min-width:0;min-height:60vh;border-left:3px solid var(--line)}.find .exm{border:0}.exm>.mlite{display:block;padding:0;border:0;border-bottom:1px solid var(--rule)}.exm>.mlite>summary{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;min-height:48px;padding:6px 14px;list-style:none;cursor:pointer}.exm>.mlite>summary::-webkit-details-marker{display:none}
+.exm summary b{font:700 18px/1.1 "Barlow Condensed",sans-serif}.exm summary .sub{margin:0;font-size:12px;line-height:1.25;text-align:left}.exm>.mine{box-shadow:inset 5px 0 0 var(--cyan)}.exm>[open]>summary{background:var(--card)}.exm>.mlite>:not(summary){margin:0 14px;padding:0 0 12px}
+.exh{margin:0;padding:9px 14px 8px;background:var(--ink);color:var(--bg);font:700 12px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em}
+.mlite>.mrow~.mrow>b:first-child,.mine>.mrow>b:first-child+p.sub{display:block}
+html:not(.dsk) #top .seg>a[href^="#plan/"]{padding:0 1px!important}
 /* US46 (Kyle 24 Dec): Overview on the phone: score and large muscle map, This week beside All time, then lines */
 #view:has(>.ovcols){padding-inline:0;padding-top:0}
 #view:has(>.ovcols)>:is(.sscore,.stln,.recstrip){max-width:none;margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.ovcols)>.card::after{display:none}
@@ -2722,3 +2740,85 @@ html:not(.dsk) .plempty .plstart{grid-template-columns:repeat(3,1fr)}html:not(.d
 .ovc .sgn{font:500 14px/1.1 Inter,sans-serif;align-self:end}.ovc .sgt{font:500 11px/1.15 Inter,sans-serif;text-transform:none;letter-spacing:0;white-space:normal;align-self:start}.ovc .sgv{font:700 19px/1 "Barlow Condensed",sans-serif}.ovc .sgb{width:13px;height:13px;border:1.5px solid var(--line);border-radius:0;background:var(--card)}.ovc .sgb i{width:100%!important;border-radius:0}.ovc.ssempty .sgb i{display:none}
 .ovall>summary,.ovcmp{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;cursor:pointer;font:500 14px/1.1 Inter,sans-serif;border-bottom:1px solid var(--rule)}.ovall>summary::-webkit-details-marker{display:none}.ovall>summary::after,.ovcmp::after{content:"›";color:var(--mut)}.ovall[open]>summary::after{content:"×"}.ovcmp{border-bottom:0}:is(.ovall>summary,.ovcmp):focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 #view:has(>.ovcols)>.recstrip{padding:6px max(4vw,14px);min-height:48px;box-sizing:border-box}#view:has(>.ovcols)>.recstrip .lab{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0;color:var(--ink)}
+/* US37 (Kyle 24 Dec): cardio on the phone: the log is one sentence, then this week, then lines */
+#view:has(>.cdsay){padding-inline:0;padding-top:0;max-width:640px;margin-inline:auto}.cdsay{padding:18px max(4vw,14px) 14px;background:var(--card);border-bottom:3px solid var(--line)}.cdsay .hint{margin:8px 0 0}.cdsay #cdmsg:empty{display:none}
+.cdsen{margin:0;font:700 clamp(25px,7.6vw,32px)/1.5 "Barlow Condensed",sans-serif}.cdsen button{all:unset;display:inline-block;max-width:100%;box-sizing:border-box;min-height:44px;padding:0 8px;font:inherit;line-height:40px;border-bottom:4px solid var(--ink);cursor:pointer}.cdsen button::after{content:" ▾";font-size:.7em}.cdsen button[aria-expanded=true]::after{content:" ▴"}.cdsen button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.cdsen .wm{background:var(--cyan,#19D3DA);color:var(--oncyan)}.cdsen .wt{background:var(--red);color:var(--onred)}.cdsen .we{background:var(--amb);color:#121212}.cdsen .no{background:none;outline:2px dashed var(--ink);outline-offset:-2px;color:var(--ink)}
+.cdp{margin-top:10px}.cdp[hidden]{display:none}.cdp>*{margin-top:0}
+.cdact{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.cdact>.btn{order:1;flex:1 1 45%;min-width:max-content;min-height:48px;height:auto;white-space:nowrap}.cdact>.more{order:2;flex:1 1 40%;margin:0}.cdact>.more[open]{flex-basis:100%}.cdact>.more>summary{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;box-sizing:border-box;margin:0;border:2px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--shadow,#121212);color:var(--ink)}.cditem .iconbtn{display:grid;place-items:center;padding:0;flex:none}
+.cdwks{padding:12px max(4vw,14px);border-bottom:2px solid var(--line)}.cdb{display:grid;grid-template-columns:minmax(0,42%) 1fr;align-items:center;gap:12px;min-height:34px}.cdb b{font:700 20px/1.1 "Barlow Condensed",sans-serif}.cdb i{height:10px;border:2px solid var(--line);background:var(--card)}.cdb u{display:block;height:100%;background:var(--red)}.cdb .st u{background:var(--cyan,#19D3DA)}
+#view>.cl-list{margin:0;padding:0}#view>.cl-list .cditem{padding:7px max(4vw,14px);border-top:0;border-bottom:2px solid var(--line);background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}#view>.cl-list .cditem b{font:700 19px/1.1 "Barlow Condensed",sans-serif}.cdnone{margin:0;padding:12px max(4vw,14px);border-bottom:2px solid var(--line)}
+.cdln{border-bottom:2px solid var(--line)}.cdln>.stlb{padding:2px max(4vw,14px) 14px}.cdln .card{margin:0;padding:0;border:0;box-shadow:none;background:none}.cdln .card::after{display:none}
+#view:has(>.cdsay)>.ct{margin:0;padding:12px max(4vw,14px) 16px;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.cdsay)>.ct::after{display:none}
+#view:has(>.cdsay)>.ct>:is([data-ctl],[data-ct=open]){all:unset;box-sizing:border-box;display:flex;justify-content:space-between;width:100%;min-height:44px;align-items:center;font:700 19px/1.1 "Barlow Condensed",sans-serif;cursor:pointer}#view:has(>.cdsay)>.ct>:is([data-ctl],[data-ct=open])::after{content:"›";color:var(--mut)}#view:has(>.cdsay)>.ct>:is([data-ctl],[data-ct=open]):focus-visible{outline:2px solid var(--red)}#view:has(>.cdsay)>.ct>.hint{margin:0}
+/* US26 (Kyle 24 Dec): Review on the phone: the week as a sheet, This week beside Coach says, then lines */
+.rewk table{width:100%;border-collapse:collapse;table-layout:fixed}.rewk tr>:first-child{width:21%}.rewk tr:first-child{background:var(--ink);color:var(--bg);height:32px}.rewk tr:first-child>th{font:700 12px/1 "Space Mono",ui-monospace,monospace}.rewk tr:first-child>.on{background:var(--red);color:var(--onred)}
+.rewk tr>th[scope=row]{padding:0 2px 0 max(4vw,14px);text-align:left;font:500 14px/1.15 Inter,sans-serif}.rewk th small{display:block;font:500 11px/1.2 Inter,sans-serif;color:var(--mut)}
+.rewk tr+tr>td{height:42px;padding:0;text-align:center;font:700 17px/1 "Barlow Condensed",sans-serif;border:1px solid var(--line);color:var(--mut)}.rewk tr>td:last-child{border-right:0}.rewk td.done{background:color-mix(in srgb,var(--grn) 20%,var(--card));color:var(--ink)}.rewk td.has{background:var(--card);color:var(--ink)}
+#view:has(>.rewk)>.retwo{display:grid;grid-template-columns:1fr 1fr;border-block:3px solid var(--line)}.retwo>div{padding:12px max(4vw,14px) 10px}.retwo>div+div{border-left:2px solid var(--line)}.retwo h2{margin:0 0 6px;font:700 12px/1.2 "Space Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}.retwo p{margin:0;font:700 20px/1.28 "Barlow Condensed",sans-serif}
+/* US42 (Kyle 24 Dec): Me on the phone as a log: a strip with your counts, the old rounded groups with a pale banner on top (Kyle 24 Dec 14:20, 14:31), the look open in place, search behind its icon */
+html:not(.dsk):not(.mepg) #view:has(>.memenu:not([hidden])){padding-inline:0;padding-top:0}.memenu{margin-bottom:14px}
+.megh,.megrp{margin-inline:clamp(12px,3.5vw,20px)}.megh{margin-block:14px 0;padding:9px 14px;border:2px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--ink) 10%,var(--card));color:var(--ink)}.megrp{border-radius:0 0 12px 12px}
+.merow{min-height:46px;padding:4px 14px}
+.melook{display:grid;gap:8px;padding:0 14px 14px}.melook .chips button{min-height:44px}
+html:not(.dsk) .mecard{position:relative;margin:0 auto;padding:10px clamp(14px,4vw,24px) 12px;border:0;border-radius:0;box-shadow:none;background:none}html:not(.dsk) .mecard::after{display:none}html:not(.dsk) .mecard .mct{margin:0 86px 8px 0}html:not(.dsk) .mca{width:42px;height:42px;font-size:18px}html:not(.dsk) .mecard h2{font:700 21px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0}html:not(.dsk) .mecard .sub{font-size:12px;line-height:1.25}
+html:not(.dsk) .mecard .kpis{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin:0}html:not(.dsk) .mecard .kpi{display:flex;align-items:baseline;gap:5px;padding:0;border:0;background:none;box-shadow:none}html:not(.dsk) .mecard .kpi .v{font-size:21px}html:not(.dsk) .mecard .kpi .l{margin:0;font-size:12px}
+html:not(.dsk) .mcb{margin:0;display:block}html:not(.dsk) .mcb span{display:none}html:not(.dsk) .mcb i+span{display:block;position:absolute;top:20px;right:clamp(14px,4vw,24px);font:700 18px/1.2 "Barlow Condensed",sans-serif;text-transform:none;color:var(--ink)}html:not(.dsk) .mcb i{position:absolute;left:0;right:0;bottom:0;border-radius:0;height:5px}html:not(.dsk) .mcb b{background:var(--red)}
+html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch){position:relative}html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch) .ttl{padding-right:52px}html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch) .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html:not(.dsk):not(.mepg) .msearch{position:absolute;top:20px;right:112px;width:44px;margin:-22px 0 0}html:not(.dsk):not(.mepg) .msearch input{border-radius:99px;border:2px solid var(--ink);padding:0 0 0 40px;background-position:50% 50%}html:not(.dsk):not(.mepg) .msearch input:placeholder-shown:not(:focus){color:transparent;cursor:pointer}html:not(.dsk):not(.mepg) .msearch input:placeholder-shown:not(:focus)::placeholder{color:transparent}
+html:not(.dsk):not(.mepg) .msearch:is(:focus-within,:has(input:not(:placeholder-shown))){left:0;width:auto}html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch:is(:focus-within,:has(input:not(:placeholder-shown)))) .ttl{visibility:hidden}html:not(.dsk):not(.mepg) .msearch input:is(:focus,:not(:placeholder-shown)){border-radius:6px;padding:0 12px 0 40px;background-position:12px 50%}
+@media (max-width:350px){html:not(.dsk) .mecard .kpis{gap:2px 6px}html:not(.dsk) .mecard .kpi{gap:3px}html:not(.dsk) .mecard .kpi .l{font-size:11px}}
+/* Kyle 24 Dec 14:20: no empty end on any phone page; the 90px stay only while something floats above the tab bar */
+html:not(.dsk) body:not(:has(.timer.on:not(.away),.fpill,.privline.pcard,#swtoast,#deck,#view>.tline)){padding-bottom:calc(var(--tabh) + 8px)}html:not(.dsk):not(.mepg) body:has(#view>.memenu:not([hidden])):not(:has(.timer.on:not(.away),.fpill,.privline.pcard,#swtoast)){padding-bottom:var(--tabh)}
+html:not(.dsk) .f:has(>.btn:is([data-act=pracgo],[data-act=cvopen])){display:block}html:not(.dsk) .f>.btn:is([data-act=pracgo],[data-act=cvopen]){width:100%;margin-top:10px}
+/* US11 (Kyle 24 Dec): Train on the phone: every lift is one line, the lift in work is open in its place */
+#top:has(>.trtop){container-type:inline-size;padding-bottom:6px;padding-right:max(3vw,10px)}#top .trtop{padding-right:0}
+#top .trrow{display:grid;grid-template:"t c r" "p p p"/minmax(0,1fr) auto auto;align-items:center;column-gap:5px}#top .trrow .ttl{grid-area:t;min-width:0;display:grid}#top .trrow .trchip{grid-area:c}
+#top .trrow h1{font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .trwk{justify-self:start;max-width:100%;height:44px;margin:-20px 0 0;padding:20px 0 0;border:0;background:none;box-shadow:none;color:var(--ink);font:600 13px/24px Inter,sans-serif;white-space:nowrap;text-align:left}#top .trwk[aria-expanded=true]{text-decoration:underline;text-underline-offset:3px}
+#top .trrow .trr{grid-area:r;display:flex;flex-flow:row nowrap;align-items:center;gap:8px}#top .trrow .tbtns{gap:12px;flex-wrap:nowrap}#top .trrow :is(.fbbtn,.gdbtn,.avatar){width:32px;height:32px}#top .trrow .avatar{font-size:12px}#top .trrow .avcog{width:16px;height:16px;right:-5px;bottom:-5px}
+#top .trtools{min-height:30px;height:30px;margin:0;padding:0 6px;font-size:10px;white-space:nowrap}#top .trrow .trchip>span.pill{height:26px;padding:0 6px;gap:3px;font-size:10.5px;letter-spacing:.02em}#top .trrow .trchip i{display:none}
+#top .trpl{grid-area:p;min-width:0;min-height:24px;display:flex;align-items:center;gap:10px}#top .trpl .sub{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trpl .focus{display:inline}#top .trpl .prog{flex:1 1 60px;min-width:44px;margin:0}#top .trpl .mo-clk{height:24px;font-size:12px;padding:0 7px;flex:none}
+#top .trrow.nar{grid-template:"t t r" "c p p"/auto minmax(0,1fr) auto}#top .trrow.nar .gdbtn{display:none}#top .trrow.nar .trtools{flex:none}#top .trrow.nar h1{white-space:normal;overflow:visible}@container (max-width:300px){#top .trrow .trr{gap:4px}#top .trrow.nar .trpl .prog{display:none}}
+html:not(.dsk) #view:has(>.deck){padding-top:0}.tll{display:block;width:100%;margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;cursor:pointer}
+.tlr{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px max(4vw,14px)}.tlr+.tlr{border-top:1px solid var(--rule)}
+.tln{flex:none;display:grid;place-items:center;width:24px;height:24px;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut)}.tlx{flex:1;min-width:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}.tlv{flex:none;max-width:48%;font:700 17px/1.1 "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}
+.tlr.done{background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}.tlr.done .tlv{color:var(--ink)}.tlr.done .tln{border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/1 Inter,sans-serif}
+.tli:not(.on)>:not(.tll),.tli.on>.tll{display:none}.tli.on{position:relative;border-bottom:3px solid var(--line)}.tli.on::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red);z-index:1;pointer-events:none}
+.tli .card{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding-left:17px}.tli .ssh{padding-left:17px}.tli .ssgroup>.card+.card{border-top:3px solid var(--line)}
+html.dsk .deck>.card{box-shadow:none}html:not(.dsk) .deck>.addcard{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:none;padding:14px max(4vw,14px) 18px}
+@media (min-width:700px){html:not(.dsk):not(.extab) .deck{max-width:640px;margin-inline:auto}}
+/* Kyle 24 Dec: the open lift looks like the drawing (US11). What the drawing does not have opens with More. Phone only. */
+.sline{display:none}
+html:not(.dsk) .tli .card::after{display:none}
+html:not(.dsk) .tc .meta{gap:2px 5px}html:not(.dsk) .tc .meta>span:not(:last-child)::after{content:" ·"}
+html:not(.dsk) .tc .cpill{height:27px;padding:0 9px;border:2px solid var(--line)}html:not(.dsk) .tc .cp-mod{background:var(--red);color:var(--onred)}
+html:not(.dsk) .tc .coach{display:block;padding:7px 10px 7px 11px;border-left:5px solid var(--red);border-radius:0;font-size:14px;line-height:24px}
+html:not(.dsk) .tc .coach .cv{margin:0;font-size:17px;line-height:24px;text-decoration:none}html:not(.dsk) .tc .coach .why{margin-right:4px;font-size:14px;color:inherit}html:not(.dsk) .tc .coach .wg{display:inline-block;max-width:100%}html:not(.dsk) .tc .wg:has(.ntline){display:contents}html:not(.dsk) .tc .coach .ntbtn{display:inline-block;margin:0;font-size:14px;line-height:20px}
+html:not(.dsk) .tc:not(.more) .xt,html:not(.dsk) .tc:not(.more) [data-plates],html:not(.dsk) .tc:not(.more) .wupl{display:none}
+html:not(.dsk) .tc .cprev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;margin:0;padding:0;border:0}html:not(.dsk) .tc .cprev>*{grid-column:1}html:not(.dsk) .tc .cprev>.cl2:not(:has(+.morebtn)){grid-column:1/-1}
+html:not(.dsk) .tc .cprev .last{display:inline;font-size:14px;line-height:24px}html:not(.dsk) .tc .cprev .wu{font-size:14px;line-height:24px;color:var(--mut)}html:not(.dsk) .tc .cprev .wud[open]{grid-column:1/-1}
+html:not(.dsk) .tc .coach .evchip{display:inline-block;padding:0;border:0;border-radius:0;font:500 14px/24px Inter,sans-serif;letter-spacing:0}html:not(.dsk) .tc .last:not(:empty):has(+.evchip)::after{content:" ·"}html:not(.dsk) .tc:not(.more) .evchip .gr{display:inline-block}html:not(.dsk) .tc:not(.more) .evchip .gr::first-letter{text-transform:uppercase}
+html:not(.dsk) .tc .cprev>.morebtn{grid-column:2;align-self:end;font-size:14px;line-height:24px}
+html:not(.dsk) .tc .load{margin:10px 0 14px}html:not(.dsk) .tc .lbx{align-self:flex-start}html:not(.dsk) .tc .load:not(:has(.lbx :is(.eqbox[open],.msetup,[data-vn]))){flex-wrap:nowrap}html:not(.dsk) .tc .load.held{margin-top:20px}html:not(.dsk) .tc .load .lbx:not(:has(.eqbox[open],[data-vn])){flex:1 1 34%}html:not(.dsk) .tc .load>input{flex:1 1 84px;min-width:0;height:46px}html:not(.dsk) .tc .step{width:46px;height:46px;box-shadow:none;border-color:var(--ink)}
+html:not(.dsk) .tc :is(.load>input,.set input){background:light-dark(#fff,var(--card));border-color:var(--ink)}
+html:not(.dsk) .tc .sh:not(:has(.mo-gstc)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+html:not(.dsk) .tc .set:not(:has(>.mo-gstc)){grid-template-columns:23px 46px 1fr 54px}html:not(.dsk) .tc .set{padding:5px 0;border-top:0;border-bottom:1px solid var(--rule)}html:not(.dsk) .tc .set:has(.lr):not(:has(>.mo-gstc)){grid-template-columns:23px 72px 1fr 54px}html:not(.dsk) .tc .set .n{margin-right:-3px;color:var(--ink)}
+html:not(.dsk) .tc .set :is(input,.save,.rir button){height:44px}html:not(.dsk) .tc .rir button{font:700 18px/1 "Barlow Condensed",sans-serif;border:2px solid var(--ink);border-radius:6px;background:var(--card);min-width:0}html:not(.dsk) .tc .rir button.on{background:var(--ink)}html:not(.dsk) .tc .rir button.str{flex:1;margin:0}html:not(.dsk) .tc .rir button.str.on{background:var(--gold,#FFC23D)}
+html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>:is(.repw,.rir){display:none}
+html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.sline{all:unset;grid-column:2/4;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.sline>span{margin-left:auto;padding-right:4px;color:var(--mut);white-space:nowrap}.sline .rpb{position:static}html:not(.dsk) .tc .sline:focus-visible{outline:2px solid var(--ink)!important}
+html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.save:not(.arm){justify-self:end;width:44px;border-radius:50%;border:0;box-shadow:none}
+html:not(.dsk) .tc .mo-setab{display:flex;justify-content:space-between;gap:12px;margin:2px 0 0}html:not(.dsk) .tc .mo-setab button{position:relative;min-height:44px;height:auto;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font:600 15px/1.2 Inter,sans-serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:4px}
+html:not(.dsk) .tc .mo-setab .ic{position:absolute;inset:0;margin:auto;visibility:hidden}html:not(.dsk) .tc .mo-setab .sgl:only-child{margin-left:auto}
+/* the part under the sets: one line style for the cues, one box style for the flags, links for the rest */
+html:not(.dsk) .tc .tools{margin:0;padding:0;border:0}html:not(.dsk) .tc .tools>.mach{margin:4px 0;font-size:14px;line-height:1.4}
+html:not(.dsk) .tc :is(.tools>.wu,.ownnote,.fin,.issuehint){margin:6px 0 0;padding:1px 0 1px 9px;border:0;border-left:3px solid var(--ink);border-radius:0;background:none;color:var(--ink);font-size:14px;line-height:1.4}
+html:not(.dsk) .tc .flaglbl{margin:10px 0 0}html:not(.dsk) .tc .chips.flags{gap:4px;margin-top:4px}html:not(.dsk) .tc .chips.flags>button{min-height:44px;padding:3px 2px;border:2px solid var(--ink);border-radius:6px;font-size:13px}html:not(.dsk) .tc .chips.flags .fic{display:none}
+html:not(.dsk) .tc .fb:empty{display:none}html:not(.dsk) .tc .fb{margin:0;align-self:center}
+.tfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}.tfoot .linkbtn{min-height:44px;font-size:15px;text-underline-offset:4px}
+.tfold>.tl{margin-bottom:4px}html:not(.dsk) .tc .tfold .notes{flex-direction:column;margin-top:4px}html:not(.dsk) .tc .tfold .notes>*{flex:none;box-sizing:border-box;width:100%;max-width:none;height:44px;border-color:var(--ink);background-color:light-dark(#fff,var(--card))}
+html:not(.dsk) .tc .tfold .reset:not(.arm){width:auto;height:auto;min-height:44px;margin:0 16px 0 0;padding:0;border:0;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+@media (max-width:359px){html:not(.dsk) .tc .set:not(:has(>.mo-gstc)){grid-template-columns:23px 44px 1fr 46px;gap:3px}html:not(.dsk) .tc .set:has(.lr):not(:has(>.mo-gstc)){grid-template-columns:23px 60px 1fr 46px}html:not(.dsk) .tc .rir{gap:3px}html:not(.dsk) .tc .rir button{font-size:15px;border-width:1.5px}html:not(.dsk) .tc .rir button.str{font-size:13px;flex:1.15}html:not(.dsk) .tc .chips.flags>button{font-size:11px;border-width:1.5px}}
+@media (max-width:400px){html[data-ts=l]:not(.dsk) .tc .rir button.str{font-size:13px;letter-spacing:-.03em}}
+@media (max-width:359px){html[data-ts=xl]:not(.dsk) .tc .chips.flags{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}}
+html:not(.dsk) .tc .finall{border-top:0;padding:4px 0 2px}html:not(.dsk) .tc .finall input{height:44px;border:2px solid var(--ink);border-radius:6px;background:light-dark(#fff,var(--card))}

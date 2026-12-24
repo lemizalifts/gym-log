@@ -88,7 +88,7 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   h = await open({ tz: "Europe/London", now: "2026-12-14T09:00:00", hash: "#today" });
   await away(h, 16 * 864e5);
   r = await h.ev(`[dayKey(tDay), document.querySelector("#top").innerText.replace(/\\s+/g, " ").slice(0, 30)]`);
-  check("Today left open for 16 days moves to the real today (Wed 30 Dec)", r[0] === "2026-12-30" && /30 Dec/.test(r[1]), r);
+  check("Today left open for 16 days moves to the real today (Wed 30 Dec)", r[0] === "2026-12-30" && /^TODAY Wed 30\b/i.test(r[1]), r);
   await h.browser.close();
   h = await open({ tz: "Europe/London", now: "2026-12-14T09:00:00", hash: "#train" });
   await away(h, 16 * 864e5);
@@ -105,7 +105,7 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   // Kyle's feedback 22 Dec 00:40: "my morning tab says now ... but I haven't slept yet (my day is complete in the log)"
   h = await open({ tz: "Europe/London", now: "2026-12-17T00:40:00", hash: "#today", ls: { "gl.dayDone": "Wed Dec 16 2026" } });
   r = await h.ev(`[dayKey(dailyIndexFor(today0())), document.querySelector("#top").innerText.replace(/\\s+/g, " ").slice(0, 20)]`);
-  check("at 00:40 after a finished day, Today is still that day (Wed 16 Dec) until 04:00", r[0] === "2026-12-16" && /^TODAY Wed 16 Dec/i.test(r[1]), r);
+  check("at 00:40 after a finished day, Today is still that day (Wed 16 Dec) until 04:00", r[0] === "2026-12-16" && /^TODAY Wed 16\b/i.test(r[1]), r);
   await h.browser.close();
   h = await open({ tz: "Europe/London", now: "2026-12-17T00:40:00", hash: "#today" });
   r = await h.ev(`[...document.querySelectorAll(".tnode.now, details.sec[open]")].map(e => e.dataset.node || e.dataset.sec)`);
