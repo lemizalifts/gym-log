@@ -321,6 +321,7 @@ svg.chart polyline{stroke:var(--red)}
 .splash,.onboard{--bg:#0E0E0E;--card:#181818;--ink:#ECE8DF;--mut:#9D978C;--line:#3A3833;--soft:#232220;--shadow:#000;color:#ECE8DF}
 /* setup follows a chosen Light theme (Kyle 16 Dec: the light/dark choice in setup did nothing, setup was always dark) */
 :root[data-theme=light] .onboard{--bg:#F4F1EA;--card:#FFFFFF;--ink:#161513;--mut:#6E685E;--line:#D6D0C4;--soft:#ECE8DF;--shadow:#A39C90;--o-l2:#E6E1D7;--o-c2:#EFEBE3;--o-dim:#A8A196;--o-lead:#4A463F;color:#161513}
+:root[data-theme=light] .onboard .wordmark{color:var(--ink)}
 .splash{position:relative;max-width:420px;margin:0 auto;padding:18vh 22px 0}
 body:has(.splash){background:#0E0E0E}
 .splash h1,.onboard h1{font-size:44px;line-height:.95}
