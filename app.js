@@ -9288,7 +9288,7 @@ document.addEventListener("click", ev => {
     return;
   }
   if (a === "voicesave") {
-    const { out, rest } = voicePlan($("vtext").value);
+    const { out, rest } = voicePlan($("vtext").value); $("vtext").value = "";
     for (const [x, ss] of out) { x.notes = [x.notes, "Voice: " + ss.join(". ")].filter(Boolean).join(" · "); writeLog(x, "flags"); }
     if (rest.length) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i]; while (row.length <= colIdx("BK")) row.push(""); row[colIdx("BK")] = [row[colIdx("BK")], rest.join(". ")].filter(Boolean).join(" · "); enqueue([{ range: `Daily!BK${D0 + i}`, values: [[textSafe(row[colIdx("BK")])]] }]); } }
     voiceOff(); $("voice")?.classList.remove("on"); render();
