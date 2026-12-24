@@ -91,7 +91,7 @@
   ["#view .plroad", "Where you are now and how far there is to go. Realistic means the gap fits the time left; A stretch means possible but hard. Tap any week for the weight and reps it asks for."],
   ["#view .plfore", "Will you reach your goal in time? Each dot is a week's top estimated max, and the dashed line extends your recent rate to meet day. It starts after 3 weeks of sets of 10 reps or fewer, since lower reps predict a max more reliably."],
   ["#view .plwt", "Close to a class limit? This card tracks your 7-day average against it. If you are over, it sets a pace by food only, never water cuts, and tells you when the class above is the better choice."],
-  ["#view .plpts", "See where you stack up. DOTS, IPF GL and Wilks turn your total into one score that cancels out body weight. Meets use them to pick the best lifter overall. Wilks is the oldest of the three."],
+  ["#view .plpts", ["See where you stack up. DOTS, IPF GL and Wilks turn your total into one score that cancels out body weight. Meets use them to pick the best lifter overall. Wilks is the oldest of the three.", "See where you stack up. DOTS, IPF GL and Wilks turn your total into one score that cancels out body weight. Meets use them to pick the best lifter overall. Wilks is the oldest of the three.", "See where you stack up. DOTS, IPF GL and Wilks turn your total into one score, so lifters of every size compare fairly. Meets use them to pick the best lifter overall. Wilks is the oldest of the three."]],
   ["#view .plwroom", "Your meet-day helper. In the warm-up room, tap Lifter done each time someone in your flight lifts. The count tells you which warm-up to take and which plates to load, so you reach the platform warm but fresh."]
  ],
  "progress/body": [
