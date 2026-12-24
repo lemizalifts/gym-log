@@ -382,3 +382,4 @@ date,job,model,usd,run
 2026-12-24,review-haiku,claude-haiku-5-5,0.0087,51594925562
 2026-12-24,ci-summary,claude-haiku-5-5,0.0070,51595949018
 2026-12-24,review-haiku,claude-haiku-5-5,0.0075,51597356826
+2026-12-24,ci-summary,claude-haiku-5-5,0.0069,51598316978
