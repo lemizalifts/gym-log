@@ -751,7 +751,7 @@ html[data-skin=sugar] .dayok,html[data-skin=daisy] .dayok{border-radius:999px;co
 @keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}60%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) + 120px)) rotate(var(--r)) scale(1)}}
 /* plan card button: same size and centred for Train and Recap */
 .plan>.btn{flex:none;align-self:center;min-width:104px;height:48px;padding:0 16px;display:grid;place-items:center;margin:0;text-decoration:none}
-.f.skipped input{border-style:dashed}.f.skipped .chips{opacity:.5}.f.skipped input[placeholder="Not today"]{font:600 14px Inter,sans-serif}.f.skipped input[placeholder="Not today"]::placeholder{color:var(--ink);opacity:1}.f.skipped .pmrow input{font-size:11px!important;padding:0}
+.f.skipped input{border-style:dashed}.f.skipped .chips{opacity:.5}.f.skipped input[placeholder="Not today"]::placeholder{color:var(--ink);opacity:1;font:600 14px Inter,sans-serif}.f.skipped .pmrow input{padding:0}.f.skipped .pmrow input::placeholder{font-size:11px!important}
 .f.sktxt .u::after,.f.sktxt label:not(:has(.u))::after{content:" · not today";font-size:12px;font-weight:400;color:var(--mut)}
 .fghost{height:44px;display:grid;place-items:center;border:2px dashed color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:6px;font-size:14px;font-weight:600}
 .f.span2{grid-column:span 2}
@@ -2562,7 +2562,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* change days for one week */
 .plan.two{flex-wrap:wrap}.plan.two>div:first-child{flex:1 0 100%}.plan.two>.btn{flex:3 1 0;min-width:0;height:52px}.plan.two>.swgo{flex:2 1 0;display:flex;align-items:center;justify-content:center;gap:8px}.swgo svg{flex:none}@media (max-width:340px){.plan.two>.btn{padding:0 8px}}
-.swwait{margin:8px 0}.swwait .linkbtn{margin-top:3px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
+.swwait{margin:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:7px 4px}.swwait .linkbtn{margin:-3px 0 -3px 2px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
 .swlist{display:grid;gap:6px;margin:10px 0 14px}.swlist~.btn{margin-top:8px}
 .swrow{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font:inherit}
 .swrow .dd{font:700 12px/1.25 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}.swrow b{font-weight:600;overflow-wrap:anywhere}.swrow small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.swrow i{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
