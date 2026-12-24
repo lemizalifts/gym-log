@@ -4395,7 +4395,7 @@ const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|com
   || (/bench press|^\s*bench\s*$/i.test(n) && !/dumbbell|\bdb\b|machine|smith|cable/i.test(n))
   || (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|single|one[- ]leg|dumbbell|\bdb\b|kettlebell/i.test(n));
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
-const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
+const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); return v.replace(/\d+(\.\d+)?(\s*[-–]\s*\d+(\.\d+)?)+/g, r => { const p = r.split(/\s*[-–]\s*/); return p.length === 2 && p[0] === p[1] ? p[0] : r; }); };   // "0-0, last set F" reads "0, last set F"; "1-0-0" (one per set) stays
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
@@ -5346,7 +5346,7 @@ function strengthMore() {
       if (L) { const tiers = [[2, "Local"], [3, "Regional"], [4, "National"], [6, "Continental"]];
         out.place = `<section class="card dsplace"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
           ${tiers.map(([i, n]) => { const v = L[2][i], gap = tot - v; return `<tr><td>${n}</td><td class="n">${plKg(v)}</td><td class="n ${gap >= 0 ? "up" : ""}">${gap >= 0 ? "Would win" : plKg(plN25(-gap)) + " kg short"}</td></tr>`; }).join("")}</table>
-          <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold. Upcoming meets near you wait for your decision on a data source.</p></section>`; } } }
+          <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold.</p></section>`; } } }
   // DS15 variants and gyms
   { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const v = vk(y) || "Standard", e = e1Row(y); if (!e) continue; const o = by[y.plain] = by[y.plain] || {}; o[v] = Math.max(o[v] || 0, e); }
     const ls = Object.entries(by).filter(([, o]) => Object.keys(o).length >= 2).sort((a, b) => Math.max(...Object.values(b[1])) - Math.max(...Object.values(a[1]))).slice(0, 8);

@@ -22,7 +22,8 @@ const ours = (u, r) => {
   if (!r.ok || r.redirected) return Promise.resolve(false);
   const html = /text\/html/.test(r.headers.get("content-type") || ""), p = u.pathname;
   if (/\/$|\/index\.html$/.test(p)) return html ? r.clone().text().then(t => /src="app\.js/.test(t), () => false) : Promise.resolve(false);
-  return Promise.resolve(!html || /\.html$/.test(p));
+  if (!html) return Promise.resolve(true);
+  return /\.html$/.test(p) ? r.clone().text().then(t => /<title>[^<]*(GN Training|Gym Nut)/.test(t), () => false) : Promise.resolve(false);
 };
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
