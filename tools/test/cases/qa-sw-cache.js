@@ -1,6 +1,6 @@
 // Service worker (sw.js) with a new user: first open online installs it, the next open with no signal must still run the app.
 // lib.js blocks service workers, so this file serves the repo itself on localhost (a secure origin) with them on.
-const { check } = require("../lib.js"); const { chromium } = require("playwright");
+const { check } = require("../lib.js"); const { chromium } = require("../no-net.js");
 const fs = require("fs"), path = require("path"), http = require("http");
 const REPO = path.resolve(__dirname, "..", "..", "..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -23,7 +23,7 @@ check(`every file index.html loads is in SHELL (${new Set(loads).size} files)`, 
   }).listen(0, "127.0.0.1");
   await new Promise(r => srv.once("listening", r));
   const url = "http://localhost:" + srv.address().port + "/";
-  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const browser = await chromium.launch({ local: true }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.route(u => new URL(u).hostname !== "localhost", r => r.abort());   // no Google
   const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 160)));
   const switches = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).filter(r => /switches\.json/.test(r.url)).length; return n; });

@@ -21,7 +21,7 @@
         sheet (true = a fake Google Sheet made from the seed answers the app's reads and writes, so a test can read back
                what reached the sheet: h.sheet.read("Log!A5:AV700"); pass the h.sheet of one phone to open a second phone
                on the same sheet; see monkey-sheet.js). Without it Google reads fail and the app runs from its phone copy. */
-const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
+const { chromium } = require("./no-net.js"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const topNames = s => [...s.matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]);
