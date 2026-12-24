@@ -1,6 +1,6 @@
 // Service worker on a slow line after an update: index.html arrives new (app.js?v=NEW) but app.js is slow. The page must
 // not run the old app.js from the cache (?v=OLD) with the new index.html. Served on localhost with service workers on.
-const { check } = require("../lib.js"); const { chromium } = require("playwright");
+const { check } = require("../lib.js"); const { chromium } = require("../no-net.js");
 const fs = require("fs"), path = require("path"), http = require("http");
 const REPO = path.resolve(__dirname, "..", "..", "..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -17,7 +17,7 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
   }).listen(0, "127.0.0.1");
   await new Promise(r => srv.once("listening", r));
   const url = "http://localhost:" + srv.address().port + "/";
-  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const browser = await chromium.launch({ local: true }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.route(u => new URL(u).hostname !== "localhost", r => r.abort());
   const page = await ctx.newPage();
   // open twice on the old version, so the worker controls the page and has app.js?v=OLD in its cache

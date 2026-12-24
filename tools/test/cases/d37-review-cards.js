@@ -2,7 +2,7 @@
 // real data, on the phone and on a PC. Checks the cards show with seeded data, the numbers come from that data, the missed-session
 // reason and the focus are saved, the focus shows on Today, the month review shows only on the last Sunday of a month,
 // and nothing throws when there is no data.
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 const SEED = `(() => {
   const put = (i, c, v) => { const r = D.daily[i] || (D.daily[i] = []); const k = colIdx(c); while (r.length <= k) r.push(""); r[k] = String(v); };
   for (const w of [2, 3, 4]) for (const x of rows.filter(x => x.week === w && x.day !== "D6")) { x.load = x.load || "60"; x.s.forEach((z, k) => { if (k < 3) { z.reps = String(8 + (w === 4 ? 1 : 0)); z.rir = "2"; } }); x.hard = String(x.s.length); }
@@ -13,7 +13,7 @@ const SEED = `(() => {
   for (const w of [1, 2, 3]) { const r = D.review[w] || (D.review[w] = []); while (r.length <= colIdx("BP")) r.push(""); r[colIdx(reviewGroups()[0][2])] = "ADD"; r[colIdx("BP")] = w === 2 ? "Travel week" : ""; }
   settings.pl = { date: "2027-03-13", name: "British Classic", fed: "British Powerlifting", goal: { squat: 180 }, start: { squat: 150, bench: 100, deadlift: 185 } };
   render(); return sq.plain; })()`;
-const cards = h => h.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#view .rix')].map(e => [e.dataset.ri, e.innerText.replace(/\s+/g, ' ')])));
+const cards = async h => (await lines(h), await h.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#view .rix')].map(e => [e.dataset.ri, e.innerText.replace(/\s+/g, ' ')]))));
 (async () => {
   // no data: the cards render with plain empty lines and no errors
   let h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true }); await h.page.waitForTimeout(600);

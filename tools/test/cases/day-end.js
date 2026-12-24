@@ -8,7 +8,7 @@ const { open, check } = require('../lib.js');
   await h.browser.close();
   h = await open({ now: '2026-12-22T01:30:00', hash: '#today', settings: { dayEnd: '3' } });
   check('ends at 3 AM: at 01:30 the day is still the day before', await h.ev('isoDay(today0())') === '2026-12-21');
-  check('Today shows the day before', /Mon 21 Dec|21 Dec/.test(await h.page.evaluate(() => document.querySelector('#top').innerText)), await h.page.evaluate(() => document.querySelector('#top').innerText.slice(0, 60)));
+  check('Today shows the day before', /Mon 21\b/.test(await h.page.evaluate(() => document.querySelector('#top').innerText)), await h.page.evaluate(() => document.querySelector('#top').innerText.slice(0, 60)));
   await h.page.clock.fastForward('02:00:00');
   check('after 3 AM the new day starts', await h.ev('isoDay(today0())') === '2026-12-22');
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
