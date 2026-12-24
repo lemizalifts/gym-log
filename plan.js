@@ -817,6 +817,19 @@ function nbCard() {
   return h;
 }
 const nbErr = e => errSay(e, "Nothing was changed.");
+// deletes the empty rows and columns after the last value in the "Block n ..." copies: about 228,000 cells become about 52,000 (the Log keeps its 700 rows, because column Y has a formula in each), and Google allows 10 million in a sheet
+async function nbTrim(n) {
+  const tabs = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).map(z => z.properties).filter(z => NB_ARCH.some(t => z.title === `Block ${n} ${t}`));
+  const read = async () => ((await api("GET", "/values:batchGet?" + tabs.map(z => "ranges=" + encodeURIComponent(`'${z.title}'`)).join("&") + "&valueRenderOption=UNFORMATTED_VALUE")).valueRanges || []).map(v => v.values || []);
+  const was = await read(), reqs = [];
+  tabs.forEach((z, k) => { const g = z.gridProperties, v = was[k]; if (!v || !v.length) return;
+    // Google refuses to delete every row or column that is not frozen, and refuses a read that starts below the last row (the app reads from A5 and A6)
+    for (const [dimension, all, used, ice] of [["ROWS", g.rowCount, v.length, g.frozenRowCount], ["COLUMNS", g.columnCount, Math.max(...v.map(r => r.length)), g.frozenColumnCount]]) {
+      const startIndex = Math.max(used, (ice || 0) + 1, dimension === "ROWS" ? 6 : 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
+  if (!reqs.length) return;
+  await api("POST", ":batchUpdate", { requests: reqs });
+  if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so nothing was cleared. Your block is as it was. Delete the "Block ${n} ..." tabs, then try again.` };
+}
 async function nbMeta() {
   const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
   const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
@@ -874,6 +887,7 @@ async function nbGo() {
       const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
       if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
     }
+    try { await nbTrim(n); } catch (e) { if (e && e.code === "plan") throw e; }   // full-size copies are correct too, only larger
     step = "write";
     const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
     const tops = nbTops(), oldStart = isoOf(G_.start), extra = [
