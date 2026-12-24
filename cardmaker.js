@@ -110,6 +110,15 @@ window.GN_CM = G => {
   // best estimated max of one lift in one session (reps + reps in reserve, 15 reps at most); null where the load is not a weight that rises
   function e1(x) { if (G.isAssist(mk(x)) || G.bwLift(x)) return null;
     const v = done(x).filter(z => +z.reps <= 15).map(z => (trueLoad(x, sLoad(x, z)) || 0) * (1 + (+z.reps + Math.min(4, parseFloat(z.rir) || 0)) / 30)); return v.length ? Math.max(...v) || null : null; }
+  /* This session against the person's own best of the last 30 sessions of the lift, raw, so a later rule can compare a person with
+     themselves (Kyle, 24 Dec): now and best = estimated max in kg. Where that is not possible (bodyweight, assistance, only sets of
+     more than 15 reps): reps = 1 and both are the most reps, with reps in reserve, at this weight or a harder one. No best = new lift. */
+  function ownBest(x, last, e, was) {
+    const r1 = v => Math.round(v * 10) / 10; if (e != null) return Object.assign({ now: r1(e) }, was.length ? { best: r1(Math.max(...was)) } : {});
+    const less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...done(x).map(z => w(x, z)));
+    const most = y => Math.max(0, ...done(y).filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => (+z.reps || 0) + Math.min(4, parseFloat(z.rir) || 0))), best = Math.max(0, ...last.map(most));
+    return Object.assign({ reps: 1, now: most(x) }, best ? { best } : {});
+  }
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
     const plan = rs.reduce((a, x) => a + Math.max(x.sets, loggedSets(x)) * (G.restSec((G.prog()[x.plain] || {}).rest) / 60 + 0.75), 0) + 8, at = rs.map(x => x.at).filter(Boolean).sort()[0];
@@ -130,7 +139,7 @@ window.GN_CM = G => {
     const past = [...by].map(([k, r]) => ({ k, r, date: dateOf(r) })).filter(p => p.date < today).sort((a, b) => a.date < b.date ? 1 : -1);
     const s = summary(rs, min), last12 = past.slice(0, 12).map(p => summary(p.r, minOf(p.k))), codes = week ? G.weekCodes().length : 3;
     // honesty, lift by lift, against the same lift on the same machine (mk)
-    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)), e = e1(x), was = e == null ? [] : old.sort((a, b) => G.tkey(b) - G.tkey(a)).slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()) }; });
+    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)), last = old.sort((a, b) => G.tkey(b) - G.tkey(a)).slice(0, 30), e = e1(x), was = e == null ? [] : last.map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, last, e, was) }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
@@ -150,7 +159,7 @@ window.GN_CM = G => {
     // the plan as the coach left it: x.sets is already cut by the coach, "I feel ill" and a short day. A lift stopped for pain (3 or more out of 10) counts as done, an added lift does not count (CS2)
     const planned = G.dayRows(week, day).filter(x => x.sets > 0 && !x.added), want = planned.reduce((a, x) => a + x.sets, 0), did = planned.reduce((a, x) => a + (/(?:^|\s)P([3-9]|10)\b/.test(x.flag || "") ? x.sets : Math.min(x.sets, loggedSets(x))), 0);
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
-      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], slip = !good.some(l => l.x === x); return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t) }; }) });
+      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), own: slip ? null : own.own, ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
     if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => l.x.plain)); if (l) text.level = l; }
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });
