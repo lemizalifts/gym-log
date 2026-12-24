@@ -4987,6 +4987,7 @@ function rvMission(f) {
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
     "Weigh in every morning": ["Scale Scout", "Weigh yourself on 4 mornings or more this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
+const rvCounts = f => !/^mf:/.test(f) || ["fibre", "cardio", "hiit", "edge", "volume", "levelup"].includes(f.slice(3));   // #454: the picker says which missions the app cannot count
 const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(f === "Weigh in every morning" && calmMode());   // calm mode hides a weigh-in mission picked before it was on
 const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!rvShow(f)) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
 // #314: how far the week's mission is, from the data the app has; the week after, done or missed
@@ -4994,7 +4995,19 @@ function rvMissionNow(f, wk) {
   const i0 = riI0(wk), t0 = dailyIndexFor(today0()), ds = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + k).filter(i => i <= t0), over = i0 + 6 < t0, so = over ? "" : " so far";
   if (!ds.length) return "";
   const end = ok => over ? (ok ? " Mission done." : "") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
-  if (/^mf:/.test(f)) return "The app does not track this mission.";
+  if (/^mf:/.test(f)) {
+    const k = f.slice(3), from = isoDay(dateForIndex(i0)), to = isoDay(dateForIndex(i0 + 6)), cd = ((D && D.cardio) || []).filter(r => r && r[0] >= from && r[0] <= to && num(r[2]) > 0), done = rows.filter(x => x.week === wk && loggedSets(x));
+    if ((k === "cardio" || k === "hiit") && D && (D.cardio === undefined || (cdBad && !cd.length))) { if (!cdBad) loadCardio(); return ""; }   // not read yet, or the read failed: no false 0
+    if (k === "fibre") { const n = ds.filter(i => num(dval(i, "O")) >= 30).length; return `30 g of fibre met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
+    if (k === "cardio") { const n = Math.round(cd.reduce((a, r) => a + num(r[2]), 0)); return `${n} of 150 minutes${so}.${end(n >= 150)}`; }
+    if (k === "hiit") { const n = cd.filter(r => r[3] === "hard").length; return `${n} hard cardio ${n === 1 ? "session" : "sessions"}${so}.${end(n >= 1)}`; }
+    if (k === "edge") { const z = done.flatMap(x => x.s.filter(s => s.reps !== "" && s.v !== "str")), n = z.filter(s => s.rir !== "" && num(s.rir) != null && num(s.rir) <= 3).length; return z.length ? `${n} of ${z.length} logged sets ended with 3 reps or fewer left${so}.${end(n === z.length)}` : `No sets logged${so}.`; }
+    if (k === "volume") { const pr = pbPri(settings.priority), gs = (pr.length ? pr : reviewMuscles()).slice(0, 3), lib = libList(), v = gs.map(g => done.reduce((a, x) => { const e = lib.find(y => y.name === x.plain); return a + (e ? (num(x.hard) || 0) * Math.min(1, pbGcred(e.cred, g)) : 0); }, 0)); return `Hard sets${so}: ${gs.map((g, j) => `${g} ${fmtKg(Math.floor(v[j] * 2) / 2)}`).join(", ")}. The mission is 12 each.${end(v.every(n => n >= 12))}`; }
+    if (k === "levelup") {   // set 1 against set 1 of last week: more load or more reps, the other not lower, and not closer to failure
+      const up = done.filter(x => { const y = prevDone(x), a = x.s[0], b = y && y.week === wk - 1 && y.s[0]; if (!b || !exInfo(x).compound || isAssist(mk(x)) || a.reps === "" || b.reps === "" || a.rir === "" || b.rir === "") return false; const l = (sLoad(x, a) || 0) - (sLoad(y, b) || 0), n = a.reps - b.reps; return l >= 0 && n >= 0 && l + n > 0 && num(a.rir) >= num(b.rir); });
+      return up.length ? `Beat last week on ${shortName(up[0])}${up.length > 1 ? ` and ${up.length - 1} more` : ""}.${end(true)}` : `No main lift above last week${so}.${end(false)}`; }
+    return "The app does not track this mission.";
+  }
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk && !skipped(wk, x.day)), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
   if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 4)}`; }   // the saved name stays the old text, so old picks and phones on older code still match; 4 of 7 = Kyle MR50 (Attendance 4.4, Fuel 25.15)
   if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
@@ -5024,7 +5037,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
-      BENCH_TNG, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
+      BENCH_TNG, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -10468,7 +10481,7 @@ const cdForm = { t: "Incline walk", e: "easy" };
 const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time", "Workload", "Conditions", "Legs", "More"], CARDIO_WU = ["W", "km/h", "level"];
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
-let cdLoading = false;
+let cdLoading = false, cdBad = false;
 let ctApi = null;   // AF batch 3: Cardio tools (cardio-tools.js), loaded on the first tap of "Cardio tools" under the cardio quick log
 const ctLoad = () => ctLoad.p || (ctLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardio-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_CT_V)) { ctLoad.p = null; s.remove(); return res(); } try { ctApi = window.GN_CT({ $, esc, num, settings, saveSettings, render, today0, isoDay, fmtDate, hhmm, textSafe, quickMsg, haptic, audioInit, hasWearable, tapWord, cdForm, D: () => D, tt: () => ttLoad().then(() => ttApi) }); render(); } catch (e) { console.error(e); ctLoad.p = null; } res(); };
@@ -10477,8 +10490,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; cdBad = false; queueOnto(D); } catch (e) { cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -10541,6 +10554,9 @@ function cardioDays(c) {
   pick.forEach(d => { d.plan = per; if (hardLeft && !d.leg && !d.legNext && d.k - lastHard >= 2) { d.planHard = true; hardLeft--; lastHard = d.k; } });
   const hp = pick.filter(d => d.planHard), ep = pick.filter(d => !d.planHard);   // a hard session is intervals of about 30 min; the rest of the minutes go to the other sessions
   if (hp.length && ep.length) { hp.forEach(d => d.plan = Math.min(per, 30)); const add = Math.ceil((left - hp.length * Math.min(per, 30) - ep.length * per) / ep.length / 5) * 5; if (add > 0) ep.forEach(d => d.plan += add); }
+  // C6: Hybrid, Conditioning and Sport keep their Hard days (tt.js hardKs), 2 Hard a week of all types: a cardio Hard day next to one, or over 2, is easy, same length. tt.js not loaded yet: all easy
+  const tk = !hp.length ? [] : ttApi?.hardKs ? ttApi.hardKs() : /iron|grind/.test(settings.styles) || hasGoal("sport") ? (ttLoad(), null) : []; let n2 = 2 - c.cur.hard - (tk || []).length;
+  hp.forEach(d => { if (!tk || tk.some(j => (j - d.k) ** 2 < 4) || n2-- < 1) d.planHard = false; });
   return { ds, left, pick };
 }
 // today's planned cardio from the cardio plan: { min, hard, easy } or null (no plan, done, a leg day or a day off cardio)
@@ -10589,7 +10605,7 @@ function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s 
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     ls, minsIn, plainText, runOff, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
-    vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
+    cdForm, shownDay: () => tDay == null ? "" : isoDay(dateForIndex(tDay)), vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     sportWait, openLift: (w, c, up, until) => { week = w; day = c; curEx = 0; const all = ls.get("gl.mode", {}), m = all[w + "|" + c] || {}; m.up = up || null; m.upT = up ? until || +addD(today0(), 1) : 0; all[w + "|" + c] = m; ls.set("gl.mode", all); settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 /* Batch 5 (AF21, AF28-AF31, AF33, AF34, AF55, AF153, AF203, AF209): plan and coach tools in plan-tools.js, loaded the first
@@ -10632,6 +10648,7 @@ const cgLoad = () => cgApi ? Promise.resolve(cgApi) : cgLoad.p || (cgLoad.p = ne
 const cgRt = (x, co) => cgApi ? cgApi.rt(x, co) : (settings.cgRT !== false && x.week > 3 && !cgLoad.p && Date.now() - (cgLoad.f || 0) > 6e4 && cgLoad().then(a => a && route === "train" && render()), "");
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cg]"); if (!b) return; ev.stopImmediatePropagation(); cgLoad().then(a => a ? a.click(b) : quickMsg("This could not load. Check your connection.")); }, true);
 function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round timer that was running when the app closed opens again (tt.js: timerBack)
+  if (route === "today" && (hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.todayGoal() : void ttLoad();
   if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
   const h = ttApi.bodyTop(); if (h) $("view").insertAdjacentHTML("afterbegin", h); }
