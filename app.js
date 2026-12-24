@@ -53,7 +53,7 @@ const plainText = v => { const s = String(v ?? "").replace(/[\u0000-\u0008\u000b
   return /^(none|n\/?a|nil|nothing|-+|\.+|\?+)$/i.test(s) ? "" : s; };
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
-let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked"]);
+let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked", "gl.formq"]);
 /* SC16: browsers give a site about 5 MB of localStorage. The sheet copy (gl.cache, with past blocks) can outgrow it, and a
    failed save used to pass with no sign, so offline use quietly stopped. Over 3.5 MB (or after one failed save) the copy
    moves to IndexedDB, which has far more room; boot() reads it from there before the first screen. */
@@ -445,7 +445,7 @@ function retryLater(e) {
   retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
-  if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
+  if (CV() || PRACTICE) return Promise.resolve(PRACTICE && !queue.length);   // SC19: the coach's own waiting writes wait until "Back to my sheet"; in practice api() sends nothing, so real changes wait until it ends
   if (upHold && !upPass) return Promise.resolve(false);
   if (upDue() && !upHold) return runUpgrades().then(r => r === "done" ? flush() : false, () => false).then(ok => { if (!ok && upDue() && queue.length) syncBadge({ code: "step" }); return ok; });   // never a new-layout write into a sheet that has not had its steps
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
@@ -455,7 +455,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -495,7 +495,7 @@ const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Lo
 const PEND_TXT = "On this phone. It goes to your sheet when the signal or sign-in is back.";
 /* RW83 (Kyle 19 Dec): a refused set shows on its own Save button. The button turns red and says Retry, a red line stops
    under the set, and one line says "Not saved. Tap Retry." failK = the set to mark in a row, or -1. */
-const failK = x => { if (!hardErr || !rowWaiting(x.r)) return -1; if (lastSave && lastSave.r === x.r && x.s[lastSave.k] && x.s[lastSave.k].reps !== "") return lastSave.k; let k = -1; x.s.forEach((s, j) => { if (s.reps !== "") k = j; }); return k; };
+const failK = x => { if (PRACTICE || !hardErr || !rowWaiting(x.r)) return -1; if (lastSave && lastSave.r === x.r && x.s[lastSave.k] && x.s[lastSave.k].reps !== "") return lastSave.k; let k = -1; x.s.forEach((s, j) => { if (s.reps !== "") k = j; }); return k; };
 const NOSAVE = `<div class="nosavemsg" role="status"><b>Not saved.</b> Tap Retry.</div>`;
 function markFailed() {
   document.querySelectorAll(".card[data-i]").forEach(c => { const x = rows[+c.dataset.i]; if (!x) return; const fk = failK(x);
@@ -532,7 +532,7 @@ function syncCount() {
   if (!reduceMotion && el.animate) el.animate([{ transform: "translateY(-60%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.34,1.4,.5,1)" });
 }
 function syncBadge(err) {
-  const n = queue.length, b = $("banner");
+  const n = PRACTICE ? 0 : queue.length, b = $("banner");   // a real change cannot go during practice, so its bar comes back after it
   if (!n && !err) { if (b.dataset.kind === "sync") {
       if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved <span class="mo-pend ok">✓</span></b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
         if (!reduceMotion && m.animate) m.animate([{ transform: "scale(.96)" }, { transform: "scale(1.03)", offset: .5 }, { transform: "none" }], { duration: 360 });
@@ -1376,7 +1376,7 @@ function render() {
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
-  trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter(); plApi?.dkAfter();
+  trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -1450,7 +1450,7 @@ function guideShow() {
   // a long tip) the top of the part lit and the tip under it, so the two never overlap
   const pad = 6, roomB = innerHeight - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
   if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
-  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 8, b.width + pad * 2) + "px", height: h + "px" });
+  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
   tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
   g.querySelector("[data-g=next]").focus({ preventScroll: true });
 }
@@ -1669,14 +1669,14 @@ const fbCut = r => r.map(c => typeof c === "string" ? c.slice(0, FB_MAX) : c);
 async function sendFeedback(row) {
   if (row) ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).concat([row]));
   if (fbBusy) return fbBusy;
-  if (CV()) return false;   // coach view sends nothing, so the notes stay queued for the person's own view
+  if (CV() || PRACTICE) return false;   // coach view and practice send nothing, so the notes stay queued
   fbBusy = (async () => { let q;
     while ((q = arrOf("gl.fbq", Array.isArray)).length) {
       try {
         let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (_) { ls.del("gl.fbTry"); }   // no read: send anyway (a note twice is better than a note stuck)
         if (have) { const n0 = q.length, seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(fbCut(r))));
           ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) continue; }
-        ls.set("gl.fbTry", 1);
+        if (PRACTICE) return false; ls.set("gl.fbTry", 1);
         await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q.map(fbCut) }, 15000);   // a hung send ends, so later notes are not stuck behind it
         ls.del("gl.fbTry");
       } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
@@ -5530,6 +5530,7 @@ function asymCard() {
 
 /* ================= PLAN ================= */
 let planWeek = null, planWeekDay = null;
+const dayMins = rs => Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, nSets = rs => rs.reduce((a, x) => a + (+x.sets || 0), 0);
 // #274: week 0 = the intro days: shown when an intro session is logged or today is an intro day; a new plan starts at week 1
 const planMinW = () => rows.some(y => y.week === 0 && loggedSets(y)) || (p => p && p.week === 0 && p.code)(planFor(today0())) ? 0 : 1;
 function viewPlan() {
@@ -5551,19 +5552,23 @@ function viewPlan() {
   { const k = ls.get("gl.pedKeep"); if (k && token() && !CV()) plApiLoad().then(ok => { if (!ok || route !== "plan" || !ls.get("gl.pedKeep")) return; ls.del("gl.pedKeep"); if (!ped && k.ped && k.sid === settings.sheetId && Date.now() - k.at < 864e5) plApi.openPlanEditor(k.ped); }); }   // SH14: back from the sign-in
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
-    h += `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
+    const ph = !DSK;   // US47 (Kyle 24 Dec): on the phone each day is a block, and today is open with its exercises
+    h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
     const days = w === 0 ? 4 : 7, cdP = {};
     try { const cp = cardioPlan(), t0 = today0(), m = addD(t0, -(((t0.getDay() + 6) % 7))); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(addD(m, d.k))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
     const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
       const dt = addD(base, k), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : ""}</span></a>`
-              : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
+      const n = nSets(rs), lg = rs.reduce((a, x) => a + loggedSets(x), 0), open = ph && isT && c && !done && rs.length;
+      const st = done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : "", [t1, t2] = c ? nameOf(c).split(/: (.*)/) : [];
+      if (ph && c) h += `<a class="dayrow wkd${isT ? " today" : ""}${done ? " done" : ""}${open ? " open" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><span class="wkb"><b>${esc(t1)}${t2 ? `<small>${esc(t2)}</small>` : ""}${some ? (hl => hl ? `<small class="hl">${esc(hl).replace(/ (?=(kg|lb)? ?×|\d+[.,])/g, "\u00a0")}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="wkr"><span class="st ${done ? "ok" : some ? "part" : ""}">${st}</span>${n ? `<span>${done ? `${lg} sets` : some ? `${lg} of ${n} sets` : `${n} sets · ~${dayMins(rs)} min`}</span>` : ""}</span></span></a>${open ? `<div class="wko"><ol>${rs.map(x => `<li><b>${esc(nice(x.plain))}</b><span>${x.sets ? `${x.sets} × ${esc(String(x.reps))}` : "Skip today"}</span></li>`).join("")}</ol><div class="wkbt"><a class="btn" href="#train" data-act="totrain" data-w="${w}" data-d="${c}">Train</a>${swBtn(w, "⇄ Change days", " btn alt")}</div></div>` : ""}`;
+      else h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : ""}</span></a>`
+              : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${ph ? "wkd " : ""}${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span>${ph ? '<span class="wkb">' : ""}<b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span>${ph ? "</span>" : ""}</${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
     }
-    h += `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
+    h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}</div>` + holdCard() : `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
   } else if (sub === "program" && !DSK && codes.length) {
-    h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h + plApi.dayDeck(w, codes);
+    h = plApi.dayDeck(w, codes) + `<div class="dkedit"><button type="button" class="btn full" data-act="pled">Edit plan: days and exercises</button></div>`;
   } else if (sub === "program") {
     /* D22 = DP1 (Kyle 16 Dec, phone and PC): every day folds, today starts open, no trend line. Each exercise is 2 short lines on the
        phone (sets x reps and RIR; last time and next target) so an 8-exercise day fits one screen. The PC table adds muscles, rest and best e1RM. */
@@ -5571,7 +5576,7 @@ function viewPlan() {
     if (codes.length) h += `<div class="pgtools"><span class="sub"><b>Week ${w === 0 ? "Intro" : w}</b> · ${codes.length} training days · ${codes.reduce((a, c) => a + dayRows(w, c).reduce((q, x) => q + (x.sets || 0), 0), 0)} sets planned</span><button type="button" class="chip" data-pgall="open">Open all</button><button type="button" class="chip" data-pgall="shut">Close all</button><button type="button" class="chip" data-pgall="today">Open today only</button></div>`;
     for (const c of codes) {
       const rs = dayRows(w, c), key = w + "|" + c, isT = c === tc, shut = pgOpen.has(key) ? false : pgShutS.has(key) ? true : !(isT || (!tc && c === codes[0]));
-      const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5;
+      const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = dayMins(rs);
       const musOf = x => { const e = lib.find(v => v.name === x.plain); return (e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")]).filter(Boolean); };
       const dmus = [...new Set(rs.flatMap(musOf))], done = rs.length && sessFinished(w, c), some = rs.some(loggedSets);
       h += `<section class="card pgday${isT ? " today" : ""}${shut ? " shut" : ""}" data-pg="${esc(key)}"><div class="pghead" data-pgtog="${esc(key)}" role="button" tabindex="0" aria-expanded="${!shut}"><span class="pgwd">${w === 0 ? INTRO[c][0] : wdName(c, w)}</span><h2>${esc(nameOf(c))}</h2><span class="pgsum">${rs.length} exercises · ${sets} sets · about ${mins} min</span><span class="pgmus">${dmus.map(m => `<i>${esc(m)}</i>`).join("")}</span><span class="pgst ${done ? "ok" : isT ? "now" : ""}">${done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : "Planned"}</span></div>
@@ -5593,23 +5598,23 @@ function viewPlan() {
     const names = [...new Set([...used, ...lib.map(e => e.name), ...cat.map(e => e.name)])].filter(Boolean).sort((a, b) => nice(a).localeCompare(nice(b), "en", { sensitivity: "base" }));
     const credOf = n => (lib.find(e => e.name === n) || cat.find(e => e.name === n) || catOf(n) || {}).cred || MUSC.map(() => 0);
     // one block per exercise (its settings, edit button and saved machines), so search shows or hides the whole block
-    const row = n => `<div class="mitem" data-mq="${esc(normQ(n))}"${machQ && !qHit(n, machQ) ? " hidden" : ""}>` + (used.has(n) || machRow(n) >= 0 ? plApi.machRowHTML(n) + plApi.libEdBtn(n) + variantsOf(n).map(v => plApi.machRowHTML(n + VSEP + v.name)).join("")
+    const row = n => `<div class="mitem" data-mq="${esc(normQ(n))}"${machQ && !qHit(n, machQ) ? " hidden" : ""}>` + (used.has(n) || machRow(n) >= 0 ? plApi.exForm(n)
       : `<details class="mrow mlite" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(credText(credOf(n)))}</span></summary></details>`) + `</div>`;
     const grpOf = n => (FGRP.find(([g]) => inGrp(credOf(n), g) && credOf(n).some(Boolean)) || ["Other"])[0];
     const open = ls.get("gl.machOpen", {});
-    h += `<section class="card"><h2>Exercises</h2><p class="sub">${names.length} exercises. The ones you use show their machine settings. ${tapWord(1)} any other one to set it up.</p><input id="machSearch" type="search" maxlength="100" class="search" placeholder="Search exercises" autocomplete="off" value="${esc(machQ)}">
+    h += !isDsk() ? plApi.exPhone(names, used, n => credText(credOf(n)), grpOf, machQ) : `<section class="card"><h2>Exercises</h2><p class="sub">${names.length} exercises. The ones you use show their machine settings. ${tapWord(1)} any other one to set it up.</p><input id="machSearch" type="search" maxlength="100" class="search" placeholder="Search exercises" autocomplete="off" value="${esc(machQ)}">
       ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g), hits = machQ ? ns.filter(n => qHit(n, machQ)).length : ns.length; return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${(machQ ? hits : open[g]) ? "open" : ""}${hits ? "" : " hidden"}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(row).join("")}</details>` : ""; }).join("")}</section>`;
   }
   $("view").innerHTML = h;
 }
-document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mlite") || !d.open || d.dataset.filled) return; d.dataset.filled = 1; d.insertAdjacentHTML("beforeend", plApi.machRowHTML(d.dataset.lite) + plApi.libEdBtn(d.dataset.lite)); }, true);
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mlite") || !d.open || d.dataset.filled) return; d.dataset.filled = 1; d.insertAdjacentHTML("beforeend", plApi.exForm(d.dataset.lite)); }, true);
 /* plan.js (app split plan): loaded on first use. plApi is null until then. */
 let plApi = null;
 const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="card"><p class="sub">Loading…</p></section>'; const el = v.firstChild; if (route === "plan") guideSub = "";
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -6024,7 +6029,7 @@ function meCard() {
    groups; each row opens its own page (#me/<id>) with a back arrow. Search still looks through every setting. The PC keeps
    its side bar, which already shows one group at a time. */
 const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms", "logq"]], ["App", ["look", "access", "wear", "quick", "extra"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["share", "import", "sheetchk", "app"]]];
-let meSubs = {};
+let meSubs = {}; const ME_THEME = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]];
 const meTitle = id => (ME_SECS.find(x => x[0] === id) || [, id])[1];
 const meSec = (id, sub, body) => (meSubs[id] = sub, "") + `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -6093,7 +6098,7 @@ let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; T
 function startPractice() {
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
   ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
-  week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); location.hash = "#train"; render(); pracBar();
+  week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); if ($("banner").dataset.kind === "sync") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } location.hash = "#train"; render(); pracBar();
 }
 function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
@@ -6177,7 +6182,7 @@ function viewMe() {
   $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><div class="tbtns">${gdBtn()}<button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>
     <div class="msearch"><input id="meQ" type="search" maxlength="100" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
-  let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
+  let h = meSec("profile", [calmMode() || u18() || !bwNow() ? "" : bwTxt(bwNow()), (GOALS.find(g => g[0] === (settings.goals || [])[0]) || [])[1]].filter(Boolean).join(" · ") || "Name, body, goals", `
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
     <div class="f" data-k="height tall"><label for="pH">Height<span class="u">${settings.units?.h === "ftin" ? "ft and in" : "cm"}</span></label><input id="pH" inputmode="${settings.units?.h === "ftin" ? "text" : "numeric"}" data-set="height" value="${esc(hShow())}"></div>
     <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
@@ -6188,7 +6193,7 @@ function viewMe() {
     <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer, but ${u18() ? "every lift stays" : "heavy squat, bench and deadlift stay"} at 1 or more. The research shows Push adds at most a little muscle, no strength, and more tiredness. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>
     <div class="f wide" data-k="day ends midnight late night session after midnight"><label>Your training day ends at<span class="u">A set logged before this hour counts for the day before. Use it if you train late at night.</span></label>${chipsRow("dayEnd", [["", "Midnight"], ["1", "1 AM"], ["2", "2 AM"], ["3", "3 AM"], ["4", "4 AM"]], settings.dayEnd || "")}</div>`);
   const auto = nutriAuto(), np = auto ? nutriApply() : null;
-  h += meSec("targets", calmMode() ? "Protein, block start" : "Calories, macros, block start", `
+  h += meSec("targets", calmMode() || u18() ? "Protein, block start" : num(tgt("Calorie target, now")) ? num(tgt("Calorie target, now")).toLocaleString("en-GB") + " kcal" + (num(tgt("Protein target")) ? " · " + esc(tgt("Protein target")) + " g" : "") : "Calories, macros", `
     ${calmRow()}
     ${calmMode() ? `<div class="f" data-k="protein"><label>Protein<span class="u">g a day, from food.${u18() ? " " + TEEN_FOOD : ""}</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>` : `<div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your body weight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">${noAdvice() ? "kcal a day" : "kcal a day · change when the advice says"}</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(calAdvice())}</div></div>
@@ -6198,7 +6203,7 @@ function viewMe() {
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>`}
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
-    <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div>
+    <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", ME_THEME, settings.theme || "auto")}</div>
     ${themeRow()}${dskCan() ? `
     <div class="f wide" data-k="desktop website layout phone layout computer pc"><label>Layout on this computer<span class="u">Website uses the side bar and wide pages. Phone shows the app as it looks on a phone. This only changes this computer.</span></label><div class="chips eq" style="--n:2">${[["0", "Website"], ["1", "Phone"]].map(([v, l]) => `<button type="button" data-act="phonelay" data-v="${v}" class="${String(+!!ls.get("gl.phonelay", false)) === v ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}`);
   h += meSec("access", accSub(), accRows()) + (exApi ? exApi.me(meSec) : meSec("extra", "", "…") + meSec("logq", "", "…"));
@@ -6223,8 +6228,8 @@ function viewMe() {
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0])) && (hasWearable() || !WEAR_ONLY.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
   h += meSec("patch", patchSub(), patchBody());
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
-    if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
-  h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
+    if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rules for your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
+  h += meSec("practice", "Nothing is saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
   if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}${parkedHere().length ? " · " + parkedHere().length + " parked" : ""}`, `
     ${parkBody()}
@@ -6238,7 +6243,7 @@ function viewMe() {
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
-  const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>`).join("")}</div>` : ""; }).join("")}</nav>`;
+  const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>${k === "look" && !mePage() ? `<div class="melook">${chipsRow("theme", ME_THEME, settings.theme || "auto")}<div class="chips">${Object.entries(SKINS).map(([k, [n]]) => `<button type="button" data-skinv="${k}" class="${(settings.skin || "nut") === k ? "on" : ""}" aria-label="${n} theme">${n}</button>`).join("")}</div></div>` : ""}`).join("")}</div>` : ""; }).join("")}</nav>`;
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + (mePage() ? "" : meCard()) + menu + h;
   if (mePage() && !(mePage() in meSubs)) { location.replace("#me"); return; }   // a link to a group this person does not have
   meFilter();
@@ -6251,7 +6256,7 @@ function viewMe() {
    chosen with a simulation of each type (Machado 2009): tools/test/cases/colour-vision-types.js holds the numbers. */
 const CV_MODES = [["", "Standard"], ["protan", "Red-weak"], ["deutan", "Green-weak"], ["tritan", "Blue-yellow"], ["safe", "All-round safe"], ["grey", "Greyscale"]];
 const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings.cv : "";
-const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
+const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
     ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", [[0, "0"], [6, "6"], [12, "12"], [18, "18"], [24, "24"], [30, "30"]], settings.topgap ?? 12)}</div>` : ""}
@@ -6424,7 +6429,7 @@ function holdOpen(a, key) {
   m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
   (m.querySelector("[aria-checked=true]") || m.querySelector("a")).focus({ preventScroll: true });   // keyboard and screen readers land in the menu
-  sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
+  sh.addEventListener("click", () => { if (holdArmed) holdClose(); });   // click, not pointerdown: a finger tap must not go through to the page below
   m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; holdClose(); if (x.dataset.hgo) { ev.preventDefault(); holdGo(x.dataset.hgo); } });
 }
 (() => { const nav = $("tabs"); if (!nav) return; let t = 0, held = false, on = null;
@@ -6707,8 +6712,6 @@ document.addEventListener("click", async ev => {
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
   if (act === "trbuild") { pb = { o: Object.assign(pbDefaults(), { kit: b.dataset.kit, style: b.dataset.sty || "" }), plan: null }; location.hash = "#plan/build"; return; }
   if (act === "nocaf") { const el = $("f_Q"); if (!el || tDay == null) return; el.value = "0"; queueCell("Q", "0", el.closest(".f")); render(); return; }
-  if (act === "dkmore") { const m = b.previousElementSibling, open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); const n = m.children.length;
-    b.textContent = open ? "Show fewer" : `and ${n} more exercise${n === 1 ? "" : "s"}`; return; }
   if (act === "trtype") { if (isDsk()) $("trsw")?.querySelector(".on")?.focus(); else { const tb = $("tabs")?.querySelector("a[data-r=train]"); if (tb) holdOpen(tb); } return; }
   if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
