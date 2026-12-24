@@ -1,4 +1,5 @@
 [
+  ["1.335.1", "2026-12-24", "The reps box no longer covers the words \"+1 partial\" of a set."],
   ["1.335.0", "2026-12-24", "New logo in setup on a PC and on the sign-in page: an orange squirrel and white letters with a black outline, clear on light and dark."],
   ["1.334.0", "2026-12-24", "A new block now starts at 12, 8 or 6 weeks for your training age, and at 12 weeks from age 60; you can still pick another length."],
   ["1.333.0", "2026-12-24", "feature: On Plan and Progress the section banners are grey in place of black, the lines are thinner, and the week sits between two arrows in the top bar, as on Today."],
