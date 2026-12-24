@@ -2521,12 +2521,22 @@ function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
   moClkPut(); gymSlot(); trLines();
 }
 // US11: every lift of the day is one line; the lift in work is open under its own place in the list
+/* Kyle 24 Dec 15:59: the closed line of a lift has one load on each line, "120 kg × 6" over "100 kg × 9, 8, 8". From three loads
+   on: the heaviest set and the number of other sets. Partials and set types are in the open lift. A line breaks only between sets. */
+function doneTxt(x) {
+  const ss = x.s.filter(z => z.reps !== ""), by = new Map();
+  for (const z of ss) { const w = num(z.load || x.load) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
+  const line = (w, reps) => `<span>${w > 0 ? esc(`${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × `).replace(/ /g, "&nbsp;") : ""}${esc(reps.join(", "))}${w > 0 || sessApi && sessApi.hold(x) ? "" : "&nbsp;reps"}</span>`;
+  if (by.size < 3) return [...by].map(([w, reps]) => line(w, reps)).join("");
+  const top = Math.max(...by.keys());
+  return line(top, [by.get(top).reduce((a, r) => num(r) > num(a) ? r : a)]) + `<span>and&nbsp;${ss.length - 1}&nbsp;other&nbsp;sets</span>`;
+}
 function trLines() {
   const deck = $("deck"); if (!deck || isDsk()) return;
   slides(dayRows(week, day)).forEach((g, k) => { const t = deck.children[k], b = t && t.querySelector(".tll"); if (!b) return;
     t.classList.toggle("on", k === curEx);
     b.innerHTML = g.map((x, j) => { const n = loggedSets(x), dn = x.sets && n >= x.sets, ld = x.s.find(z => z.reps !== "");
-      return `<span class="tlr${dn ? " done" : ""}"><b class="tln">${dn ? "✓" : k + 1 + (g.length > 1 ? "ab"[j] || "" : "")}</b><span class="tlx">${esc(nice(x.plain))}</span><span class="tlv">${n ? perSetDiff(x) ? esc(setsText(x)) : `${esc(ld.load || x.load || "")}${ld.load || x.load ? " × " : ""}${esc(x.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))}` : x.sets ? `${x.sets} × ${esc(x.reps)}` : "Skip today"}</span></span>`; }).join(""); });
+      return `<span class="tlr${dn ? " done" : ""}"><b class="tln">${dn ? "✓" : k + 1 + (g.length > 1 ? "ab"[j] || "" : "")}</b><span class="tlx">${esc(nice(x.plain))}</span><span class="tlv">${n ? doneTxt(x) : x.sets ? `${x.sets} × ${esc(x.reps)}` : "Skip today"}</span></span>`; }).join(""); });
 }
 /* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
@@ -4016,7 +4026,9 @@ function setLine(x, k) {
   const s = x.s[k], w = num(s.load || x.load), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
   const reps = (sd ? [sd[0] && sd[0] + " L", sd[1] && sd[1] + " R"].filter(Boolean).join(", ") : s.reps) + (hold ? " s" : "");
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
-  return `<button type="button" class="sline" data-a="setopen" aria-label="Change set ${k + 1}: ${esc(txt)}, ${s.v === "str" ? "Max" : "RIR " + esc(s.rir)}"><b>${esc(txt)}</b>${k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0) ? rpBadge(x) : ""}<span>${s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir))}</span></button>`;
+  const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
+  const extra = [s.part && `+${esc(s.part)} ${+s.part === 1 ? "partial" : "partials"}`, rp && `+${rp} rest-pause`, s.v && s.v !== "str" && esc(varLabel(s.v))].filter(Boolean).join(", ");
+  return `<button type="button" class="fsl" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}"><b>${esc(txt)}</b><span>${rir}</span><small>${extra}</small></button>`;
 }
 function card(x, i) {
   machSet(x);
@@ -6936,7 +6948,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, lbStack(x) ? lbSnap(x, v + (a === "ld+" ? st : -st), v) : v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
-  if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}<span class="pw">${nx === 1 ? "partial" : "partials"}</span></small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
+  if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}<span class="pw">${nx === 1 ? "partial" : "partials"}</span></small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; const sl = se.querySelector(".fsl"); if (sl) sl.outerHTML = setLine(x, +se.dataset.k); writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
   if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
