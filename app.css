@@ -760,7 +760,13 @@ html[data-skin=sugar] .dayok,html[data-skin=daisy] .dayok{border-radius:999px;co
 @keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}60%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) + 120px)) rotate(var(--r)) scale(1)}}
 /* plan card button: same size and centred for Train and Recap */
 .plan>.btn{flex:none;align-self:center;min-width:104px;height:48px;padding:0 16px;display:grid;place-items:center;margin:0;text-decoration:none}
-.f.skipped{opacity:.45}.f.skipped label::after{content:" · not today";font-size:11px;color:var(--mut)}
+.f.skipped input{border-style:dashed}.f.skipped .chips{opacity:.5}.f.skipped input[placeholder="Not today"]{font:600 14px Inter,sans-serif}.f.skipped input[placeholder="Not today"]::placeholder{color:var(--ink);opacity:1}.f.skipped .pmrow input{font-size:11px!important;padding:0}
+.f.sktxt .u::after,.f.sktxt label:not(:has(.u))::after{content:" · not today";font-size:12px;font-weight:400;color:var(--mut)}
+.fghost{height:44px;display:grid;place-items:center;border:2px dashed color-mix(in srgb,var(--ink) 45%,var(--card));border-radius:6px;font-size:14px;font-weight:600}
+.f.span2{grid-column:span 2}
+.nwt .btn{width:100%;min-width:0;height:44px;padding:0 6px;box-shadow:none;font-size:17px;white-space:nowrap}
+.nwt.has{visibility:hidden}
+html:not(.dsk) .g2:has(>.nwt){row-gap:4px}html:not(.dsk) .g2>.f.tile:has(+.nwt),html:not(.dsk) .g2>.nwt{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:1fr;gap:4px}html:not(.dsk) .nwt .btn{grid-row:2}
 .skiprest{display:block;margin:14px auto 4px;font-size:14px}
 .chips.ftog{flex-wrap:wrap;margin:6px 0 12px}.chips.ftog button{height:36px;font-size:13px}.chips.ftog button:not(.on){text-decoration:line-through;opacity:.55}
 svg.body .sil{fill:color-mix(in srgb,var(--ink) 14%,var(--card))}svg.body .neu{fill:color-mix(in srgb,var(--ink) 24%,var(--card))}svg.body .hair{fill:color-mix(in srgb,var(--ink) 60%,var(--card))}

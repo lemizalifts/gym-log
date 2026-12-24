@@ -54,6 +54,6 @@ const sw = (h, m) => h.page.evaluate(m => { const b = document.createElement('bu
   await h.page.evaluate(() => location.hash = '#today'); await h.page.waitForTimeout(600);
   const n0 = await h.ev(`secCount(tDay, "day")[0]`);
   await h.page.evaluate(() => document.querySelector('[data-act=nocaf]').click()); await h.page.waitForTimeout(300);
-  const c = await h.ev(`({ q: dval(tDay, "Q"), n: secCount(tDay, "day")[0], sk: document.querySelector('.f[data-col=R]')?.classList.contains('skipped'), b: !!document.querySelector('[data-act=nocaf]') })`);
-  check('None: caffeine 0, Last caffeine done, button gone', c.q === '0' && c.n === n0 + 2 && c.sk && !c.b, { n0, c });
+  const c = await h.ev(`({ q: dval(tDay, "Q"), n: secCount(tDay, "day")[0], sk: document.querySelector('.f[data-col=Q] .fghost')?.textContent === 'No caffeine today' && !document.querySelector('.f[data-col=R]'), b: !!document.querySelector('[data-act=nocaf]') })`);
+  check('None: caffeine 0, Last caffeine done, one box for both (CF3), button gone', c.q === '0' && c.n === n0 + 2 && c.sk && !c.b, { n0, c });
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();
