@@ -35,7 +35,7 @@
  ],
  "plan/program": [
   [null, "Every session in your block is here, with the sets, reps and reps in reserve for each exercise."],
-  ["#view .dkc.today", "Each card is one session. Swipe sideways for the next."],
+  ["#view .dkc.today", "Each block is one session. The whole week is on this page."],
   ["#view .dkc.today [data-dkx]", "Tap an exercise to see its history. Hold it to move it to another day. Once the block starts, moves are locked until the next one."],
   ["#view #dkpick", "Tap a day here to jump straight to its card."],
   ["#view [data-act=pled]", "Edit plan changes the sessions themselves: sets, reps, reps in reserve, rest and cues."]

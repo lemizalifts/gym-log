@@ -40,16 +40,6 @@ const sw = (h, m) => h.page.evaluate(m => { const b = document.createElement('bu
   await h.page.evaluate(() => location.hash = '#plan/week'); await h.page.waitForTimeout(500);
   const r = await h.page.evaluate(() => { const e = document.querySelector('.dayrow.rest.today'), cs = e && getComputedStyle(e); return e && { sh: cs.boxShadow, an: cs.animationName, t: e.querySelector('.st').textContent }; });
   check('today Rest row: no glow, no pulse, a Today tag', r && r.sh === 'none' && r.an === 'none' && r.t === 'Today', r);
-  // Plan › Program: every card shows as many exercises as the shortest day; 2 or more extra go behind a button
-  await h.ev(`(() => { const d = rows.filter(x => x.week === 1 && x.day === "D2"); d.slice(3).forEach(x => rows.splice(rows.indexOf(x), 1)); })()`);
-  await h.page.evaluate(() => location.hash = '#plan/program'); await h.page.waitForTimeout(600);
-  const p = await h.ev(`(() => { const cs = [...document.querySelectorAll('.dkc')]; return { vis: cs.map(c => [...c.querySelectorAll('ol:not([hidden]) li')].length), all: cs.map(c => c.querySelectorAll('li').length), btn: cs.map(c => c.querySelector('[data-act=dkmore]')?.textContent || '') }; })()`);
-  const cut = Math.max(3, Math.min(...p.all));
-  check('each day card shows the shortest day\'s count, or all when only 1 more', p.all.every((n, k) => p.vis[k] === (n > cut + 1 ? cut : n)), p);
-  check('longer days say how many more', p.all.some(n => n > cut + 1) && p.all.every((n, k) => n > cut + 1 ? p.btn[k] === `and ${n - cut} more exercises` : !p.btn[k]), p.btn);
-  await h.page.evaluate(() => document.querySelector('[data-act=dkmore]').click());
-  const o = await h.ev(`(() => { const b = document.querySelector('[data-act=dkmore]'), c = b.closest('.dkc'); return { n: [...c.querySelectorAll('ol:not([hidden]) li')].length, all: c.querySelectorAll('li').length, a: b.getAttribute('aria-expanded'), t: b.textContent }; })()`);
-  check('the button opens the rest of the day', o.n === o.all && o.a === 'true' && o.t === 'Show fewer', o);
   // caffeine: None today writes 0 and counts Last caffeine as done
   await h.page.evaluate(() => location.hash = '#today'); await h.page.waitForTimeout(600);
   const n0 = await h.ev(`secCount(tDay, "day")[0]`);

@@ -207,7 +207,8 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await h.page.waitForTimeout(400);
   const nm = await h.page.evaluate(() => document.querySelector("#view [data-pf='3']").closest("[data-prof]").dataset.prof);
   const stepAt = () => h.ev(`JSON.stringify([machOf(${JSON.stringify(nm)}).step, (D.mach[machRow(${JSON.stringify(nm)})] || [])[3] ?? "", document.querySelector("#banner").innerText])`).then(JSON.parse);
-  for (const v of ["-5", "2147483648", "NaN", "about 5 kg", "0"]) { await pf("#view [data-pf='3']", v); await h.page.waitForTimeout(200); const st = await stepAt();
+  for (const v of ["-5", "2147483648", "NaN", "about 5 kg", "0"]) { await h.page.evaluate(() => { document.querySelector("#banner").innerHTML = ""; }); await pf("#view [data-pf='3']", v);
+    await h.page.waitForFunction(() => /Enter the step/.test(document.querySelector("#banner").innerText), null, { timeout: 8000 }).catch(() => {}); const st = await stepAt();   // the app may read the sheet first
     check(`machine Step "${v}" is refused with a reason`, st[1] !== v && /Enter the step as a number/.test(st[2]) && (st[0] == null || st[0] > 0), st); }
   await pf("#view [data-pf='3']", "2,5"); await h.page.waitForTimeout(300);
   check('machine Step "2,5" saves as 2.5', (await stepAt())[0] === 2.5);
