@@ -31,7 +31,7 @@ async function run({ standalone = true, tr, hash = "#train" }) {
       await r.p.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); }); await r.p.waitForTimeout(2800);
       const b = await r.read(); check("after the keyboard and on return the app still does not move the page", b.moves === 0 && b.y === 0, b);
       await r.p.evaluate(() => { location.hash = "#me"; }); await r.p.waitForTimeout(500);
-      const me = await r.p.evaluate(() => document.getElementById("view").textContent);   // textContent: the row is in a closed section
+      const me = await r.p.evaluate(() => [...document.querySelectorAll("#view .f label")].map(l => l.textContent).join("\n"));   // the setting rows only: the patch notes on this page name the line too; textContent, because the section is closed
       check("Me > App no longer shows the Window height check line (Kyle, 24 Dec)", /App version/.test(me) && !/Window height check/.test(me), me.match(/Window height check.{0,60}/)?.[0] || me.length);
     }
     check(`${name}: no page errors`, !r.h.errs.length, r.h.errs.slice(0, 3)); await r.h.browser.close();
