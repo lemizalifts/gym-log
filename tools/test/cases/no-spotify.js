@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), { open, check } = require('../lib.js');
 (async () => {
   const root = path.join(__dirname, '../../..');
-  const js = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(/\/\* Spotify removed[\s\S]*?\*\//, '');
+  const js = ['app.js', 'me.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n').replace(/\/\* Spotify removed[\s\S]*?\*\//, '');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   check('app.js has no Spotify code', !/spotify\.com|hypeCard|spTok|spotifyRows|spSync/.test(js));
   check('the CSP has no Spotify host', !/spotify/i.test(html));

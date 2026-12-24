@@ -41,6 +41,7 @@ const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.ta
   // an older Kitchen sends no number for that week; the plan number is a deficit, and the text says maintenance
   check("maintenance week with a Kitchen number: its number for that week, else its burn, else the maintenance worked out here", String(wk) === "2600,true,2700", wk);
   const OLD = { hold: 2580, big: 3680, teen: 2528 };   // what the app before this change (1.295.0) gives for the same people
+  await h.ev(`meApiLoad().then(() => 1)`);
   const old = await h.ev(`(() => { const keep = JSON.parse(JSON.stringify(settings)), P = o => { for (const k of ["kcalAdj", "adjV", "hold", "maintWk", "kitchenPlan"]) delete settings[k]; Object.assign(settings, { gender: "male", height: "180", age: 30, dob: "1996-06-01", exp: "3plus", days: 5, planDays: 5, mins: 80, activity: "desk", split: "own", goals: ["fatloss", "muscle"] }, o); return nutriPlan(80); };
     const r = { hold: P({ hold: isoDay(today0()), kcalAdj: -200 }).kcal, big: P({ kcalAdj: 900 }).kcal, text: P({ kitchenPlan: { kcal: "2350", burn: null } }).kcal, none: P({}).kcal };
     P({ kcalAdj: 900 }); nutriApply(); route = "me"; location.hash = "#me/targets"; render(); const b = document.querySelector("[data-act='cal+']"); r.tap = !!b; if (b) b.click(); r.after = nutriPlan(80).kcal;

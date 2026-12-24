@@ -33,7 +33,7 @@ const { open, check } = require('../lib.js');
   check('BS92: a set cleared on this phone while its write is still waiting does not come back when the next set is saved', g3.s0 === '' && g3.cached === '' && g3.s1 === '9', g3);
   const src = await h.ev(`[saveTapeLocal.toString(), (typeof uploadPhoto === "function" ? uploadPhoto.toString() : "")].join("\\n")`);
   check('BS93: tape measurements use the local day, not the UTC day', /isoDay\((new Date\(\)|today0\(\))\)/.test(src) && !/toISOString\(\)\.slice\(0, 10\)/.test(src), '');
-  const all = ['app.js', 'setup.js', 'plan.js', 'cardio.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '../../..', f), 'utf8')).join('\n');
+  const all = ['app.js', 'setup.js', 'plan.js', 'cardio.js', 'me.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, '../../..', f), 'utf8')).join('\n');
   check('BS93: no date key in the app comes from new Date().toISOString()', !/new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/.test(all), '');
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

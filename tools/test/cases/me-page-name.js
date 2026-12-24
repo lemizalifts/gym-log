@@ -8,7 +8,7 @@ const body = h => h.page.evaluate(() => document.body.innerText);
 const head = h => h.page.evaluate(() => ((document.querySelector("#top h1, #view h1") || {}).textContent || "").trim());
 (async () => {
   const notes = /^\s*\["1\.\d+\.\d+", "20\d\d-/;   // old Patch Notes are history and stay as written
-  const src = ["app.js", "setup.js", "plan.js", "cardio.js", "obpc.js", "prog.js"].flatMap(f => fs.readFileSync(path.join(REPO, f), "utf8").split("\n")).filter(l => !notes.test(l)), bad = src.filter(l => YOU.test(l));
+  const src = ["app.js", "setup.js", "plan.js", "cardio.js", "me.js", "obpc.js", "prog.js"].flatMap(f => fs.readFileSync(path.join(REPO, f), "utf8").split("\n")).filter(l => !notes.test(l)), bad = src.filter(l => YOU.test(l));
   check("source: no line names the page 'You'", !bad.length, bad.map(l => l.match(YOU)[0]));
   const taps = src.join("\n").match(/Tap Later|tap Fix|tap Exit|Tap Lifter done|tap Edit in Program|tap Save to my sheet|tap "Load"/g) || [];
   check("source: in-app button hints use tapWord()", !taps.length, taps);
