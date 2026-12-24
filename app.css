@@ -1291,7 +1291,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .prk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .prk li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--card)}
 .prk li.top{border-color:var(--red)}
-.prk em{font:700 17px/1 "Barlow Condensed",sans-serif;font-style:normal;width:20px;text-align:center;color:var(--mut)}.prk li.top em{color:var(--red-t)}.prk li.top{position:static}/* A10: the header's .top rule made the top 3 rows stick under the header */
+.prk em{font:700 17px/1 "Barlow Condensed",sans-serif;font-style:normal;width:20px;text-align:center;color:var(--mut)}.prk li.top em{color:var(--red-t)}.prk li.top{position:static}.prk li.top::before{content:none}/* A10: the header's .top rule made the top 3 rows stick under the header */
 .prk b{flex:1;font-weight:600}
 .prk button{width:40px;height:36px;border-radius:6px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font-size:18px;font-weight:600}
 .prk button:disabled{opacity:.3}
@@ -2477,7 +2477,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* RW97 setup gym list: grey rows, then the gyms nearest first (RW21) */
 .mo-gyl{margin-top:10px}.mo-gyls{min-height:58px;pointer-events:none;background:color-mix(in srgb,currentColor 9%,transparent)!important;border-color:transparent!important}
 /* RW94/RW95: + Guest sits on the tools line; on a narrow phone it takes a line of its own there */
-@media (min-width:375px){#top .row2:has(>.mo-gstadd){gap:6px}#top .row2:has(>.mo-gstadd) .toolsbtn{font-size:10px;letter-spacing:.02em;padding:0 6px;margin-left:0}#top .row2:has(>.mo-gstadd) .toolsbtn[data-act=voice]{min-width:56px}.row2 .mo-gstadd{flex:none;white-space:nowrap}}
+@media (min-width:375px){html:not(.dsk) #top .row2:has(>.mo-gstadd){gap:6px}html:not(.dsk) #top .row2:has(>.mo-gstadd) .toolsbtn{font-size:10px;letter-spacing:.02em;padding:0 6px;margin-left:0}#top .row2:has(>.mo-gstadd) .toolsbtn[data-act=voice]{min-width:56px}.row2 .mo-gstadd{flex:none;white-space:nowrap}}
 @media (max-width:374px){   /* the session clock moves here too (moClkHost), so the session name keeps its width */
   #top .row2:has(>.mo-gstadd,>.mo-clk){flex-wrap:wrap;gap:4px 6px}#top .row2:has(>.mo-gstadd,>.mo-clk) .toolsbtn[data-act=voice]{margin-left:0}
   #top .row2:has(>.mo-gstadd,>.mo-clk) .toolsbtn[data-act=tools]{max-width:62px}

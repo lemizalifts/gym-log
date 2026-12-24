@@ -21,7 +21,7 @@ html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5
 html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
 html.dsk #app{margin-left:var(--side)}
 /* header: wide, title and controls on one line */
-html.dsk .top{padding:18px 40px 14px}
+html.dsk #top{padding:18px 40px 14px}
 html.dsk .top::before{display:none}
 html.dsk .wrap,html.dsk .msg,html.dsk #banner .msg{max-width:var(--dmax)}
 html.dsk .top .wrap{display:grid;grid-template-columns:1fr auto;column-gap:24px;align-items:end}
@@ -81,9 +81,10 @@ html.dsk #side a.sv.on{color:#ECE8DF;box-shadow:inset 3px 0 0 var(--red)}
 /* Progress overview (D3C): the first card large on the left, the others in a column on the right */
 html.dsk[data-r=progress][data-s=overview] #view{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=progress][data-s=overview] #view>*{grid-column:2;margin:0}
-html.dsk[data-r=progress][data-s=overview] #view>:first-child{grid-column:1;grid-row:1/span 30}
+html.dsk[data-r=progress][data-s=overview] #view>.recstrip{grid-column:1/-1;display:flex;max-width:none}
+html.dsk[data-r=progress][data-s=overview] #view>.sscore{grid-column:1;grid-row:2/span 12}
 /* Strength: the records folds sit in two columns */
-html.dsk[data-r=progress] .recs{column-span:all}
+html.dsk[data-r=progress] #view>.recs{column-span:all;margin-top:20px}
 html.dsk[data-r=progress] .recs .recgrp{break-inside:avoid}
 /* Train (D2B, DT1): exercise list on the left, one card in the middle, details of that exercise on the right */
 html.dsk .tside,html.dsk .tinfo{display:none}
@@ -126,6 +127,7 @@ html.dsk[data-r=train] main{padding-top:16px}
 html.dsk[data-r=plan][data-s=week] #view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=plan][data-s=week] #view>*{margin:0;grid-column:auto}
 html.dsk[data-r=plan][data-s=week] #view>.card:has(.dayrow){grid-column:1/-1}
+html.dsk[data-r=plan][data-s=week] #view>.dwk:has(+.dwk){grid-row:span 2}
 html.dsk[data-r=plan][data-s=week] .plist .dayrow .dex{display:none}
 html.dsk .dtab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 html.dsk .dtab th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 8px 4px 0}
@@ -137,7 +139,7 @@ html.dsk .dvol em{font:700 12px/1 "Space Mono",ui-monospace,monospace;font-style
 /* Program (D9C): one full-width table per day; each day folds, today starts open */
 html.dsk[data-r=plan][data-s=program] #view{display:block;columns:1}
 html.dsk[data-r=plan][data-s=program] #view>*{margin:0 0 16px}
-html.dsk .pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+html.dsk[data-r=plan] #view>.pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
 html.dsk .pgtools .chip{border:1.5px solid var(--ink);border-radius:99px;background:none;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
 html.dsk .pgtools .chip:hover{background:var(--ink);color:var(--bg)}
 html.dsk .pghead{grid-template-columns:56px minmax(220px,1.3fr) minmax(170px,1fr) 2fr auto;align-items:center;padding:14px 18px}
