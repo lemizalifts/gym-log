@@ -1272,7 +1272,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
 .gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
-.gymat{margin:6px 0 0;font-size:13px;color:var(--mut)}.gymat b{color:var(--ink)}
+.gymat{display:flex;align-items:center;gap:8px 10px;margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--mut)}.gymat>span{min-width:0;overflow-wrap:anywhere}.gymat>.gybt{display:flex;flex:none;gap:10px}.gymat b{color:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{font-size:13px;margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
 .gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
@@ -2460,7 +2460,10 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
   #top .row2>.mo-clk+.mo-gstadd{margin-left:6px}
 }
 /* SP1: the gym question sits at the top of the Train page, under the top part */
-#gymslot{margin:0 0 10px}#gymslot .gymq{margin-top:0}
+#gymslot{margin:0 0 10px}/* Kyle 24 Dec 16:51: the gym line and the gym questions are a strip between the top bar and the lifts: same left edge, same orange bar */
+#gymslot>:is(.gymat,.gymq){position:relative;box-sizing:border-box;max-width:none;margin:0;padding:8px 16px 8px 17px;border:0;border-bottom:3px solid var(--line);border-radius:0;background:none;font-size:14px}#gymslot>.gymq{padding-block:12px 14px}#gymslot>:is(.gymat,.gymq)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red)}
+#gymslot>.gymat{min-height:44px;flex-wrap:wrap}#gymslot>.gymat>span:first-child{flex:1 1 170px}
+#gymslot .row2{justify-content:flex-start}#gymslot .row2 .btn{height:auto;min-height:44px;padding:6px 14px;line-height:1.1}#gymslot .txt{height:44px;box-sizing:border-box;padding:0 10px;border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card));color:var(--ink);font:600 16px Inter,sans-serif}
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
