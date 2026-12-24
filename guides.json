@@ -65,6 +65,12 @@
   ["#view .pbgo", "When you are happy with your choices, tap Build the block. The app then makes your new plan."],
   ["#view #shpcard", "Liked your plan? Share it with a friend here. The app copies only the plan into a new sheet. Set that sheet to Anyone with the link, then send the link. Your sets and body data stay private."]
  ],
+ "plan/first": [
+  [null, "This plan is made from your setup answers. Look through it before it goes into your sheet."],
+  ["#view .pb1", "Training with other equipment, or does something hurt? Tap Change, and the exercises adapt to your new answer."],
+  ["#view .pbs", "Here is each session with its lifts, sets and reps. The number of sets grows from week 1 to the top week, so you start easy."],
+  ["#view [data-act=pbuse]", "Happy with it? Tap Use this plan. The Today page and Train then follow it."]
+ ],
  "progress/overview": [
   [null, "See how your training is going. This tab sums up the week at a glance."],
   ["#view .stwin, #view .ovc:not(.ova)", "A hard set is one you end with 3 or fewer reps left in reserve. Each bar counts this week's hard sets for a muscle group against what your plan asks for. Weekly hard sets are the best single measure of how much growth work a muscle gets."],
@@ -89,7 +95,7 @@
   ["#view .plwroom", "Your meet-day helper. In the warm-up room, tap Lifter done each time someone in your flight lifts. The count tells you which warm-up to take and which plates to load, so you reach the platform warm but fresh."]
  ],
  "progress/body": [
-  [null, "Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way."],
+  [null, ["Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way.", "Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way.", "Your food and recovery averages live here, week by week. They come from your daily check-ins, so this page grows as you log."]],
   ["#view .tapec", "If you want a clearer picture than weight alone, add measurements. Tap Measure every 2 weeks, in the morning before food, so each one is taken the same way. Three readings per site cut tape errors."],
   ["#view .photoc", "Want to see your progress side by side? Add a photo now and then. They are kept in your own Drive, not by us, and nobody sees them unless you share them yourself."]
  ],
@@ -104,8 +110,8 @@
  ],
  "me": [
   [null, "This part is all about you and the app. It ranges from your body, goals and targets, through looks and accessibility, all the way to bringing data in, taking a copy out or deleting it."],
-  ["#memenu a[href='#me/profile'], #side .svs a[href='#me/profile']", "Goals changed, or your weight has moved a lot? Update it here. The coach and the block builder read your name, body and goals, so keeping them current keeps your advice right."],
-  ["#memenu a[href='#me/targets'], #side .svs a[href='#me/targets']", "Eating for your goal starts here: daily calories and macros, set for you. Prefer more carbs? Lower the fat share. Rather not see calories at all? Turn on Hide weight and calories."],
+  ["#memenu a[href='#me/profile'], #side .svs a[href='#me/profile']", ["Goals changed, or your weight has moved a lot? Update it here. The coach and the block builder read your name, body and goals, so keeping them current keeps your advice right.", "Goals changed, or your weight has moved a lot? Update it here. The coach and the block builder read your name, body and goals, so keeping them current keeps your advice right.", "Goals changed? Update them here. The coach and the block builder read this page, so keeping it current keeps your advice right."]],
+  ["#memenu a[href='#me/targets'], #side .svs a[href='#me/targets']", ["Eating for your goal starts here: daily calories and macros, set for you. Prefer more carbs? Lower the fat share. Rather not see calories at all? Turn on Hide weight and calories.", "Eating for your goal starts here: daily calories and macros, set for you. Prefer more carbs? Lower the fat share. Rather not see calories at all? Turn on Hide weight and calories.", "Eating for your training starts here: a daily amount of protein, set for you."]],
   ["#memenu a[href='#me/fields'], #side .svs a[href='#me/fields']", "Too many boxes on the Today page? Turn off the ones you do not use, and the app stops asking for them. Want more detail? Switch extra ones on."],
   ["#memenu a[href='#me/gyms'], #side .svs a[href='#me/gyms']", "Training somewhere new, or on holiday? Add the gym here and tick what it has. When you train there, any lift it cannot do is swapped for the closest match."],
   ["#memenu a[href='#me/look'], #side .svs a[href='#me/look']", "Don't like the colours, or need bigger text? Change it here: themes, dark mode and, just below, accessibility for colour vision, text size, motion and sound."],

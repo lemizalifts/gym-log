@@ -448,7 +448,7 @@ async function obFinish(quick) {
   if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0");
-    if (!(G_.D?.log || []).some(r => (r[8] || "") !== "")) ls.set("gl.guideNew", 1); }   // no logged set: this person is new, so the page guides open by themselves
+    if (ls.get("gl.guideNew", 1) && !(G_.D?.log || []).some(r => (r[8] || "") !== "")) ls.set("gl.guideNew", 1); }   // no logged set and no earlier sheet found (0): this person is new, so the page guides open by themselves
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !(G_.ob.wTouched || !bwNow()) ? null : Math.round(G_.ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
     el = $("onboard"), sp = quick ? null : SPLITS[G_.ob.split];

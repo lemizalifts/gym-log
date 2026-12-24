@@ -1426,7 +1426,8 @@ const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).
 const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])") || guideVis(e.closest(".tfold[hidden]")?.parentElement)) || null;
 function guideStart(r, byHand) {
   if (!GUIDES) { guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); return; }
-  const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(u18() ? String(Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t).replace(/ Compete puts[^.]*\./, "") : Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
+  const pick = guidePick, word = t => Array.isArray(t) ? calmMode() && t[2] || t[hasWearable() ? 0 : 1] : t,   // [with a wearable, without one, with Hide weight and calories on]
+    steps = (GUIDES[r === "plan/build" && document.querySelector(".pbuse1") ? "plan/first" : r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(u18() ? word(t).replace(/ Compete puts[^.]*\./, "") : word(t)), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
   steps[steps.length - 1][1] += ` ${tapWord(1)} ? to see this guide again.`;   // on the last step shown, whichever steps this screen has
   const all = ls.get("gl.guides", {}) || {}; all[r] = 1; ls.set("gl.guides", all); guideUp();   // seen once it opens, so it never traps anyone
   const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
@@ -10341,7 +10342,7 @@ async function mySheets() {
   return list;
 }
 function showSheetFound(list) {
-  const many = list.length > 1;
+  const many = list.length > 1; ls.set("gl.guideNew", 0);   // they used the app before: no guides by themselves, also after "Start a new sheet"
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>You already have a sheet</h1>
     <p>${many ? `Your Google Drive has ${list.length} Gym Nut sheets. Open the one you use` : "Your Google Drive has a Gym Nut sheet. Open it"} to see the same plan and sets on this device.</p>
