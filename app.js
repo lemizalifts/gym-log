@@ -1540,7 +1540,10 @@ const FBKINDS = [["Bug", "Broken, crashed, wrong data"], ["Visual / layout", "Te
   ["Missing exercise / equipment", "Library, machine or plate options"], ["Session / plan logic", "Coach, volume, sets, swaps"], ["Saving / sync", "Did not save, slow, offline"],
   ["Feature idea", "Something new"], ["Works well", "Keep this, do not change it"], ["Other", "Anything else"]];
 // Voice note (Kyle 19 Dec): browser speech to text only; the kind is matched on the owner's side. No engine = no button.
-const fbSR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+// iOS gives no speech to an app opened from the Home Screen icon (WebKit bug 225298).
+const IOS_HOME = /iPhone/.test(navigator.userAgent) && !!navigator.standalone;
+const NO_SPEECH_HOME = IOS_HOME ? "Speech does not work in the Home Screen app on iPhone. Type your note here, or open the app in Safari to speak it." : "";
+const fbSR = () => IOS_HOME ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let fbRec = null;
 function fbKindSet(el, k) {
   el.dataset.kind = k || ""; el.querySelectorAll("[data-a=fbk]").forEach(q => q.classList.toggle("on", q.dataset.v === k));
@@ -1584,7 +1587,7 @@ function openFeedback() {
     <div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d]) => `<button type="button" data-a="fbk" data-v="${k}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>`;
   const mic = sr ? `<button type="button" class="fbmic dot" data-a="fbmic" aria-pressed="false" aria-label="Speak your note"><i aria-hidden="true">${ic}</i><b></b></button>` : "";
   const body = `${kinds}<div class="fbta${sr ? " in" : ""}"><textarea id="fbtext" rows="5" maxlength="${FB_MAX}" placeholder="What happened, or what would make this better?${sr ? ` ${tapWord(1)} the mic to speak.` : ""}"></textarea>${mic}</div>
-    ${sr ? `<p class="fbsay">${ls.get("gl.micDenied") ? MIC_HELP : `${tapWord(1)} the mic and talk. The app writes it down.`}</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
+    ${sr ? `<p class="fbsay">${ls.get("gl.micDenied") ? MIC_HELP : `${tapWord(1)} the mic and talk. The app writes it down.`}</p>` : NO_SPEECH_HOME ? `<p class="fbsay">${NO_SPEECH_HOME}</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">${body}</section></div>`;
   el.dataset.spoke = ""; fbKindSet(el, ""); $("fbtext").value = ls.get("gl.fbdraft", "");
@@ -9225,12 +9228,12 @@ function healthCard() {
 }
 
 /* ================= VOICE BRAIN-DUMP: talk after a set, notes land on the right exercise ================= */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SR = fbSR();
 function openVoice() {
   let el = $("voice"); if (!el) { el = document.createElement("div"); el.id = "voice"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="voiceclose" aria-label="Close">✕</button><h2>Voice note</h2><span></span></div><div class="sheetbody"><section class="card">
     <p class="sub">Say what you noticed: seat height, a tweak, how a set felt. Name the exercise and the note goes on it. It shows on that card next session.</p>
-    ${SR ? `<button type="button" class="btn full mic" data-act="mic">● Start talking</button>` : `<p class="hint">Tap the microphone on the keyboard to dictate.</p>`}
+    ${SR ? `<button type="button" class="btn full mic" data-act="mic">● Start talking</button>` : `<p class="hint">${NO_SPEECH_HOME || "Tap the microphone on the keyboard to dictate."}</p>`}
     <textarea id="vtext" rows="6" placeholder="e.g. Pulldown seat on 4 felt better. Row: elbows wider next time."></textarea>
     <div id="vprev" class="vprev"></div><button type="button" class="btn full" data-act="voicesave" style="margin-top:10px">Save notes</button></section></div>`;
   requestAnimationFrame(() => { el.classList.add("on"); if (!SR) setTimeout(() => $("vtext")?.focus(), 350); });
@@ -11317,7 +11320,7 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 /* Batch 6 (AF6, AF11, AF17, AF52, AF57, AF106, AF108, AF154, AF160, AF165, AF172, AF177, AF184, AF185, AF189) lives in
    extras.js, loaded the first time Train or Me opens (or at once when one of its switches is on). */
 function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "extras.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
+  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { s.remove(); setTimeout(() => exLoad.p = null, 1e4); res(); }; document.head.append(s); })); }
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
