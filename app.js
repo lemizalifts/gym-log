@@ -1470,8 +1470,7 @@ addEventListener("keydown", ev => {
    short to scroll (Kyle 22 Dec: Train with no plan for Calisthenics, Hybrid or Conditioning). With the status bar style
    black-translucent iOS measures the window shorter by the status bar until the document is taller than that short window.
    Two fixes that moved the page from script failed on his phone (the second made the bar jump), so nothing is moved now:
-   app.css makes the document one status bar taller (html.ioshome). gapLog shows the phone's own numbers in Me > App. */
-const gapLog = () => !navigator.standalone ? "" : `The window is ${innerHeight} px high and the screen is ${matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)} px high.`;
+   app.css makes the document one status bar taller (html.ioshome). */
 if (navigator.standalone) document.documentElement.classList.add("ioshome");
 /* iPhone zooms the page in when a box with text under 16 px gets focus, and it stays zoomed (Kyle's note 22 Dec, machine
    setup; pinch zoom is allowed since the a11y hunt, so nothing held the page any more). The known boxes are 16 px in app.css.
@@ -5605,6 +5604,8 @@ document.addEventListener("click", ev => {
 });
 
 /* ================= PRs, life-adjusted records, streaks, badges, heatmap ================= */
+const sessDay = () => { const t = dayRows(week, day).map(atMs).filter(v => v != null).sort((a, b) => a - b)[0], d = t != null ? new Date(t - Math.max(dayEndH(), lateShiftH()) * 3600000) : dateForIndex(dIndexOf({ week, day })); d.setHours(0, 0, 0, 0); return d; };   // the day the open session was done (its first saved set), else its planned day; not the day on the phone (#447)
+const pastDay = t => +sessDay() >= +today0() ? t : t.replace(/\. Today it was /g, ". In that session it was ").replace(/ since you started today\./g, " since you started, in that session.").replace(/\bis ([^.]*?) today, up from/g, "was $1 that day, up from").replace(/more (sessions?) like today/g, "more $1 like that one").replace(/\b(T|t)oday's session/g, (_, c) => (c === "T" ? "T" : "t") + "hat session").replace(/\b(T|t)oday\b/g, (_, c) => (c === "T" ? "T" : "t") + "hat day");
 const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
 function lifeTags(y) {
   const i = dIndexOf(y), tags = [], sleep = num(dval(i, "AC")), rec = num(dval(i, "T"));
@@ -5773,6 +5774,7 @@ function attClean(x) { if (!x || typeof x !== "object" || typeof x.d0 !== "strin
   return { d0: x.d0, s: x.s, t: m.join("") }; }
 function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) return b && b.s ? b : a || b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
   const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
+  if (n > ATT_MAX) { const gap = x => Math.abs(addD(attD0(x), x.s.length) - today0()); return gap(b) < gap(a) ? b : a; }   // a wrong year in one copy: attClean would drop the join, so keep the copy that ends nearest today
   for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
     s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }
   return { d0, s, t }; }
@@ -5932,7 +5934,7 @@ function badges() {
     ...bwr("muscle-ups", /muscle-?up/i, [[1, 0], [2, 1], [3, 2], [5, 3], [8, 4], [10, 5]]),
     ...bwr("hanging leg raises", /hanging (leg|knee) raise|toes[- ]to[- ]bar/i, [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5]])]);
   // load lifted ÷ bodyweight; goals to aim for; top steps are flat numbers just under the best raw ratios on record (2026: bench 2.96x, squat 4.81x, deadlift 5.16x).
-  if (!calmMode()) add("Bench × body weight", [[1, 0], [1.25, 1], [1.5, 2], [1.75, 3], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r, rb / x, "Heaviest paused bench lifted: " + rb.toFixed(2) + "× body weight"]));
+  if (!calmMode()) add("Bench × body weight", [[1, 0], [1.25, 1], [1.5, 2], [1.75, 3], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r, rb / x, rb ? "Heaviest paused bench lifted: " + rb.toFixed(2) + "× body weight" : "No paused bench logged yet. Only a paused or competition bench counts here."]));
   if (!calmMode()) add("Squat × body weight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r, rs / x, "Heaviest barbell back squat lifted: " + rs.toFixed(2) + "× body weight"]));
   if (!calmMode()) add("Deadlift × body weight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r, rd / x, "Heaviest barbell deadlift lifted: " + rd.toFixed(2) + "× body weight"]));
   const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
@@ -6173,7 +6175,6 @@ function viewMe() {
     ${u18() && !rirBias().n ? "" : `<div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>`}
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
-    ${gapLog() ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog())}</span></label></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
@@ -7266,8 +7267,8 @@ function nutshell() {
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${nfmt(vol / 1000)}</div><div class="l">Tonnes moved</div></div></div>
     ${sdTime(m)}
-    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => { const f = x.s.find(z => +z.reps > 0) || x.s[0]; return `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), sLoad(x, f) || 0))} × ${esc(f.reps)}</span>`; }).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>` : ""}
-    ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => { const f = x.s.find(z => +z.reps > 0) || x.s[0]; return `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), sLoad(x, f) || 0))} × ${esc(f.reps)}</span>`; }).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>${pastDay("No lift went above your best today.")}</span></div>` : ""}
+    ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(pastDay(t))}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn alt" data-act="exshare">More</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
@@ -9086,9 +9087,9 @@ async function shareCard(kind) {
       g.restore(); } };
   T("GN TRAINING LOG", 70, 110, "700 30px 'Space Mono', monospace", pk);
   if (kind === "session") {
-    const rs = dayRows(week, day), f = sessionFacts(rs), eq = equivalents(rs, "s|" + sessKey()), nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
+    const rs = dayRows(week, day), f = sessionFacts(rs), eq = equivalents(rs, "s|" + sessKey()).map(pastDay), nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
     T(nm.toUpperCase(), 70, 200, "400 64px 'Dela Gothic One', sans-serif");
-    T((week === 0 ? "Intro" : "Week " + week) + " · " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), 70, 250, "600 30px Inter, sans-serif", "#9D978C");
+    T((week === 0 ? "Intro" : "Week " + week) + " · " + sessDay().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), 70, 250, "600 30px Inter, sans-serif", "#9D978C");
     T(nfmt(f.ton / 1000), 70, 470, "400 220px 'Dela Gothic One', sans-serif", ac); T("TONNES MOVED", 76, 530, "700 30px 'Space Mono', monospace", cy);
     const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
     T(String(done), 70, 680, "400 96px 'Dela Gothic One', sans-serif"); T("SETS", 76, 725, "700 26px 'Space Mono', monospace", "#9D978C");
@@ -9136,7 +9137,7 @@ function stickerFacts() {
   slots.push(["Sets", String(sets)]);
   return { rs, f, top, slots, nm, mins, sets, setTxt, best,
     vol: f.ton >= 1000 ? Math.round(f.ton).toLocaleString("en-GB") + " kg" : Math.round(f.ton) + " kg",
-    date: new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) };
+    date: sessDay().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) };
 }
 async function stickerCanvas(lay) {
   try { await document.fonts.ready; } catch (_) {}
@@ -9148,7 +9149,7 @@ async function stickerCanvas(lay) {
     const pr = F.f.prs;
     lines.push(["lbl", head]);
     if (pr.length) { lines.push(["xl", `${pr.length} new best${pr.length > 1 ? "s" : ""}`]); lines.push(["sub", pr.slice(0, 3).map(x => { const b = F.best(x); return `${shortName(x)} ${b ? F.setTxt(x, b.w, b.r) : ""}`; }).join(" · ")]); }
-    else if (F.top) { lines.push(["xl", F.setTxt(F.top.x, F.top.w, F.top.r)]); lines.push(["sub", `${shortName(F.top.x)} · top set today`]); }
+    else if (F.top) { lines.push(["xl", F.setTxt(F.top.x, F.top.w, F.top.r)]); lines.push(["sub", `${shortName(F.top.x)} · top set ${pastDay("today")}`]); }
     else lines.push(["xl", `${F.sets} sets`]);
     lines.push(["row", "Volume", F.vol + (F.mins ? ` · ${F.mins} min` : "")]);
   } else {
@@ -9600,7 +9601,11 @@ async function savePlan0() {
   if (ped.locked) {
     // same rows; new weekday in col B, swapped names in D/Q and in this and later weeks' unlogged Log rows
     const cw = Math.max(1, planFor(today0())?.week || 1), own = planStr(), moved = ped.sessions.some(S => S.day !== ((start.getDay() + 6) % 7 + dayOff(S.code)) % 7);
-    if (moved) { for (let w = 1; w < cw; w++) settings[wkKey(w)] = isoDay(start) + "|" + (wkDays(w) || own); saveSettings(); }   // past weeks keep the days they were trained on
+    if (moved) { for (let w = 1; w < cw; w++) settings[wkKey(w)] = isoDay(start) + "|" + (wkDays(w) || own);   // past weeks keep the days they were trained on
+      if (!wkDays(cw)) { const a = Array(7).fill("-"), s0 = (start.getDay() + 6) % 7; for (const S of ped.sessions) a[(S.day - s0 + 7) % 7] = S.code[1];
+        for (const S of ped.sessions) if (swHas(cw, S.code)) { const i = own.indexOf(S.code[1]), j = a.indexOf(S.code[1]); a[j] = a[i]; a[i] = S.code[1]; }   // so do this week's sessions with logged sets: the two days swap
+        settings[wkKey(cw)] = isoDay(start) + "|" + a.join(""); }
+      saveSettings(); }
     for (const S of order) for (const x of S.ex) { const v = D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
       if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
         v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
