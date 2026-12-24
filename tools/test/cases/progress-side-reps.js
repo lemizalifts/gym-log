@@ -2,7 +2,7 @@
 // S1 sets typed in the sheet as "12/side", "10 each" or "12L/12R", or with "-" for no load, were left out of Progress and named as impossible.
 // S2 after a 0 or -5 kg weigh-in, Progress > Body showed the sheet's own 7-day average (67.9 kg) and Me showed the average of the good
 //    weigh-ins (80 kg). The Strength weight-class card and the Sunday review read the sheet's number too.
-const { open, check, until } = require("../lib.js");
+const { open, check } = require("../lib.js");
 const NOW = "2027-01-06T09:00:00";
 const pad = v => { while (v.length < 48) v.push(""); return v; };
 const fill = (r, load, sets) => { pad(r); r[7] = load; sets.forEach(([q, s], k) => { r[8 + 2 * k] = q; r[9 + 2 * k] = s; r[29 + k] = load; }); };
@@ -29,10 +29,9 @@ const text = h => h.page.evaluate(() => document.querySelector("#view").innerTex
     // S2: 80 kg every day but one; column J is what the sheet's formula gives for that week
     for (const [bad, J] of [["-5", "67.9"], ["0", "68.6"]]) {
       const mut = D => { base(D); ["Squat", "Competition bench press", "Deadlift"].forEach((n, k) => { const r = D.log.find(r => r[0] === "3" && r[1] === "D" + (k + 1)); if (r) { fill(r, "100", [["3", "2"]]); r[26] = n; } }); D.daily.forEach(r => { while (r.length < 12) r.push(""); r[8] = "80"; r[9] = "80"; }); };
-      h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut });
+      h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut, settings: { motion: "less" } });   // else the number counts up from 0 at each redraw, and a slow machine reads it half way
       await h.ev(`(() => { const i = dailyIndexFor(today0()); D.daily[i - 2][8] = "${bad}"; for (let k = i - 2; k <= i; k++) D.daily[k][9] = "${J}"; })()`);
       await go(h, "body");
-      await until(h, `(k => k && parseFloat(k.querySelector(".v").innerText) === 80)([...document.querySelectorAll("#view .kpi")].find(k => /7-day avg/i.test(k.innerText)))`);   // the number counts up when the card opens
       const kpi = await h.page.evaluate(() => { const k = [...document.querySelectorAll("#view .kpi")].find(k => /7-day avg/i.test(k.innerText)); return k ? k.querySelector(".v").innerText.trim() : null; });
       const me = await h.ev("String(bwNow())");
       check(`${tag} S2 a ${bad} kg weigh-in: Progress shows the same 7-day average as Me`, parseFloat(kpi) === 80 && parseFloat(me) === 80, { progress: kpi, me });
