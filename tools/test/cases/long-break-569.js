@@ -1,6 +1,6 @@
 /* Rulebook OL15, issue 569: after 84 days or more away, the first session back on a lift is half of the last load, then at most +10% (or one step) a week until
    the load from before the break, with the best since the return next to the old best. 14 to 27 and 28 to 83 days keep their rules. */
-const { open, check } = require("../lib.js");
+const { open, check, moreAll } = require("../lib.js");
 const L = "Leg press (feet low)", day = 864e5, iso = t => new Date(t).toISOString().slice(0, 16), T0 = Date.parse("2026-12-28T18:00:00Z");   // week 3's planned Monday
 // weeks 1 and 2 at 100 kg, the last of them `gap` days before T0; done = the loads of the sessions since, one a week from T0
 const seed = (gap, done, o = {}) => D => { const put = (w, load, reps, rir, t) => { const v = D.log.find(q => q[0] === String(w) && q[1] === "D1" && q[26] === L); while (v.length < 48) v.push("");
@@ -12,7 +12,7 @@ const look = async (gap, done = [], o = {}) => {
   const move = Math.max(0, gap - 60) * day, sh = D => { seed(gap, done, o)(D); D.log.forEach(v => { if (v[47] && v[26] === L) v[47] = iso(Date.parse(v[47] + ":00Z") + move); }); };
   const now = T0 + move + done.length * 7 * day + (o.later || 0) * day, h = await open({ now: iso(now) + ":00", hash: "#train", token: true, mut: sh, settings: o.settings }); if (o.before) await h.ev(o.before);
   const r = await h.ev(`(() => { week = ${3 + done.length}; day = "D1"; const x = dayRows(week, day).find(y => y.plain === "${L}"); curEx = slideIx(dayRows(week, day), x); render(); const c = coach(x); return { gap: x.gap, sets: x.sets, base: x.setsBase, rir: x.rir, load: c.load, reps: c.reps, back: !!c.back, why: c.why, none: !!c.none, range: range(x.reps) }; })()`);
-  await h.page.waitForTimeout(250);
+  await moreAll(h); await h.page.waitForTimeout(250);   // on the phone the full reason opens with More
   Object.assign(r, await h.page.evaluate(L => { const c = [...document.querySelectorAll(".card")].find(c => c.innerText.includes(L.split(" (")[0])); return { card: c.querySelector(".coach").innerText, val: +c.querySelector('[data-a="load"]').value }; }, L));
   if (o.why) r.sheet = await h.page.evaluate(async () => { document.querySelector('.tc .cv[data-cg="why"]').click(); await new Promise(r => setTimeout(r, 700)); return (document.querySelector("#cgsheet") || {}).innerText || ""; });
   r.errs = h.errs.slice(0, 3); await h.browser.close(); return r; };
