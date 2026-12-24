@@ -21,6 +21,7 @@ const click = (h, a) => h.page.evaluate(a => { const b = document.createElement(
   let cut = true, said = [];
   const o = await open({ hash: '#me/import', now: '2026-12-14T09:00:00', token: true, sheet: true, route: p => p.route(/\/import\.js/, r => cut ? r.abort() : r.fallback()) });
   o.page.on('dialog', d => { said.push(d.type()); d.dismiss(); });
+  await until(o, 'D && D.at'); await o.page.waitForTimeout(300);   // the redraw after the first sheet read takes the file box away, and a pick in that moment is lost
   await o.page.setInputFiles('#histFile', csv); await until(o, '/did not load/.test(histMsg)');
   check('a history file: the page says that this part did not load', /did not load/.test(await o.page.innerText('#histStatus')), await o.ev('histMsg'));
   await o.ev('importWhoop(new File(["x"], "x.csv"))'); check('a wearable file: the same', /did not load/.test(await o.ev('whoopMsg')));
