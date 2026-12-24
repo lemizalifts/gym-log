@@ -1,0 +1,30 @@
+/* Kyle 24 Dec: the page guides open by themselves only for a brand new person who just finished setup. A person who already uses the app,
+   a second phone and "I have used it before" get none; the ? button works for everyone. */
+const { open, check, settle } = require("../lib.js"), F = require("../fakesheet.js");
+const seed = () => JSON.parse(JSON.stringify(require("../seed.json")));
+const up = h => h.page.evaluate(() => !!document.querySelector("#guide"));
+const PAGES = ["#today", "#train", "#plan/week", "#plan/program", "#plan/machines", "#plan/cardio", "#plan/build", "#progress/overview", "#progress/strength", "#progress/pl", "#progress/body", "#progress/review", "#me"];
+const tour = async (h, pages = PAGES) => {   // the pages where a guide opened by itself (it needs about 1 s)
+  const out = []; for (const p of pages) { await h.page.evaluate(x => { location.hash = x; }, p); await settle(h.page); await h.page.waitForTimeout(1400); if (await up(h)) { out.push(p); await h.page.keyboard.press("Escape"); } } return out; };
+const none = async (h, who) => { const t = await tour(h); check(`${who}: no guide opens by itself on any page`, !t.length, t);
+  await h.page.click("#top .gdbtn"); check(`${who}: the ? button opens the guide`, await h.page.waitForSelector("#guide", { timeout: 8000 }).then(() => true, () => false)); await h.page.keyboard.press("Escape"); };
+const ANS = { name: "Sam", gender: "male", std: "m", age: 30, act: "desk", goals: ["muscle"], styles: ["pump"], exp: "start", wdays: [0, 2, 4], days: 3, mins: 60, split: "fb3", focus: "bigger", wear: "None", kit: "full", hurt: "no" };
+const empty = D => { D.log.forEach(v => { for (let k = 7; k < v.length; k++) if (k < 25 || k > 28) v[k] = ""; }); };
+const fresh = (mut, o) => open({ now: "2026-12-26T09:00:00", hash: "#today", token: true, sheet: true, mut, settings: { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true, issues: [], issueType: {}, wdays: [], split: "", styles: [], name: "" }, ls: { "gl.onboarded": undefined, "gl.guides": {}, "gl.migCred2": { "friend-sheet": 1 } }, ...o });
+const finish = async h => { await h.ev("showOnboarding()"); await h.page.waitForTimeout(700); await h.ev(`Object.assign(ob, ${JSON.stringify(ANS)}); ob.start = isoDay(obStarts()[0]); ob.step = OB.indexOf("done"); obShow(true); obFoot(); 1`); await h.page.waitForTimeout(600); await h.page.click("#obGo"); await h.page.waitForTimeout(4200);
+  await h.page.keyboard.press("Escape"); };
+const runs = [
+  async () => { const h = await open({ now: "2026-12-16T09:00:00", hash: "#today", ls: { "gl.guides": {} } }); await none(h, "a person who already uses the app, on this phone");
+    await h.ev('(ls.set("gl.guides", { train: 1 }), settings.trMode = "cardio", 1)'); const t = await tour(h, ["#today", "#train"]); check("the same person on Train > Cardio: no guide by itself", !t.length, t);
+    await h.ev('(settings.trMode = "lift", 1)'); await finish(h); const s = await tour(h, ["#today", "#train", "#me"]); check("setup played again from Me: no guide by itself", !s.length && !(await h.ev('ls.get("gl.guideNew")')), s);
+    check("no errors (this phone)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); },
+  async () => { const S = F.make(seed()), h = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true, google: S.handler, ls: { "gl.guides": {} }, settings: { guides: {} } }); await none(h, "a second phone with the same sheet"); await h.browser.close(); },
+  async () => { const h = await fresh(empty); await h.ev("showOnboarding()"); await h.page.waitForTimeout(700); const label = await h.page.$eval("#obSkip", b => b.textContent); await h.page.click("#obSkip"); await h.page.waitForTimeout(2500);
+    check('the skip button says "I have used it before"', /I have used it before/.test(label), label); check("it ends the setup", !!(await h.ev('ls.get("gl.onboarded")'))); const t = await tour(h); check('"I have used it before": no guide opens by itself on any page', !t.length, t); await h.browser.close(); },
+  async () => { const h = await fresh(D => { empty(D); D.log[0][8] = "8"; }); check("this sheet has logged sets", await h.ev('D.log.some(r => (r[8] || "") !== "")')); await finish(h); const t = await tour(h, ["#today", "#train", "#me"]); check("setup finished on a sheet with logged sets: no guide opens by itself", !!(await h.ev('ls.get("gl.onboarded")')) && !t.length, t); await h.browser.close(); },
+  async () => { const h = await fresh(empty); await finish(h); const some = ["#today", "#me", "#progress/overview"], t = await tour(h, some); const seen = await h.ev('Object.keys(guideSeen())');
+    check("a new person after setup: each page they open has its guide", some.every(p => t.includes(p) || seen.includes(p.slice(1))) && t.length >= 2, { t, seen });
+    const b = await tour(h, some); check("the new person: each guide opens once", !b.length, b);
+    await h.page.reload(); await h.page.waitForTimeout(1500); const c = await tour(h, ["#progress/body", "#today"]); check("after the app is opened again a page they never opened still has its guide, the others not", c.join() === "#progress/body", c);
+    check("no errors (new person)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }];
+(async () => { await Promise.all(runs.map(r => r())); })();

@@ -7,7 +7,7 @@ const run = async (delay, label) => {
   S.tabs['App settings'].rows = [['Setting (app)', 'Value (JSON)', 'Changed at'], ['guides', "'" + JSON.stringify(ALL), "'1797900000000"]];
   let answered = 0; const t0 = Date.now();
   const slow = (route, u) => { if (/values:batchGet/.test(u.pathname) && u.searchParams.getAll('ranges').some(r => /App settings'!A2/.test(r)) && !answered) { setTimeout(() => { answered = Date.now() - t0; S.handler(route, u); }, delay); return; } return S.handler(route, u); };
-  const b = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, google: slow, ls: { 'gl.guides': {}, 'gl.setT': { theme: 1797000000000 }, 'gl.setSnap': {} } });
+  const b = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, google: slow, ls: { 'gl.guides': {}, 'gl.guideNew': 1, 'gl.setT': { theme: 1797000000000 }, 'gl.setSnap': {} } });
   let shown = 0, line = [];
   for (let i = 0; i < 44; i++) { const g = await b.page.evaluate(() => !!document.querySelector('#guide')); if (g && !shown) shown = Date.now() - t0; if (i % 4 === 0) line.push(await b.ev('guideWait')); await wait(500); }
   console.log(label, 'guideWait every 2 s:', line.join(' '), '| settings read answered at ms', answered, '| guide first on screen at ms', shown || 'never');

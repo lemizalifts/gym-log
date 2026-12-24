@@ -1415,7 +1415,7 @@ let guideWait = 0, guideT = 0;
 function guideAuto() {
   if (settings.sheetId && token() && !CV() && featOn("settingsSync") && setTab === undefined && !setTabFail && Date.now() - (guideWait = guideWait || Date.now()) < 15000) { clearTimeout(guideT); guideT = setTimeout(guideAuto, 1000); return; }   // the sheet's list of seen guides is not read yet: wait for it, 15 s at most
   if (setTab === true) guideUp();
-  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
+  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !ls.get("gl.guideNew") || !D) return;   // gl.guideNew: a new person who did the setup on this phone (setup.js); everyone else has the ? button
   const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide, [hidden])');
   setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
