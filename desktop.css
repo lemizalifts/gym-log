@@ -259,6 +259,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc h1 .hl{color:var(--o)}
 .obpc .op-lead{color:var(--mut);font-size:17px;margin:0;max-width:620px}.obpc .op-mx.open .op-lead{font-size:19px}
 .obpc .op-logo img{width:min(240px,26vh);display:block}
+:root[data-theme=light] .obpc :is(.op-logo,.op-rail) img{content:url(icons/lockup.svg#ink)}
 .obpc .op-kick{font:600 11px/1 Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--o)}
 .obpc .op-q2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(28px,3vw,48px);align-items:start}
 .obpc .op-q{display:flex;flex-direction:column;gap:18px;min-width:0}
