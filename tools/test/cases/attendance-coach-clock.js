@@ -1,7 +1,7 @@
 /* PR 401, verifier faults 22 Dec. (1) Coach view: the rows on screen are the lifter's, the settings are the coach's, so the coach's own
    attendance record must not change, also on the way back while the own sheet loads or cannot load. (2) A clock change inside a block
    must not move the days of the record. (3) A fast double tap on the plan card is one tap. */
-const { open, check } = require("../lib.js"), F = require("../fakesheet.js"), wait = ms => new Promise(r => setTimeout(r, ms));
+const { open, check, lines } = require("../lib.js"), F = require("../fakesheet.js"), wait = ms => new Promise(r => setTimeout(r, ms));
 const seed = () => JSON.parse(JSON.stringify(require("../seed.json")));
 const until = (h, js) => h.page.waitForFunction(`typeof isoDay === "function" && (${js})`, null, { timeout: 20000 }).catch(() => {});   // a loaded machine needs more than a fixed wait; the check after it still judges
 const done = (D, weeks) => { for (const v of D.log.filter(r => weeks.includes(+r[0]) && /^D[1-6]$/.test(r[1]))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; } return D; };
@@ -37,7 +37,7 @@ const clock = async (tz, start, now) => {
 };
 const doubleTap = async () => {
   const h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: D => done(D, [1, 2]) }); await wait(900);
-  await h.ev(`[1, 2].forEach(() => document.querySelector('[data-act="attcope"]').click())`); await wait(200);
+  await lines(h); await h.ev(`[1, 2].forEach(() => document.querySelector('[data-act="attcope"]').click())`); await wait(200);
   check("a fast double tap keeps the coping line on", await h.ev("JSON.stringify(settings.attCope)") === '{"1":1}'); await wait(500);
   await h.page.click('[data-act="attcope"]'); await wait(200);
   check("a later tap turns it off", await h.ev("JSON.stringify(settings.attCope)") === "{}"); await wait(500);

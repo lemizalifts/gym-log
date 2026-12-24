@@ -3,7 +3,7 @@
       the week in progress never; under 2 nothing shows (lifetime sessions instead); under 18 or calm mode no run at all (4.1, N5).
    2. The Sunday review shows "N of M planned sessions done", never a missed count or the word "missed" (4.3).
    3. No badge for days in a row of weigh-ins; a lifetime count of check-ins shows instead (Fuel 25.15, 4.4). */
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 // block week 1 starts Mon 14 Dec 2026; mark weeks as done, leaving out the [week, day] pairs in skip
 const done = (weeks, skip = []) => D => { for (const v of D.log.filter(r => weeks.includes(+r[0]) && /^D[1-6]$/.test(r[1]) && !skip.some(([w, d]) => +r[0] === w && r[1] === d))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; v[29] = "50"; } };
 const NOW = "2026-12-30T09:00:00";   // Wed of week 3: weeks 1 and 2 are over, week 3 is in progress
@@ -46,7 +46,7 @@ const txt = h => h.ev(`(document.querySelectorAll("#view .stl").forEach(d => { d
 
   // 2. the Sunday review: done count, never "missed"
   h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2], [[2, "D3"]]) }); await h.page.waitForTimeout(900);
-  const c5 = await h.ev(`(document.querySelector('[data-ri="5"]') || {}).innerText || ""`);
+  await lines(h); const c5 = await h.ev(`(document.querySelector('[data-ri="5"]') || {}).innerText || ""`);
   check('RI5: "5 of 6 planned sessions done", the open day keeps its chips, no "missed"', /5 of 6 planned sessions done/.test(c5) && /Wed ·/.test(c5) && /Not well/.test(c5) && !/missed/i.test(c5), c5.slice(0, 200));
   const red = await h.ev(`[...document.querySelectorAll('[data-ri="5"] .riweek span')].some(e => getComputedStyle(e).color === getComputedStyle(document.documentElement).getPropertyValue("--red").trim())`);
   check("RI5: no red on the week strip", !red);
