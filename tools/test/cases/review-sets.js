@@ -122,6 +122,24 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
     const m = await h.ev('settings.revSets'); await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)');
     check(built ? 'Use as my plan in the builder: marked as an app plan, ADD changes week 2' : 'an import: marked as not an app plan, ADD changes nothing', m && m.app === built && m.from === 1 && (built ? d >= 5 : d === 0) && !h.errs.length, { m, d, errs: h.errs.slice(0, 2) }); await h.browser.close();
   }
+  // plan.js reaches review-sets.js: a sheet with the template's formulas, then a built plan in the same session, and the ADD counts at once
+  const until = (p, f) => p.waitForFunction(f, null, { timeout: 15000 }).catch(() => {});
+  { const sheet = F.make(JSON.parse(JSON.stringify(D1))), google = (r, u) => r.request().method() === 'GET' && u.searchParams.get('valueRenderOption') === 'FORMULA' && /Log!D5/.test(decodeURIComponent(u.href)) && !sheet.writes.some(w => (w || []).some(x => /^Log!A5:F/.test(x.range)))
+      ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ valueRanges: [{ range: 'Log!D5:D398', values: Array.from({ length: 300 }, () => ['=X1']) }] }) }) : sheet.handler(r, u);
+    h = await open({ now: '2026-12-14T09:00:00', hash: '#plan/build', token: true, google, settings: { sheetMode: 'own', sheetReady: true, dob: '1995-01-01', ageOk: { band: 'adult' } } });
+    await h.page.waitForSelector('[data-act=pbbuild]', { timeout: 15000 }); await until(h.page, () => (JSON.parse(localStorage.getItem('gl.setsfx')) || {}).fixed === false); const was = await h.ev('ls.get("gl.setsfx", null)');
+    await h.page.evaluate(() => document.querySelector('[data-act=pbbuild]').click()); await h.page.waitForSelector('[data-act=pbuse]', { timeout: 15000 }); await h.page.evaluate(() => document.querySelector('[data-act=pbuse]').click());
+    await until(h.page, () => (JSON.parse(localStorage.getItem('gl.setsfx')) || {}).fixed === true); const is = await h.ev('ls.get("gl.setsfx", null)');
+    await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)');
+    check('a built plan over a sheet with formulas: the ADD counts in the same session', was && was.fixed === false && is && is.fixed === true && d >= 5 && !h.errs.length, { was, is, d, errs: h.errs.slice(0, 2) }); await h.browser.close(); }
+  // "Start a new block with this plan": a plan from the builder and a plan from a file stay apart until the block is written
+  for (const built of [true, false]) {
+    const D2 = JSON.parse(JSON.stringify(D1)), v1 = D2.log.find(v => v && v[0] === '1'); while (v1.length < 48) v1.push(''); v1[7] = '60'; v1[8] = '10'; v1[9] = '2';   // a logged set: the plan can only start a new block
+    const sheet = F.make(D2); h = await open({ now: '2027-01-04T09:00:00', hash: '#plan/import', token: true, google: sheet.handler, settings: { sheetMode: 'own', sheetReady: true, dob: '1995-01-01', ageOk: { band: 'adult' }, revSets: { app: !built, from: 4 } } }); await until(h.page, () => !!document.querySelector('#view .card'));
+    await h.ev(`imp = { plan: { weeks: Array.from({ length: 6 }, (_, i) => ({ w: i + 1, deload: false, sessions: ${JSON.stringify(days)}.map(([name, ex]) => ({ name, ex: ex.map(n => ({ name: n, sets: 3, reps: "8-10", rir: "2" })) })) })) }, msg: "", built: ${built} }; render(); 1`);
+    await h.page.waitForSelector('[data-act=impnb]', { timeout: 15000 }); await h.page.evaluate(() => document.querySelector('[data-act=impnb]').click()); await h.page.waitForSelector('[data-act=nbgo]:not([disabled])', { timeout: 15000 });
+    const b = await h.ev('nb.built'); check(`a new block from ${built ? 'a built plan' : 'a file'} knows where the plan comes from`, b === built && !h.errs.length, { b, errs: h.errs.slice(0, 2) }); await h.browser.close();
+  }
   // review-sets.js does not load the first time: the plan's own sets show, no error, and the next digest gets the file and the ADD counts
   let no = true; h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: APP, route: page => page.route('**/review-sets.js*', r => no ? r.abort() : r.fallback()) }); await h.page.waitForTimeout(600); await h.ev(dec(3, 'BC', 'ADD')); await h.page.waitForTimeout(400);
   const x4 = await h.ev(WEEK(4)); no = false; await h.ev('digest()'); await h.page.waitForTimeout(800); const y4 = await h.ev(WEEK(4));
