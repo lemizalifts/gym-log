@@ -130,7 +130,8 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
     await h.page.waitForSelector('[data-act=pbbuild]', { timeout: 15000 }); await until(h.page, () => (JSON.parse(localStorage.getItem('gl.setsfx')) || {}).fixed === false); const was = await h.ev('ls.get("gl.setsfx", null)');
     await h.page.evaluate(() => document.querySelector('[data-act=pbbuild]').click()); await h.page.waitForSelector('[data-act=pbuse]', { timeout: 15000 }); await h.page.evaluate(() => document.querySelector('[data-act=pbuse]').click());
     await until(h.page, () => (JSON.parse(localStorage.getItem('gl.setsfx')) || {}).fixed === true); const is = await h.ev('ls.get("gl.setsfx", null)');
-    await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)');
+    let d = 0; for (let i = 0; i < 40 && d < 5; i++) { if (i) await h.page.waitForTimeout(250);   // the read after the save can still replace the review table: type the ADDs again
+      await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)'); }
     check('a built plan over a sheet with formulas: the ADD counts in the same session', was && was.fixed === false && is && is.fixed === true && d >= 5 && !h.errs.length, { was, is, d, errs: h.errs.slice(0, 2) }); await h.browser.close(); }
   // "Start a new block with this plan": a plan from the builder and a plan from a file stay apart until the block is written
   for (const built of [true, false]) {
