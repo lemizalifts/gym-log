@@ -25,9 +25,10 @@ function obpNutri() {
 function obpDob([d, m, y]) { const t = new Date(y, m - 1, d); if (t.getMonth() !== m - 1 || t > today0()) return null; obpDob.iso = isoOf(t); return ageAt(obpDob.iso); }
 const obpValid = () => ({ you: hasText(G.ob.name) && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=bd]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
 /* training styles and the cardio choice (19 Dec), the same answers as the phone pages "style" and "cardio" */
-const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals)]; G.ob.styAuto = true; }
-  return styleList().map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
-const obpCd = () => { if (G.ob.styles.some(s => STYLE_CARDIO[s])) return `<p class="op-fq">Your style comes with a cardio plan. Hold the Train tab, or use the bar on Train, to switch to Cardio.</p>`;
+const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals, G.ob.age < AGE_ADULT)]; G.ob.styAuto = true; }
+  return styleList(G.ob.age < AGE_ADULT).map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
+const obpCd = () => { if (G.ob.age < AGE_ADULT) return `<p class="op-fq">Do the sports and activities you enjoy, and log them in the app. It sets no cardio plan, fitness test or score before you are 18.</p>`;
+  if (G.ob.styles.some(s => STYLE_CARDIO[s])) return `<p class="op-fq">Your style comes with a cardio plan. Hold the Train tab, or use the bar on Train, to switch to Cardio.</p>`;
   const need = cardioNeeded(G.ob.goals, []), on = G.ob.cardio ?? need;
   return `<div class="op-fld"><label>${need ? "Add the cardio plan for your goals? <span class=\"op-nudge\">Not required. Your goals work best with it.</span>" : "Your goals do not need cardio. <span class=\"op-nudge\">Keep your usual daily steps. If you walk less than 5,000 a day, add 1,000 every 2 weeks until you reach 7,000.</span>"}</label>
     <div class="op-opts">${[[1, need ? "Add the cardio plan" : "Add cardio anyway"], [0, need ? "Not now" : "No cardio for now"]].map(([v, l]) => `<button type="button" class="op-opt ${+on === v ? "on" : ""}" data-pcd="${v}" aria-pressed="${+on === v}"><b>${l}</b></button>`).join("")}</div></div>`; };
@@ -240,7 +241,7 @@ function obpGo(d) {
   if (d > 0 && obpK() === "done") return obFinish();
   const n = G.ob.pc + d; if (n < 0 || n >= OBP.length) return;
   const t = performance.now(); if (t - obpBusy < 160) return; obpBusy = t;
-  if (G.ob.age < AGE_ADULT) G.ob.goals = G.ob.goals.filter(g => g !== "fatloss");   // under 18: no fat-loss goal, also when the age changes after the goals page
+  if (G.ob.age < AGE_ADULT) { G.ob.goals = G.ob.goals.filter(g => g !== "fatloss"); G.ob.styles = (G.ob.styles || []).filter(s => !STYLE_CARDIO[s]); G.ob.cardio = null; }   // under 18: no fat-loss goal, also when the age changes after the goals page
   G.ob.pc = n; G.ob.dir = d; obpShow();
 }
 function obpStart(el) {
