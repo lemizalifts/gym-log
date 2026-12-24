@@ -2527,13 +2527,13 @@ function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
 }
 // US11: every lift of the day is one line; the lift in work is open under its own place in the list
 /* Kyle 24 Dec 15:59: the closed line of a lift has one load on each line, "120 kg × 6" over "100 kg × 9, 8, 8". From three loads
-   on: the heaviest set and the number of other sets. Partials and set types are in the open lift. A line breaks only between sets. */
+   on: the hardest set and the number of other sets. Partials and set types are in the open lift. A line breaks only between sets. */
 function doneTxt(x) {
   const ss = x.s.filter(z => z.reps !== ""), by = new Map();
   for (const z of ss) { const w = num(z.load || x.load) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
   const line = (w, reps) => `<span>${w > 0 ? esc(`${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × `).replace(/ /g, "&nbsp;") : ""}${esc(reps.join(", "))}${w > 0 || sessApi && sessApi.hold(x) ? "" : "&nbsp;reps"}</span>`;
   if (by.size < 3) return [...by].map(([w, reps]) => line(w, reps)).join("");
-  const top = Math.max(...by.keys());
+  const top = Math[isAssist(mk(x)) ? "min" : "max"](...by.keys());   // on an assisted machine, less help is the harder set
   return line(top, [by.get(top).reduce((a, r) => num(r) > num(a) ? r : a)]) + `<span>and&nbsp;${ss.length - 1}&nbsp;other&nbsp;sets</span>`;
 }
 function trLines() {
