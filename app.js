@@ -4252,7 +4252,7 @@ function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", 
 function rvMark(app, fresh) {
   let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
   if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
-  settings.revSets = { app, from };
+  settings.revSets = { app, from, sid: settings.sheetId };   // sid: the mark counts only in the sheet that got this plan
 }
 // the review group of a Log row: the first of the person's 3 review muscles that the lift trains directly (or its main muscle group), else "Everything else" (3)
 function rvSlot(y) { const mus = reviewMuscles(), key = mus.join("|"); if (!rvSlot.lib || rvSlot.key !== key) { rvSlot.lib = new Map(); rvSlot.key = key; }

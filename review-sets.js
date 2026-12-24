@@ -14,12 +14,12 @@
    DELOAD = grpDl above. A week that is over keeps what was done: a decision changed later never makes a finished session
    look unfinished. A sheet that has the formulas is left alone: setsFixed() says which kind this sheet is.
    settings.revSets (synced) = { app: the plan came from the block builder, not from an import; from: the first week whose review
-   counts }, written when a plan is saved. A plan from before this rule has no mark, so its sets stay until the next block. Off in coach view: those settings are the coach's. */
+   counts; sid: the sheet that got the plan }, written when a plan is saved. In another sheet the mark does not count. A plan from before this rule has no mark, so its sets stay until the next block. Off in coach view: those settings are the coach's. */
 "use strict";
 window.GN_RS_V = "1.299.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
 const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty } = G;
-const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true;
+const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
 function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
 // which kind of sheet: one small read per session, after a full load (formulas do not show in the normal read). A skipped load
 // (sheet unchanged) reads nothing; saving a decision always does a full load, so the answer is there when it is needed.

@@ -4,7 +4,7 @@
 // CUT = three quarters of the sets for the next week only (the template's own rule). A sheet whose Log has the template's
 // formulas already does this itself and is left alone, and so is an imported plan. Nothing is written to the Log for a decision.
 const { open, check } = require('../lib.js'); const F = require('../fakesheet.js');
-const APP = { revSets: { app: true, from: 1 } };   // the block builder wrote this plan
+const APP = { revSets: { app: true, from: 1, sid: 'x' } };   // the block builder wrote this plan
 const FIXED = { 'gl.setsfx': { k: 'x|2026-12-14', fixed: true } };
 const dec = (w, col, v) => `(() => { while (D.review.length <= ${w}) D.review.push([]); const r = D.review[${w}]; while (r.length < 70) r.push(""); r[colIdx("${col}")] = "${v}"; digest(); })()`;
 // sets of one week as [row, day, review slot, sets shown, sets in the sheet]
@@ -103,10 +103,15 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
 
   // only a plan of the block builder, and only a review saved after this rule arrived
   const W4 = `rows.filter(x => x.week === 4 && !x.added && ${SLOT}(x) === 0).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)`;
-  h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: { revSets: { app: false, from: 1 } } }); await h.ev(dec(3, 'BC', 'ADD'));
+  h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: { revSets: { app: false, from: 1, sid: 'x' } } }); await h.ev(dec(3, 'BC', 'ADD'));
   check('an imported plan keeps its own sets', await h.ev(W4) === 0, await h.ev(W4)); await h.browser.close();
   h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: { rvAutoW: 0 } }); await h.page.waitForTimeout(300); await h.ev('setTab = true; digest(); rvAuto()'); await h.ev(dec(3, 'BC', 'ADD'));
   { const got = { mark: await h.ev('settings.revSets || null'), adds: await h.ev(W4) }; check('a builder plan from before the update has no mark and keeps its sets until the next block', got.mark === null && got.adds === 0, got); await h.browser.close(); }
+
+  // the phone changes to another sheet: the mark of the built plan does not count for the plan that is there, and it counts again back in its own sheet
+  h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: APP });
+  { const adds = async sid => { await h.ev(`settings.sheetId = '${sid}'; ls.set('gl.setsfx', { k: setsFxKey(), fixed: true }); 1`); await h.ev(dec(3, 'BC', 'ADD')); return h.ev(W4); }; const got = [await adds('x'), await adds('other'), await adds('x')];
+    check('a mark from another sheet changes nothing', got.join() === '2,0,2' && !h.errs.length, got); await h.browser.close(); }
 
   // the real screens: a built plan and an imported plan, each saved with its own button; and a built plan that starts a new block
   const D1 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'seed.json'))); const days = [['Push', ['Barbell bench press', 'Incline dumbbell press']], ['Pull', ['Pull-up', 'Seated cable row']], ['Legs', ['Leg press', 'Seated leg curl']]];
@@ -116,7 +121,7 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
     else await h.ev(`imp = { plan: { weeks: Array.from({ length: 6 }, (_, i) => ({ w: i + 1, deload: false, sessions: ${JSON.stringify(days)}.map(([name, ex]) => ({ name, ex: ex.map(n => ({ name: n, sets: 3, reps: "8-10", rir: "2" })) })) })) }, msg: "" }; render(); 1`);
     await h.page.waitForTimeout(500); await h.page.evaluate(a => document.querySelector(`[data-act=${a}]`).click(), built ? 'pbuse' : 'impuse'); await h.page.waitForTimeout(3500);
     const m = await h.ev('settings.revSets'); await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)');
-    check(built ? 'Use as my plan in the builder: marked as an app plan, ADD changes week 2' : 'an import: marked as not an app plan, ADD changes nothing', m && m.app === built && m.from === 1 && (built ? d >= 5 : d === 0) && !h.errs.length, { m, d, errs: h.errs.slice(0, 2) }); await h.browser.close();
+    check(built ? 'Use as my plan in the builder: marked as an app plan, ADD changes week 2' : 'an import: marked as not an app plan, ADD changes nothing', m && m.app === built && m.from === 1 && m.sid === await h.ev('settings.sheetId') && (built ? d >= 5 : d === 0) && !h.errs.length, { m, d, errs: h.errs.slice(0, 2) }); await h.browser.close();
   }
   // plan.js reaches review-sets.js: a sheet with the template's formulas, then a built plan in the same session, and the ADD counts at once
   const until = (p, f) => p.waitForFunction(f, null, { timeout: 15000 }).catch(() => {});
@@ -138,7 +143,7 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
     const b = await h.ev('nb.built'); check(`a new block from ${built ? 'a built plan' : 'a file'} knows where the plan comes from`, b === built && !h.errs.length, { b, errs: h.errs.slice(0, 2) }); 
     // the write lands but its answer is lost: the next read of the sheet settles it and sets the same mark
     const l = await h.ev(`(() => { ls.set('gl.nbPending', { sid: settings.sheetId, n: 1, built: ${built}, date: '2027-01-11', at: '2027-01-04', tops: [], oldStart: '2026-12-14', pd: 3 }); return [nbSettle([['Week 1 start', '2027-01-11']], []), settings.revSets]; })()`);
-    check(`a new block from ${built ? 'a built plan' : 'a file'}, answer lost: the mark is right`, l[0] === true && l[1].app === built && l[1].from === 1, l); await h.browser.close();
+    check(`a new block from ${built ? 'a built plan' : 'a file'}, answer lost: the mark is right`, l[0] === true && l[1].app === built && l[1].from === 1 && !!l[1].sid, l); await h.browser.close();
   }
   // review-sets.js does not load the first time: the plan's own sets show, no error, and the next digest gets the file and the ADD counts
   let no = true; h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: APP, route: page => page.route('**/review-sets.js*', r => no ? r.abort() : r.fallback()) }); await h.page.waitForTimeout(600); await h.ev(dec(3, 'BC', 'ADD')); await h.page.waitForTimeout(400);
