@@ -1,1 +1,0 @@
-Tapping "Pick my sheet" several times quickly now opens Google's file window once, so your sheet is set up only once.
