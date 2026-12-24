@@ -9323,10 +9323,13 @@ document.addEventListener("click", ev => {
     return;
   }
   if (a === "voicesave") {
-    const { out, rest } = voicePlan($("vtext").value); $("vtext").value = "";
+    const { out, rest } = voicePlan($("vtext").value), i = dailyIndexFor(today0()), noRow = rest.length && !(i >= 0 && i < D.daily.length);
+    $("vtext").value = noRow ? rest.join(". ") : "";
     for (const [x, ss] of out) { x.notes = [x.notes, "Voice: " + ss.join(". ")].filter(Boolean).join(" · "); writeLog(x, "flags"); }
-    if (rest.length) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i]; while (row.length <= colIdx("BK")) row.push(""); row[colIdx("BK")] = [row[colIdx("BK")], rest.join(". ")].filter(Boolean).join(" · "); enqueue([{ range: `Daily!BK${D0 + i}`, values: [[textSafe(row[colIdx("BK")])]] }]); } }
-    voiceOff(); $("voice")?.classList.remove("on"); render();
+    if (rest.length && !noRow) { const row = D.daily[i]; while (row.length <= colIdx("BK")) row.push(""); row[colIdx("BK")] = [row[colIdx("BK")], rest.join(". ")].filter(Boolean).join(" · "); enqueue([{ range: `Daily!BK${D0 + i}`, values: [[textSafe(row[colIdx("BK")])]] }]); }
+    voiceOff();
+    if (noRow) { $("vprev").innerHTML = `<div class="hint" role="status">This text is not saved, because your plan has no day for today. To save it, name the exercise that it is about.</div>`; return render(); }
+    $("voice")?.classList.remove("on"); render();
   }
 });
 document.addEventListener("input", ev => {
