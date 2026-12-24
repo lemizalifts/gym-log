@@ -21,8 +21,18 @@ const walk = async (h, hash) => {
     if (r === "#train") check("Train: More tools is closed again after the guide", await h.ev('!!document.querySelector("#deck .tfold[hidden]")'));
     if (r === "#progress/review") check("Review: the lines are closed again after the guide", await h.ev('!document.querySelector("#view .stl[open]")'));
   }
+  // leaving in the middle, and a redraw in the middle, also leave the lines closed
+  const toSun = async () => { await h.page.evaluate(() => { location.hash = "#progress/review"; }); await settle(h.page); await h.page.click("#top .gdbtn"); await h.page.waitForSelector("#guide"); for (let n = 0; n < 2; n++) { await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(100); } };
+  const sun = '!!document.querySelector("#view .sunrv .stl").open';
+  await toSun(); check("Review: the guide opens the Sunday review line", await h.ev(sun));
+  await h.page.evaluate(() => { location.hash = "#today"; }); await settle(h.page); await h.page.evaluate(() => { location.hash = "#progress/review"; }); await settle(h.page);
+  check("Review: left in the middle of the guide, the line is closed on return", !(await h.ev(sun)));
+  await toSun(); await h.ev("(render(), 1)"); await h.page.waitForTimeout(100); await h.page.keyboard.press("Escape"); await h.page.waitForTimeout(100);
+  check("Review: after a redraw and Escape the line is closed", !(await h.ev(sun)));
   await h.ev('(settings.trMode = "cardio", 1)'); let s = await walk(h, "#train");
   check("Train on Cardio: the cardio guide, not the lifting guide", s.length === 5 && /^Cardio helps/.test(s[0].t), s.map(x => x.t.slice(0, 40)));
+  await h.ev("(settings.cardioPlan = true, render(), 1)"); s = await walk(h, "#train");
+  check("with a cardio plan the guide does not say to add one", s.length === 4 && !s.some(x => /^Add a plan/.test(x.t)), s.map(x => x.t.slice(0, 40))); await h.ev("(settings.cardioPlan = false, 1)");
   for (const m of ["str", "body", "iron", "grind"]) check(`Train on ${m} with none in the plan: no ? button`, await h.ev(`(settings.trMode = "${m}", render(), !document.querySelector("#top .gdbtn"))`));
   await h.ev('(settings.trMode = "lift", render(), 1)'); check("Train on Muscle: the ? button is there", await h.ev('!!document.querySelector("#top .gdbtn")'));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();

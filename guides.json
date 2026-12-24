@@ -19,7 +19,7 @@
  "train": [
   [null, "Here you do the session. Each exercise is one line. Tap a line to open its card."],
   ["#deck .card[data-i] .coach", "The coach line gives the target: the load, the reps, and how many to keep in reserve. Tap the grade to see the research behind it."],
-  ["#deck .card[data-i] .set", "To log a set, type the reps, pick how many more you could have done, then tap Save. The rest timer starts by itself. Typed it wrong? Tap the finished set to change it."],
+  ["#deck .card[data-i] .set", "To log a set, type the reps, pick how many more you could have done, then tap Save. The rest timer starts by itself. Typed it wrong? Tap the finished set, correct it and save again."],
   ["#deck .card[data-i] .flags", "If grip, form or range ended a set before the muscle did, tap the reason. The coach then keeps the same load next time, so you can own it first."],
   ["#deck .card[data-i] [data-a=msetup]", "New machine? Tap Load ✎ and pick how it displays the weight: kg, lb or a pin number. Always type what the machine shows."],
   ["#deck .card[data-i] [data-a=setupedit]", "Save your seat, pad and handle positions here, or a short note. They show on this card each time you do the lift."],
@@ -54,7 +54,7 @@
  "plan/cardio": [
   [null, "Cardio helps your heart, your recovery and your fitness for lifting. Log each session here and watch your weekly minutes add up."],
   ["#view .cdsen, #view .cl-tiles", "Pick the activity, the minutes and how hard it was, then tap Save session."],
-  ["#view [data-act=cdplan]", "Add a plan to set your weekly minutes and which days have a session."],
+  ["#view [data-act=cdplan][data-v='1']", "Add a plan to set your weekly minutes and which days have a session."],
   ["#view .cl-seg ~ details.more, #view details.more", "Open this to add the clock time, heart rate, and workload such as watts or speed. Use the same machine and unit each time so sessions compare."],
   ["#view .cl-week", "Steps and cardio minutes for the last 7 days. Tap a day for its numbers."]
  ],
@@ -99,7 +99,7 @@
   ["#view .sunrv", "This is where you steer next week. One tap per muscle tells the coach whether to add sets, keep them, or ease off."],
   ["#view [data-ri='2']", "A sneak peek at next week. For each exercise you see what you did last time, what the coach will ask for, and the reason for any change. Changes are highlighted, so you walk in knowing the plan."],
   ["#view [data-ri='5']", "Life sometimes gets the best of us, and that's fine. If you missed a session, tap a reason such as Busy, Tired or Travel. It is kept with this week's review, so you can look back and see what gets in the way."],
-  ["#view [data-ri='7']", "Never heard of a deload? It is a lighter week that helps you recover so progress keeps coming. If your plan has one, the week is named here. This card adds an extra one only when 2 signs of fatigue show together."],
+  ["#view [data-ri='7']", "Never heard of a deload? It is a lighter week that helps you recover so progress keeps coming. If your plan has one coming up, the week is named here. This card adds an extra one only when 2 signs of fatigue show together."],
   ["#view [data-ri='10']", "Fancy going the extra mile? Choose one mission for the coming week, like logging every set or sleeping 7 hours or more. Missions are for fun and leave your plan alone. Watch your progress on the Today page."]
  ],
  "me": [

@@ -1441,7 +1441,7 @@ function guideShow() {
   const tf = q && steps[k][0].closest(".tfold[hidden]");
   if (tf) { tf.parentElement.querySelector(".tfoot [data-a=tools]").click(); guideOn.tools = 1; steps[k][0] = guidePick(q); }
   if (q) for (let d = steps[k][0].closest("details:not([open])"); d; d = d.parentElement.closest("details:not([open])")) d.open = true;   // an earlier step may have closed its fold
-  if (guideOn.line) guideOn.line.open = false;   // only the line of this step stays open
+  guideShut(guideOn.line);   // only the line of this step stays open
   const L = q && steps[k][0].matches(".stln") && steps[k][0].querySelector(".stl:not([open])"); guideOn.line = L; if (L) L.open = true;
   const sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
   g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
@@ -1466,8 +1466,10 @@ function guideShow() {
   tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
   g.querySelector("[data-g=next]").focus({ preventScroll: true });
 }
+// closes a line the guide opened, also after a redraw; the event at once, because a page change drops the browser's own late one and the line would stay open
+function guideShut(d) { if (d && !d.isConnected) d = document.querySelector(`#view .stl[data-plo="${d.dataset.plo}"]`); if (d) { d.open = false; d.dispatchEvent(new Event("toggle")); } }
 function guideEnd() { if (!guideOn) return; const { g, line, tools } = guideOn; g.remove(); guideOn = null;
-  if (line) line.open = false; if (tools) document.querySelector("#deck .tfoot [data-a=tools][aria-expanded=true]")?.click(); }   // what the guide opened closes again
+  guideShut(line); if (tools) document.querySelector("#deck .tfoot [data-a=tools][aria-expanded=true]")?.click(); }   // what the guide opened closes again
 addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
 addEventListener("hashchange", guideEnd);
 addEventListener("resize", () => { if (guideOn) guideShow(); });
