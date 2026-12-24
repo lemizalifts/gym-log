@@ -110,14 +110,18 @@ window.GN_CM = G => {
   // best estimated max of one lift in one session (reps + reps in reserve, 15 reps at most); null where the load is not a weight that rises
   function e1(x) { if (G.isAssist(mk(x)) || G.bwLift(x)) return null;
     const v = done(x).filter(z => +z.reps <= 15).map(z => (trueLoad(x, sLoad(x, z)) || 0) * (1 + (+z.reps + Math.min(4, parseFloat(z.rir) || 0)) / 30)); return v.length ? Math.max(...v) || null : null; }
-  /* This session against the person's own best of the last 30 sessions of the lift, raw, so a later rule can compare a person with
-     themselves (Kyle, 24 Dec): now and best = estimated max in kg. Where that is not possible (bodyweight, assistance, only sets of
-     more than 15 reps): reps = 1 and both are the most reps, with reps in reserve, at this weight or a harder one. No best = new lift. */
-  function ownBest(x, last, e, was) {
-    const r1 = v => Math.round(v * 10) / 10; if (e != null) return Object.assign({ now: r1(e) }, was.length ? { best: r1(Math.max(...was)) } : {});
-    const less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...done(x).map(z => w(x, z)));
-    const most = y => Math.max(0, ...done(y).filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => (+z.reps || 0) + Math.min(4, parseFloat(z.rir) || 0))), best = Math.max(0, ...last.map(most));
-    return Object.assign({ reps: 1, now: most(x) }, best ? { best } : {});
+  /* This session against the person's own best of the last 30 sessions of the lift done the same way (machine and execution), raw,
+     so a later rule can compare a person with themselves (Kyle, 24 Dec). n = the earlier sessions that count: 0 = a new lift.
+     now and best = estimated max in kg. Where that is not possible (bodyweight, assistance, pin numbers, only sets of more than
+     15 reps): reps = 1 and both are the most reps, with reps in reserve, at this weight or a harder one; n without best = nothing to compare (harder than ever, or no earlier set of 15 reps or less).
+     Left out: sets of 0 or over 100 reps, sets with no load, and a past best that stands alone, 1.5 times and 20 kg over all others (a typo). */
+  function ownBest(x, old) {
+    const r1 = v => Math.round(v * 10) / 10, ok = y => Object.assign({}, y, { s: done(y).filter(z => +z.reps > 0 && +z.reps <= 100 && (G.bwLift(y) || sLoad(y, z) != null)) });
+    const t = ok(x), last = old.filter(y => (y.ex || "") === (x.ex || "")).map(ok).filter(y => y.s.length).slice(0, 30), n = last.length, e = t.s.length ? e1(t) : null; if (!t.s.length) return null;
+    if (e != null) { const v = last.map(e1).filter(a => a > 0), real = v.filter((a, i) => [e, ...v.filter((_, j) => j !== i)].some(b => a <= b * 1.5 || a - b < 20)); return Object.assign({ now: r1(e), n }, real.length ? { best: r1(Math.max(...real)) } : {}); }
+    const less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...t.s.map(z => w(t, z)));
+    const most = y => Math.max(0, ...y.s.filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => +z.reps + Math.max(0, Math.min(4, parseFloat(z.rir) || 0)))), best = Math.max(0, ...last.map(most));
+    return Object.assign({ reps: 1, now: most(t), n }, best ? { best } : {});
   }
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
@@ -139,7 +143,7 @@ window.GN_CM = G => {
     const past = [...by].map(([k, r]) => ({ k, r, date: dateOf(r) })).filter(p => p.date < today).sort((a, b) => a.date < b.date ? 1 : -1);
     const s = summary(rs, min), last12 = past.slice(0, 12).map(p => summary(p.r, minOf(p.k))), codes = week ? G.weekCodes().length : 3;
     // honesty, lift by lift, against the same lift on the same machine (mk)
-    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)), last = old.sort((a, b) => G.tkey(b) - G.tkey(a)).slice(0, 30), e = e1(x), was = e == null ? [] : last.map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, last, e, was) }; });
+    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old) }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
