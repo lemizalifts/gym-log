@@ -2406,8 +2406,8 @@ async function saveCells() {
 }
 async function refreshDailyRow(i) {
   try {
-    const [v] = await getRanges([`Daily!A${D0 + i}:BK${D0 + i}`]);
-    D.daily[i] = v[0] || []; ls.set("gl.cache", D); nutriApply();
+    const at = performance.now(), [v] = await getRanges([`Daily!A${D0 + i}:BP${D0 + i}`]);   // to BP, as loadAll reads it: hunger is BL, session times BM to BP
+    D.daily[i] = v[0] || []; queueOnto(D, at); ls.set("gl.cache", D); nutriApply();
     if (route !== "today" || tDay !== i) return;
     for (const f of [...F.morning, ...F.training, ...F.day]) {
       if (f.length < 2) continue;
