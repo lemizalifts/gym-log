@@ -1,0 +1,1 @@
+After you sign in with no signal, the app now loads your pages by itself when the signal is back.
