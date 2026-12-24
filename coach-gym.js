@@ -15,7 +15,7 @@
    AF99  Plate check for 12 weeks: home plates against every barbell load from now to 12 weeks ahead.
    AF103 Entry pass: the gym's entry QR image kept on this phone only (IndexedDB "gymnut", deleted with the rest at sign-out),
          never sent anywhere. One tap shows it full screen on white. */
-window.GN_CG_V = "1.310.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CG_V = "1.312.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CG = A => {
   const { esc, num, settings, ls } = A;
   const S = () => settings, save = () => A.saveSettings();
@@ -134,7 +134,7 @@ window.GN_CG = A => {
     const k = x.week + "|" + x.day, sk = rtSkip()[k] || [];
     return A.dayRows(x.week, x.day).find(y => !sk.includes(y.plain) && (() => { try { return rtOk(y, A.coach(y)); } catch (e) { return false; } })()) || null;
   }
-  const teen = () => A.u18();
+  const teen = () => A.noFail();   // under 18, from 60 and new lifters (Rulebook L7, OL5)
   const how = () => teen() ? "do as many clean reps as you can, and stop when you have 1 good rep left (log RIR 1)" : "do as many clean reps as you can, and stop when the next rep would not be clean (log RIR 0)";
   function rt(x, co) {
     if (S().cgRT === false || S().hold) return "";   // Hold progress (W8): no test sets
