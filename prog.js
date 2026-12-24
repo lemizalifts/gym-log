@@ -516,7 +516,7 @@ function stPhone(V, tab) {
     const h = s.querySelector("h2"), sub = s.querySelector("summary .sub"), rows = n(s, ".dsrow, .plist button, .valrow"), nx = /^Next: (.+)\.$/.exec(sub ? sub.textContent : "");
     const ans = s.matches(".techcard") ? (nx ? nx[1] : "all used") : s.matches(".dsplat") ? (rows ? lift(rows) : "none") : s.matches(".dsfore") ? lift(n(s, "tr") - 1) : s.matches(".dsanch, .steff") ? "not yet" : s.querySelector(".exgrid") ? String(rows) : lift(rows);
     const old = s.querySelector("details.more"); if (old) { if (s.querySelector(".exgrid")) sub.remove(); else old.before(sub); old.querySelector("summary").remove(); old.replaceWith(...old.childNodes); }
-    stLine(s, ans, h).open = s.matches(".dsanch");
+    keep(stLine(s, ans, h), "st " + h.textContent, s.matches(".dsanch"));
   }
   const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
   if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }
