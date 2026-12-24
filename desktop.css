@@ -21,7 +21,7 @@ html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5
 html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
 html.dsk #app{margin-left:var(--side)}
 /* header: wide, title and controls on one line */
-html.dsk .top{padding:18px 40px 14px}
+html.dsk #top{padding:18px 40px 14px}
 html.dsk .top::before{display:none}
 html.dsk .wrap,html.dsk .msg,html.dsk #banner .msg{max-width:var(--dmax)}
 html.dsk .top .wrap{display:grid;grid-template-columns:1fr auto;column-gap:24px;align-items:end}
@@ -81,9 +81,10 @@ html.dsk #side a.sv.on{color:#ECE8DF;box-shadow:inset 3px 0 0 var(--red)}
 /* Progress overview (D3C): the first card large on the left, the others in a column on the right */
 html.dsk[data-r=progress][data-s=overview] #view{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=progress][data-s=overview] #view>*{grid-column:2;margin:0}
-html.dsk[data-r=progress][data-s=overview] #view>:first-child{grid-column:1;grid-row:1/span 30}
+html.dsk[data-r=progress][data-s=overview] #view>.recstrip{grid-column:1/-1;display:flex;max-width:none}
+html.dsk[data-r=progress][data-s=overview] #view>.sscore{grid-column:1;grid-row:2/span 12}
 /* Strength: the records folds sit in two columns */
-html.dsk[data-r=progress] .recs{column-span:all}
+html.dsk[data-r=progress] #view>.recs{column-span:all;margin-top:20px}
 html.dsk[data-r=progress] .recs .recgrp{break-inside:avoid}
 /* Train (D2B, DT1): exercise list on the left, one card in the middle, details of that exercise on the right */
 html.dsk .tside,html.dsk .tinfo{display:none}
@@ -126,6 +127,7 @@ html.dsk[data-r=train] main{padding-top:16px}
 html.dsk[data-r=plan][data-s=week] #view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=plan][data-s=week] #view>*{margin:0;grid-column:auto}
 html.dsk[data-r=plan][data-s=week] #view>.card:has(.dayrow){grid-column:1/-1}
+html.dsk[data-r=plan][data-s=week] #view>.dwk:has(+.dwk){grid-row:span 2}
 html.dsk[data-r=plan][data-s=week] .plist .dayrow .dex{display:none}
 html.dsk .dtab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 html.dsk .dtab th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 8px 4px 0}
@@ -137,7 +139,7 @@ html.dsk .dvol em{font:700 12px/1 "Space Mono",ui-monospace,monospace;font-style
 /* Program (D9C): one full-width table per day; each day folds, today starts open */
 html.dsk[data-r=plan][data-s=program] #view{display:block;columns:1}
 html.dsk[data-r=plan][data-s=program] #view>*{margin:0 0 16px}
-html.dsk .pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+html.dsk[data-r=plan] #view>.pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
 html.dsk .pgtools .chip{border:1.5px solid var(--ink);border-radius:99px;background:none;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
 html.dsk .pgtools .chip:hover{background:var(--ink);color:var(--bg)}
 html.dsk .pghead{grid-template-columns:56px minmax(220px,1.3fr) minmax(170px,1fr) 2fr auto;align-items:center;padding:14px 18px}
@@ -261,7 +263,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-q2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(28px,3vw,48px);align-items:start}
 .obpc .op-q{display:flex;flex-direction:column;gap:18px;min-width:0}
 .obpc .op-qa{display:flex;flex-direction:column;gap:14px;padding-top:clamp(0px,6vh,64px)}
-@media (max-width:1499px){.obpc .op-q2{grid-template-columns:1fr}.obpc .op-qa{padding-top:0;max-width:640px}}
+@media (max-width:1799px){.obpc .op-q2{grid-template-columns:1fr}.obpc .op-qa{padding-top:0}.obpc .op-q2>*{max-width:640px}}
 .obpc .op-page>.op-q2>.op-q>*,.obpc .op-page>.op-q2>.op-qa>*{opacity:0;transform:translateY(var(--dy,14px));animation:obpRise 420ms var(--out) forwards;animation-delay:calc(var(--i,0) * 40ms)}
 .obpc .op-page.after>.op-q2>.op-q>*,.obpc .op-page.after>.op-q2>.op-qa>*{animation-delay:calc(140ms + var(--i,0) * 40ms)}
 .obpc .op-page.back{--dy:-14px}
@@ -335,8 +337,8 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-cut{font:600 10.5px/1 Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:8px 0 4px 10px}
 .obpc .op-rows{display:grid;gap:8px;max-width:720px}
 .obpc .op-row{display:flex;align-items:center;gap:16px;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:720px}
-.obpc .op-row>div{flex:1}.obpc .op-row b{display:block;font-size:15px}.obpc .op-row span{display:block;font-size:13px;color:var(--mut)}
-.obpc .op-row .op-seg span,.obpc .op-row .obthsw span{display:revert}.obpc .op-row b span{display:inline;font-size:inherit;color:inherit}
+.obpc .op-row>div{flex:1}.obpc .op-row b{display:block;font-size:15px}.obpc .op-row span:where(:not(.obthsw,.obthsw *)){display:block;font-size:13px;color:var(--mut)}
+.obpc .op-row .op-seg span{display:revert}.obpc .op-row b span{display:inline;font-size:inherit;color:inherit}
 .obpc .op-sm{flex:none;min-width:72px;height:40px;border-radius:10px;border:2px solid var(--o);background:transparent;font-weight:700;padding:0 14px}
 .obpc .op-sw{flex:none;width:52px;height:30px;border-radius:20px;border:none;background:var(--hov);position:relative;transition:background-color .18s ease}
 .obpc .op-sw i{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#ECE8DF;transition:transform .2s var(--out)}
