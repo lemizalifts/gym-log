@@ -1,1 +1,0 @@
-A new block now starts at 12, 8 or 6 weeks for your training age, and at 12 weeks from age 60; you can still pick another length.
