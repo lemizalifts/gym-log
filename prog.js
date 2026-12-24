@@ -302,8 +302,8 @@ function plTri(D0, meet, n, nowWk) {
     ["Trend", spark]];
   return `<section class="card pltri"><table><tr><td>Estimated, kg</td>${PL_KEYS.map(k => `<th scope="col" class="${k === G.plLift ? "on" : ""}">${D0[k] ? `<button type="button" data-pl="lift" data-v="${k}" aria-pressed="${k === G.plLift}">${PL_NAME[k]}</button>` : PL_NAME[k]}</th>`).join("")}</tr>${rows.map(([l, f]) => `<tr><th scope="row">${l}</th>${PL_KEYS.map(k => `<td class="num${k === G.plLift ? " on" : ""}"${D0[k] ? ` data-pl="lift" data-v="${k}"` : ""}>${D0[k] ? f(D0[k], k) : "–"}</td>`).join("")}</tr>`).join("")}</table></section>`;
 }
-/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds the opened lines. */
-const plOpen = new Set();
+/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds what the person opened or closed. */
+const plOpen = new Map();
 function plPhone(V) {
   if (!V.querySelector(".pltri")) return;
   const T = (s, q) => { const e = s.querySelector(q); return e ? e.textContent.trim() : ""; }, big = s => `${T(s, ".plbig")} ${T(s, ".plunit")}`.trim();
@@ -311,9 +311,9 @@ function plPhone(V) {
     "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => { const a = plCfg().att; return (a ? a.res.length : 0) + " of 9"; }, "Kit list": s => T(s, ".plmid") };
   const f = V.querySelector(".plhome>.plfind"), x = document.createElement("section");
   if (f && !G.plEdit) { x.className = "card plx"; x.innerHTML = "<h2>Find a meet</h2>"; f.firstChild.remove(); x.append(f); V.querySelector(".plhome").after(x); A["Find a meet"] = () => "3 calendars"; }
-  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = plOpen.has(t); }
+  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = !!plOpen.get(t); }
 }
-document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen[d.open ? "add" : "delete"](t); }, true);
+document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen.set(t, d.open); }, true);
 function plView() {
   // Rulebook G2 and P15: under 18 no meet, no peak plan, no 1-rep test and no load above the estimated max
   const D0 = plData(), have = PL_KEYS.filter(k => D0[k]), teen = u18();
@@ -527,7 +527,7 @@ function stPhone(V, tab) {
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
-const keep = (d, k, open) => { d.dataset.plo = k; d.open = open || plOpen.has(k); return d; };
+const keep = (d, k, open) => { d.dataset.plo = k; d.open = !!(plOpen.get(k) ?? open); return d; };
 const wkHead = w => { const d = dailyIndexFor(today0()) - G.riI0(w); return d >= 0 && d < 7 ? "This week" : w === 0 ? "Intro" : "Week " + w; };
 /* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
    The cards are drawn first and their parts move here, so the PC keeps the cards. */
