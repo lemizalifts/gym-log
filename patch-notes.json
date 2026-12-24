@@ -1,4 +1,6 @@
 [
+  ["1.339.0", "2026-12-24", "After setup, a new user sees their own plan on one page and puts it in use with one tap; until then Today and Train say so"],
+  ["1.339.0", "2026-12-24", "A new plan can now use the app's full exercise list, with well-known lifts first"],
   ["1.338.1", "2026-12-24", "A finished lift on an assisted machine now shows the set with the least help as the top set."],
   ["1.338.0", "2026-12-24", "Underlined words that you can tap are now tags on every page."],
   ["1.337.0", "2026-12-24", "If you set up the app on a second phone or computer, it now offers the training sheet you already have."],
