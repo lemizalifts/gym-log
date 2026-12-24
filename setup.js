@@ -225,7 +225,7 @@ function obPage() {
       <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${G_.ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${G_.ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
     ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${G_.ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
   if (k === "split") {
-    const recs = splitRecs(G_.ob.exp, G_.ob.wdays.length, G_.ob.mins, G_.ob.prio);
+    const recs = splitRecs(G_.ob.age < AGE_ADULT ? "start" : G_.ob.exp, G_.ob.wdays.length, G_.ob.mins, G_.ob.prio);
     if (!G_.ob.split || (G_.ob.split !== "own" && !recs.some(r => r[0] === G_.ob.split))) G_.ob.split = recs[0][0];
     const strip = id => { const use = G_.ob.wdays.slice(0, SPLITS[id].days); return `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`; };
     return `${st(0, `<h1>Plans that fit you</h1>`)}${st(1, `<p class="oblead">These fit your goals and week. Pick one.</p>`)}
