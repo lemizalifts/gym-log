@@ -1,4 +1,6 @@
 [
+  ["1.366.0", "2026-12-25", "The Me button shows a profile icon, the same as in Gym Nut Kitchen."],
+  ["1.365.1", "2026-12-25", "The hard sets in the session recap count every set, also when some sets still wait to go to your sheet."],
   ["1.364.0", "2026-12-25", "On a phone the orange line on Train is now under the gym band, and on a PC only Today is compact."],
   ["1.360.0", "2026-12-25", "Strength on Train is now its own section: add powerlifting or Olympic lifts, lift by % of your max, and see it on Progress › SBD. Your muscle plan stays as it is."],
   ["1.359.0", "2026-12-25", "Going on holiday? Pause the plan in Plan › Week. You come back to a lighter Return week, then the plan carries on."],
