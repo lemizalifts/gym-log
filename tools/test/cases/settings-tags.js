@@ -1,4 +1,4 @@
-/* Kyle 24 Dec, step 2 of the shared settings list: Today and Progress carry data-needs tags. The tag alone must hide a part, and
+/* Kyle 24 Dec, steps 2 and 3 of the shared settings list: Today, Progress and Me carry data-needs tags; guides and the recap name their need. The tag alone must hide a part, and
    without gates.js (an older saved index.html, or a file that did not arrive) every tagged part stays hidden, also at 16. */
 const { open, check } = require("../lib.js"), fs = require("fs"), path = require("path"), P = require("../friends.js").PROFILES.find(p => p.name === "owner").opt;
 const wait = (h, ms) => h.page.waitForTimeout(ms), NOW = "2027-01-10T09:30:00";
@@ -11,6 +11,14 @@ const noGates = (n, late) => async page => { await page.route(u => u.hostname ==
   await page.route("**/gates.js*", r => { n.asked = (n.asked || 0) + 1; return late ? new Promise(ok => setTimeout(ok, 2000)).then(() => r.fallback()) : r.abort(); });
   await page.addInitScript(() => { window.__early = [0, 0]; new MutationObserver(() => { if (window.GN_GATES) return; const t = [...document.querySelectorAll("#view [data-needs]")]; window.__early[0] += t.length; window.__early[1] += t.filter(e => e.getClientRects().length).length; }).observe(document, { childList: true, subtree: true }); }); };
 const T = [
+  // guides and the recap: the need is in the data, one place reads it
+  async () => { const h = await open({ ...P, now: NOW }); await wait(h, 600); await h.ev("Promise.all([guideLoad(), recLoad()]).then(() => 1)"); await h.ev(`(D.daily.forEach(r => { r[colIdx("AX")] = "9000"; }), 1)`);
+    const guide = async () => { await go(h, "progress/strength"); const t = await h.ev(`(gdApi.start("progress/strength", 1), guideOn.steps.map(s => s[1]).join(" "))`); await h.ev(`(gdApi.end(), 1)`); return t; }, pages = () => h.ev(`recApi.yearPages().P.map(p => p.id)`);
+    await set(h, "1"); let t = await guide(), p = await pages(); check("adult: the Strength guide names Compete, the recap has the run page", /Compete puts your squat/.test(t) && p.includes("run"), p); check("with a wearable: the recap has its page", p.includes("wear"));
+    await set(h, `sourceSet("None")`); p = await pages(); check("no wearable: the recap page goes, the others stay", !p.includes("wear") && p.includes("run") && p.includes("sum"), p);
+    await set(h, TEEN); t = await guide(); p = await pages(); check("age 16: Compete is not in the guide, the rest of its step is", !/Compete/.test(t) && /Records keeps every best\. Totals adds up/.test(t), t.slice(0, 260)); check("age 16: no run page in the recap", !p.includes("run") && p.includes("sum"), p);
+    t = await h.ev(`(GUIDES["progress/strength"][0].length = 2, gdApi.start("progress/strength", 1), guideOn.steps.map(s => s[1]).join(" "))`); await h.ev("(gdApi.end(), 1)"); check("age 16, an older guides.json: Compete is not in the guide", /Records keeps/.test(t) && !/Compete/.test(t));
+    check("guides and recap: no page errors", !h.errs.length, h.errs); await h.browser.close(); },
   // the hand-made check is taken away: the tag must do it
   async () => { const h = await open({ ...P, now: NOW }); await wait(h, 600); const tags = {};
     await set(h, "1"); for (const r of ["today", "progress/body", "progress/review", "progress/strength"]) { await go(h, r); if (r === "progress/strength") { await h.ev(`(stTab = "compete", render(), 1)`); await wait(h, 200); } (await seen(h)).forEach(x => { const k = x.split(":")[0]; tags[k] = (tags[k] || 0) + 1; }); }
@@ -22,7 +30,7 @@ const T = [
     check("no page errors", !h.errs.length, h.errs); await h.browser.close(); },
   ...[["adult", "1"], ["age 16", TEEN]].map(([name, js]) => async () => { const n = {}, h = await open({ ...P, now: NOW, route: noGates(n) }); await wait(h, 600); await set(h, js);
     check(`${name}, no gates.js: the page has no list, and the app asked for it`, n.cut && n.asked === 1 && await h.ev("gApi === null"), n);
-    const bad = []; let drawn = 0; for (const r of ["today", "progress/overview", "progress/body", "progress/review", "progress/strength", "progress/pl"]) { await go(h, r); bad.push(...(await seen(h)).map(x => r + ": " + x)); drawn += await h.ev(`document.querySelectorAll("#view [data-needs]").length`); if ((await h.ev(`document.getElementById("view").innerText.trim().length`)) < 100) bad.push(r + " did not draw"); }
+    const bad = []; let drawn = 0; for (const r of ["today", "progress/overview", "progress/body", "progress/review", "progress/strength", "progress/pl", "me/targets", "me/wear"]) { await go(h, r); if (name === "adult" && /^me/.test(r)) { const n = await h.ev(`document.querySelectorAll("[data-ms=${r.slice(3)}] [data-needs]").length`), open = await h.ev(`(d => !!d && d.open && d.getClientRects().length > 0)(document.querySelector("[data-ms=${r.slice(3)}]"))`); if (!n || !open) bad.push(r + ": no tagged part in an open group"); } bad.push(...(await seen(h)).map(x => r + ": " + x)); drawn += await h.ev(`document.querySelectorAll("#view [data-needs]").length`); if ((await h.ev(`document.getElementById("view").innerText.trim().length`)) < (/^me/.test(r) ? 40 : 100)) bad.push(r + " did not draw"); }
     await h.ev(`(D.review.forEach(r => { r[RV.hrv] = "54"; r[RV.rhr] = "51"; r[RV.rec] = "67"; }), sourceSet("None"), saveSettings(), 1)`); await go(h, "today"); await go(h, "progress/body"); const tx = await h.ev(`document.getElementById("view").innerText`);
     check(`${name}, no gates.js, no wearable: no wearable number on Body, also in text copied from a tagged row`, /Protein g/i.test(tx) && !/HRV|RHR|Recovery %/i.test(tx), tx.match(/.*(HRV|RHR|Recovery %).*/gi));
     check(`${name}, no gates.js: tagged parts are in the page and none can be seen`, drawn > 0 && !bad.length, [drawn, bad]); check(`${name}, no gates.js: no page errors`, !h.errs.length, h.errs); await h.browser.close(); }),

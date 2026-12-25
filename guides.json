@@ -79,7 +79,7 @@
   ["#view .strk", "Showing up is what drives progress, and this card tracks it at a glance. The streak counts the weeks you hit your session target. Each badge tile names your next goal."]
  ],
  "progress/strength": [
-  [null, "Training for a meet, or just to get stronger? Lifts opens first and shows each trend and where it is heading. Records keeps every best. Compete puts your squat, bench and deadlift against real meet levels. Totals adds up all your work."],
+  [null, "Training for a meet, or just to get stronger? Lifts opens first and shows each trend and where it is heading. Records keeps every best. Compete puts your squat, bench and deadlift against real meet levels. Totals adds up all your work.", { "adult": " Compete puts your squat, bench and deadlift against real meet levels." }],
   ["#view .dsplat", "Feeling stuck? Check here. Any exercise with no new best for 3 weeks shows up with one change to try, such as a new rep range, to get it moving again."],
   ["#view .dsanch", "See your strength trend here. These numbers are estimates from your training sets, so they show direction, not a weight to attempt. They become more accurate with each session."],
   ["#view .techcard", "Want some variety? Each method here fits your training age and comes with a grade that shows how strong the evidence behind it is."]
