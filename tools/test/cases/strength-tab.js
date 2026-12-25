@@ -1,0 +1,189 @@
+/* Train › Strength is a section of its own (Kyle 22 Dec, page SL2 = A): only the lifts the person adds, planned as % of max, kept in the
+   sheet's "Strength" tab. Muscle numbers never see them; Progress › SBD does. Also: with no meet date the SBD plan stood on week 1 for ever. */
+const { open, check } = require("../lib.js"), { make } = require("../fakesheet.js"), fs = require("fs"), path = require("path");
+const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01" }, NOW = "2026-12-22T16:00:00";
+const SET = x => Object.assign({ styles: ["power"], goals: ["muscle"], exp: "3plus", trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, x);
+const row = (d, l, p, m, f, ...s) => [d, l, p, String(m), f, "", "", ...s.map(String)];
+const seed = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
+const wait = (h, t = 500) => h.page.waitForTimeout(t), txt = (h, q) => h.page.evaluate(q => (document.querySelector(q) || {}).innerText || "", q);
+const add = async (h, l, w) => { await h.page.click(".stw [data-st=open]"); await h.page.click(`[data-st=pl][data-v="${l}"]`); if (w) await h.page.click("[data-st=pw][data-v=every]"); await h.page.click("[data-st=add]"); await wait(h, 150); };
+const type = async (h, k, kg, rp) => { await h.page.fill(`[data-k="${k}"] [data-f=kg]`, kg); await h.page.fill(`[data-k="${k}"] [data-f=rp]`, rp); await h.page.click(`[data-k="${k}"] [data-st=save]`); await wait(h, 150); };
+const ONLY = process.argv[2];
+const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
+(async () => {
+  await part("own", async () => {
+    const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET() }); await wait(h, 900);
+    check("Strength opens empty, with no exercise of the muscle plan", await h.page.evaluate(() => !document.querySelector("#deck, .card[data-i]")) && /No strength lifts today/i.test(await txt(h, "#view")), (await txt(h, "#view")).slice(0, 60));
+    await add(h, "Bench press");
+    const v = await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [r.querySelector(".st-pt").textContent, ...[...r.querySelectorAll("input")].map(i => i.value)].join(" ")));
+    check("week 1 of 4 at 85%, then 2 back-offs at 80%", JSON.stringify(v) === '["85% 127.5 5","80% 120 5","80% 120 5"]', v);
+    await h.ev('(settings.trMode = "lift", render(), 1)'); await wait(h);
+    check("Muscle shows the plan and no strength lift", await h.page.evaluate(() => !document.querySelector(".stw")) && await h.page.evaluate(() => !!document.querySelector("#deck, .sdone, .empty")));
+    check("no page errors", !h.errs.length, h.errs); await h.browser.close();
+  });
+  await part("muscle", async () => {   // every muscle number is the same with and without strength rows
+    const read = async str => { const h = await open({ now: NOW, hash: "#today", ls: LS, settings: SET({ trMode: "lift" }), mut: D => { if (str) D.str = [row("2026-12-15", "Bench press", "yes", 150, "Hard", 140, 2, 150, 1), row("2026-12-22", "Squat", "", 170, "", 150, 3, 135, 5, 135, 5)]; } }); await wait(h, 700);
+      const o = {}; for (const r of ["#today", "#train", "#plan/week", "#progress/overview", "#progress/strength", "#progress/review"]) { await h.ev(`(location.hash = "${r}", 1)`); await wait(h, 700); o[r] = await h.page.evaluate(() => document.querySelector("#view").innerText.replace(/\d+:\d\d/g, "")); }
+      o.coach = await h.ev('JSON.stringify(rows.filter(x => x.week === 2).map(x => { const c = coach(x); return [c.load, c.reps, c.why]; }))'); await h.browser.close(); return o; };
+    const [a, b] = [await read(false), await read(true)];
+    for (const k in a) check(`${k}: same with and without strength sets`, a[k] === b[k], a[k] === b[k] ? undefined : [...a[k]].findIndex((c, i) => c !== b[k][i]) + " " + b[k].slice(Math.max(0, [...a[k]].findIndex((c, i) => c !== b[k][i]) - 40), [...a[k]].findIndex((c, i) => c !== b[k][i]) + 60));
+  });
+  await part("sheet", async () => {
+    const sheet = make(seed()), h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(), google: sheet.handler }); await wait(h, 1500);
+    await add(h, "Bench press");
+    await h.page.click('[data-k="0"] [data-st=save]'); await h.page.click('[data-k="1"] [data-st=save]'); await h.page.click('[data-k="2"] [data-st=save]'); await h.page.click('[data-st=feel][data-v="Hard"]'); await wait(h, 2500);
+    const T = () => (sheet.tabs["Strength log"] || { rows: [] }).rows.filter(r => r.some(v => v !== ""));
+    check("the first save makes the Strength tab with a header", (T()[0] || []).slice(0, 5).join() === "Date,Lift,Paused,Max kg,Felt", (T()[0] || []).slice(0, 9));
+    check("3 fast saves and a feel tap are one row, nothing lost", T().length === 2 && T()[1].slice(0, 5).join() === "2026-12-22,Bench press,yes,150,Hard" && T()[1].slice(7, 13).join() === "127.5,5,120,5,120,5", T().slice(1));
+    check("nothing was written to Log", !sheet.writes.flat().some(d => /^Log!/.test(d.range) && !/^Log!AT4/.test(d.range)), sheet.writes.flat().map(d => d.range).filter(r => /^Log/.test(r)));
+    // a PC moves the row, a second phone adds one
+    sheet.insertRows("Strength log", 2, 2); sheet.set("Strength log", 2, 0, "2026-12-21"); sheet.set("Strength log", 2, 1, "Squat"); sheet.set("Strength log", 2, 7, "100"); sheet.set("Strength log", 2, 8, "5");
+    await add(h, "Squat"); await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 1500);
+    await h.page.click('.st-strip [data-v="Bench press"]'); await type(h, 1, "117.5", "6"); await wait(h, 1500);
+    const B = T().filter(r => r[1] === "Bench press"), Q = T().filter(r => r[1] === "Squat");
+    check("a moved row is found again by its date and lift", B.length === 1 && B[0].slice(7, 13).join() === "127.5,5,117.5,6,120,5", B);
+    check("the other phone's row stays", Q.length === 2 && Q.some(r => r[0] === "2026-12-21" && r[7] === "100"), Q);
+    // no signal: stays on the phone over a reload, then goes
+    sheet.mode = "offline"; await type(h, 2, "110", "8"); await wait(h, 600); await h.page.reload(); await wait(h, 1500);
+    check("no signal: the set is still there after a reload", await h.page.inputValue('[data-k="2"] [data-f=kg]').catch(() => "") === "110" || /110/.test(await h.ev("JSON.stringify(D.str)")), await h.ev("JSON.stringify(D.str)"));
+    sheet.mode = "ok"; await h.ev("(loadStr(), 1)"); await wait(h, 2500);
+    check("and reaches the sheet when the signal is back", T().find(r => r[1] === "Bench press").slice(11, 13).join() === "110,8" && !(await h.ev("strPend().length")), T());
+    await h.page.click('.st-strip [data-v="Squat"]'); await h.page.click("[data-st=off]"); await h.page.click("[data-st=off]"); await wait(h, 1500);
+    check("take off today asks first, then clears that row only", T().filter(r => r[1] === "Squat").length === 1 && T().some(r => r[1] === "Bench press"), T().map(r => r.slice(0, 2)));
+    check("no page errors", !h.errs.length, h.errs); await h.browser.close();
+  });
+  await part("sbd", async () => {
+    const wk = async (now, str) => { const h = await open({ now, hash: "#progress/pl", vp: [1280, 900], ls: LS, settings: SET(), mut: D => { D.str = str; } }); await wait(h, 1300); const t = [await txt(h, ".plhome .plnow"), await txt(h, ".plstr")]; check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t.map(x => x.replace(/\s+/g, " ")); };
+    const B = d => row(d, "Bench press", "yes", 150, "As planned", 127.5, 5, 120, 5);
+    const w1 = await wk("2026-12-22T16:00:00", []), w3 = await wk("2027-01-05T16:00:00", [B("2026-12-22"), B("2026-12-29")]), w5 = await wk("2027-01-19T16:00:00", ["2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"].map(B)), gap = await wk("2027-02-16T16:00:00", [B("2026-12-22"), B("2026-12-29")]);
+    check("SBD: week 1 of 4 before any set", /week 1 of 4/i.test(w1[0]) && /127\.5 × 5/.test(w1[0]), w1);
+    check("SBD: the week moves on with no meet date", /week 3 of 4/i.test(w3[0]) && /140 × 2/.test(w3[0]), w3);
+    check("SBD: week 4 is followed by week 1", /week 1 of 4/i.test(w5[0]), w5);
+    check("SBD: more than 3 weeks away starts again", /week 1 of 4/i.test(gap[0]), gap);
+    const up = await wk(NOW, [row("2026-12-22", "Bench press", "yes", 150, "Easy", 155, 1)]), tng = await wk(NOW, [row("2026-12-22", "Bench press", "no", 150, "Easy", 170, 1)]);
+    check("a paused single over the max raises the SBD max", /went from 150 to 155/.test(up[1]) && /1 of 3/.test(up[1]), up);
+    check("bench that was not paused does not", /not paused/.test(tng[1]), tng);
+    const e = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Easy", 127.5, 5)]), m = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Missed", 145, 1, 155, 0)]);
+    check("Easy: 2.5 kg more next week", /137\.5 × 3/.test(e[0]), e); check("a missed lift does not lower the max", /135 × 3/.test(m[0]), m);
+    const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ trMode: "lift" }) }); await wait(h, 1300); await h.page.click("[data-strgo]"); await wait(h, 900);
+    check("Train on Strength opens that lift with the same set", /bench press/i.test(await txt(h, ".st-c h2")) && await h.page.inputValue('[data-k="0"] [data-f=kg]') === "127.5"); await h.browser.close();
+  });
+  await part("who", async () => {
+    let h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET({ dob: "2011-05-05", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }) }); await wait(h, 900); await add(h, "Squat");
+    check("under 18: 3 sets of 8 at about 70%, no heavy single", (await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=rp]")].map(i => i.value).join())) === "8,8,8" && /70%|69%|71%/.test(await txt(h, ".st-pt")), await txt(h, ".st-c")); await h.browser.close();
+    h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET({ goals: ["strength"] }) }); await wait(h, 900);
+    check("a strength plan from setup stays on Strength", await h.page.evaluate(() => !document.querySelector(".stw") && !!document.querySelector("#deck, .sdone, .empty"))); await h.browser.close();
+    const sheet = make(seed()); h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET({ styles: ["pump"] }), google: sheet.handler }); await wait(h, 1500);
+    check("someone without Strength: the add card, and no read of a Strength tab", /not in your plan/i.test(await txt(h, "#top")) && !sheet.reads.flat().some(r => /Strength/.test(r)));
+    await h.page.click("[data-act=tradd]"); await wait(h, 900); check("adding Strength opens the empty section, not a copy of the plan", /No strength lifts today/i.test(await txt(h, "#view"))); check("no page errors", !h.errs.length, h.errs); await h.browser.close();
+  });
+  await part("silly", async () => {
+    const h = await open({ now: NOW, hash: "#train", vp: [320, 640], ls: LS, settings: SET() }); await wait(h, 900); await add(h, "Snatch", true);
+    check("an Olympic lift with no max asks for a best and has empty sets", await h.page.isVisible("#stMax") && await h.page.inputValue('[data-k="0"] [data-f=kg]') === "");
+    for (const [kg, rp] of [["", ""], ["abc", "3"], ["-50", "3"], ["99999", "3"], ["1e9", "3"], ["100", "abc"], ["100", "-1"], ["100", "2.5"], ["100", "999"], ["<img src=x onerror=alert(1)>", "1"], ["=1+1", "1"]]) { await type(h, 0, kg, rp); check(`refused: ${kg || "empty"} × ${rp || "empty"}`, !(await h.ev("strLive().length")) && !!(await txt(h, "#stmsg"))); }
+    for (const v of ["", "0", "-5", "9999", "abc"]) { await h.page.fill("#stMax", v); await h.page.click("[data-st=max]"); await wait(h, 80); check(`best refused: ${v || "empty"}`, await h.page.isVisible("#stMax")); }
+    await h.page.fill("#stMax", "82,5"); await h.page.click("[data-st=max]"); await wait(h, 150); await type(h, 0, "80,5", "1");
+    check("a decimal comma is read", /80\.5/.test(await h.ev("JSON.stringify(D.str)")) && /98%/.test(await txt(h, ".st-pt")), await txt(h, ".st-pt"));
+    await type(h, 1, "85", "0"); check("0 reps is a missed lift, saved", /85/.test(await h.ev("JSON.stringify(D.str)")));
+    await h.page.fill('[data-k="1"] [data-f=rp]', ""); await h.page.fill('[data-k="1"] [data-f=kg]', ""); await h.page.click('[data-k="1"] [data-st=save]'); await wait(h, 150); check("both boxes empty clears a saved set", !/,85,0/.test(await h.ev("JSON.stringify(D.str)")), await h.ev("JSON.stringify(D.str)"));
+    for (let i = 0; i < 9; i++) if (await h.page.$("[data-st=more]")) await h.page.click("[data-st=more]"); check("8 sets at most", await h.page.evaluate(() => document.querySelectorAll(".st-se[data-k]").length) === 8);
+    await h.page.click("[data-st=never]"); await wait(h, 100); check("stop the weekly lift: still there today, no weekly entry", /snatch/i.test(await txt(h, ".st-c h2")) && !/Snatch/.test(await h.ev("JSON.stringify(settings.str.every)")));
+    for (const bad of ['{"every":[1],"today":"x"}', '"x"', '{"today":{"d":"2026-12-22","l":"Squat"},"max":7,"every":{"2":["<b>",null]}}']) { await h.ev(`(settings.str = ${bad}, render(), 1)`); await wait(h, 100); }
+    await h.ev('(D.str = [null, [], ["junk","Squat"], ["2026-12-22",""], ["2026-12-22","Squat","","x","?","","","a","b"]], render(), 1)'); await wait(h, 200);
+    check("a damaged setting or sheet row does not stop the page", !h.errs.length && !!(await txt(h, ".stw")), h.errs); await h.browser.close();
+  });
+  await part("fit", async () => {
+    for (const vp of [[320, 568], [390, 844], [1280, 800]]) { const h = await open({ now: NOW, hash: "#train", vp, ls: LS, settings: SET(), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 150, "", 150, 1)]; } }); await wait(h, 900);
+      const fit = async n => check(`${vp[0]} px ${n}: nothing runs off the side`, await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".stw *")].every(e => { const r = e.getBoundingClientRect(); return !r.width || r.right <= innerWidth + 1; }))); await fit("empty");
+      await h.page.click(".stw [data-st=open]"); await fit("picker"); await h.page.click('[data-st=pl][data-v="Clean and jerk"]'); await h.page.click("[data-st=add]"); await wait(h, 100); await fit("no max"); await add(h, "Bench press"); await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 200); await fit("card with feel");
+      const small = await h.page.evaluate(() => [...document.querySelectorAll(".stw .st-b, .stw .st-fe button, .stw .st-v, .st-pz")].filter(e => { const r = e.getBoundingClientRect(); return r.height < 44; }).length); check(`${vp[0]} px: buttons and boxes are 44 px high or more`, small === 0, small);
+      check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+  });
+  // found by review, 22 Dec: how a save can be lost or land on the wrong row, and what the plan says near a meet and in a deload
+  const HEAD = ["Date", "Lift", "Paused", "Max kg", "Felt", "Notes", "Done at", ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`S${k} kg`, `S${k} reps`])], TAB = "Strength log", DAY = { str: { every: { 2: ["Bench press"], 3: ["Bench press"] } } };
+  const rowsIn = s => (s.tabs[TAB] || { rows: [] }).rows.slice(1).filter(r => r.some(v => v !== "")).map(r => r.join("|").replace(/\|+$/, ""));
+  const live = async (rows, x = {}, wrap = g => g, more = {}) => { const s = make(seed()); if (rows) s.tabs[TAB] = { r0: 1, rows: [HEAD, ...rows] }; const h = await open(Object.assign({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(Object.assign({}, DAY, x)), google: wrap(s.handler) }, more)); await wait(h, 1800); return [s, h]; };
+  const tap = (h, k) => h.page.click(`[data-k="${k}"] [data-st=save]`), ban = h => txt(h, "#banner"), slowRead = on => g => async (r, u) => { if (on.v && /Strength/.test(decodeURIComponent(u.search))) await new Promise(z => setTimeout(z, 1200)); return g(r, u); };
+  await part("reopen", async () => {
+    const [s, h] = await live([]); s.mode = "offline"; await tap(h, 0); await wait(h, 700);
+    check("no signal: the banner counts the waiting set", /1\s+change is waiting for a signal/i.test(await ban(h)), await ban(h));
+    await h.ev('(location.hash = "#today", 1)'); let q = ""; h.page.on("dialog", d => { q = d.message(); d.dismiss(); }); await h.ev("(signOutAll(), 1)"); await wait(h, 900);
+    check("sign out says that a set is not in the sheet yet", /1 change is not in your sheet/i.test(q), q);
+    s.mode = "ok"; await h.page.reload(); await wait(h, 2500);
+    check("opened again on Today: the set goes to the sheet", rowsIn(s).length === 1 && !(await h.ev("strPend().length")), rowsIn(s)); check("no page errors", !h.errs.length, h.errs); await h.browser.close();
+  });
+  await part("auth", async () => {
+    const [s, h] = await live([]); await h.page.evaluate(() => localStorage.setItem("gl.auth", JSON.stringify({ token: "t", exp: Date.now() - 1000 }))); await tap(h, 0); await wait(h, 700);
+    check("a sign-in that ran out shows the sign-in button", /Sign in again and save/i.test(await ban(h)), await ban(h)); await h.browser.close();
+    const [f, g] = await live([]); await g.page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; }); await tap(g, 0); await wait(g, 900);
+    check("a phone with no storage left still sends the set", rowsIn(f).length === 1, rowsIn(f)); await g.browser.close();
+  });
+  await part("row", async () => {
+    const no = { v: false }, [s, h] = await live([], {}, g => (r, u) => no.v && r.request().method() === "POST" && /values:batchUpdate/.test(u.pathname) ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"message":"busy"}}' }) : g(r, u));
+    no.v = true; await tap(h, 0); await wait(h, 700); [[0, "2026-12-22"], [1, "Squat"], [7, "140"], [8, "5"]].forEach(([c, v]) => s.set(TAB, 2, c, v)); no.v = false; await h.ev("(flush(), 1)"); await wait(h, 1200);
+    check("a row another phone added meanwhile is not written over", rowsIn(s).length === 2 && rowsIn(s).some(r => /Squat/.test(r)) && rowsIn(s).some(r => /Bench/.test(r)), rowsIn(s)); await h.browser.close();
+    const [o, b] = await live(null, {}, g => g); o.tabs[TAB] = { r0: 1, rows: [["Week", "My lift", "Sets"], ["1", "Squat", "5"]] }; await tap(b, 0); await wait(b, 900);
+    check("a tab of that name that the person made is never written", o.tabs[TAB].rows.length === 2 && o.tabs[TAB].rows[0][0] === "Week" && /Rename that tab/.test(await ban(b)), await ban(b)); await b.browser.close();
+  });
+  await part("switch", async () => {
+    for (const [n, js] of [["coach view", 'ls.set("gl.cview", { id: "other", name: "L", who: "L", at: 1 })'], ["another sheet", 'settings.sheetId = "y"']]) { const on = { v: false }, [s, h] = await live([], {}, slowRead(on)); on.v = true; await tap(h, 0); await wait(h, 200); await h.ev(`(${js}, 1)`); await wait(h, 1700);
+      check(`${n} opened while a set saves: the set waits, nothing is written`, !rowsIn(s).length && /Bench/.test(await h.page.evaluate(() => localStorage.getItem("gl.strPend"))), rowsIn(s)); await h.browser.close(); }
+    const [x, c] = await live([["2026-12-15", "Bench press", "yes", "150", "", "", "", "100", '5<img id=pwn src=x> <a href=https://evil.test>x</a>']]);
+    check("text in a reps cell is never drawn as a page element", await c.page.evaluate(() => !document.querySelector("#view #pwn, #view a[href*=evil]"))); await c.browser.close();
+  });
+  await part("day", async () => {
+    const [s, h] = await live([], {}, g => g, { now: "2026-12-22T23:50:00" }); await tap(h, 0); await wait(h, 700); await h.page.clock.setSystemTime(new Date("2026-12-23T00:00:20")); await h.page.click('[data-st=feel][data-v="Hard"]'); await wait(h, 900);
+    check("a tap just after midnight goes to the day on the screen", rowsIn(s).length === 1 && /^2026-12-22\|Bench press\|yes\|150\|Hard/.test(rowsIn(s)[0]), rowsIn(s)); await h.browser.close();
+    const [, d] = await live([]); await d.page.fill('[data-k="0"] [data-f=kg]', "131"); check("a typed set holds the page", await d.ev("typedUnsaved()")); await d.ev('(location.hash = "#today", 1)'); await wait(d, 500); check("but not after leaving Strength", !(await d.ev("typedUnsaved()")));
+    await d.page.clock.setSystemTime(new Date("2026-12-23T09:00:00")); await d.ev('(location.hash = "#train", render(), 1)'); await wait(d, 500); check("the next day starts with the plan, not with yesterday's typing", await d.page.inputValue('[data-k="0"] [data-f=kg]') !== "131"); await d.browser.close();
+  });
+  const both = async (now, x, str, k = "bench") => { const l = { bench: "Bench press", squat: "Squat" }[k], h = await open({ now, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: now.slice(0, 10), l: [l] } } }, x)), mut: D => { D.str = str; } }); await wait(h, 900);
+    const o = { sets: await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [...r.querySelectorAll("input")].map(i => i.value).join("×")).filter(v => v !== "×")), wk: (await txt(h, ".st-wk")).replace(/\s+/g, " "), all: await txt(h, ".stw") };
+    await h.ev(`(plLift = "${k}", location.hash = "#progress/pl", 1)`); await wait(h, 1100);
+    o.cell = await h.page.evaluate(() => [...document.querySelectorAll(".pltri tr")].filter(r => /Top set/.test(r.cells[0].textContent)).map(r => (r.querySelector("td.on") || {}).innerText || "")[0] || ""); check("phone table on SBD: the same top set as Strength", o.cell === "" || (o.sets[0] ? o.cell.replace(/ × /, "×").startsWith(o.sets[0]) : /rest/.test(o.cell)), [o.cell, o.sets]);
+    await h.page.setViewportSize({ width: 1280, height: 900 }); await h.ev("(render(), 1)"); await wait(h, 700); o.sbd = (await txt(h, ".plhome .plnow")).replace(/\s+/g, " "); o.card = (await txt(h, ".plstr")).replace(/\s+/g, " "); o.fat = await h.page.evaluate(() => (document.querySelector(".pltab") || {}).innerText || ""); o.view = await txt(h, "#view"); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return o; };
+  await part("age", async () => {   // Rulebook G2 and OL10: under 18 and from 70 no heavy singles, no meet, no goal; under 18 no box for a 1-rep max
+    for (const [n, x] of [["72 years", { age: 72, dob: "1954-01-01" }], ["16 years", { age: 16, dob: "2010-06-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }]]) {
+      const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: "2026-12-22", l: ["Bench press", "Snatch"] } } }, x)) }); await wait(h, 900); const t = await txt(h, ".stw");
+      check(`${n}: 3 sets of 8 at 70%, no goal`, /3 sets of 6 to 8/.test(t) && !/goal/i.test(t), t.slice(0, 200)); await h.page.click('.st-strip [data-v="Snatch"]'); await wait(h, 200);
+      check(`${n}: the 1-rep max box`, !!(await h.page.$("#stMax")) === /72/.test(n)); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+  });
+  const meet = d => ({ pl: { date: d, name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }), DL = { deloadW: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
+  await part("meet", async () => {
+    const a = await both(NOW, meet("2026-12-28"), []), b = await both(NOW, meet("2026-12-23"), []), c = await both(NOW, meet("2026-12-22"), []);
+    check("meet week: one single at the opener, not near-max singles", a.sets.length === 1 && /×1$/.test(a.sets[0]) && parseFloat(a.sets[0]) < 150 * 0.96 && /taper/i.test(a.wk) && /taper/i.test(a.sbd), a);
+    check("the day before a meet: no sets on both pages", !b.sets.length && /rest/i.test(b.wk) && /no sets/i.test(b.sbd), b); check("meet day: no sets on both pages", !c.sets.length && /meet day/i.test(c.wk) && /meet day/i.test(c.sbd), c);
+  });
+  await part("deload", async () => {
+    const a = await both(NOW, DL, []), b = await both(NOW, Object.assign({ exp: "lt1" }, DL), []), c = await both(NOW, Object.assign({}, meet("2027-03-13"), DL), []), n = await both(NOW, meet("2027-03-13"), []);
+    check("deload: one set at 80% or less, the same on both pages", a.sets.join() === "120×5" && /120 × 5/.test(a.sbd) && /1 set/.test(a.sbd) && /deload/i.test(a.sbd), a);
+    check("deload for a new lifter keeps 8 reps at the lighter load", b.sets.length === 1 && /×8$/.test(b.sets[0]) && parseFloat(b.sets[0]) <= 105, b.sets); check("deload far from a meet is not heavier than the week itself", c.sets.length === 1 && parseFloat(c.sets[0]) <= parseFloat(n.sets[0]), [c.sets, n.sets]);
+  });
+  await part("same", async () => {
+    const a = await both(NOW, {}, [row("2026-12-22", "Bench press", "yes", 150, "Hard", 127.5, 5)]); check("after Hard both pages give the lighter back-offs", a.sets.slice(1).join() === "115×5,115×5" && /2 × 5 at 115/.test(a.sbd), a);
+    const e = await both("2026-12-29T16:00:00", { exp: "lt1" }, [row("2026-12-22", "Squat", "", 170, "Easy", 120, 8)], "squat"); check("Easy adds 2.5 kg for a new lifter too", /^122\.5×8/.test(e.sets[0]) && /122\.5 × 8/.test(e.sbd), e.sets); check("a new lifter is not told about 4-week waves or a single to beat", !/4-week waves/.test(e.view.slice(0, 900)));
+    const t = await both("2026-12-29T16:00:00", {}, [row("2026-12-28", "Bench press", "no", 150, "", 140, 3), row("2026-12-29", "Paused bench", "yes", 150, "", 155, 1, 157.5, 0)]); check("two bench days in a week: the paused one counts", /from 150 to 155/.test(t.card) && /155 × 1/.test(t.card) && !/not paused/.test(t.card), t.card);
+    const m = await both("2027-01-05T16:00:00", {}, [row("2026-12-22", "Bench press", "yes", 150, "Missed", 145, 0, 120, 5), row("2026-12-29", "Bench press", "yes", 150, "Missed", 145, 0, 120, 5)]); check("two weeks of missed top sets show in the fatigue check", (m.fat.match(/Missed/g) || []).length === 2 && (m.fat.match(/Harder/gi) || []).length === 2, m.fat);
+  });
+  await part("log", async () => {   // someone who keeps the plan on Strength, or has no Strength: the wave counts the weeks in the Log
+    const h = await open({ now: "2027-01-12T16:00:00", hash: "#today", ls: LS, settings: SET({ goals: ["strength"], trMode: "lift" }) }); await wait(h, 900);
+    const v = JSON.parse(await h.ev(`JSON.stringify((() => { const wk = []; for (const d of ["2026-12-22", "2026-12-29", "2027-01-05"]) { const w = Math.floor((dailyIndexFor(parseDay(d)) - 4) / 7) + 1, y = rows.find(x => x.week === w); if (!y) continue; y.plain = "Squat"; y.name = "Squat"; y.load = "140"; y.s[0].reps = "5"; y.s[0].load = "140"; wk.push(w); } return [wk.length, plThisWk(plData().squat, 12).wi, strShown()]; })())`));
+    check("3 weeks of squats in the Log: SBD stands on week 4", v[0] === 3 && v[1] === 3 && v[2] === false, v); await h.browser.close();
+  });
+  await part("miss", async () => {   // Kyle, 22 Dec: 160 x 0, and the next week still asked for 160
+    const at = "2026-12-29T16:00:00", b = (d, f, ...s) => row(d, "Bench press", "yes", 150, f, ...s), top = async (rows, x = {}, now = at) => { const o = await both(now, x, rows); return [o.sets[0], o.sbd, o.all, o.sets]; };
+    const a = await top([b("2026-12-22", "Missed", 127.5, 0)]); check("0 reps at 127.5: the same week again, 5% lighter, on both pages", a[0] === "120×5" && /week 1 of 4/i.test(a[1]) && /120 × 5/.test(a[1]) && /did not go up/i.test(a[2]), a);
+    const c = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "Missed", 135, 0)]); check("0 reps at 135 in week 2: 127.5, not 140", c[0] === "127.5×3", c);
+    const d = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 135, 1)]); check("1 of 3 reps at 135 with no feel tapped: 127.5, not 140", d[0] === "127.5×3", d);
+    const ok = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 147.5, 1)]); check("a heavier single by choice is not a miss", ok[0] === "140×2", ok);
+    const bo = await top([b("2026-12-22", "", 127.5, 5, 120, 0)]); check("a missed back-off does not cut the top set", bo[0] === "135×3", bo);
+    const back = await top([b("2026-12-15", "Missed", 127.5, 0), b("2026-12-22", "", 120, 5)]); check("made at the lighter load: the weeks go on", back[0] === "135×3", back);
+    const same = await top([b("2026-12-28", "Missed", 127.5, 0)]); check("a second day in the same week is lighter too", same[0] === "120×5", same);
+    const lt = await top([b("2026-12-01", "", 127.5, 5), b("2026-12-08", "", 135, 3), b("2026-12-22", "Missed", 140, 0)]); check("a miss before the light week: the light week comes", lt[0] === "120×3", lt);
+    for (const [n, want, ...rows] of [["warm-up sets logged first", "135×3", b("2026-12-22", "", 60, 3, 127.5, 5)], ["a light day after a good one", "135×3", b("2026-12-21", "", 127.5, 5), b("2026-12-24", "", 100, 3)], ["a light day after a miss", "120×5", b("2026-12-21", "Missed", 127.5, 0), b("2026-12-24", "", 100, 5)],
+      ["a second lift on the day of a miss", "120×5", b("2026-12-22", "Missed", 127.5, 0), row("2026-12-22", "Paused bench", "yes", 150, "", 100, 5)], ["0 reps, then 1 rep at the same load", "120×5", b("2026-12-22", "", 127.5, 0, 127.5, 1)], ["two misses, then made", "135×3", b("2026-12-08", "", 127.5, 0), b("2026-12-15", "", 120, 0), b("2026-12-22", "", 112.5, 5)]]) { const v = await top(rows); check(n, v[0] === want, v[0]); }
+    const mw = [await top([b("2026-12-24", "", 117.5, 4)], meet("2027-01-27")), await top([], meet("2027-01-27"), "2026-12-24T16:00:00")]; check("a meet on a Wednesday: 1 rep short on Thursday goes lighter", mw[1][0] === "117.5×5" && parseFloat(mw[0][0]) <= 110, mw.map(v => v[0]));
+    const mt = await top([b("2026-12-22", "Missed", 102.5, 0)], meet("2027-03-20")), m0 = await top([], meet("2027-03-20")); check("with a meet date too", parseFloat(mt[0]) <= 97.5 && parseFloat(m0[0]) > 97.5 && mt[1].includes(mt[0].replace("×", " × ")), [mt, m0]);
+    const nw = await top([b("2026-12-22", "", 105, 5)], { exp: "lt1" }); check("a new lifter who gets 5 of 8 reps goes lighter", nw[0] === "97.5×8", nw);
+  });
+})();

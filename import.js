@@ -424,7 +424,7 @@ async function saveHistory(rows, source, say) {
 }
 /* Read the user's own tabs (their old tracking sheet): every tab that is not one of the app's, where a header row in the
    first 15 rows has a date, an exercise and a reps column. Tabs without dates (plans, one tab per week) are listed, not guessed. */
-const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", "Cardio", "App settings", "Gyms", "Cards", HIST];
+const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", "Cardio", "App settings", "Gyms", "Cards", "Strength log", HIST];
 async function importOwnTabs() {
   const say = t => { G_.histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
   const src = settings.sheetFrom || settings.sheetId;
