@@ -5,9 +5,10 @@ const fs = require("fs"), path = require("path"), http = require("http"), REPO =
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 
 async function files() {
-  let slow = 0, log = [];
+  let slow = 0, log = [], edit = null;
   const srv = http.createServer((q, s) => {
     const p = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(REPO, p === "/" ? "index.html" : p); log.push([p, Date.now()]);
+    if (edit) { const body = edit(p, /\?v=/.test(q.url)); if (body === null) return q.socket.destroy(); if (body !== undefined) { s.writeHead(200, { "Content-Type": TYPES[path.extname(p === "/" ? "index.html" : p)], "Cache-Control": "no-cache" }); return s.end(body); } }
     if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     setTimeout(() => { s.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-cache" }); fs.createReadStream(f).pipe(s); }, /sw\.js$/.test(p) ? 0 : slow);
   });
@@ -22,6 +23,15 @@ async function files() {
   slow = 0; const c2 = await b.newContext(); r = await one(c2); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.reload(); await r.pg.waitForTimeout(1500);
   slow = 1200; await r.pg.close(); r = await one(c2);
   check("F later open: only index.html waits for the line (1.2 s), its files come from the phone's copy", r.ms >= 1150 && r.ms < 2300, r.ms);
+  // a release: the site gives the OLD gem.js once under the new ?v= address, and after that this address fails
+  slow = 0; const src = f => fs.readFileSync(path.join(REPO, f), "utf8"), gem = n => src("gem.js") + `\nwindow.__rel = ${n};`, c3 = await b.newContext(); let stale = true, cut = false;
+  const rel = n => (p, v) => p === "/" || p === "/index.html" ? src("index.html").replace(/\?v=[\d.]+/g, `?v=9.0.${n}`) : p === "/sw.js" ? src("sw.js").replace(/gymnut-v\d+/, "gymnut-v900" + n) : cut ? null : p === "/gem.js" ? (!v || n === 1 ? gem(n) : stale ? (stale = false, gem(1)) : null) : undefined;
+  const caches3 = () => r.pg.evaluate(async () => (await caches.keys()).filter(k => /^gymnut-v/.test(k)).join());
+  edit = rel(1); r = await one(c3); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.close(); r = await one(c3); await r.pg.waitForTimeout(800);
+  edit = rel(2); await r.pg.close(); r = await one(c3); for (let i = 0; i < 60 && await caches3().catch(() => "") !== "gymnut-v9002"; i++) await r.pg.waitForTimeout(250);
+  const has = await caches3(); await r.pg.waitForTimeout(500); cut = true; await r.pg.close(); r = await one(c3); await r.pg.waitForFunction(() => window.__rel, null, { timeout: 10000 }).catch(() => {});
+  const got = await r.pg.evaluate(() => [window.__rel, new URL(document.querySelector("script[src*='gem.js']").src).search]);
+  check("F after a release: an old file that the site gave under the new address is not kept", has === "gymnut-v9002" && got[0] === 2 && got[1] === "?v=9.0.2", [has, got]);
   await b.close(); srv.close();
 }
 
