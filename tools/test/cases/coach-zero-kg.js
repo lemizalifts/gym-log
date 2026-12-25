@@ -1,5 +1,5 @@
 /* 25 Dec: a set at 0 kg with 2+ reps left before a set to failure made the coach's RIR correction NaN. It is shared by all lifts,
-   so every lift lost its target. And "match last time" was shown while set 1 went from 8 to 10. */
+   so every lift lost its target. On pull-ups and assisted machines, sets at different loads pushed it to its limit. And "match last time" was shown while set 1 went from 8 to 10. */
 const { open, check } = require("../lib.js");
 (async () => {
   const h = await open({ now: "2026-12-21T09:00:00", hash: "#today" });
@@ -16,6 +16,12 @@ const { open, check } = require("../lib.js");
   check("that pull-up session does not change another lift", JSON.stringify(r.out[1]) === JSON.stringify(alone.out[0]) && !r.out[1].none, { alone, r });
   r = await sim([{ ...pull, w: [0, 0, 10] }]); check("0 kg first, then 10 kg to failure: the correction stays 0", r.bias === 0 && !r.out[0].none, r);
   r = await sim([{ ...pull, w: [10, 10, 0] }]); check("10 kg first, then 0 kg to failure: the same", r.bias === 0 && !r.out[0].none, r);
+  for (const [what, o] of [["pull-up, 5 kg then 10 kg", { n: "Pull-up", w: [5, 10], s: [[10, 2], [8, 0]] }], ["assisted pull-up, less help in set 2", { n: "Assisted pull-up", w: [40, 20], s: [[10, 2], [8, 0]] }]]) {
+    r = await sim([o, squat]); check(what + ": the squat target does not change", r.bias === 0 && JSON.stringify(r.out[1]) === JSON.stringify(alone.out[0]), { alone, r }); }
+  await h.ev(`setTag("Pull-up", "free")`);
+  r = await sim([{ n: "Pull-up", w: [5, 10], s: [[10, 2], [8, 0]] }, squat]); check("the same pull-up with the dumbbell tag: no change", r.bias === 0 && JSON.stringify(r.out[1]) === JSON.stringify(alone.out[0]), r);
+  r = await sim([{ n: "Lat machine X", w: [40, 20], s: [[10, 2], [8, 0]] }]); const after = await h.ev(`(setAssist("Lat machine X", true), rirBias().bias)`); check("Assisted switched on: the correction is new at once", r.bias !== 0 && after === 0, { before: r.bias, after });
+  r = await sim([{ n: "Pull-up", w: 10, s: [[8, 3], [8, 2], [12, 0]] }]); check("a pull-up at one load still teaches the correction", r.bias > 0, r);
   r = await sim([{ n: "Pendulum squat", w: 160, s: [[8, 3], [8, 2], [12, 0]] }]); check("a loaded lift still teaches the correction", r.bias > 0, r);
   r = await sim([{ n: "Pendulum squat", w: 160, t: 2, s: [[8, 0], [10, 0], [10, 0]] }]); check("8, 10, 10 and a target of 10: the reason does not say match last time", r.out[0].reps === 10 && /first set at this load was low/.test(r.out[0].why), r);
   r = await sim([{ n: "Pendulum squat", w: 160, t: 2, s: [[10, 2], [9, 1], [8, 0]] }]); check("a real match still says so", /^Hold · match last time/.test(r.out[0].why), r);
