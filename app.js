@@ -8963,7 +8963,7 @@ function plMeet() {
 // a week of the meet plan after a miss: the date does not move, so the step stays and only the load comes down
 function strMeetWk(o, pk) {
   const end = +plMeet().date, now = +monOf(today0()), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) });
-  return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((cap, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(cap, x, Math.min(was.kg, strTop(x.mx || o.e1)), was.reps); }, 0), o.e1);
+  return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((s, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(s, x, Math.min(was.kg, strTop(x.mx || o.e1)), was.reps); }, {}), o.e1);
 }
 function plThisWk(o0, n) { const ez = plEase(o0, Math.floor(dailyIndexFor(today0()) / 7)), eased = w => ez < 1 ? Object.assign({}, w, { kg: plN25(w.kg * ez), eased: true }) : w;
   if (!strShown()) return eased(plPeak(o0, n).W[0]);   // without the Strength section this page works as before
@@ -10846,25 +10846,32 @@ function strCap(x, kg, reps) {
   if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
-// the cap after one more day: a light day (under 90% of what was planned) says nothing, so an older miss still counts
-const strNext = (cap, x, kg, reps) => { const k = cap ? Math.min(kg, cap) : kg; return strCap(x, k, reps) || (Math.max(0, ...x.S.map(z => z[0])) >= k * 0.9 ? 0 : cap); };
+/* What the days so far say about the next top set. s = { cap: the most after a miss, n: misses in a row, deep, up: the most on the way back }.
+   A light day (under 90% of what was planned) says nothing, so an older miss still counts. After one plain miss the weeks go on as soon as the
+   lighter load goes up. After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the load that was done
+   (at least one plate step), until the plan's own load is reached. That 7.5% is our choice, not research. */
+function strNext(s, x, kg, reps) {
+  const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
+  if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
+  const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])); return s.deep && top < kg ? { deep: true, up: Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
+}
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
-const strUnder = (w, cap, max) => { const kg = Math.min(w.kg, strTop(max)); return cap > 0 && kg > cap ? Object.assign({}, w, { kg: cap, miss: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
+const strUnder = (w, s, max) => { const kg = Math.min(w.kg, strTop(max)); return kg > s.cap ? Object.assign({}, w, { kg: s.cap, miss: true }) : kg > s.up ? Object.assign({}, w, { kg: s.up, climb: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
 function strWave(key, max) {
   const now = +monOf(today0()), P = strPast(key), nw = strNew(), up = strUp(key), load = (i, mx) => Math.min(strTop(mx), plN25(mx * (nw ? 70 : STR_WAVE[i][0]) / 100));
   // one step a week; a week with a miss comes again when the next step is not lighter than the load that failed
-  let wi = 0, cap = 0; P.forEach((x, i) => {
-    if (i && x.m - P[i - 1].m > strFar) wi = cap = 0;
-    cap = strNext(cap, x, load(wi, x.mx || max), nw ? 6 : STR_WAVE[wi][1]);
-    const nx = (wi + 1) % 4; if (x.m < now && !(P[i + 1] && P[i + 1].m === x.m) && (!cap || load(nx, max) <= cap)) wi = nx; });
-  if (!P.length || now - P[P.length - 1].m > strFar) wi = cap = 0;
-  if (nw) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: load(0, max) + up, of: 70 }, cap, max);
-  const [pct, reps] = STR_WAVE[wi]; return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, cap, max);
+  let wi = 0, s = {}; P.forEach((x, i) => {
+    if (i && x.m - P[i - 1].m > strFar) { wi = 0; s = {}; }
+    s = strNext(s, x, load(wi, x.mx || max), nw ? 6 : STR_WAVE[wi][1]);
+    const nx = (wi + 1) % 4; if (x.m < now && !(P[i + 1] && P[i + 1].m === x.m) && !(load(nx, max) > (s.cap || s.up))) wi = nx; });
+  if (!P.length || now - P[P.length - 1].m > strFar) { wi = 0; s = {}; }
+  if (nw) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: load(0, max) + up, of: 70 }, s, max);
+  const [pct, reps] = STR_WAVE[wi]; return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, s, max);
 }
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
 function strDay(w, max, felt) {
-  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : ""; let dl = false;
+  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : w.climb ? "You missed more than once or used a much lighter load, so the load goes back up in small steps." : ""; let dl = false;
   if (m && m.days < 3) return { rest: 1, sets: [], why: m.days ? "Your meet is close: rest now." : "Meet day: your attempts are on Progress › SBD." };
   try { const p = planFor(today0()); dl = !!p && isDl(p.week); } catch (e) {}
   if (dl) return { dl, sets: [["Light set", Math.min(w.kg, plN25(max * 0.8)), w.reps]], why: "Deload week in your plan: one light set." };

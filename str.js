@@ -36,7 +36,7 @@ window.GN_STR = A => {
     const max = maxOf(l); if (!max || OLY.includes(l)) return { max, sets: [] };
     const k = STR_KEY[l], o = k && A.sbdNow()[k], m = A.plMeet(), w = o ? A.plThisWk(o, m ? Math.min(24, m.weeks) : 4) : A.strWave(l, max), P = A.strDay(w, max, (rowOf(l) || [])[4]);
     if (lowDay() && P.sets.length > 1) { P.sets = P.sets.slice(0, 1); P.why = "Short session today: the first set only."; }
-    if (lbv(l)) P.sets = P.sets.map(([t, kg, n]) => [t, Math.min(lb5(kg, w.miss ? Math.floor : Math.round), lb5(max, Math.floor) || kg), n]);   // after a miss never rounded up: 5% lighter is a promise
+    if (lbv(l)) P.sets = P.sets.map(([t, kg, n]) => [t, Math.min(lb5(kg, w.miss || w.climb ? Math.floor : Math.round), lb5(max, Math.floor) || kg), n]);   // after a miss never rounded up: 5% lighter is a promise
     return Object.assign(P, { max, w });
   }
   const nSets = (l, P) => { const s = setsOf(l); let last = 0; s.forEach((z, k) => { if (z.reps !== "") last = k + 1; }); return Math.min(8, Math.max(P.sets.length || (A.CV() ? 0 : 3), last, extra[l] || 0)); };
@@ -75,10 +75,14 @@ window.GN_STR = A => {
     }
   }
   const TAB = "'Strength log'!", put = async d => { const data = A.dataSafe(d); await A.api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data }, 20000); A.didLand(data); };
-  // a new row goes in with values:append, so Google picks the row and a row that another phone adds at the same moment stays. last = the last row with a date: Google adds under its block
+  // a new row goes in with values:append, so Google picks the row and a row that another phone adds at the same moment stays. last = the last row with a date: one cell of column A, so Google takes the block that starts there
   async function append(last, values) {
-    const d = A.dataSafe([{ range: `${TAB}A${last}:W${last}`, values }]), a = await A.api("POST", "/values/" + encodeURIComponent(d[0].range) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: d[0].values }, 20000), at = a && a.updates && a.updates.updatedRange;
-    if (at) A.didLand([{ range: at, values: d[0].values }]);
+    const d = A.dataSafe([{ range: `${TAB}A${last}`, values }]), a = await A.api("POST", "/values/" + encodeURIComponent(d[0].range) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: d[0].values }, 20000), at = a && a.updates && a.updates.updatedRange;
+    if (!at) throw { code: "offline" };   // no proof that it landed: the next try reads the tab first
+    if (!/!A\d+(:|$)/.test(at)) {   // in other columns the app cannot find the row again: those cells are emptied, and the set waits
+      await A.api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: at, values: values.map(r => r.map(() => "")) }] }, 20000);
+      throw { code: "own", own: "own", msg: "Google put the new row of the Strength log tab in the wrong columns, so this set is not in your sheet yet. It waits on this phone. Remove empty rows and notes beside the table in that tab, then tap Try again." }; }
+    A.didLand([{ range: at, values: d[0].values }]);
   }
   async function addTab() {
     try { await A.api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Strength log", gridProperties: { rowCount: A.STR_MAX, columnCount: A.STR_HEAD.length, frozenRowCount: 1 } } } }] }); }
