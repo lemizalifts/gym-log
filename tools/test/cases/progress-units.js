@@ -10,7 +10,7 @@ const base = D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3 && 
   await h.page.waitForTimeout(600);
   const cases = [["lb", "lb"], ["LB", "lb"], [" lbs", "lb"], ["Lb.", "lb"], ["pounds", "lb"], ["KG", "kg"], ["kgs", "kg"], ["Pin", "pin"], ["PINS", "pin"], ["Number", "num"], ["", "kg"], ["stack", "kg"]];
   const got = await h.ev(`(() => { const n = "Seated leg curl", y = rows.find(z => mk(z) === n && loggedSets(z)); let i = machRow(n); if (i < 0) { D.mach.push([n]); i = D.mach.length - 1; } const v = D.mach[i]; while (v.length < 14) v.push("");
-    return ${JSON.stringify(cases)}.map(([t]) => { v[9] = t; return [t, unitOf(n), trueLoad(y, num(y.load)), num(y.load)]; }); })()`);
+    return ${JSON.stringify(cases)}.map(([t]) => { v[9] = t; tagMemo = null; return [t, unitOf(n), trueLoad(y, num(y.load)), num(y.load)]; }); })()`);
   for (const [t, u, w, raw] of got) {
     const want = cases.find(c => c[0] === t)[1];
     const wOk = want === "lb" ? Math.abs(w - raw * 0.4536) < 0.01 : (want === "pin" || want === "num") ? w == null : Math.abs(w - raw) < 0.01;
