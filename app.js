@@ -10886,6 +10886,7 @@ function strCap(x, kg, reps) {
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
+  if (!x.mx && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // an unplanned day with fewer reps does not end an older miss
   const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])); return s.deep && top < kg ? { deep: true, up: Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
