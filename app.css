@@ -2177,6 +2177,11 @@ body:has(#view>.tline) main{padding-bottom:0}
 #view>.tline{padding-bottom:14px}
 #view>.tline::before{bottom:0}
 body:has(#view>.tline):has(.timer.on:not(.away)){padding-bottom:calc(var(--tabh) + 90px)}
+/* Kyle 25 Dec: the line reaches the tab bar also when closed boxes leave the page shorter than the screen. #app fills the free height
+   and cuts the long line at its own end, so the page does not grow. An iPhone Home Screen page is one status bar taller (html.ioshome). */
+@supports (overflow:clip){html:not(.dsk) body:has(#view>.tline)>#app{min-height:calc(100dvh - var(--tabh));overflow-y:clip}
+html.ioshome:not(.dsk) body:has(#view>.tline)>#app{min-height:calc(100dvh - var(--tabh) + var(--sat,env(safe-area-inset-top)))}
+html:not(.dsk) #view>.tline::before{bottom:-100dvh}}
 /* Kyle 19 Dec (NB1, look C): the active tab is lit as a full block from the orange line down. The icon stays in place, so it is always inside the lit area. */
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
