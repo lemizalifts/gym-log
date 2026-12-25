@@ -1484,6 +1484,7 @@ function render() {
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("cp", isDsk() ? route === "today" : route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages; on a PC only Today (Kyle 25 Dec)
+  document.documentElement.classList.remove("gband");   // gymSlot() sets it again; the Strength section has no gym band, so its line stays in the top bar
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
