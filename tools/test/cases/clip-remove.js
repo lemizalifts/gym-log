@@ -22,7 +22,9 @@ const run = (h, { act, rows, sheet = rows, status, taps = 1, inRow = "CLIPCLIPCL
   el.innerHTML = '<button data-act="${act}" data-hold="1" data-row="7" data-id="CLIPCLIPCLIPCLIPCLIP1" data-n="${LIFT}" data-vr="">Hold</button>';
   const b = el.querySelector("button");
   for (let i = 0; i < ${taps}; i++) b.click();   // detail 0, as the keyboard and a finished hold do
-  await new Promise(r => setTimeout(r, 400)); window.fetch = of;
+  await new Promise(r => setTimeout(r, 400));
+  for (let i = 0; i < 80 && /…$/.test(b.textContent) && b.disabled && machOf("${LIFT}").demo; i++) await new Promise(r => setTimeout(r, 50));   // a loaded machine needs more than 0.4 s
+  window.fetch = of;
   return { log, text: b.textContent, disabled: b.disabled, clip: machOf("${LIFT}").demo || "", left: demoLib.rows.length };
 })()`);
 const row = (n, o) => ({ row: n, owner: "samcoach", ex: "bench press", mach: "", tier: "setup", clip: "CLIPCLIPCLIPCLIPCLIP1", ...o });
