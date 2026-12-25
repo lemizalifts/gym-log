@@ -21,10 +21,13 @@ for (const v of ["1.37", "1.999.0"]) { r = find(d, v); check(`refuses ${v}, whic
 git("checkout", "-q", "origin/main"); r = find(d, "", "undo to 1.374.0"); check('the label "undo to 1.374.0" finds that version', r.code === 0 && r.sha === at["1.374.0"], r);
 for (const l of ["undo to main", "undo to 1.374.0; id", "undo to $(id)", "undo to 1.374.0\nmain", "verified"]) { r = find(d, "", l); check(`refuses the label ${JSON.stringify(l)}`, r.code === 1 && !r.sha, r); }
 { const cond = (yml.match(/deploy:\n {4}if: >-\n([\s\S]*?)\n {4}runs-on/) || ["", "false"])[1];   // the job's own condition, read as JavaScript
-  const go = (o = {}) => { const g = { event_name: "pull_request", ref: "refs/heads/main", ...o, event: { label: { name: "undo to 1.374.0" }, sender: { login: "lemizalifts" }, pull_request: { merged: true }, ...o.event } };
-    return !!new Function("github", "startsWith", "return " + cond.replace(/\s+/g, " ").trim())(g, (a, b) => String(a || "").startsWith(b)); };
-  check("the label starts an undo on a merged pull request", go()); check("the button still starts it", go({ event_name: "workflow_dispatch", event: { label: {}, sender: { login: "x" }, pull_request: {} } }));
-  check("another account does not", !go({ event: { sender: { login: "someone" } } })); check("an open pull request does not", !go({ event: { pull_request: { merged: false } } }) && !go({ ref: "refs/pull/1/merge" }));
+  // an "issues" event as GitHub sends it for a label on an issue
+  const go = (o = {}) => { const g = { event_name: "issues", ref: "refs/heads/main", ...o, event: { action: "labeled", issue: { number: 5, state: "open", user: { login: "lemizalifts" } }, label: { name: "undo to 1.374.0" }, sender: { login: "lemizalifts" }, ...o.event } };
+    return !!new Function("github", "startsWith", "return " + cond.replace(/\s+/g, " ").trim())(g, (a, b) => String(a || "").toLowerCase().startsWith(b.toLowerCase())); };
+  check("the label on an issue starts an undo", go()); check("the button still starts it", go({ event_name: "workflow_dispatch", event: { inputs: { version: "1.374.0" }, sender: { login: "x" } } }));
+  check("another account does not, also not on an issue of lemizalifts", !go({ event: { sender: { login: "someone" } } }));
+  for (const [n, pull_request] of [["open", { state: "open", merged: false }], ["closed", { state: "closed", merged: false }], ["merged", { state: "closed", merged: true }]]) check(`the label on a pull request (${n}) does not`, !go({ event_name: "pull_request", event: { issue: undefined, pull_request } }));
+  check("only a label on an issue and the button start this workflow", (yml.match(/\non:\n([\s\S]*?)\npermissions:/) || [])[1].match(/^ {2}\w+:/gm).join() === "  workflow_dispatch:,  issues:" && /\n {2}issues:\n {4}types: \[labeled\]\n/.test(yml));
   check("another label does not", !go({ event: { label: { name: "verified" } } })); }
 let full = false; try { full = execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: ROOT, encoding: "utf8" }).trim() === "false"; execFileSync("git", ["rev-parse", "-q", "--verify", "origin/main"], { cwd: ROOT }); } catch (_) { full = false; }
 if (full) {
