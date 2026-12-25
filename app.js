@@ -3264,6 +3264,11 @@ function coach0(x) {
   while ((E > E0 + 1e-6 ? repsE : repsK)(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0.05)) E -= st;
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
+  /* Kyle 25 Dec: one step is worth at most about 2 reps more than last time's first set (or the middle set at that load, when the first one was low): 2 reps at the same load, or a heavier load with the reps
+     that make it the same size (reps formula of capOf). At the same load not past the top of the range before the top is reached. The low end
+     of the range still wins, and the load itself never changes here. For every strictness, or Push would ask for less than Standard. */
+  const at = sets.filter(z => z.w === Lw).map(z => z.r).sort((a, b) => a - b), rb = Math.max(r1, at.length ? at[(at.length - 1) >> 1] : 0);
+  const step2 = (n, w = Lw) => Math.min(n, Math.max(lo, w === Lw ? rb < hi ? Math.min(hi, rb + 2) : rb + 2 : Math.round((32 + rb) * ew(Lw) / ew(w) - 30)));
   /* Coach audit 22 Dec. Big step: the top of the range is reached, but the next weight is too big a jump to land in the range
      (7.5 to 10 kg dumbbells is +33%). The coach held "match last time" for ever, even at RIR 6-10. Hypertrophy Encyclopedia
      1.4 (Grade A): about 5-30 reps grow muscle alike near failure; 1.3: sets far from failure grow less; 7.1: double
@@ -3274,8 +3279,9 @@ function coach0(x) {
   const W = K ? lbv(mk(x)) ? lbSnap(x, K - E, Lw) : Math.round((K - E) * 100) / 100 : lbSnap(x, E - B, Lw), up = K ? W < Lw : W > Lw;   // up = harder than last time; a lb stack lands on its real kg label
   let rp = Math.max(lo, Math.min(hi, repsE(E)));
   if (up && !K && repsE(E) < lo) rp = Math.max(e1Min(), repsE(E));
-  const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0))) : 0;
+  const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0, bw0 ? Math.min(lo, repsK(E)) : 0))) : 0;
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
+  const asks = rp; if (W === Lw || (up && !wave)) rp = step2(rp, W);
   let why;
   const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss && miss.zero ? fmtL(mk(x), K ? K - miss.zero : miss.zero - B) : "";   // 0 reps at the lightest load there is
   if (stuck) return { load: Lw, reps: e1Min(), t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: " + (old70() ? "" : "try 1 rep, or ") + "swap to an easier version" };
@@ -3283,28 +3289,28 @@ function coach0(x) {
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
-  if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
+  if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); const n = Math.max(lo, Math.min(hi, repsAt(Lw))); if (h6) return { load: Lw, reps: step2(n), asks: n, t, why: "Hold the load · " + h6, r6: true }; }
   // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
   // growth is about the same from ~30 to 85% 1RM when sets end near failure, with up to ~30 reps. So reps go up to 30 at RIR 0-1;
   // then 2.5: a slower lowering and a pause in the stretch make a light load harder; then one side at a time.
   if (holdOn() && (up || (W === Lw && rp > r1))) return { load: Lw, reps: Math.max(lo, Math.min(30, r1)), t, why: "Hold progress is on · same load and reps as last time", hold: true };
   const top = topOf(x);
-  if (!K && top != null && W > top) return topCoach(x, top, hi);
+  if (!K && top != null && W > top) { const c = topCoach(x, top, hi); return Lw === top ? { ...c, reps: step2(c.reps), asks: c.reps } : c; }
   /* W4 big steps (Women's Strength Training 1.4, 7.1; Grade D): a step over 10% of the working load waits for reps above the
      top of the range (up to 4 more; last time's first set, its reps in reserve above the target count); every load step up
      shows as a percent, to one decimal so the number shown and the 10% line agree (10.4% waits). No percent from 0 kg. */
   const pc = !K && Lw > 0 ? Math.round((W - Lw) / Lw * 1000) / 10 : 0, top4 = Math.min(30, hi + 4);
-  if (up && !wave && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: Math.min(top4, Math.max(hi + 1, r1 + 1)), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
+  if (up && !wave && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: step2(Math.min(top4, Math.max(hi + 1, r1 + 1))), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
   else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + (pc ? " (" + pc + "%)" : "") + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + (miss && miss.zero ? " · no rep at " + mw + " last time" : " · last time was too heavy");
-  else if (bigStep && rp > hi && rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
-  else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
+  else if (bigStep && rp > hi && rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
+  else if (rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
   // a new lighter start, a deload before it or reps past the range each have their own reason in why
-  return { load: W, reps: rp, t, why, stalled, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
+  return { load: W, reps: rp, t, why, stalled, asks: asks > rp ? asks : 0, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
@@ -7529,8 +7535,9 @@ function liveCalibrate(x, k) {
   if (x.s[k].v === "str" && +x.s[k].reps > 0) return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
-  const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), co = coach(x), t1 = Math.max(lo, Math.min(hi, co.reps || lo)), target = setReps(x, { ...co, reps: t1 })[k], low = Math.min(lo, target);   // the target of this set: a later set may be planned under the range
-  let W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
+  const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), co = coach(x), aim = (n, top = hi) => setReps(x, { ...co, reps: Math.max(lo, Math.min(top, n || lo)) })[k], target = aim(co.reps), low = Math.min(lo, target);   // the target of this set: a later set may be planned under the range
+  // asks: the reps before the 2-rep limit. "Stronger" is measured against them, or a set done exactly as asked would get the message
+  let W = snapFrom(ew(c / (1 + ((q >= t + 2 ? aim(Math.max(co.asks || 0, co.reps || 0), Math.max(hi, 30)) : target) + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
   const harder = K ? W < w : W > w, easier = K ? W > w : W < w;
   if (q >= t + 2 && harder && r >= e1Min() && !co.back && !holdOn() && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < low : (q <= t - 2 || r < low)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
