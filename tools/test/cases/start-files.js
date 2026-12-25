@@ -8,7 +8,8 @@ async function files() {
   let slow = 0, log = [], edit = null;
   const srv = http.createServer((q, s) => {
     const p = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(REPO, p === "/" ? "index.html" : p); log.push([p, Date.now()]);
-    if (edit) { const body = edit(p, /\?v=/.test(q.url)); if (body === null) return q.socket.destroy(); if (body !== undefined) { s.writeHead(200, { "Content-Type": TYPES[path.extname(p === "/" ? "index.html" : p)], "Cache-Control": "no-cache" }); return s.end(body); } }
+    /* the page asks for ?v= files and the worker reads the plain address: a late page shows each time when the worker keeps an old file */
+    if (edit) { const body = edit(p, /\?v=/.test(q.url)); if (body === null) return q.socket.destroy(); if (body !== undefined) { s.writeHead(200, { "Content-Type": TYPES[path.extname(p === "/" ? "index.html" : p)], "Cache-Control": "no-cache" }); return void setTimeout(() => s.end(body), /\?v=/.test(q.url) ? 300 : 0); } }
     if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     setTimeout(() => { s.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-cache" }); fs.createReadStream(f).pipe(s); }, /sw\.js$/.test(p) ? 0 : slow);
   });
