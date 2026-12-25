@@ -19,8 +19,8 @@ const { check } = require("../lib.js"), { strip } = require("../../strip.js"), R
   const from = sha => f => { const b = execFileSync("git", ["show", sha + ":" + f], { cwd: d, stdio: ["ignore", "pipe", "ignore"] }); return f === "app.js" ? strip(b.toString()) : b; };
   const srv = http.createServer((q, r) => { try { r.end(site(q.url.slice(1).split("?")[0])); } catch (_) { r.statusCode = 404; r.end(); } });
   await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
-  const run = (RELEASE, LIMIT, BASE = "") => new Promise(res => { const o = path.join(d, "..", path.basename(d) + ".out"); fs.writeFileSync(o, ""); let out = "";
-    const p = spawn(process.execPath, ["tools/test/live-wait.js", `http://127.0.0.1:${srv.address().port}/`], { cwd: d, env: { ...process.env, LIVE_APP: d + ".app.js", RELEASE, BASE, LIMIT, GITHUB_OUTPUT: o, NODE_PATH: [process.env.NODE_PATH, path.join(ROOT, "node_modules")].filter(Boolean).join(path.delimiter), NODE_USE_ENV_PROXY: "" } });
+  const run = (RELEASE, LIMIT, BASE = "", UNDO = "") => new Promise(res => { const o = path.join(d, "..", path.basename(d) + ".out"); fs.writeFileSync(o, ""); let out = "";
+    const p = spawn(process.execPath, ["tools/test/live-wait.js", `http://127.0.0.1:${srv.address().port}/`], { cwd: d, env: { ...process.env, LIVE_APP: d + ".app.js", RELEASE, BASE, UNDO, LIMIT, GITHUB_OUTPUT: o, NODE_PATH: [process.env.NODE_PATH, path.join(ROOT, "node_modules")].filter(Boolean).join(path.delimiter), NODE_USE_ENV_PROXY: "" } });
     p.stdout.on("data", x => out += x); p.stderr.on("data", x => out += x); p.on("close", code => res({ code, out, set: fs.readFileSync(o, "utf8") })); });
   const old = from(s1), two = from(s2);
   site = old; let r = await run(m2, 1);
@@ -37,6 +37,10 @@ const { check } = require("../lib.js"), { strip } = require("../../strip.js"), R
   check("a newer release is live already: green on that one", r.code === 0 && r.set.startsWith(`sha=${s4}\n`), r);
   site = two; r = await run(m4, 1);
   check("the next release is not live yet: red", r.code === 1 && /this release has 1\.2\.0/.test(r.out), r.out);
+  site = from(s4); r = await run(s2, 1, "", s2);
+  check("after an undo the newer version is still live: red", r.code === 1 && /live version 1\.2\.0, this release has 1\.1\.0/.test(r.out), r.out);
+  site = two; r = await run(s2, 1, "", s2);
+  check("after an undo the older version is live: green, with no tests of its own", r.code === 0 && r.set === `sha=${s2}\ncases=\n`, r);
   const m5 = commit("Five (#5)", { "app.css": "c{}", [CASE + "five.js"]: "1" }); site = from(s4);
   r = await run(m4, 1, m4);
   check("at night, a merge that has no version yet: green on the last release, with no tests", r.code === 0 && r.set === `sha=${s4}\ncases=\n`, r);
