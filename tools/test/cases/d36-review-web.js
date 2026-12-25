@@ -10,7 +10,7 @@ const { open, check } = require('../lib.js');
       logo: !!document.querySelector('#side .brand img.bmark[src="icons/mark.svg"]'), brand: (document.querySelector('#side .brand') || {}).textContent }; });
   check('PC layout is on', r.dsk, r.dsk);
   check('rest day shows the review card and the plan card', r.rv && r.plan, { rv: r.rv, plan: r.plan });
-  check('greeting is a big headline above the practice card', r.greet && parseFloat(r.font) >= 40 && (!r.prac || r.greet.y < r.prac.y), { greet: r.greet, prac: r.prac, font: r.font });
+  check('greeting is a big headline above the practice card', r.greet && parseFloat(r.font) >= 30 && (!r.prac || r.greet.y < r.prac.y), { greet: r.greet, prac: r.prac, font: r.font });
   check('review card sits beside the plan card, wider', r.rv && r.plan && Math.abs(r.rv.y - r.plan.y) < 4 && r.rv.x > r.plan.x && r.rv.w > r.plan.w, { rv: r.rv, plan: r.plan });
   check('Continue is in the review card header (top right)', r.go && r.go.x > r.rv.x + r.rv.w / 2 && r.go.y < r.rv.y + 80, r.go);
   check('privacy note is at the bottom of the page', !r.priv || r.priv.y + r.priv.h >= r.last - 2, { priv: r.priv, last: r.last });

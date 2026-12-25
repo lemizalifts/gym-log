@@ -4,7 +4,7 @@
 const { open, check } = require("../lib.js"), fs = require("fs"), path = require("path");
 // 1. every rule that fills with --red, --orange, --cyan, --grn or --pink and sets a text colour uses the fill's ink token
 const ON = { red: "onred", orange: "onred", cyan: "oncyan", grn: "ongrn", pink: "onpink" }, bad = [];
-for (const f of ["app.css", "desktop.css"]) {
+for (const f of ["app.css", "desktop.css", "compact.css"]) {
   const css = fs.readFileSync(path.join(__dirname, "../../..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   for (const [, sel, d] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const bg = d.match(/background(?:-color)?:\s*var\(--(red|orange|cyan|grn|pink)\b/), c = d.match(/(?:^|;)\s*color:\s*([^;]+)/);

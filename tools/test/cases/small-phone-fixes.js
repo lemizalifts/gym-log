@@ -47,6 +47,7 @@ const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2
   check("SP9 the first-day hint is a line in the page, not a pill over it", hn && hn.inView && hn.pos === "static" && /Hold a tab/.test(hn.t), hn);
   await h.ev("render(); 1"); await h.page.waitForTimeout(200);
   check("SP9 it stays after a redraw in the same visit", await h.page.evaluate(() => !!document.querySelector("#view .holdn")));
+  check("the hint is no black block and the gym strip has no line under it", await h.page.evaluate(() => { const g = getComputedStyle(document.querySelector("#gymslot>:is(.gymat,.gymq)") || document.body), n = getComputedStyle(document.querySelector("#view .holdn")); return n.backgroundColor !== getComputedStyle(document.documentElement).color && !/18, 18, 18/.test(n.backgroundColor) && g.borderBottomWidth === "0px"; }));
   await h.browser.close();
   // SP1 + SP10 through setup's finish: no gym typed = no second ask; Train opens on the lifting plan even with a cardio style first
   h = await open({ hash: "#today", now: "2027-01-06T09:00:00", vp: [320, 568], ls: Object.assign({ "gl.onboarded": false }, LS), settings: { sheetMode: "own", gymSkip: null } }); await h.page.waitForTimeout(800);

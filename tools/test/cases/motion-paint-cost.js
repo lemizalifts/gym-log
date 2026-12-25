@@ -4,9 +4,12 @@ const { open, check } = require("../lib.js");
 (async () => {
   const h = await open({ now: "2026-12-14T09:00:00", token: true, touch: true, hash: "#plan" });
   await h.page.waitForTimeout(800);
+  // Compact pages (Kyle 25 Dec, US56): the open training day is one card with one shadow and no glow; when the session is done, the day closes and keeps the glow
+  check("the open training day has no glow", await h.page.evaluate(() => !!document.querySelector(".dayrow.wkd.today.open") && !document.getAnimations().some(a => a.animationName === "dayLit")));
+  await h.page.evaluate(() => { const t = document.querySelector(".dayrow.today"); t.classList.remove("open"); t.classList.add("done"); }); await h.page.waitForTimeout(200);
   const loops = await h.page.evaluate(() => document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations === Infinity)
     .map(a => ({ name: a.animationName, props: [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k)).filter(p => !["offset", "easing", "composite", "computedOffset"].includes(p)))] })));
-  check("Plan shows the today glow", loops.some(l => l.name === "dayLit"), loops);
+  check("Plan shows the today glow when today is done", loops.some(l => l.name === "dayLit"), loops);
   const heavy = loops.filter(l => l.props.some(p => !["opacity", "transform"].includes(p)));
   check("no looping animation on Plan repaints (opacity or transform only)", !heavy.length, heavy);
   const cdp = await h.page.context().newCDPSession(h.page);

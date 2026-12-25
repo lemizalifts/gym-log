@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.355.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.359.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -36,8 +36,9 @@ window.GN_PT = G => {
 .ptlearn h2{margin-bottom:4px}.ptlearn .nutlabel{margin-bottom:2px}
 .ptlight{margin-top:12px;border-top:1px solid var(--line)}.ptlight summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:48px;padding-top:6px}
 .ptlight summary::-webkit-details-marker{display:none}.ptlight summary b{font-weight:500}.ptlight summary span{color:var(--mut);font-size:14px}.ptlight summary span::after{content:" ›"}.ptlight[open] summary span::after{content:" ⌄"}
+#view>.awtop{margin:14px 0 12px;padding-inline:max(4vw,14px)}.wkp .awtop{margin:0 0 10px}.swbtn+[data-pt=aw]{margin-top:8px}.dsk .swbtn+[data-pt=aw]{margin:6px 0 0 8px}
 .ptlr{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}.ptlr b{flex:1 0 76px;font-size:15px;font-weight:600;white-space:nowrap}
-.ptlr button{flex:0 0 44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 15px/1 inherit;font-family:inherit}.ptlr button:disabled{background:var(--ink);color:var(--card);opacity:1;transition:none}
+.ptlr button{flex:0 0 44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600;line-height:1;font-family:inherit}.ptlr button:disabled{background:var(--ink);color:var(--card);opacity:1;transition:none}
 .ptblk ol{list-style:none;margin:12px 0 8px;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 clamp(2px,1.2vw,8px)}
 @media (max-width:480px){.ptblk ol{grid-template-columns:repeat(var(--m),minmax(0,1fr));row-gap:10px}}
 .ptblk li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:12px;line-height:1.5;white-space:nowrap}
@@ -309,6 +310,7 @@ window.GN_PT = G => {
     ["Protein", "Most of the benefit comes at about 1.6 g of protein per kg of bodyweight a day, spread over 3 to 5 meals. The daily total matters more than the exact timing.", "Hypertrophy 5.2"],
     ["Sleep", "One night without sleep cut muscle building after a meal by 18% in a study. Aim for 7 hours or more. After a short night, the coach keeps loads steady instead of pushing them.", "Hypertrophy 5.8"]];
   function learn() {
+    { const t = isoDay(today0()), p = G.awayL().find(q => t >= q.from && t < q.back); if (p) return `<section class="card"><h2>Plan paused</h2><p class="sub">Training starts again on ${dTxt(dN(p.back))}${p.ret ? " with a Return week" : ""}. These days do not count as missed.</p></section>`; }
     if (settings.ptLearnOff) return "";
     const L = ls.get("gl.ptLearn", { seen: [] }), t = isoDay(today0());
     if (L.d === t && L.hide) return "";
@@ -333,6 +335,141 @@ window.GN_PT = G => {
     if (lightLog.busy) return; lightLog.busy = 1; b.disabled = true;
     try { if (await G.addCardio([isoDay(today0()), t, m, "easy", n, "", G.hhmm(new Date()), "", "", "", ""])) { lightOn = false; G.haptic("ok"); go(); G.quickMsg(`${n}, ${m} min logged. To remove it, open Cardio on Train.`, true); } }
     finally { lightLog.busy = 0; b.disabled = false; }
+  }
+
+  /* Holiday pause (FR7, Kyle: option B). A block week is a calendar week, in the app and in the sheet's formulas, so the open sessions
+     move to later weeks of the Log tab. 14 or more days away also add a Return week: a lighter copy of the week that follows it
+     (Rulebook P12: 28+ days = half the sets and 25% less, 14 to 27 = 1 set fewer and 10% less; the loads are gapLoad's).
+     Copies go to the free rows at the end of the Log and keep a Prog idx, which a lift added by hand never has. */
+  const dN = t => G.dailyIndexFor(new Date(t + "T00:00:00")) - 4, dAt = n => G.dateForIndex(n + 4), dTxt = n => G.fmtDate(dAt(n));
+  const raw = x => G.D.log[x.r - 5] || [], done = L => L.some(G.loggedSets), isCopy = x => x.r >= G.ADD0 && !x.added;
+  const awCur = G.awNow;
+  function awPlan(from, to) {
+    if (!from || !to) return { err: "" };
+    const n0 = dN(from), n1 = dN(to), n = n1 - n0 + 1, ses = {};
+    if (!(n > 0)) return { err: "The last day is before the first day." };
+    if (n < 7) return { err: "For less than 7 days, skip or move the sessions with “Change days this week”. The plan stays as it is." };
+    if (n0 < 0 || !done(G.rows.filter(x => x.week > 0))) return { err: "This block has no logged sets yet. Change Week 1 start in Me instead." };
+    for (const x of G.rows) if (x.week > 0) (ses[x.week + "|" + x.day] = ses[x.week + "|" + x.day] || []).push(x);
+    const L = Object.values(ses), open = L.filter(s => !done(s) && (s[0].week - 1) * 7 + G.dayOff(s[0].day, s[0].week) >= n0);
+    if (!open.length) return { err: "Your block ends before you go. Start the next block when you are back." };
+    const max = Math.max(...L.map(s => s[0].week)), gap = Array.from({ length: max }, (_, i) => i + 1).find(k => !L.some(s => s[0].week === k) && !G.awayL().some(q => k >= q.w && k < q.f));
+    if (gap) return { err: `Week ${gap} has no sessions. If another device set a pause, open the app there first. Then try again.` };   // its rows can be here before its setting
+    const w = Math.min(...open.map(s => s[0].week)), wk = L.filter(s => s[0].week === w).map(s => s.filter(x => !x.added)).filter(s => s.length), dy = s => G.dayOff(s[0].day);
+    const wr = Math.floor((n1 + 1) / 7) + 1, off = (n1 + 1) % 7, light = n >= 14 && !G.isDl(w);
+    const fits = light ? off < 4 && wk.some(s => dy(s) >= off) : open.every(s => s[0].week > w || dy(s) >= off);
+    const first = fits ? wr : wr + 1, ret = light ? first : 0, f = light ? first + 1 : first, back = isoDay(dAt(fits ? n1 + 1 : first * 7 - 7)), sh = f - w;
+    if (done(G.rows.filter(x => x.week >= first))) return { err: "You already logged a session after these dates." };
+    if (L.some(s => s.some(x => { const t = String(raw(x)[47] || "").slice(0, 10); return G.loggedSets(x) && (t ? t >= from : (x.week - 1) * 7 + dy(s) >= n0); }))) return { err: "You already logged a session on or after your first day away. Choose a later first day." };
+    const end = Math.max(...open.map(s => s[0].week)) + sh; if (end > 24) return { err: "The block would end after week 24, the last week the sheet has room for. Start a new block when you are back." };
+    const free = []; for (let r = G.ADD0; r <= G.ADDN; r++) if (!String((G.D.log[r - 5] || [])[0] ?? "")) free.push(r);
+    const lite = ret ? wk.filter(s => ret > wr || dy(s) >= off).flat() : [], again = ret ? wk.filter(s => !open.some(o => o[0].week === w && o[0].day === s[0].day)).flat() : [];
+    if (lite.length + again.length > free.length) return { err: "The Log tab has no room for a Return week. Remove some lifts you added by hand." };
+    const cut = v => n >= 28 ? Math.max(1, Math.round(v * 0.5)) : Math.max(1, v - 1), copy = (x, wn, l) => { const v = raw(x);
+      return [wn, x.day, l ? v[2].replace(/\s*\[(LP|SH|DS|MR|RP|BFR)\]/g, "") : v[2], l ? cut(x.setsBase ?? (+v[3] || 1)) : v[3], v[4], l ? "3" : v[5], v[26], v[27] || 1, v[28] || 4]; };
+    return { p: { b: isoDay(G.dateForIndex(4)), from, back, n, w, f, ret, dy: G.D.daily.slice(4 + (end - sh) * 7, 4 + end * 7).map(v => String((v || [])[5] ?? "")) }, last: end * 7 - 1, was: (end - sh) * 7 - 1,
+      move: open.flat().map(x => [x.r, x.week + sh, raw(x)[3]]), add: lite.map(x => copy(x, ret, 1)).concat(again.map(x => copy(x, f))).map((v, i) => [free[i], v]) };
+  }
+  // the settings that name a week go with it
+  function awSets(from, sh) {
+    const mv = k => +k >= from ? +k + sh : +k;
+    if (settings.deloadW) settings.deloadW = settings.deloadW.map(mv);
+    for (const k of ["deloadAt", "deloadBase"]) if (settings[k]) settings[k] = Object.fromEntries(Object.entries(settings[k]).map(([a, v]) => [mv(a), v]));
+    const d = {}; for (const k of Object.keys(settings)) { const m = /^days_w(\d+)$/.exec(k); if (m && +m[1] > from && settings[k]) { d["days_w" + (+m[1] + sh)] = settings[k]; settings[k] = ""; } } Object.assign(settings, d);
+    new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4));   // the day mark in the sheet names the week too
+  }
+  const runs = L => L.sort((a, b) => a[0] - b[0]).reduce((o, v) => { const q = o[o.length - 1]; q && q[q.length - 1][0] === v[0] - 1 ? q.push(v) : o.push([v]); return o; }, []);
+  const kStr = v => G.keyJoin([0, 1, 2].map(k => v[k]).map(c => String(c ?? "").replace(/^'/, "")));
+  // aw: for each row its week, day and lift before and after, and the settings that changed. awPlace reads the rows again just before the write goes
+  function awWrite(move, add, i0, i1, dy, st) {
+    const data = [], m = {}, at0 = r => kStr(G.D.log[r - 5] || []); for (const v of move) { const o = at0(v[0]); m[v[0]] = [o, o.replace(/^[^|]*/, v[1])]; } for (const [r, v] of add) m[r] = [at0(r), kStr(v)];
+    const lg = G.D.log, put = (r, c, v) => { const q = lg[r - 5] || (lg[r - 5] = []); while (q.length < 29) q.push(""); q[c] = String(v ?? ""); };
+    for (const q of runs(move)) { const at = c => `Log!${c}${q[0][0]}:${c}${q[q.length - 1][0]}`;
+      data.push({ range: at("A"), values: q.map(v => [v[1]]) }, { range: at("D"), values: q.map(v => [v[3] || v[2]]) }); q.forEach(v => { put(v[0], 0, v[1]); put(v[0], 3, v[2]); }); }   // D is written as a number: the template's formula reads the sets from the week number. Remove the pause writes the formula back (v[3])
+    for (const q of runs(add)) { const a = q[0][0], b = q[q.length - 1][0], t = v => v.map(c => G.textSafe(String(c ?? "")));
+      data.push({ range: `Log!A${a}:F${b}`, values: q.map(v => t(v[1].slice(0, 6))) }, { range: `Log!AA${a}:AC${b}`, values: q.map(v => t(v[1].slice(6))) });
+      q.forEach(([r, v]) => v.forEach((c, i) => put(r, i < 6 ? i : 20 + i, c))); }
+    G.digest(); ls.set("gl.cache", G.D); save();
+    const day = []; for (let i = i0; i <= Math.min(i1, G.D.daily.length - 1); i++) { const p = G.planFor(G.dateForIndex(i)); day.push([p && p.over && dy ? dy[i - i1 - 1 + dy.length] ?? "Rest" : p && p.week > 0 && p.code || "Rest"]); }
+    data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + day.length}`, values: day });
+    return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
+  }
+  // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
+  // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
+  async function awPlace(q, skip) {
+    const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300"; let v, sv;
+    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR]); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR]); sv = 0; }   // 400: no settings tab yet
+    if (!v || G.setOn() && sv === undefined) throw { code: "offline" };   // an answer with no ranges in it says nothing
+    if (sv) {   // the rows and the pause itself go in one write, so another phone never sees one without the other
+      const J = x => JSON.stringify(x || []), [, a, b] = st.find(x => x[0] === "away"), s = shSet(sv, "away");
+      if (J(s) === J(b)) return awIn(q);   // it landed and its answer was lost, or another phone made the same change
+      G.setStamp(); G.setMerge(sv); if (J(settings.away) !== J(b) || J(s) !== J(a)) { awBack(q, sv); return false; }   // another phone set or removed a pause after this one
+    }
+    const send = () => { if (sv) { const r = G.setRows(sv); q.data = q.data.filter(w => !/^'App settings'/.test(w.range)).concat(sv.length ? r.slice(1) : r); } return true; };
+    const row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
+    if (ids.every(r => is(r, 1))) return skip && !sv ? awIn(q) : send();
+    if (ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) { if (!skip) return send(); awBack(q, sv, true); return false; }
+    // every row is in its new week: the write landed and its answer was lost, then a lift got another name. The settings are right, so only the wait ends
+    if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
+    awBack(q, sv); return false;
+  }
+  const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
+  const awIn = q => { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
+  // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
+  function awBack(q, sv, skip) {
+    const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
+    for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
+    new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4)); save(); G.digest();
+    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
+  }
+  // the Log's Sets cells as typed: a formula (template sheet) or a number
+  const awFx = async () => (((await G.api("GET", "/values:batchGet?ranges=" + encodeURIComponent(`Log!D5:D${G.ADD0 - 1}`) + "&valueRenderOption=FORMULA")).valueRanges || [])[0] || {}).values || [];
+  const isFx = v => /^=/.test(String((v || [])[0] ?? ""));
+  function awOff(p, fx, st) {
+    if (done(G.rows.filter(x => x.week >= (p.ret || p.f)))) return "You already logged a session after the pause, so it stays.";
+    const cp = G.rows.filter(x => isCopy(x) && (x.week === p.ret || x.week === p.f && !G.awayL().some(q => q !== p && q.ret === p.f)));
+    // the sessions that the pause moved away are back already, for example from another phone: a second move would double them
+    const own = G.rows.filter(x => !x.added && !cp.includes(x)), aft = own.filter(x => x.week >= p.f), here = own.filter(x => x.week >= p.w && x.week < p.f && !done(own.filter(y => y.week === x.week && y.day === x.day)));
+    if (!aft.length || here.some(x => x.week > p.w || aft.some(y => y.week === p.f && y.day === x.day))) return "The paused weeks already have their sessions in your sheet, so nothing was moved. Another device probably removed this pause.";
+    const k = p.nf ? fx.findIndex(isFx) : -1, back = r => k >= 0 && r < G.ADD0 && !p.nf.includes(r) ? fx[k][0].replace(new RegExp(`(\\$A[BC]?)${k + 5}\\b`, "g"), "$1" + r) : "";
+    if (p.nf && settings.revSets) { if (k >= 0) settings.revSets = { app: false, from: 1, sid: settings.sheetId }; else settings.revSets.aw = { b: p.b, w: p.w }; }
+    const mv = G.rows.filter(x => x.week >= p.f && !cp.includes(x)).map(x => [x.r, x.week - p.f + p.w, raw(x)[3], back(x.r)]);
+    const i1 = Math.max(...mv.map(v => v[1])) + p.f - p.w; settings.away = settings.away.filter(q => q !== p); awSets(p.f, p.w - p.f); awWrite(mv, cp.map(x => [x.r, Array(9).fill("")]), dN(p.from) + 4, 3 + 7 * i1, p.dy, st); return "";
+  }
+  const awLine = w => { if (G.noWrite() || !w) return ""; const p = awCur(); return `<button type="button" class="linkbtn swbtn" data-pt="aw">${p ? `Paused ${dTxt(dN(p.from))} to ${dTxt(dN(p.from) + p.n - 1)}` : "Going away? Pause the plan"}</button>`; };
+  const awSay = p => `about ${p.n >= 28 ? "25% less weight and half the sets" : "10% less weight and 1 set fewer per lift"}`;
+  function awTop(w) {
+    const p = G.awayL().find(q => w === q.ret || w >= Math.floor(dN(q.from) / 7) + 1 && dN(q.back) > w * 7 - 7); if (!p) return "";
+    return `<p class="sub awtop">${w === p.ret ? `<b>Return week:</b> ${awSay(p)}. Your plan carries on next week.` : `<b>Paused until ${dTxt(dN(p.back))}.</b>`}</p>`;
+  }
+  let awBusy = false;
+  function awOpen() {
+    let el = $("ptsheet"); if (!el) { el = document.createElement("div"); el.id = "ptsheet"; el.className = "sheet"; document.body.append(el); }
+    const p = awCur(), f = (id, l) => `<label for="${id}">${l}</label><input id="${id}" type="date" min="${isoDay(G.dateForIndex(4))}">`;
+    el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-pt="close" aria-label="Close">✕</button><h2>Pause the plan</h2><span></span></div><div class="sheetbody"><section class="card">
+      ${p ? `<p class="sub">Away ${dTxt(dN(p.from))} to ${dTxt(dN(p.from) + p.n - 1)}. Training starts again on ${dTxt(dN(p.back))}${p.ret ? " with a Return week" : ""}. To change the dates, remove the pause and set it again.</p>`
+        : `<p class="sub">Your open sessions move to after your holiday. The days away do not count as missed.</p><div class="ptin" style="grid-template-columns:minmax(0,1fr) 168px">${f("ptawA", "First day away")}${f("ptawB", "Last day away")}</div>`}
+      <div id="ptawOut" class="sub" style="margin-top:12px" aria-live="polite"></div>
+      <button type="button" class="btn full" data-pt="${p ? "awoff" : "awgo"}" style="margin-top:12px"${p ? "" : " disabled"}>${p ? "Remove the pause" : "Pause the plan"}</button></section></div>`;
+    requestAnimationFrame(() => el.classList.add("on"));
+  }
+  function awShow() {
+    const o = $("ptawOut"), a = awPlan($("ptawA").value, $("ptawB").value), p = a.p; document.querySelector("[data-pt=awgo]").disabled = !p;
+    o.innerHTML = !p ? a.err : `${p.ret ? `<b>${dTxt(dN(p.back))}: Return week.</b> The same lifts as week ${p.w}, with ${awSay(p)}. The week after, week ${p.w} starts in full and the plan carries on.` : `<b>${dTxt(dN(p.back))}:</b> the plan carries on where you stopped.`}
+      <br>The block ends ${dTxt(a.last)}, not ${dTxt(a.was)}. Week numbers follow the calendar, so week ${p.w} becomes week ${p.f}.`;
+  }
+  async function awDo(b) {
+    if (awBusy) return; awBusy = true; const o = $("ptawOut"), v = ["ptawA", "ptawB"].map(k => ($(k) || {}).value), say = t => { awBusy = false; b.disabled = false; o.textContent = t; };
+    b.disabled = true; o.textContent = "Saving…";
+    let fx; try { await G.flush(); if (await Promise.race([G.loadAll().then(() => 0), new Promise(r => setTimeout(() => r(1), 20000))]) || await G.loadSettingsTab()) throw 0; if (G.setNone()) { await G.setSync(true); if (G.setNone()) throw 0; }
+      for (let i = 0; i < 4 && (!i || G.waits()); i++) { await G.flush(); fx = await awFx(); } if (G.waits()) return say("Other changes still wait to go to your sheet. Nothing was changed. Try again in a moment."); }   // a settings write that still waits would carry the pause before its rows
+    catch (e) { return say("Your sheet did not answer. Nothing was changed. Try again when you are online."); }
+    const p = awCur(), st = JSON.parse(JSON.stringify(settings)); let err;
+    if (b.dataset.pt === "awoff") err = p ? awOff(p, fx, st) : "";
+    else { const a = p ? { err: "Another device already set a pause. Close this and look at it first." } : awPlan(...v); err = a.err;
+      if (a.p) { const at = a.move.map(v => v[0]), nf = at.filter(r => !isFx(fx[r - 5])); if (nf.length < at.length) { a.p.nf = nf; G.rvMark(true); settings.revSets.aw = { b: a.p.b, w: a.p.ret || a.p.f }; }
+        settings.away = [...G.awayL(), a.p]; awSets(a.p.w, a.p.f - a.p.w); awWrite(a.move, a.add, dN(a.p.from) + 4, a.last + 4, null, st); } }
+    if (err) return say(err); G.setSync(); awBusy = false; G.haptic && G.haptic("ok"); $("ptsheet").classList.remove("on"); go();
   }
 
   // AF55 (App Feature Evidence 7.3-7.5): adults who switch it on, never in calm mode or under 18. Arm, thigh and calf only
@@ -403,6 +540,8 @@ window.GN_PT = G => {
     if (a === "wwq") { wwQ = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(c => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); const u = document.querySelector("[data-pt=wwuse]"); if (u) { u.dataset.pt = "wwgo"; u.textContent = "Work it out"; } return; }
     if (a === "wwgo") return wwCalc();
     if (a === "wwuse") { settings.ptWW = Object.assign({}, settings.ptWW, { [G.mk(wwX)]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
+    if (a === "aw") return awOpen();
+    if (a === "awgo" || a === "awoff") return awDo(b);
     if (a === "close") return $("ptsheet")?.classList.remove("on");
     if (a === "lgot") { const L = ls.get("gl.ptLearn", { seen: [] }); if (!L.seen.includes(L.k)) L.seen.push(L.k); L.hide = 1; ls.set("gl.ptLearn", L); return go(); }
     if (a === "loff") { settings.ptLearnOff = true; save(); return go(); }
@@ -414,7 +553,7 @@ window.GN_PT = G => {
       settings.ptMob = [...(settings.ptMob || []).filter(x => x.d !== e.d), e]; save(); mobOpen = false; return go();
     }
   }
-  document.addEventListener("input", ev => { if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
+  document.addEventListener("input", ev => { if (/^ptaw/.test(ev.target.id)) return awShow(); if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
+  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, body: () => tapeCard() + mobCard() };
 };

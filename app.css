@@ -1774,8 +1774,15 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .ntline,.topline{margin-top:6px;font-size:13px}.topline{flex-basis:100%}.ntline .chips{margin-top:4px}
 
 /* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
-#pracbar ol{margin:6px 0 12px;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
-body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
+#pracbar ol{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:19px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
+/* Practice in the new look (Kyle 25 Dec): the top bar and the notice share one amber tint; the bar stays on screen, so practice is always marked */
+body.practice #top{background:color-mix(in srgb,var(--amb) 24%,var(--card))!important}body.practice #top,html #pracbar{--mut:color-mix(in srgb,var(--ink) 85%,var(--card))}
+html #view>:is(#pracnote,#pracbar){box-sizing:border-box;margin:12px 16px 14px;padding:9px 12px 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--amb) 24%,var(--card));box-shadow:3px 3px 0 var(--shadow,#121212)}
+html #view>#pracnote.pin{margin:0 0 14px}
+#view>:is(#pracnote,#pracbar)::before,#view>:is(#pracnote,#pracbar)::after{content:none}
+#pracnote b,#pracbar h2{display:block;font-size:15px;line-height:20px;margin:0 0 2px}html:not([data-skin]) #pracbar h2{font-size:18px}
+#view>:is(#pracnote,#pracbar) .sub{margin:0;font-size:13px;line-height:17px;color:var(--ink)}
+#pracnote .ssbtns{margin:8px 0 0;gap:8px}#pracnote .btn,#pracbar .btn{height:auto;min-height:44px;margin:0;padding-block:0;font-size:15px;white-space:normal;line-height:18px}
 
 .valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .valrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -2179,6 +2186,7 @@ body:has(#view>.tline):has(.timer.on:not(.away)){padding-bottom:calc(var(--tabh)
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
 .tabs a.on svg{transform:none}
+html:not([data-skin]) .tabs::before,html:not([data-skin]) .tabs .tind{display:none}.tabs:not(:has(a.on)) .tind{opacity:0}/* one even orange line over the bar: no thicker piece above the open tab (Kyle 25 Dec) */
 
 /* RW74 C: the Ill tag on the corner of the plan box */
 .plancard.illon{position:relative;overflow:visible;margin-top:22px}
@@ -2477,7 +2485,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 }
 /* SP1: the gym question sits at the top of the Train page, under the top part */
 #gymslot{margin:0}/* Kyle 24 Dec 16:51: the gym line and the gym questions are a strip between the top bar and the lifts: same left edge, same orange bar */
-#gymslot>:is(.gymat,.gymq){position:relative;box-sizing:border-box;max-width:none;margin:0;padding:8px 16px 8px 17px;border:0;border-bottom:3px solid var(--line);border-radius:0;background:none;font-size:14px}#gymslot>.gymq{padding-block:12px 14px}#gymslot>:is(.gymat,.gymq)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red)}
+#gymslot>:is(.gymat,.gymq){position:relative;box-sizing:border-box;max-width:none;margin:0;padding:8px 16px 8px 17px;border:0;border-radius:0;background:var(--card);font-size:14px}#gymslot>.gymq{padding-block:12px 14px}#gymslot>:is(.gymat,.gymq)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red)}
 #gymslot>.gymat{min-height:44px;flex-wrap:wrap}#gymslot>.gymat>span:first-child{flex:1 1 170px}
 #gymslot .row2{justify-content:flex-start}#gymslot .gytrip{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}#gymslot .row2 .btn{height:auto;min-height:44px;padding:6px 14px;line-height:1.1}#gymslot .txt{height:44px;box-sizing:border-box;padding:0 10px;border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card));color:var(--ink);font:600 16px Inter,sans-serif}
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
@@ -2497,8 +2505,8 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* SP8 (Kyle 20 Dec): six tabs (Progress with the Cardio type) stay on one row that slides, so the top part is one row shorter */
 html:not(.dsk) .seg:has(>a:nth-child(6)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 html:not(.dsk) .seg:has(>a:nth-child(6))>a{flex:none}
-/* SP9: the first-day hint line */
-.holdn{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:var(--ink);color:var(--bg);font:600 13px/1.35 Inter,system-ui,sans-serif}
+/* SP9: the first-day hint line. No black block, and no line under the gym strip: on Train both are part of the lift below (Kyle 25 Dec) */
+.holdn{margin:0 0 10px;padding:8px 16px 0 17px;color:var(--mut);font:500 13px/1.35 Inter,system-ui,sans-serif}.holdn:has(~#deck){margin:0;background:var(--card);box-shadow:inset 7px 0 var(--red)}
 /* PC hunt 22 Dec: on a wide window in the phone layout (Windows 125% on 1366, split screen, tablet) these blocks ran the full width beside 640 px cards */
 html:not(.dsk) #view>:is(.holdn,#gymslot,.stwin,.sttabs,.btn.full){max-width:640px;margin-left:auto;margin-right:auto}
 @media (min-width:700px){html:not(.dsk) #view>.btn.full{display:block}}
@@ -2855,3 +2863,14 @@ html:not(.dsk) .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:block}html:n
 @media (max-width:359px){html[data-ts=xl]:not(.dsk) .tc .chips.flags{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}}
 html:not(.dsk) .tc .finall{border-top:0;padding:4px 0 2px}html:not(.dsk) .tc .finall input{height:44px;border:2px solid var(--ink);border-radius:6px;background:light-dark(#fff,var(--card))}
 @media (max-width:359px){.fsl>small{font-size:12px}html:not(.dsk) .tc .set.saved>.fsl{gap:7px!important}}
+/* The top on a phone (Nut theme only; other themes keep their own look). iOS gives the strip behind the clock the background-color of this box, so each line is a shadow or a part inside it.
+   TBAR29 (Kyle 24 Dec): Today and Me are a card with round corners and an orange line below.
+   TBAR47 (Kyle 25 Dec): Train and the pages with tabs have one 4px line at the bottom edge, pale orange and with no black. It is full orange below the open tab; on Train it fills with the saved sets. */
+html:not(.dsk):not(.exone):not([data-skin]) #top:not(:empty){background:var(--card)}html:not(.dsk):not(.exone):not([data-skin]) #top:not(:empty)::before{display:none}html:not(.dsk):not(.exone):not([data-skin]) #top .avcog{color:var(--card);border-color:var(--card)}
+html:not(.dsk):not(.exone):not([data-skin]) #top:not(:empty):not(:has(.seg,.trtop,.trone)){border-bottom:2px solid var(--ink);border-radius:0 0 22px 22px;box-shadow:0 6px 0 var(--red);margin-bottom:6px;padding-bottom:10px}
+html:not(.dsk):not(.exone):not([data-skin]) #top:has(.seg,.trtop,.trone){border-bottom:0;box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--red) 24%,var(--card))}html:not(.dsk):not(.exone):not([data-skin]) #top .mo-plates{bottom:4px}html:not(.dsk):not(.exone):not([data-skin]) #top:has(.seg) .seg a.on{box-shadow:inset 0 -4px 0 var(--red)!important}
+html:not(.dsk):not(.exone):not([data-skin]) #top:has(.trtop){padding-bottom:9px}html:not(.dsk):not(.exone):not([data-skin]) #top .trtop{position:static}html:not(.dsk):not(.exone):not([data-skin]) #top .trtop .trpl .prog{display:block!important;position:absolute;inset:auto 0 0;width:auto;height:4px;border:0;background:none}html:not(.dsk):not(.exone):not([data-skin]) #top .trpl .prog i{background:var(--red)}html:not(.dsk):not(.exone):not([data-skin]) #top .trpl .mo-clk{margin-left:auto}html.trcardio #top .trpl .prog i{width:0!important}
+/* HG5: the gym band. It is 28 px high. The tap area is 44 px when the first lift is open; a closed lift keeps its own taps. */
+#gymslot>.hg{z-index:1;min-height:28px;padding:0;gap:0;border-bottom:1px solid var(--line);color:var(--ink)}#gymslot>.hg::before{display:none}#gymslot>.hg.away{border-bottom:0;background:color-mix(in srgb,var(--cyan) 28%,var(--card))}html:not([data-skin]) #gymslot>.hg.away,html:not([data-skin]) #gymslot>.hg.away b{background:var(--cyan);color:#121212}
+.hg>[data-gym]{all:unset;box-sizing:border-box;position:relative;flex:1 1 13em;min-width:min-content;display:flex;align-items:center;gap:6px;padding:4px 16px 4px 17px;font:500 13px/1.25 Inter,sans-serif;cursor:pointer}#gymslot:has(+#deck>.tli.on:first-child) .hg>[data-gym]::after{content:"";position:absolute;inset:0 0 -16px}.hg>[data-gym]:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.hg svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6}.hg [data-gym] b{overflow-wrap:break-word}.hg [data-gym] span{flex:none;margin-left:auto;font-weight:600;white-space:nowrap}#gymslot>.hg>.linkbtn{flex:none;margin:3px 12px 5px auto}.hg:has(>.linkbtn)>[data-gym]{padding-right:8px}

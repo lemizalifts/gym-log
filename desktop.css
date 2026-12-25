@@ -398,6 +398,7 @@ html.dsk .obpc .op-tip b{display:block;font-size:11.5px;letter-spacing:.06em;tex
 /* RW116: on a PC the friend pill sits at the bottom right of the window (there is no tab bar) */
 html.dsk .fpill{bottom:24px;max-width:min(70vw,420px)}
 /* #331 on PC: the practice steps card sits above the exercise card in the middle column */
+html.dsk #view>#pracnote{grid-column:1/-1;column-span:all;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:center;margin:0 0 14px}html.dsk #pracnote .ssbtns{grid-area:1/2/span 2;margin:0;display:flex}html.dsk #pracnote .btn{min-height:36px;padding-inline:16px}html.dsk[data-r=train] #view>#pracbar{margin:0}
 html.dsk[data-r=train] #view>#pracbar{grid-row:1}
 html.dsk[data-r=train] #view:has(>#pracbar)>.deck{grid-row:2}
 html.dsk[data-r=train] #view:has(>#pracbar)>.tside,html.dsk[data-r=train] #view:has(>#pracbar)>.tinfo{grid-row:1/span 2}

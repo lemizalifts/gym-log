@@ -19,6 +19,10 @@ check("no setting has two entries", new Set(names).size === names.length, names.
 const known = n => needs.includes(n) || n === "box"; check("every group in GATED is a need in gates.js", Object.keys(map.GATED).every(known), Object.keys(map.GATED).filter(n => !known(n)));
 const off = [...needs, "box"].filter(n => !map.OFF[n] || !map.GATED[n]); check("every need has its settings and a way to turn it off in the run", !off.length, off);
 const tags = files.filter(f => f !== "gates.js").flatMap(f => [...src[f].matchAll(/data-needs=\\?["']([^"'\\]*)|\bcan\(["'`]([^"'`]*)/g)].flatMap(m => (m[1] ?? m[2]).trim().split(/\s+/).map(n => [n.replace(/^!/, ""), f])));
+for (const m of src["recap.js"].matchAll(/\bneeds: "([^"]*)"/g)) for (const n of m[1].split(" ")) tags.push([n.replace(/^!/, ""), "recap.js"]);   // recap pages
+const steps = Object.entries(JSON.parse(rd("guides.json"))).flatMap(([p, l]) => l.filter(s => s[2]).map(s => [p, s[1], s[2]]));   // guide sentences
+for (const [p, , o] of steps) for (const k of Object.keys(o)) for (const n of k.split(" ")) tags.push([n.replace(/^!/, ""), "guides.json " + p]);
+check("every guide sentence with a need is in its step's text", steps.length > 0 && steps.every(([, t, o]) => Object.values(o).every(x => [].concat(t).some(y => y.includes(x)))), steps);
 const bad = tags.filter(([n]) => !needs.includes(n) && !/^box:[A-Z]{1,4}$/.test(n)); check("every tag in the app names a need in the list", !bad.length, bad);
 (async () => { const h = await open({ now: "2027-01-06T09:30:00", hash: "#today", settings: { source: "Whoop" } }); await h.page.waitForTimeout(700);
   const pages = (await h.ev(`GUIDE_KEYS`)).concat(["PROG_SUBS", "progSubs", "planSubs"].flatMap(n => { const l = [...src["app.js"].match(new RegExp("const " + n + " = .*"))[0].matchAll(/\["(\w+)", ["{]/g)]; if (!l.length) return ["no pages read from " + n]; return l.map(m => (n === "planSubs" ? "plan/" : "progress/") + m[1]); })).filter(p => !map.PAGES.includes(p)); check("every page is in the run with settings off", !pages.length, pages);
