@@ -20,7 +20,7 @@ const { check } = require("../lib.js"), { strip } = require("../../strip.js"), R
   const srv = http.createServer((q, r) => { try { r.end(site(q.url.slice(1).split("?")[0])); } catch (_) { r.statusCode = 404; r.end(); } });
   await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
   const run = (RELEASE, LIMIT, BASE = "") => new Promise(res => { const o = path.join(d, "..", path.basename(d) + ".out"); fs.writeFileSync(o, ""); let out = "";
-    const p = spawn(process.execPath, ["tools/test/live-wait.js", `http://127.0.0.1:${srv.address().port}/`], { cwd: d, env: { ...process.env, RELEASE, BASE, LIMIT, GITHUB_OUTPUT: o, NODE_PATH: [process.env.NODE_PATH, path.join(ROOT, "node_modules")].filter(Boolean).join(path.delimiter), NODE_USE_ENV_PROXY: "" } });
+    const p = spawn(process.execPath, ["tools/test/live-wait.js", `http://127.0.0.1:${srv.address().port}/`], { cwd: d, env: { ...process.env, LIVE_APP: d + ".app.js", RELEASE, BASE, LIMIT, GITHUB_OUTPUT: o, NODE_PATH: [process.env.NODE_PATH, path.join(ROOT, "node_modules")].filter(Boolean).join(path.delimiter), NODE_USE_ENV_PROXY: "" } });
     p.stdout.on("data", x => out += x); p.stderr.on("data", x => out += x); p.on("close", code => res({ code, out, set: fs.readFileSync(o, "utf8") })); });
   const old = from(s1), two = from(s2);
   site = old; let r = await run(m2, 1);
@@ -41,5 +41,5 @@ const { check } = require("../lib.js"), { strip } = require("../../strip.js"), R
   r = await run(m4, 1, m4);
   check("at night, a merge that has no version yet: green on the last release, with no tests", r.code === 0 && r.set === `sha=${s4}\ncases=\n`, r);
   r = await run(m5, 1); check("that merge itself is not live yet: red", r.code === 1 && /no version stamp on main yet/.test(r.out), r.out);
-  srv.close(); fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(d + ".out", { force: true });
+  srv.close(); fs.rmSync(d, { recursive: true, force: true }); for (const x of [".out", ".app.js"]) fs.rmSync(d + x, { force: true });
 })();

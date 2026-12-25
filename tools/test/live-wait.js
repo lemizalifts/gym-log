@@ -3,7 +3,7 @@
    Live = config.js has the release's version AND every shipped file equals that commit's file (app.js after tools/strip.js).
    A newer release that is live in the meantime counts too. Asks every 5 s; exit 1 after LIMIT seconds (default 360).
    Writes for the workflow: sha (the commit that is live), cases (test files that the release added or changed).
-   The live app.js goes to /tmp/live-app.js: LIVE_APP=/tmp/live-app.js makes the tests run on it (lib.js). */
+   The live app.js goes to LIVE_APP (/tmp/live-app.js): LIVE_APP=/tmp/live-app.js makes the tests run on it (lib.js). */
 const { execFileSync } = require("child_process"), fs = require("fs"), path = require("path"), { strip } = require("../strip.js");
 const URL0 = process.argv[2] || "https://lemizalifts.github.io/gym-log/", LIMIT = +process.env.LIMIT || 360, CAP = 2400;
 const raw = (...a) => execFileSync("git", ["-c", "core.quotePath=false", ...a], { cwd: path.join(__dirname, "..", ".."), maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
@@ -25,7 +25,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       if (!at) why = `live version ${v}, this release has ${ok.length ? version(raw("show", ok[0] + ":config.js")) : "no version stamp on main yet"}`;
       else {
         const old = (await Promise.all(files(at).map(async f => { const live = await get(f), want = raw("show", at + ":" + f);
-          if (f === "app.js") fs.writeFileSync("/tmp/live-app.js", live);
+          if (f === "app.js") fs.writeFileSync(process.env.LIVE_APP || "/tmp/live-app.js", live);
           return live.equals(f === "app.js" ? Buffer.from(strip(want.toString())) : want) ? "" : f; }))).filter(Boolean);
         if (!old.length) { sha = at; console.log(`PASS version ${v} is live after ${Math.round((Date.now() - t0) / 1000)} s, ${files(at).length} files equal ${at.slice(0, 7)}`); break; }
         why = `version ${v}, but these live files differ from ${at.slice(0, 7)}: ${old.slice(0, 8).join(", ")}`;
