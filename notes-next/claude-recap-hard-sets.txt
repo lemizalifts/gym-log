@@ -1,1 +1,0 @@
-The hard sets in the session recap count every set, also when some sets still wait to go to your sheet.
