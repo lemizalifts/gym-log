@@ -1,4 +1,4 @@
-# Gym log
+# Gym Nut Training
 
 A phone app (installable web app) for a hypertrophy training block. It reads and writes the owner's Google Sheet.
 

@@ -1,6 +1,6 @@
 {
-  "name": "GN Training Log",
-  "short_name": "GN Training",
+  "name": "Gym Nut Training",
+  "short_name": "Gym Nut",
   "description": "Hypertrophy block logger: training, daily check-in, progress and Sunday review, saved to your Google Sheet.",
   "start_url": "./#today",
   "scope": "./",

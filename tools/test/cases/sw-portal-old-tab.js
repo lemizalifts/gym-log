@@ -55,7 +55,7 @@ let BASE;
     srv.mode = "down"; await h.ctx.setOffline(true);
     await h.page.reload(); await h.page.waitForTimeout(1500);
     check("captive portal: after it, the app still opens offline from its copy", await appUp(h.page), await shown(h.page));
-    const kept = await get(); check("captive portal: the privacy page and the shared-workout page stay readable offline", kept.join() === real.join() && real.every(t => /GN Training/.test(t)), { real, kept });
+    const kept = await get(); check("captive portal: the privacy page and the shared-workout page stay readable offline", kept.join() === real.join() && real.every(t => /Gym Nut Training/.test(t)), { real, kept });
     const bad = await h.page.evaluate(async () => { const out = []; for (const k of await caches.keys()) { const c = await caches.open(k); for (const q of await c.keys()) { const t = await (await c.match(q)).clone().text(); if (/Sign in to Free Wi-Fi/.test(t)) out.push(new URL(q.url).pathname + new URL(q.url).search); } } return out; });
     check("captive portal: no app file in the copy was replaced by the portal page", !bad.length, bad.slice(0, 6));
     srv.mode = "ok"; await h.browser.close();
