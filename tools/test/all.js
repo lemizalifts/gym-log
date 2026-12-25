@@ -1,12 +1,12 @@
 /* Runs the smoke test and every file in cases/. Prints one line per file and exits 1 when any check fails.
    Run: node tools/test/all.js            (all files)
-        node tools/test/all.js cardio     (only the files whose name holds "cardio")
+        node tools/test/all.js cardio gym (only the files whose name holds one of these words)
    Speed: files run JOBS at a time (default: one per CPU core). SHARD=k/n runs only share k of n (1-based), so CI can
    split the suite over several machines. Files in SOLO run first and alone, because they measure time. */
 const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
-const want = process.argv[2] || "";
+const want = process.argv.slice(2);
 const SOLO = ["speed-budget.js"];
-const all = [path.join(__dirname, "smoke.js"), ...fs.readdirSync(path.join(__dirname, "cases")).filter(f => f.endsWith(".js")).sort().map(f => path.join(__dirname, "cases", f))].filter(f => f.includes(want));
+const all = [path.join(__dirname, "smoke.js"), ...fs.readdirSync(path.join(__dirname, "cases")).filter(f => f.endsWith(".js")).sort().map(f => path.join(__dirname, "cases", f))].filter(f => !want.length || want.some(w => f.includes(w)));
 // Shards: deal files out by their last known run time (tools/test/times.json), longest first, to the share with the least time.
 const [k, n] = (process.env.SHARD || "1/1").split("/").map(Number);
 // times-auto.json is newer: Deploy writes it from the last green run (times-auto.sh). Do not edit it by hand.

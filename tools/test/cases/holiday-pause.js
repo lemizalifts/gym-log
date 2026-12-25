@@ -1,12 +1,12 @@
 // FR7 (Kyle: option B): a pause for a holiday, a lighter Return week, then the plan carries on. Real sheet writes, two phones.
-const { open, check, logSet } = require("../lib.js"), F = require("../fakesheet.js"), fs = require("fs"), path = require("path");
+const { open, check, logSet, rested } = require("../lib.js"), F = require("../fakesheet.js"), fs = require("fs"), path = require("path");
 const wait = async (h, code, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await h.ev(code)) return true; await h.page.waitForTimeout(150); } return false; };
 const tap = (h, sel) => h.page.evaluate(q => { const b = document.querySelector(q); if (!b) throw new Error("no " + q); b.click(); }, sel);
 // done = the week|day keys with logged sets
 const seed = done => { const D = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json"))), day = { D1: 14, D2: 15, D3: 16, D4: 17, D5: 18, D6: 19 };
   D.log.forEach(r => { if (!done.includes(r[0] + "|" + r[1])) return; while (r.length < 48) r.push(""); r[7] = "40"; for (let k = 0; k < +r[3]; k++) { r[8 + 2 * k] = "8"; r[9 + 2 * k] = "2"; } r[47] = `2026-12-${day[r[1]] + 7 * (r[0] - 1)}T10:00:00`; }); return D; };
 const W1 = ["1|D1", "1|D2", "1|D3", "1|D4", "1|D5", "1|D6"], W2 = ["2|D1", "2|D2", "2|D3"];
-const phone = async (S, now, x = {}) => { const h = await open(Object.assign({ now, hash: "#plan/week", token: true, google: S.handler }, x)); await wait(h, "setTab !== undefined && !queue.length && !!ptApi"); return h; };
+const phone = async (S, now, x = {}) => { const h = await open(Object.assign({ now, hash: "#plan/week", token: true, google: S.handler }, x)); await rested(h); return h; };
 const pause = async (h, a, b) => { await tap(h, "[data-pt=aw]"); for (const [id, v] of [["ptawA", a], ["ptawB", b]]) await h.page.fill("#" + id, v); return h.page.evaluate(() => ({ t: document.querySelector("#ptawOut").innerText.replace(/\s+/g, " "), off: document.querySelector("[data-pt=awgo]").disabled })); };
 const save = async h => { await tap(h, "[data-pt=awgo]"); await wait(h, "(settings.away || []).length && !queue.length && !document.querySelector('#ptsheet.on')"); };
 const weeks = h => h.ev(`JSON.stringify(Object.fromEntries([...new Set(rows.map(x => x.week))].sort((a, b) => a - b).map(w => [w, [...new Set(rows.filter(x => x.week === w).map(x => x.day))].sort().join("").replace(/D/g, "")])))`).then(JSON.parse);

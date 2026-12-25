@@ -4,7 +4,7 @@ const { open, check } = require("../lib.js");
   const h = await open({ token: true, hash: "#today" }); await h.page.setViewportSize({ width: 393, height: 852 }); await h.page.waitForTimeout(900);
   await h.page.evaluate(() => scrollTo(0, 1e6)); await h.page.waitForTimeout(300);
   const gap = () => h.page.evaluate(() => { const l = [...document.querySelectorAll("#view .tnode")].pop().getBoundingClientRect(), t = document.getElementById("tabs").getBoundingClientRect(); return Math.round(t.top - l.bottom); });
-  const g = await gap(), ln = await h.page.evaluate(() => { const b = getComputedStyle(document.querySelector("#view>.tline"), "::before"), r = document.querySelector("#view>.tline").getBoundingClientRect(), t = document.getElementById("tabs").getBoundingClientRect(); return Math.round(t.top - (r.bottom - parseFloat(b.bottom))); });
+  const g = await gap(), ln = await h.page.evaluate(() => { const b = getComputedStyle(document.querySelector("#view>.tline"), "::before"), r = document.querySelector("#view>.tline").getBoundingClientRect(), t = document.getElementById("tabs").getBoundingClientRect(); return Math.round(t.top - Math.min(r.bottom - parseFloat(b.bottom), document.getElementById("app").getBoundingClientRect().bottom)); });   // #app cuts the line at its own end
   check("the timeline line runs down to the tab bar", Math.abs(ln) <= 1, ln);
   check("the last Today box ends 10 to 30 px above the tab bar", g >= 10 && g <= 30, g);
   await h.page.evaluate(() => { const t = document.querySelector(".timer"); if (t) t.classList.add("on"); }); await h.page.evaluate(() => scrollTo(0, 1e6)); await h.page.waitForTimeout(300);

@@ -1,4 +1,6 @@
 [
+  ["1.377.0", "2026-12-25", "The line on the left of Today always runs down to the bottom bar."],
+  ["1.377.0", "2026-12-25", "In one-hand mode, the last box on Today no longer stays behind the header."],
   ["1.376.1", "2026-12-25", "With a meet date, the squat, bench and deadlift plan now moves on each week: volume, strength, peaking, then an opener in meet week. After a break of 14 days or more the first week is lighter."],
   ["1.376.0", "2026-12-25", "The app opens much faster on a weak line."],
   ["1.375.0", "2026-12-25", "Progress and Me draw much faster when you have a long history."],
