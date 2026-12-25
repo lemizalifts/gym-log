@@ -10686,7 +10686,7 @@ function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round time
 function raceMaint() { const r = (settings.ttIron || {}).race; if (!(settings.styles || []).includes("iron") || !r || !r.d) return "";
   const left = Math.round((new Date(r.d + "T00:00:00") - today0()) / dayMs); return left >= 0 && left < ({ half: 28, mar: 28, hyrox: 14 }[r.dist] || 7) ? r.d : ""; }
 const ttWm = r => num((String(r[10] || "").match(/"wm":(\d+)/) || [])[1]) || num(r[2]) || 0;
-function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
+function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap trone"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
