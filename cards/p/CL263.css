@@ -124,6 +124,7 @@
 .gcard.p-CL263 .mp137lb span{position: relative; font: 700 4.6cqw "Card Space Mono", monospace; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; filter: url("#fin136ink");}
 .gcard.p-CL263 .mp137one{padding: 6px 4px 2px;}
 .gcard.p-CL263 .it,.gcard.p-CL263 .wvc{background: none !important; border: 0px !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; border-radius: 0px !important; min-height: 0px !important;}
+.gcard.p-CL263 .wv.fin136.pl263 .sr.chg span:last-child b{color: var(--dk) !important;}
 .gcard.p-CL263 .wv.fin136.pl263{background: rgb(16, 52, 106); --dk: #dfeaf6 !important; --lt: #10346a !important; --ac: #10346a !important; --fa: #10346a !important; --fb: #10346a !important;}
 .gcard.p-CL263 .wv.fin136.pl263[class*="fin153LN"] > .tb{z-index: 8;}
 .gcard.p-CL263 .wv.fin136.pl263 > .tb b,.gcard.p-CL263 .wv.fin136.pl263 .fin136lt{background: rgb(16, 52, 106); border-width: 0px 0px 0.4cqw; border-style: solid; border-color: rgba(223, 234, 246, 0.8); border-image: none; text-shadow: none;}

@@ -504,11 +504,13 @@
 .gcard .wv.fin136.pc200c .bnm .mods img{border-radius: 50%; box-shadow: 0 0 0 .35cqw #e4e4e4;}
 .gcard .wv.fin136.pc200c .mc .dot{background: none; border: .5cqw double var(--dk); box-shadow: none; box-sizing: border-box;}
 .gcard .wv.fin136.pc200c .sr span,.gcard .wv.fin136.pc200c .sr.chg span:last-child{background: #eeebe3 !important; color: var(--dk) !important;}
+.gcard .wv.fin136.pc200c .sr.chg span:last-child b{color: var(--dk) !important;}
+.gcard .wv.fin136.pl263 .sr.chg span:last-child b{color: var(--dk) !important;}
 .gcard .wv.fin136.pc200c .sr b{opacity: 1; color: var(--dk) !important; font-size: 2.7cqw;}
 .gcard .wv.fin136.pc200c .sr span{white-space: nowrap; font-size: calc(4.7cqw * var(--fx, 1)); letter-spacing: .03em;}
-.gcard .wv.fin136.pc200a .sr span{font-size: calc(4.2cqw * var(--fx, 1)); letter-spacing: .06em;}
+.gcard .wv.fin136.pc200a .sr span{font-size: calc(4.1cqw * var(--fx, 1)); letter-spacing: .13em; word-spacing: -.12em;}
 .gcard .wv.fin136.pc200a .fin150m .mh b{font-size: calc(3.7cqw * var(--fr, 1)); letter-spacing: 0;}
-.gcard .wv.fin136.pc200a .fin150m .mh i{font-size: calc(3.6cqw * var(--fr, 1));}
+.gcard .wv.fin136.pc200a .fin150m .mh i{font-size: calc(3.6cqw * var(--fr, 1)); letter-spacing: .13em; word-spacing: -.12em;}
 .gcard .wv.fin136.pc200c .sr span,.gcard .wv.fin136.pc200c .mh *,.gcard .wv.fin136.pc200c .tyl span:first-child{-webkit-text-stroke: .14cqw currentColor;}
 .gcard .wv.pc200c .fin150sn{color: #5d5a55; letter-spacing: .12em; font-size: 3cqw; filter: url("#pc200f");}
 .gcard .pc200c > .fin136r::before{opacity: .35;}
@@ -519,7 +521,8 @@
 .gcard .cr262 > *{position: absolute;}
 .gcard .cr262 .kid{font-style: normal; font-weight: 400; white-space: nowrap; -webkit-text-stroke: .32cqw currentColor; filter: url("#cr262f");}
 .gcard .cr262 .kid u{display: inline-block; text-decoration: none;}
-.gcard .cr262 .kid.num{font-family: "Architects Daughter", cursive; font-size: .86em; letter-spacing: .02em;}
+.gcard .cr262 .kid.num{font-family: "Architects Daughter", cursive; font-size: .84em;}
+.gcard .cr262 .num u{margin-right: .12em;}
 .gcard .cr262 .kid u{line-height: 1;}
 .gcard .cr262 .sr .num{-webkit-text-stroke-width: .24cqw;}
 .gcard.t-engine .cr262 .role{left: 56%;}

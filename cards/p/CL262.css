@@ -29,7 +29,8 @@
 .gcard.p-CL262 .cr262 > *{position: absolute;}
 .gcard.p-CL262 .cr262 .kid{font-style: normal; font-weight: 400; white-space: nowrap; -webkit-text-stroke: 0.32cqw currentcolor; filter: url("#cr262f");}
 .gcard.p-CL262 .cr262 .kid u{display: inline-block; text-decoration: none;}
-.gcard.p-CL262 .cr262 .kid.num{font-family: "Card Architects Daughter", cursive; font-size: 0.86em; letter-spacing: 0.02em;}
+.gcard.p-CL262 .cr262 .kid.num{font-family: "Card Architects Daughter", cursive; font-size: 0.84em;}
+.gcard.p-CL262 .cr262 .num u{margin-right: 0.12em;}
 .gcard.p-CL262 .cr262 .kid u{line-height: 1;}
 .gcard.p-CL262 .cr262 .sr .num{-webkit-text-stroke-width: 0.24cqw;}
 .gcard.p-CL262.t-engine .cr262 .role{left: 56%;}

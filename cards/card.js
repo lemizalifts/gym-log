@@ -177,7 +177,7 @@
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
       else { const [layer, flt] = bled(r, id, size); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
     }
-    const room = { CL200: opts.lettering === "B" ? [44, 8] : [38, 6.4], CL262: [30, 6.2], CL263: [35, 7] }[code];   // these letters are wide: letters that fit in a row and in a box, then the text gets smaller
+    const room = { CL200: opts.lettering === "B" ? [44, 8] : [38, 6.4], CL262: [30, 5.6], CL263: [35, 7] }[code];   // these letters are wide: letters that fit in a row and in a box, then the text gets smaller
     if (room) { const long = (l, f) => Math.max(1, ...(l || []).map(x => String(f(x)).length)), k = [long(d.moves, x => x.name + x.value), long(d.nums, x => x.value)].map((n, i) => Math.min(1, room[i] / n).toFixed(3)); h = h.replace('class="mp137one"', 'class="mp137one" style="--fr:' + k[0] + ";--fx:" + k[1] + '"'); }
     if (code === "CL262") { const r = chance(code + key); h = h.replace(/(<(?:i|b|time) class="kid[^>]*>)([^<]*)/g, (_, tag, s) => tag + child(r, s, / num"/.test(tag))); }
     if (code === "CL208") { const [flt, drops] = wet(chance(code + key), id, size); h = h.replace(/(<div class="wet208"><div [^>]*style=")/, "$1" + flt).replace('<svg class="wet208d"></svg>', drops); }
@@ -197,8 +197,8 @@
   const FXMOD = { "Drop set": "DS", "Rest-pause": "RP", "Superset": "SS", "Deep end": "LP", "Blood flow": "BFR" };
   const asData = u => (asData[u] = asData[u] || fetch(u).then(r => { if (!r.ok) throw new Error("cards: no file " + u); return r.blob(); }).then(b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }))
     .catch(e => { delete asData[u]; throw e; }));
-  async function inData(s, base) {   // every file address in this text becomes the file itself: a picture made from HTML may not load anything
-    const urls = [...new Set([...s.matchAll(/url\((?:&quot;|["'])?((?!data:|#|%23|&quot;|["'])[^"')&]+)/g)].map(m => m[1]))], d = await Promise.all(urls.map(u => asData(new URL(u, base).href)));
+  async function inData(s, base) {   // every file address in this css becomes the file itself: a picture made from HTML may not load anything. Never give it the person's own words
+    const own = u => new URL(u, base).origin === location.origin, urls = [...new Set([...s.matchAll(/url\((?:&quot;|["'])?((?!data:|#|%23|&quot;|["'])[^"')&]+)/g)].map(m => m[1]).filter(own))], d = await Promise.all(urls.map(u => asData(new URL(u, base).href)));
     urls.forEach((u, i) => { s = s.split(u).join(d[i]); }); return s;
   }
   async function picture(f, mod) {
@@ -208,8 +208,9 @@
       const badge = [...box.querySelectorAll(".mods img, .ck i")].filter(i => (i.alt || i.title) === MODN[mod]).pop(), o = box.getBoundingClientRect(), e = box.querySelector(".fin136r, .cr262").getBoundingClientRect(), r = badge && badge.getBoundingClientRect(); if (!r || !r.width) return null;
       badge.style.visibility = "hidden"; const k = 384 / e.width, spot = [(r.left + r.width / 2 - e.left) * k, (r.top + r.height / 2 - e.top) * 576 / e.height, r.width * k].map(n => Math.round(n));
       await Promise.all([...box.querySelectorAll("img")].map(async i => { i.removeAttribute("loading"); i.src = await asData(i.src); }));
+      await Promise.all([...box.querySelectorAll("[style*='url(']")].map(async e => e.setAttribute("style", await inData(e.getAttribute("style"), document.baseURI))));
       const css = await fetch(at).then(x => x.text()).then(s => inData(s, at)), defs = await inData(Object.values(LOOKS[code].defs || {}).join(""), at);
-      box.style.cssText = "width:300px;height:450px"; const x = new XMLSerializer(), html = await inData(x.serializeToString(box), document.baseURI), holder = document.createElement("div"); holder.innerHTML = '<svg width="0" height="0" style="position:absolute">' + defs + "</svg>";
+      box.style.cssText = "width:300px;height:450px"; const x = new XMLSerializer(), html = x.serializeToString(box), holder = document.createElement("div"); holder.innerHTML = '<svg width="0" height="0" style="position:absolute">' + defs + "</svg>";
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1152" viewBox="' + [e.left - o.left, e.top - o.top, e.width, e.height].join(" ") + '" preserveAspectRatio="none"><foreignObject width="300" height="460" style="overflow:visible"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" + x.serializeToString(holder) + html + "</div></foreignObject></svg>";
       const img = new Image(), c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 768; c.height = 1152; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
       // Safari shows the pictures and fonts inside such a file only some moments later: draw until two drawings are the same

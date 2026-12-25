@@ -203,6 +203,12 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
       f.data = Object.assign({}, f.data, { moves: f.data.moves.map(m => ({ name: m.name, value: "1 kg" })) }); await GymCards.effectOn(name, f); const two = await pix(GymCards.shot, 760, 980), a = one.slice(760 * 768 * 4, 980 * 768 * 4); if (!two.some((v, i) => Math.abs(v - a[i]) > 60)) bad.push([name, "not this session's text"]);
       const fr = document.createElement("iframe"); fr.src = u; out.append(fr); await new Promise(ok => { fr.onload = ok; }); if (fr.contentWindow.eval("cardPic('own','x')") !== GymCards.shot || fr.contentWindow.eval("cardPic('https://a.b/c.png','x')") !== "x") bad.push([name, "frame"]); fr.remove(); }
     if (await GymCards.effectOn("Drop set", { type: "iron", data: Object.assign({}, S, { art: "IR110", mods: [] }), opts: {} }) !== "" || await GymCards.effectOn("constructor", {}) !== "") bad.push("an effect the session has not earned"); return bad; }, SAMPLE);
+  const asked = []; page.on("request", q => { if (/evil/.test(q.url())) asked.push(q.url()); });
+  check("a lift named like a web address keeps its effect and asks no other site", await page.evaluate(async S => /a=own/.test(await GymCards.effectOn("Drop set", { type: "iron", data: Object.assign({}, S, { art: "IR110", mods: ["DS"], moves: [{ name: "Row url(//evil.co/x)", value: "60 kg" }] }), opts: { wear: "CL169" } })), SAMPLE) && !asked.length, asked);
+  const read = await page.evaluate(async S => { const out = document.getElementById("out"), bad = [], lum = c => c.match(/[\d.]+/g).slice(0, 3).reduce((a, v) => a + +v / 3, 0);
+    for (const o of [{ misprint: "CL200", lettering: "A" }, { misprint: "CL200", lettering: "B" }, { misprint: "CL262" }, { misprint: "CL263" }]) for (const t of GymCards.TYPES) { await GymCards.load(o); out.innerHTML = GymCards.render(t, Object.assign({}, S, { art: "PU02" }), o);
+      const b = out.querySelector(".sr > span:last-child b"), dark = o.misprint !== "CL263", l = lum(getComputedStyle(b).color); if (dark ? l > 120 : l < 180) bad.push([o.misprint, t, l]); } return bad; }, SAMPLE);
+  check("the word Merit can be read on Pencil, Crayon Shift and Plan print of each type", !read.length, read);
   check("each effect plays on the person's own card, also a misprint or a worn one; no badge, no effect", !own.length, own);
   check("the effects find all their files", !lostFx.length, lostFx.slice(0, 3));
   check("Pencil, Crayon Shift and Plan print hold long names and loads: no row or box runs into the next", !fit.length, fit);
