@@ -4,7 +4,7 @@
    never loads it: tools/cards/split.js cuts it and cards.css into one small json and css file per look (cards/p/).
    await GymCards.load(opts) loads the two files of one look. Then GymCards.render(type, data, opts) fills a piece with the data a
    card is locked with (CARD DATA rule: a card never changes after it is made) and returns HTML, scoped under .gcard.p-<look>.
-   data: { name, session, date, serial, level 1-5, block, week, weeks, mods: ["RP", ...], art: "PW98",
+   data: { name, session, date, serial, level 1-6, block, week, weeks, mods: ["RP", ...], art: "PW98",
            moves: [{ name, value } x3], nums: [{ label, value } x5] }
    opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6 }
    Pieces with fixedText keep the lab's sample text: Pied type (CL145) scrambles its letters, Raindrops (CL208) is a picture. */
@@ -47,7 +47,7 @@
   }
   function fill(html, d, opts) {
     const mv = d.moves || [], nm = d.nums || [];
-    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(5, Math.round(+d.level) || 1)) };
+    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)) };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
     for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; }
     return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
