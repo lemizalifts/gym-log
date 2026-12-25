@@ -1157,7 +1157,8 @@ function queueOnto(d, since) {
       const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
       const row = rs[r - t[1]] || (rs[r - t[1]] = []);
       (vs || []).forEach((v, j) => { while (row.length <= c0 + j) row.push(""); if (v == null) return;   // null: Google leaves the cell as it is
-        v = String(v); if (v[0] === "=") return; if (v[0] === "'") v = v.slice(1); row[c0 + j] = v; }); });
+        v = String(v); if (v[0] === "=") return; if (v[0] === "'") v = v.slice(1); row[c0 + j] = v; });
+      const c1 = c0 + (vs || []).length; if (tab === "Log" && (c0 <= 18 && c1 > 8 || c0 <= 46 && c1 > 46)) { const x = parseRow(row, r - 5); while (row.length < 23) row.push(""); row[22] = loggedSets(x) ? String(hardLocal(x)) : ""; } });   // the sheet's hard sets (W) do not know these sets yet
   }
 }
 /* #368: repair Tape rows that #366 damaged. That bug wrote [date, r1, r2, r3] to B:F, so C (site) holds reading 1 and
@@ -4712,7 +4713,7 @@ function rowNow(x, o) {
   if (rows.includes(x) || CV() || o.sid !== settings.sheetId) return;
   const ys = rows.filter(y => y.week === x.week && y.day === x.day && y.name === x.name), y = ys.length === 1 ? ys[0] : ys.find(y => y.r === x.r); if (!y) return;
   const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, at: x.at || y.at, vr: x.vr, ex: x.ex };
-  for (const k in x) delete x[k]; Object.assign(x, y, keep); rows[rows.indexOf(y)] = x;
+  for (const k in x) delete x[k]; Object.assign(x, y, keep); x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
   { const d = ls.get("gl.tdraft", null); if (d && d.h && !PRACTICE && !CV()) { d.h.forEach(e => { const z = stopHeld.get(e.id); if (x.s.includes(z)) e.z = z; }); ls.set("gl.tdraft", d); } }   // partials or RIR changed after the tick
@@ -4723,7 +4724,7 @@ async function writeLog1(x, kind) {
   $("swtoast")?.remove();   // no Undo of a swap in the middle of a session
   if (kind === "sets") pracTick("log");
   if (x.vr && loggedSets(x) && gymNow() && x.vr === gymMach(gymNow()) && machRow(mk(x)) < 0) { const key = mk(x); freshRows("Machines", 2, 200, "N").then(() => { if (machRow(key) < 0) saveMach(key, { 1: 1 }); }); }   // the other device can have saved it already
-  if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
+  if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; }   // Done at: when the first set of the row was logged. Hard sets: at once, the read below can take 4 s
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
@@ -4738,9 +4739,9 @@ async function writeLog1(x, kind) {
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
   const sent = enqueue(data, was); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
-  const ok = await sent; if (ok) kept();
+  const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
   if (ok && !PRACTICE) {
-    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
+    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
