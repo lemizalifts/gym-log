@@ -2186,6 +2186,7 @@ body:has(#view>.tline):has(.timer.on:not(.away)){padding-bottom:calc(var(--tabh)
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
 .tabs a.on svg{transform:none}
+html:not([data-skin]) .tabs::before,html:not([data-skin]) .tabs .tind{display:none}.tabs:not(:has(a.on)) .tind{opacity:0}/* one even orange line over the bar: no thicker piece above the open tab (Kyle 25 Dec) */
 
 /* RW74 C: the Ill tag on the corner of the plan box */
 .plancard.illon{position:relative;overflow:visible;margin-top:22px}

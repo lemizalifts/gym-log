@@ -26,6 +26,10 @@ const { open } = require("../lib.js");
       const cut = await h.page.evaluate(() => [...document.querySelectorAll("#view .flags button")].filter(b => { if (!b.offsetHeight) return false; const g = document.createRange(); g.selectNodeContents(b); const q = b.getBoundingClientRect(); return [...g.getClientRects()].some(r => r.right > q.right + 1 || r.bottom > q.bottom + 2 || r.top < q.top - 2); }).map(b => b.textContent.trim()));
       ok(!cut.length, n + w + ": the reasons a set stopped are not cut " + cut);
     }
+    if (!pc) for (const r of ["today", "me"]) { await go(r);   // Kyle 25 Dec: one even orange line over the bottom bar, no thicker piece
+      const t = await h.page.evaluate(() => { const n = document.getElementById("tabs"), i = n.querySelector(".tind"); return [getComputedStyle(n, "::before").display, i ? getComputedStyle(i).display : "none"]; });
+      ok(t.every(x => x === "none"), n + r + ": no second orange piece over the bottom bar " + t); }
+    if (!pc) { await go("today"); const g = await h.page.evaluate(() => [...document.querySelectorAll(".tslot>:is(.sec,.plancard):last-child")].map(e => getComputedStyle(e).marginBottom)); ok(g.length > 1 && g.every(x => x === "0px"), n + "Today: no extra space below the cards of the timeline " + g); }
     await h.ev("startPractice(); 1");   // practice has the same look on every page
     for (const r of ["today", "progress", "plan", "me"]) { await go(r); await h.page.waitForTimeout(700);
       const m = await h.page.evaluate(() => { const n = document.getElementById("pracnote"), v = document.getElementById("view"), a = n.getBoundingClientRect(), p = parseFloat(getComputedStyle(v).paddingLeft), w = v.getBoundingClientRect(); return { l: Math.round(a.left - w.left), r: Math.round(w.right - a.right), p, cut: [...n.querySelectorAll("button")].filter(b => b.scrollWidth > b.clientWidth).length, line: getComputedStyle(document.getElementById("top")).outlineStyle }; });

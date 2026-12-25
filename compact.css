@@ -5,14 +5,14 @@ html.cp:not(.dsk) body #view .tline{gap:10px;padding-bottom:12px}
 html.cp:not(.dsk) body #view .tnode{padding-bottom:14px}
 html.cp:not(.dsk) body #view .tnode:last-child{padding-bottom:4px}
 html.cp:not(.dsk) body #view .ttime{font-size:11px;line-height:14px;margin:0 0 4px}
-html.cp:not(.dsk) body #view .tnode>.sec:last-child{margin:0!important}
+html.cp:not(.dsk) body #view .tslot>.sec:last-child{margin:0!important}
 html.cp:not(.dsk) body #view .sec>summary{padding:8px 12px;gap:8px}
 html.cp:not(.dsk):not([data-skin]) body #view .sec>summary h2{font-size:18px}
 html.cp:not(.dsk) body #view .sec>summary h2{line-height:20px}
 html.cp:not(.dsk) body #view .sec>summary .sub{font-size:12px;line-height:15px;margin:1px 0 0}
 html.cp:not(.dsk) body #view .tick{font-size:14px;height:28px;line-height:26px}
 html.cp:not(.dsk) body #view .plancard{padding:10px 12px}
-html.cp:not(.dsk) body #view .tnode>.plancard:last-child{margin:0!important}
+html.cp:not(.dsk) body #view .tslot>.plancard:last-child{margin:0!important}
 html.cp:not(.dsk) body #view .plan{gap:6px 10px}
 html.cp:not(.dsk) body #view .plan .sub{font-size:12px;line-height:14px}
 html.cp:not(.dsk) body #view .plan b{font-size:19px;line-height:21px}
@@ -50,11 +50,11 @@ html.cp:not(.dsk) body #view .tc .set.saved .fsl b,html.cp:not(.dsk) body #view 
 html.cp:not(.dsk) body #view .tc .set{padding-top:2px;padding-bottom:2px}
 html.cp:not(.dsk) body #view .tc .set .n{font-size:16px}
 html.cp:not(.dsk):not([data-skin]) body #view .tc .set .save{font-size:16px}
-html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 8px;margin:0}
+html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 4px;margin:0}
 html.cp:not(.dsk) body #view .tc .flaglbl{margin:5px 0 0}
 html.cp:not(.dsk) body #view .tc .flags{margin:4px 0 0}
-html.cp:not(.dsk) body #view .tc .flags button{height:44px;min-height:44px;font-size:12.5px;padding:0 2px}
-html.cp:not(.dsk) body #view .tc .tfoot{padding:9px 0 0}
+html.cp:not(.dsk) body #view .tc .flags button{overflow:visible;height:36px;min-height:36px;font-size:12.5px;padding:0 2px}
+html.cp:not(.dsk) body #view .tc .tfoot{padding:13px 0 0}
 html.cp:not(.dsk) body #view .fdbox{margin-bottom:6px}
 html.cp:not(.dsk) body #view .tc .tfoot .fb{font-size:12.5px}
 html.cp:not(.dsk) body #view .tli .tll{height:44px;min-height:44px}
@@ -135,6 +135,7 @@ html.cp:not(.dsk) body #view .wko,html.cp:not(.dsk) body #view .dayrow.wkd.open 
 html.cp:not(.dsk) body #view .dayrow.wkd.open{box-shadow:none}
 html.cp:not(.dsk) body #view .dayrow.wkd.open::before,html.cp:not(.dsk) body #view .dayrow.wkd.open::after{content:none}
 /* PC */
+html.cp.dsk body #view .plancard .plan:has(>.btn~.btn)>.btn{min-height:46px}
 html.cp.dsk body #view .greet{font-size:30px;line-height:34px;margin:0}
 html.cp.dsk body #view .greet span{font-size:30px;line-height:34px}
 html.cp.dsk body #view .card{padding:12px}
@@ -172,7 +173,6 @@ html.cp.dsk body #view .secbody .f label{font-size:13px;line-height:16px}
 html.cp.dsk body #view .secbody .f:not(.wide)>label .u{display:inline;margin-left:6px}
 html.cp.dsk body #view .secbody .f .u{font-size:11.5px;line-height:14px}
 html.cp.dsk body #view .secbody .f input,html.cp.dsk body #view .secbody .f select,html.cp.dsk body #view .secbody .f .btn{height:30px;min-height:30px;font-size:14px!important;padding-top:0;padding-bottom:0}
-html.cp.dsk body #view .plancard .plan>.btn{min-height:46px}
 html.cp.dsk body #view .secbody .f.tile>.fghost{height:30px}
 html.cp.dsk body #view .secbody .f.span2>.fghost{height:69px}
 html.cp.dsk body #view .tc .meta:has(.tpo){margin-top:5px}
