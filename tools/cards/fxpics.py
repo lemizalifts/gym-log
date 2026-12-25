@@ -5,7 +5,9 @@ def limit(app):
     fx = app + '/fx'; pics = sorted(f for f in os.listdir(fx) if re.fullmatch(r'card_\w+\.webp', f))
     first = {'dsx': 'card_DS.webp', 'flood9': 'card_fin_LP.webp', 'ghost3d': 'card_fin_SS2.webp', 'rpx': 'card_pu.webp', 'veins': 'card_r1.webp'}
     open(fx + '/pics.js', 'w').write('// Made by tools/cards/fxpics.py: the only card pictures an effect page opens; any other name gives the page its own picture\n'
-        "const cardPic = (a, own) => [" + ', '.join(f"'{f}'" for f in pics) + "].includes(a) ? a : own;\n")
+        "const cardPic = (a, own) => [" + ', '.join(f"'{f}'" for f in pics) + "].includes(a) ? a : a === 'own' && mine() || own;\n"
+        "// ?a=own is the person's own card: the page of the app that opened this frame made it (GymCards.effectOn). A page from another site cannot be read here\n"
+        "const mine = () => { try { const u = parent.GymCards.shot; return /^blob:/.test(u) ? u : ''; } catch (_) { return ''; } };\n")
     for n, own in first.items():
         assert own in pics, own
         f = f'{fx}/{n}.html'; s = open(f).read()

@@ -15,6 +15,7 @@
   const TYPES = ["power", "pump", "grind", "engine", "iron", "body"];
   const BASE = { power: "PW", pump: "PU", grind: "GR", engine: "EN", iron: "IR", body: "BO" };
   const FX = { "Drop set": "dsx.html?a=card_DS.webp&v=13&bx=334&by=361&bw=27", "Rest-pause": "rpx.html?a=card_pu.webp&v=33&bx=334&by=361&bw=27",
+    "Blood flow": "veins.html?a=card_r1.webp&bx=334&by=361&bw=27",
     "Superset": "ghost3d.html?a=card_fin_SS2.webp&v=15&bx=342&by=369&bw=30", "Deep end": "flood9.html?a=card_fin_LP.webp&v=3&bx=342&by=367&bw=30" };
   const LOOKS = {}, busy = {};   // look code -> its templates, filters and doodle places
   const codeOf = o => (o && (o.misprint || o.wear)) || "CL165";
@@ -191,6 +192,36 @@
   // the back of a card: one finished picture per type (CL138 K, tools/cards/backs.py), nothing to load first
   const back = type => TYPES.includes(type) ? '<img class="gback" src="cards/img/back_' + type + '.webp" alt="Card back" style="display:block;width:100%;aspect-ratio:2/3">' : "";
   const effect = name => Object.hasOwn(FX, name) ? "cards/fx/" + FX[name] : "";
+  /* The same effect on this person's own card: resolves to the address for the frame. The effect pages bend and light a flat picture,
+     so the card is drawn into one first, without the badge that the effect puts in place itself. "" = no picture on this phone: show the card with no effect. */
+  const FXMOD = { "Drop set": "DS", "Rest-pause": "RP", "Superset": "SS", "Deep end": "LP", "Blood flow": "BFR" };
+  const asData = u => (asData[u] = asData[u] || fetch(u).then(r => { if (!r.ok) throw new Error("cards: no file " + u); return r.blob(); }).then(b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }))
+    .catch(e => { delete asData[u]; throw e; }));
+  async function inData(s, base) {   // every file address in this text becomes the file itself: a picture made from HTML may not load anything
+    const urls = [...new Set([...s.matchAll(/url\((?:&quot;|["'])?((?!data:|#|%23|&quot;|["'])[^"')&]+)/g)].map(m => m[1]))], d = await Promise.all(urls.map(u => asData(new URL(u, base).href)));
+    urls.forEach((u, i) => { s = s.split(u).join(d[i]); }); return s;
+  }
+  async function picture(f, mod) {
+    await load(f.opts); const code = codeOf(f.opts), box = document.createElement("div"), at = new URL("cards/p/" + code + ".css", document.baseURI).href;
+    box.style.cssText = "position:fixed;left:-9999px;top:0;width:300px;height:450px"; box.setAttribute("aria-hidden", "true"); box.innerHTML = render(f.type, f.data, Object.assign({}, f.opts, { width: 300 })); document.body.append(box);
+    try {
+      const badge = [...box.querySelectorAll(".mods img, .ck i")].filter(i => (i.alt || i.title) === MODN[mod]).pop(), o = box.getBoundingClientRect(), e = box.querySelector(".fin136r, .cr262").getBoundingClientRect(), r = badge && badge.getBoundingClientRect(); if (!r || !r.width) return null;
+      badge.style.visibility = "hidden"; const k = 384 / e.width, spot = [(r.left + r.width / 2 - e.left) * k, (r.top + r.height / 2 - e.top) * 576 / e.height, r.width * k].map(n => Math.round(n));
+      await Promise.all([...box.querySelectorAll("img")].map(async i => { i.removeAttribute("loading"); i.src = await asData(i.src); }));
+      const css = await fetch(at).then(x => x.text()).then(s => inData(s, at)), defs = await inData(Object.values(LOOKS[code].defs || {}).join(""), at);
+      box.style.cssText = "width:300px;height:450px"; const x = new XMLSerializer(), html = await inData(x.serializeToString(box), document.baseURI), holder = document.createElement("div"); holder.innerHTML = '<svg width="0" height="0" style="position:absolute">' + defs + "</svg>";
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1152" viewBox="' + [e.left - o.left, e.top - o.top, e.width, e.height].join(" ") + '" preserveAspectRatio="none"><foreignObject width="300" height="460" style="overflow:visible"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" + x.serializeToString(holder) + html + "</div></foreignObject></svg>";
+      const img = new Image(), c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 768; c.height = 1152; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
+      // Safari shows the pictures and fonts inside such a file only some moments later: draw until two drawings are the same
+      let last = ""; for (let n = 0; n < 8; n++) { g.clearRect(0, 0, 768, 1152); g.drawImage(img, 0, 0, 768, 1152); const now = c.toDataURL("image/jpeg", 0.3); if (now === last && n > 1) break; last = now; await new Promise(ok => setTimeout(ok, 60)); }
+      return { blob: await new Promise(ok => c.toBlob(ok, "image/png")), spot };
+    } finally { box.remove(); }
+  }
+  async function effectOn(name, f) {
+    if (!Object.hasOwn(FXMOD, name)) return ""; const p = await picture(f, FXMOD[name]).catch(() => null); if (!p || !p.blob) return "";
+    if (window.GymCards.shot) URL.revokeObjectURL(window.GymCards.shot); window.GymCards.shot = URL.createObjectURL(p.blob);
+    const u = new URL(effect(name), document.baseURI); u.searchParams.set("a", "own"); ["bx", "by", "bw"].forEach((q, i) => u.searchParams.set(q, p.spot[i])); return u.href;
+  }
   /* A saved row (cardmaker.js cardOf) -> what render() takes: GymCards.render(f.type, f.data, f.opts). It reads the row only, so a card
      looks the same for ever. The row at the bottom: Top, Hard sets, Work, Recover, Merit (Kyle, 25 Dec). */
   const ROLE = { power: "Strike", pump: "Gather", grind: "Outlast", engine: "Outrun", iron: "Protect", body: "Evade" };   // Kyle, 24 Dec
@@ -223,5 +254,5 @@
     const code = n => n ? "CL" + n : undefined;
     return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }
-  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };
+  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, effectOn, TYPES };
 })();

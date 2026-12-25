@@ -64,5 +64,6 @@ The card art, misprints, wears and effects were made for this app in the Card La
 - Font: Kalam (SIL Open Font License 1.1, Google Fonts)
 - Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A and the numbers of Crayon Shift
 - Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B and Crayon Shift
+- Font: Noto Sans Runic (SIL Open Font License 1.1, Google Fonts), the runes of the Rest-pause effect
 
 The full licence text and the copyright line of each OFL font are in fonts/OFL.txt.
