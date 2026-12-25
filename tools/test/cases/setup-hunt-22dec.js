@@ -43,7 +43,7 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check("no page errors (4c)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
   // 5. Initials: an emoji name keeps its whole emoji, punctuation is not an initial ("<S" and 'O"' before).
   { const h = await open({});
-    const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["Sam\\tLee", "SL"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initials(), want]; })`);
+    const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["Sam\\tLee", "SL"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initialsOf(settings.name, "M"), want]; })`);
     r.push(["setup avatar of \u{1F600} Sam", await h.ob(`obInitials("\u{1F600} Sam")`), "\u{1F600}S"]);
     r.forEach(([n, got, want]) => check(`initials of ${JSON.stringify(n)} = ${want}`, got === want, got)); await h.browser.close(); }
   // 6. Their own days with a first session on a Wednesday (Mon, Wed, Fri): D1 = Wed, D2 = Fri, D3 = Mon. Before: dates came

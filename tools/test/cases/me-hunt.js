@@ -85,7 +85,7 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
   /* 8. Name: no length limit (1 MB went to the App settings tab), invisible or reversing characters as the avatar letter. */
   for (const [inp, ini] of [["A".repeat(1 << 20), "A"], ["\u202Eevil\u202C Bob", "EB"], ["   \u200B  ", "M"], ["👨‍👩‍👧‍👦 Kyle", "👨‍👩‍👧‍👦K"], ["Z̸̢̛̛̝͍̺̟̗̬͍̗͓̹̥̟͖̤͓̥̝̫̼̏̓̈́ Smith", "Z̸̢S"]]) {
     const h = await open({ hash: "#me/profile" }); await set(h, "#pName", inp); await h.page.waitForTimeout(100);
-    const r = await h.ev(`({ n: settings.name, ls: JSON.parse(localStorage.getItem("gl.settings")).name, i: initials() })`);
+    const r = await h.ev(`({ n: settings.name, ls: JSON.parse(localStorage.getItem("gl.settings")).name, i: initialsOf(settings.name, "M") })`);
     check(`name ${JSON.stringify(inp.slice(0, 12))}${inp.length > 12 ? "…" : ""} is cleaned and the avatar reads "${ini}"`, r.n.length <= 60 && (r.ls || "") === r.n && !/[\u200B\u202A-\u202E\u2066-\u2069]/.test(r.n) && [...r.n].filter(c => /\p{M}/u.test(c)).length <= 40 && r.i === ini, { len: r.n.length, i: r.i });
     await h.browser.close();
   }

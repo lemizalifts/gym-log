@@ -2349,7 +2349,7 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
 .dsanch td .mo-band{display:block;height:4px;width:calc(var(--bw) * 100%);margin:3px 0 0 auto;border-radius:2px;background:color-mix(in srgb,var(--grn) 55%,transparent)}
 .plx .plrungs .mo-you{position:absolute;right:0;margin-top:9px;font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;background:var(--ink);color:var(--card);padding:3px 6px;border-radius:4px}
 /* motion group planme (lab 2 and 3): PN6 PL2 YU1 ME3 SI1 SI11 SY10 NV12 OB25 CA9. Less motion: the global rules above stop every animation, and each rule below keeps its end state as the base style. */
-.avatar .mo-ini{display:inline-block}
+.avatar .meic{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .mo-shpb{display:flex;align-items:center;justify-content:center}
 .mo-shp{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:none;position:relative;width:16px;height:20px;padding:0 3px;margin-right:14px;border:2px solid currentColor;border-radius:3px;box-sizing:border-box}
 .mo-shp i{display:block;height:2px;background:currentColor;transform-origin:left;animation:mo-shrow .16s ease-out both}

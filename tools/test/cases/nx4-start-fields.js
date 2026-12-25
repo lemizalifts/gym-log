@@ -8,7 +8,7 @@ const pr = n => PROFILES.find(p => p.name === n).opt;
   const r = await h.ev(`({ off: START_OFF.filter(c => hiddenF(c)), day: fieldsOf("day", tDay).filter(f => f.length > 1 && f[3] !== "text" && !hiddenF(f[0])).map(f => f[0]) })`);
   check("new friend: carbs, fat, fibre, water, caffeine, last caffeine and creatine start off", r.off.length === 7, r.off);
   check("new friend: Food and day asks calories, protein, stress and joint pain", r.day.join() === "K,L,BE,BF", r.day);
-  await h.page.evaluate(() => location.hash = "#me/fields"); await h.page.waitForTimeout(600);
+  await h.page.evaluate(() => location.hash = "#me/fields"); await h.page.waitForSelector('[data-act=fieldtog][data-col="P"]', { state: "attached", timeout: 15000 }).catch(() => {}); await h.page.waitForTimeout(600);
   const b = await h.ev(`(() => { const x = document.querySelector('[data-act=fieldtog][data-col="P"]'); if (!x) return null; x.click(); return !hiddenF("P"); })()`);
   check("Check-in fields turns Water back on", b === true, b);
   await h.ev(`(settings.goals = ["health"], 1)`);
