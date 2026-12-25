@@ -64,7 +64,7 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     check("a paused single over the max raises the SBD max", /went from 150 to 155/.test(up[1]) && /1 of 3/.test(up[1]), up);
     check("bench that was not paused does not", /not paused/.test(tng[1]), tng);
     const e = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Easy", 127.5, 5)]), m = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Missed", 145, 1, 155, 0)]);
-    check("Easy: 2.5 kg more next week", /137\.5 × 3/.test(e[0]), e); check("a missed lift does not lower the max", /135 × 3/.test(m[0]), m);
+    check("Easy: 2.5 kg more next week", /137\.5 × 3/.test(e[0]), e); check("a missed lift does not lower the max: 120 is 80% of 150", /120 × 5 80%/.test(m[0]), m);
     const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ trMode: "lift" }) }); await wait(h, 1300); await h.page.click("[data-strgo]"); await wait(h, 900);
     check("Train on Strength opens that lift with the same set", /bench press/i.test(await txt(h, ".st-c h2")) && await h.page.inputValue('[data-k="0"] [data-f=kg]') === "127.5"); await h.browser.close();
   });
@@ -102,7 +102,7 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
   // found by review, 22 Dec: how a save can be lost or land on the wrong row, and what the plan says near a meet and in a deload
   const HEAD = ["Date", "Lift", "Paused", "Max kg", "Felt", "Notes", "Done at", ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`S${k} kg`, `S${k} reps`])], TAB = "Strength log", DAY = { str: { every: { 2: ["Bench press"], 3: ["Bench press"] } } };
   const rowsIn = s => (s.tabs[TAB] || { rows: [] }).rows.slice(1).filter(r => r.some(v => v !== "")).map(r => r.join("|").replace(/\|+$/, ""));
-  const live = async (rows, x = {}, wrap = g => g, more = {}) => { const s = make(seed()); if (rows) s.tabs[TAB] = { r0: 1, rows: [HEAD, ...rows] }; const h = await open(Object.assign({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(Object.assign({}, DAY, x)), google: wrap(s.handler) }, more)); await wait(h, 1800); return [s, h]; };
+  const live = async (rows, x = {}, wrap = g => g, more = {}, on = () => {}) => { const s = make(seed()); on(s); if (rows) s.tabs[TAB] = { r0: 1, rows: [HEAD, ...rows] }; const h = await open(Object.assign({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(Object.assign({}, DAY, x)), google: wrap(s.handler) }, more)); await wait(h, 1800); return [s, h]; };
   const tap = (h, k) => h.page.click(`[data-k="${k}"] [data-st=save]`), ban = h => txt(h, "#banner"), slowRead = on => g => async (r, u) => { if (on.v && /Strength/.test(decodeURIComponent(u.search))) await new Promise(z => setTimeout(z, 1200)); return g(r, u); };
   await part("reopen", async () => {
     const [s, h] = await live([]); s.mode = "offline"; await tap(h, 0); await wait(h, 700);
@@ -119,7 +119,7 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     check("a phone with no storage left still sends the set", rowsIn(f).length === 1, rowsIn(f)); await g.browser.close();
   });
   await part("row", async () => {
-    const no = { v: false }, [s, h] = await live([], {}, g => (r, u) => no.v && r.request().method() === "POST" && /values:batchUpdate/.test(u.pathname) ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"message":"busy"}}' }) : g(r, u));
+    const no = { v: false }, [s, h] = await live([], {}, g => (r, u) => no.v && r.request().method() === "POST" && /values:batchUpdate|:append$/.test(u.pathname) ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"message":"busy"}}' }) : g(r, u));
     no.v = true; await tap(h, 0); await wait(h, 700); [[0, "2026-12-22"], [1, "Squat"], [7, "140"], [8, "5"]].forEach(([c, v]) => s.set(TAB, 2, c, v)); no.v = false; await h.ev("(flush(), 1)"); await wait(h, 1200);
     check("a row another phone added meanwhile is not written over", rowsIn(s).length === 2 && rowsIn(s).some(r => /Squat/.test(r)) && rowsIn(s).some(r => /Bench/.test(r)), rowsIn(s)); await h.browser.close();
     const [o, b] = await live(null, {}, g => g); o.tabs[TAB] = { r0: 1, rows: [["Week", "My lift", "Sets"], ["1", "Squat", "5"]] }; await tap(b, 0); await wait(b, 900);
@@ -222,5 +222,31 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     const mw = [await top([b("2026-12-24", "", 117.5, 4)], meet("2027-01-27")), await top([], meet("2027-01-27"), "2026-12-24T16:00:00")]; check("a meet on a Wednesday: 1 rep short on Thursday goes lighter", mw[1][0] === "117.5×5" && parseFloat(mw[0][0]) <= 110, mw.map(v => v[0]));
     const mt = await top([b("2026-12-22", "Missed", 102.5, 0)], meet("2027-03-20")), m0 = await top([], meet("2027-03-20")); check("with a meet date too", parseFloat(mt[0]) <= 97.5 && parseFloat(m0[0]) > 97.5 && mt[1].includes(mt[0].replace("×", " × ")), [mt, m0]);
     const nw = await top([b("2026-12-22", "", 105, 5)], { exp: "lt1" }); check("a new lifter who gets 5 of 8 reps goes lighter", nw[0] === "97.5×8", nw);
+  });
+  await part("top", async () => {   // no planned load is above the max, in kg and in pounds
+    const at = "2026-12-29T16:00:00", b = (d, m, f, ...s) => row(d, "Bench press", "yes", m, f, ...s), pl = (max, date = "", goal = {}) => ({ pl: { date, name: "", goal, start: { squat: 170, bench: max, deadlift: 240 } } }), kg = o => o.sets.map(parseFloat);
+    const e = await both(at, pl(100, "2027-01-11"), [b("2026-12-22", 100, "Easy", 95, 1)]); check("max 100, last week Easy, a meet in 13 days: 100, not 102.5, on both pages", kg(e)[0] === 100 && kg(e).every(x => x <= 100) && /100 × 1/.test(e.sbd), [e.sets, e.sbd]);
+    const g = await both(at, pl(100, "2027-01-11", { bench: 115 }), []); check("a goal of 115 does not put 110 on the bar at a max of 100", kg(g)[0] === 100 && kg(g).every(x => x <= 100), g.sets);
+    const s = await both(at, pl(39), [b("2026-12-15", 39, "", 32.5, 5), b("2026-12-22", 39, "Easy", 35, 3)]); check("Easy at a max of 39 stays at 37.5", kg(s)[0] === 37.5 && kg(s).every(x => x <= 37.5), s.sets);
+    for (const [n, x, rows] of [["a meet and a goal", pl(100, "2027-01-11", { bench: 115 }), []], ["a small max after Easy", pl(39), [b("2026-12-15", 39, "", 32.5, 5), b("2026-12-22", 39, "Easy", 35, 3)]]]) { const h = await open({ now: at, hash: "#train", ls: LS, settings: SET(Object.assign({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: ["Bench press"] } } }, x)), mut: D => { D.str = rows; } }); await wait(h, 900); const o = { sets: await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=kg]")].map(i => i.value)) }; await h.browser.close(); const mx = (n[2] === "m" ? 100 : 39) / 0.45359237; check(`pounds, ${n}: a multiple of 5 and not above the max`, kg(o).length > 0 && kg(o).every(v => v <= mx && v % 5 === 0) && kg(o)[0] > 80, [o.sets, mx]); }
+  });
+  await part("missed", async () => {   // after Missed the bar never goes up
+    const at = "2026-12-29T16:00:00", b = (d, f, ...s) => row(d, "Bench press", "yes", 150, f, ...s), top = async (rows, x = {}) => { const o = await both(at, x, rows); return parseFloat(o.sets[0]); };
+    const l = await top([b("2026-12-22", "Missed", 110, 2)]); check("planned 127.5 × 5, did 110 × 2, Missed: next week 102.5, not 135", l === 102.5, l);
+    const m = await top([b("2026-12-22", "Missed", 127.5, 5)]); check("all reps made but Missed tapped: not heavier", m <= 127.5, m);
+    const h = await top([b("2026-12-22", "Missed", 140, 3)]); check("a heavier set than planned, Missed: not heavier than the plan was", h <= 127.5, h);
+    const d = await top([b("2026-12-22", "Missed", 90, 2)], meet("2027-03-20")); check("with a meet date too", d <= 85, d);
+    const n = await top([b("2026-12-22", "", 110, 2)]); check("a light day with no Missed still says nothing", n === 135, n);
+  });
+  await part("phones", async () => {   // two phones and one tab
+    const other = ["2026-12-22", "Squat", "", "170", "", "", "", "140", "5"], post = r => r.request().method() === "POST", bad = (r, m) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { message: m } }) });
+    { let s; const [t, h] = await live(null, {}, g => (r, u) => { if (post(r) && /spreadsheets\/[^/]+:batchUpdate$/.test(u.pathname) && !s.tabs[TAB] && /addSheet/.test(r.request().postData() || "")) s.tabs[TAB] = { r0: 1, rows: [HEAD, other] }; return g(r, u); }, {}, x => { s = x; });
+      await tap(h, 0); await wait(h, 1500); check("another phone makes the tab first: its squat stays, the bench goes below", rowsIn(t).length === 2 && /Squat/.test(rowsIn(t)[0]) && /Bench/.test(rowsIn(t)[1]), rowsIn(t)); await h.browser.close(); }
+    { const [s, h] = await live([other.map(v => v.replace("22", "21"))]); s.onAppend = () => { s.onAppend = null; s.tabs[TAB].rows.push(other); }; await tap(h, 0); await wait(h, 1200);
+      check("a row that another phone adds between the read and the write stays", rowsIn(s).length === 3 && rowsIn(s).filter(r => /Squat/.test(r)).length === 2 && rowsIn(s).some(r => /Bench/.test(r)), rowsIn(s));
+      await tap(h, 1); await wait(h, 1200); check("the next set goes to the same row", rowsIn(s).length === 3 && rowsIn(s).filter(r => /Bench/.test(r)).length === 1 && /127.5\|5\|120\|5/.test(rowsIn(s).find(r => /Bench/.test(r))), rowsIn(s)); await h.browser.close(); }
+    for (const [n, f] of [["a 400 that is not about a missing tab", r => bad(r, "Request had invalid authentication")], ["an answer with no ranges", r => r.fulfill({ status: 200, contentType: "application/json", body: "{}" })]]) { const on = { v: false }, [s, h] = await live([other], {}, g => (r, u) => on.v && r.request().method() === "GET" && /Strength/.test(decodeURIComponent(u.search)) ? f(r) : g(r, u)); on.v = true; const w = s.writes.length; await tap(h, 0); await wait(h, 1200);
+      check(`${n}: nothing is written, the set waits`, s.writes.length === w && rowsIn(s).length === 1 && await h.ev("strPend().length") === 1, rowsIn(s)); on.v = false; await h.ev("(loadStr(), 1)"); await wait(h, 1500); check(`${n}: and goes when Google answers well`, rowsIn(s).length === 2 && await h.ev("strPend().length") === 0, rowsIn(s)); await h.browser.close(); }
+    { const [s, h] = await live([other]); s.mode = "elevator"; await tap(h, 0); await wait(h, 900); s.mode = "ok"; await h.ev("(loadStr(), 1)"); await wait(h, 1500); check("the answer to an added row is lost: the row is there once", rowsIn(s).length === 2 && await h.ev("strPend().length") === 0, rowsIn(s)); await h.browser.close(); }
   });
 })();

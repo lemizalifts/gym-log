@@ -36,7 +36,7 @@ window.GN_STR = A => {
     const max = maxOf(l); if (!max || OLY.includes(l)) return { max, sets: [] };
     const k = STR_KEY[l], o = k && A.sbdNow()[k], m = A.plMeet(), w = o ? A.plThisWk(o, m ? Math.min(24, m.weeks) : 4) : A.strWave(l, max), P = A.strDay(w, max, (rowOf(l) || [])[4]);
     if (lowDay() && P.sets.length > 1) { P.sets = P.sets.slice(0, 1); P.why = "Short session today: the first set only."; }
-    if (lbv(l)) P.sets = P.sets.map(([t, kg, n]) => [t, lb5(kg, w.miss ? Math.floor : Math.round), n]);   // after a miss never rounded up: 5% lighter is a promise
+    if (lbv(l)) P.sets = P.sets.map(([t, kg, n]) => [t, Math.min(lb5(kg, w.miss ? Math.floor : Math.round), lb5(max, Math.floor) || kg), n]);   // after a miss never rounded up: 5% lighter is a promise
     return Object.assign(P, { max, w });
   }
   const nSets = (l, P) => { const s = setsOf(l); let last = 0; s.forEach((z, k) => { if (z.reps !== "") last = k + 1; }); return Math.min(8, Math.max(P.sets.length || (A.CV() ? 0 : 3), last, extra[l] || 0)); };
@@ -62,18 +62,24 @@ window.GN_STR = A => {
       if (A.PRACTICE()) { done(); return; }
       if (!here()) return; L.forEach(apply);
       if (!navigator.onLine) throw { code: "offline" }; if (A.layoutLocked()) throw { code: "old" };
-      const v = await A.strRead(); if (!here()) return;
-      if (!v) { await addTab(); if (!here()) return; }
-      if (!v || !v.head) { await put([{ range: `${TAB}A1:W1`, values: [A.STR_HEAD] }]); if (!here()) return; }
-      A.D().str = v ? v.rows : [];
+      let v = await A.strRead(); if (!here()) return;
+      if (!v) { await addTab(); if (!here()) return; v = await A.strRead(); if (!here()) return; if (!v) throw { code: "http", status: 400, msg: "The Strength log tab could not be made." }; }   // read again: another phone can have made it, with rows in it
+      if (!v.head) { await put([{ range: `${TAB}A1:W1`, values: [A.STR_HEAD] }]); if (!here()) return; }
+      const was = v.rows.slice(), used = r => (r || []).some(c => String(c ?? "").trim()); A.D().str = v.rows;
       const at = [...new Set(L.map(apply))].filter(i => i >= 0), rs = A.D().str; if (at.some(i => i > A.STR_MAX - 2)) throw { code: "full", msg: "The Strength log tab is full." };
       A.strPend().filter(p => !ids.has(p.id)).forEach(apply);   // saved while the tab was read: sent in the next round
-      // shortcut: two phones that add a row in the same second pick the same row, as Cardio does; use values:append if that is ever seen
-      if (at.length) await put(at.map(i => ({ range: `${TAB}A${i + 2}:W${i + 2}`, values: [rs[i].slice()] })));
+      const old = at.filter(i => used(was[i])), add = at.filter(i => !used(was[i]) && used(rs[i])).map(i => rs[i].slice());
+      if (old.length) await put(old.map(i => ({ range: `${TAB}A${i + 2}:W${i + 2}`, values: [rs[i].slice()] })));
+      if (add.length) { let n = was.length; while (n && !String((was[n - 1] || [])[0] ?? "").trim()) n--; await append(n + 1, add); }
       done(); if (here()) { L.forEach(apply); A.ls.set("gl.cache", A.D()); }   // a full read may have put an older copy back meanwhile
     }
   }
   const TAB = "'Strength log'!", put = async d => { const data = A.dataSafe(d); await A.api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data }, 20000); A.didLand(data); };
+  // a new row goes in with values:append, so Google picks the row and a row that another phone adds at the same moment stays. last = the last row with a date: Google adds under its block
+  async function append(last, values) {
+    const d = A.dataSafe([{ range: `${TAB}A${last}:W${last}`, values }]), a = await A.api("POST", "/values/" + encodeURIComponent(d[0].range) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: d[0].values }, 20000), at = a && a.updates && a.updates.updatedRange;
+    if (at) A.didLand([{ range: at, values: d[0].values }]);
+  }
   async function addTab() {
     try { await A.api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Strength log", gridProperties: { rowCount: A.STR_MAX, columnCount: A.STR_HEAD.length, frozenRowCount: 1 } } } }] }); }
     catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; }   // another phone made it a moment ago
@@ -109,7 +115,7 @@ window.GN_STR = A => {
       ${ro ? "" : maxForm(l, P)}${wu ? `<p class="st-wu"><b>Warm-up</b> ${wu}</p>` : ""}${isB && !ro ? `<button type="button" class="st-pz${paused ? " on" : ""}" data-st="paused" aria-pressed="${paused}"><i aria-hidden="true">${paused ? "✓" : ""}</i><span><b>Paused reps</b> ${paused ? "These sets count on SBD." : "Off: these sets do not count on SBD."}</span></button>` : ""}
       ${P.why ? `<p class="sub st-why">${P.why}</p>` : ""}${wk && !sv ? `<p class="sub st-why">You did this week's heavy sets on ${esc(fmtDate(parseDay(wk[0])))}. More is your choice.</p>` : ""}
       <div class="st-se st-hh" aria-hidden="true"><span>of max</span><span>${un(l)}</span><span>reps</span><span></span></div>
-      ${Array.from({ length: n }, (_, i) => setRow(l, P, i) + (i === 0 && P.sets.length && (setsOf(l)[0] || {}).reps !== "" && sv ? `<p class="st-q">How did it feel?</p><div class="st-fe" role="group" aria-label="How did it feel?">${FEEL.map(f => `<button type="button" data-st="feel" data-v="${f}" class="${felt === f ? "on" : ""}" aria-pressed="${felt === f}"${ro ? " disabled" : ""}>${f}</button>`).join("")}</div>${{ Easy: P.w.b === "tap" || P.dl ? "" : `<p class="sub">Next week's first set gets ${lbv(l) ? "about 5 lb" : "2.5 kg"} more.</p>`, Hard: P.sets.length > 1 ? `<p class="sub">The next sets are 4% lighter now.</p>` : "", Missed: `<p class="sub">${P.sets.length > 1 ? "The next sets are 4% lighter now. " : ""}Your max stays the same${P.sets.length && A.strCap({ f: "Missed", S: setsOf(l).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }, P.sets[0][1], P.w.b === "new" ? 6 : P.sets[0][2]) ? ", and the next top set is at least 5% lighter" : ""}.</p>` }[felt] || ""}` : "")).join("")}
+      ${Array.from({ length: n }, (_, i) => setRow(l, P, i) + (i === 0 && P.sets.length && (setsOf(l)[0] || {}).reps !== "" && sv ? `<p class="st-q">How did it feel?</p><div class="st-fe" role="group" aria-label="How did it feel?">${FEEL.map(f => `<button type="button" data-st="feel" data-v="${f}" class="${felt === f ? "on" : ""}" aria-pressed="${felt === f}"${ro ? " disabled" : ""}>${f}</button>`).join("")}</div>${{ Easy: P.w.b === "tap" || P.dl ? "" : `<p class="sub">Next week's first set gets ${lbv(l) ? "about 5 lb" : "2.5 kg"} more, but never more than your max.</p>`, Hard: P.sets.length > 1 ? `<p class="sub">The next sets are 4% lighter now.</p>` : "", Missed: `<p class="sub">${P.sets.length > 1 ? "The next sets are 4% lighter now. " : ""}Your max stays the same${P.sets.length && A.strCap({ f: "Missed", S: setsOf(l).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }, P.sets[0][1], P.w.b === "new" ? 6 : P.sets[0][2]) ? ", and the next top set is at least 5% lighter" : ""}.</p>` }[felt] || ""}` : "")).join("")}
       <p class="hint st-err" id="stmsg" role="status">${esc(msg)}</p><p class="hint" id="strwait"${A.strPend().length ? "" : " hidden"}>Saved on this phone. It goes to your sheet when there is a signal.</p>
       ${ro ? "" : `<div class="st-ft">${n < 8 ? `<button type="button" class="linkbtn" data-st="more">＋ Add a set</button>` : ""}<button type="button" class="linkbtn" data-st="off">${armed === "off" ? `Delete ${sv} saved set${sv === 1 ? "" : "s"}?` : "Take off today"}</button>${every ? `<button type="button" class="linkbtn" data-st="never">Stop every ${DAYS[dow()]}</button>` : ""}</div>`}</section>`;
   }

@@ -42,7 +42,7 @@ exports.make = (D) => {
       const b = JSON.parse(route.request().postData() || "{}");
       if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
-      if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0], t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); if (S.onAppend) S.onAppend(); S.writes.push([{ range: tab + "!append", values: b.values }]);
+      if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0].replace(/^'|'$/g, ""), t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); if (S.onAppend) S.onAppend(); S.writes.push([{ range: tab + "!append", values: b.values }]);
         (b.values || []).forEach(v => t.rows.push(v.map(String))); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       for (const q of b.requests || []) { const a = q.appendDimension, tab = a && a.dimension === "COLUMNS" && Object.keys(tabs)[a.sheetId - 1]; if (tab && S.cols[tab]) S.cols[tab] += a.length; }
       for (const q of b.requests || []) { const t = q.addSheet && q.addSheet.properties.title; if (!t) continue;   // Google refuses a second tab with the same name

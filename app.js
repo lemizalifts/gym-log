@@ -8963,7 +8963,7 @@ function plMeet() {
 // a week of the meet plan after a miss: the date does not move, so the step stays and only the load comes down
 function strMeetWk(o, pk) {
   const end = +plMeet().date, now = +monOf(today0()), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) });
-  return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((cap, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(cap, x, was.kg, was.reps); }, 0));
+  return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((cap, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(cap, x, Math.min(was.kg, strTop(x.mx || o.e1)), was.reps); }, 0), o.e1);
 }
 function plThisWk(o0, n) { const ez = plEase(o0, Math.floor(dailyIndexFor(today0()) / 7)), eased = w => ez < 1 ? Object.assign({}, w, { kg: plN25(w.kg * ez), eased: true }) : w;
   if (!strShown()) return eased(plPeak(o0, n).W[0]);   // without the Strength section this page works as before
@@ -10838,25 +10838,28 @@ function strPast(key) {
 const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = strPast(key).filter(x => x.m < now).pop(); return p && p.f === "Easy" && now - p.m <= strFar ? 2.5 : 0; };   // the last top set felt easy
 /* The most to put on the bar after day x, or 0 when its top set went up. A miss = 0 reps on the heaviest load of the day, or fewer reps than
    planned (kg, reps) near the planned load. The next top set is then at least 5% lighter (App Feature Evidence 5.6 rule 6, Recovery 13.7: 5-10%).
-   A heavier set than planned with fewer reps is a choice, and a missed back-off says nothing about the top set. */
+   A heavier set than planned with fewer reps is a choice, and a missed back-off says nothing about the top set.
+   A tap on Missed always counts: from the load that was done, and never from more than was planned. */
 function strCap(x, kg, reps) {
   const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
-  if (top[0] >= kg * 0.9 && top[1] < reps && (top[0] <= kg + 2.5 || x.f === "Missed" && !bad.length)) bad.push(top[0]);
+  if (top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);
+  if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
 // the cap after one more day: a light day (under 90% of what was planned) says nothing, so an older miss still counts
 const strNext = (cap, x, kg, reps) => { const k = cap ? Math.min(kg, cap) : kg; return strCap(x, k, reps) || (Math.max(0, ...x.S.map(z => z[0])) >= k * 0.9 ? 0 : cap); };
-const strUnder = (w, cap) => cap > 0 && w.kg > cap ? Object.assign({}, w, { kg: cap, miss: true }) : w;
+const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
+const strUnder = (w, cap, max) => { const kg = Math.min(w.kg, strTop(max)); return cap > 0 && kg > cap ? Object.assign({}, w, { kg: cap, miss: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
 function strWave(key, max) {
-  const now = +monOf(today0()), P = strPast(key), nw = strNew(), up = strUp(key), load = (i, mx) => plN25(mx * (nw ? 70 : STR_WAVE[i][0]) / 100);
+  const now = +monOf(today0()), P = strPast(key), nw = strNew(), up = strUp(key), load = (i, mx) => Math.min(strTop(mx), plN25(mx * (nw ? 70 : STR_WAVE[i][0]) / 100));
   // one step a week; a week with a miss comes again when the next step is not lighter than the load that failed
   let wi = 0, cap = 0; P.forEach((x, i) => {
     if (i && x.m - P[i - 1].m > strFar) wi = cap = 0;
     cap = strNext(cap, x, load(wi, x.mx || max), nw ? 6 : STR_WAVE[wi][1]);
     const nx = (wi + 1) % 4; if (x.m < now && !(P[i + 1] && P[i + 1].m === x.m) && (!cap || load(nx, max) <= cap)) wi = nx; });
   if (!P.length || now - P[P.length - 1].m > strFar) wi = cap = 0;
-  if (nw) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: load(0, max) + up, of: 70 }, cap);
-  const [pct, reps] = STR_WAVE[wi]; return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, cap);
+  if (nw) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: load(0, max) + up, of: 70 }, cap, max);
+  const [pct, reps] = STR_WAVE[wi]; return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, cap, max);
 }
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
@@ -10876,14 +10879,15 @@ function loadStr() { return strBusy || (strBusy = loadStr1().finally(() => { str
 /* The tab as { head, rows }, or null when there is none yet. A tab of that name with any other first row, or with no first row above data, is the
    person's own, or lost a column: never read, never written, because every number would land in the wrong column. */
 async function strRead() {
-  let v; try { [v] = await getRanges([`'Strength log'!A1:W${STR_MAX}`]); } catch (e) { if (e && e.code === "http" && e.status === 400) return null; throw e; }
-  const h = (v || [])[0] || [], head = h.some(c => String(c).trim());
-  if (head ? STR_HEAD.some((t, i) => String(h[i] ?? "").trim() !== t) : (v || []).some(r => (r || []).some(c => String(c ?? "").trim())))
+  let v; try { [v] = await getRanges([`'Strength log'!A1:W${STR_MAX}`]); } catch (e) { if (e && e.status === 400 && /Unable to parse range/i.test(e.msg || "")) return null; throw e; }
+  if (!v) throw { code: "offline" };   // an answer with no range in it says nothing about the tab
+  const h = v[0] || [], head = h.some(c => String(c).trim());
+  if (head ? STR_HEAD.some((t, i) => String(h[i] ?? "").trim() !== t) : v.some(r => (r || []).some(c => String(c ?? "").trim())))
     throw { code: "own", own: "own", msg: "The tab named Strength log in your sheet does not have the columns this app uses, so nothing is written to it. Put the columns back, or rename that tab, then tap Try again." };
-  return { head, rows: (v || []).slice(1) };
+  return { head, rows: v.slice(1) };
 }
 async function loadStr1() {
-  const sid = D && D.sid, sent = Date.now(); let v;
+  const sid = D && D.sid, sent = performance.now(); let v;
   try { const r = await strRead(); v = r && r.rows; } catch (e) { v = e && e.code === "own" ? null : undefined; }   // null = no tab yet: made at the first saved set
   if (!D || D.sid !== sid) return;
   if (v !== undefined) { D.str = v; if (v) queueOnto(D, sent); } else if (D.str === undefined) D.str = [];
@@ -10893,7 +10897,7 @@ async function loadStr1() {
 }
 let strApi = null;
 const strLoad = () => strApi || Date.now() - ttFail < 1e4 ? Promise.resolve() : strLoad.p || (strLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "str.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_STR_V)) { strLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { strApi = window.GN_STR({ $, D: () => D, CV, LOAD_MAX, PL_NAME, PL_KEYS, PRACTICE: () => PRACTICE, STR_HEAD, STR_KEY, STR_MAX, STR_WAVE, api, compBest, cvSid, dailyIndexFor, dataSafe, didLand: data => landed.push({ data, t: Date.now() }), esc, fmtDate, haptic, isDsk, isoDay, layoutLocked, loadStr, ls, num, parseDay,
+  s.onload = () => { if (lazyStale(window.GN_STR_V)) { strLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { strApi = window.GN_STR({ $, D: () => D, CV, LOAD_MAX, PL_NAME, PL_KEYS, PRACTICE: () => PRACTICE, STR_HEAD, STR_KEY, STR_MAX, STR_WAVE, api, compBest, cvSid, dailyIndexFor, dataSafe, didLand: data => landed.push({ data, t: performance.now() }), esc, fmtDate, haptic, isDsk, isoDay, layoutLocked, loadStr, ls, num, parseDay,
     plCfg, plGoal, plKg, plMeet, plN25, plNext, plThisWk, recRules, render, restFor, saveSettings, noMax, u18, setE1, sbdNow, strAll, strCap, strDay, strPend, strPut, strRead, syncBadge, setPlLift: k => { plLift = k; }, settings, strLive, strNew, strOfWeek, strSets, strWave, hhmm, today0, trEmptyHeader, trChipHtml, avatarBtn, LB, lbv, lbNum, lbKg, boxTxt, plData }); ttFail = 0; } catch (e) { console.error(e); strLoad.p = null; ttFail = Date.now(); } res(); if (route === "train" && strOwn()) render(); };
   s.onerror = () => { strLoad.p = null; ttFail = Date.now(); s.remove(); res(); if (route === "train" && strOwn()) render(); }; document.head.append(s); }));
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-strgo]"); if (!b || CV()) return; settings.trMode = "str"; saveSettings(); strLoad().then(() => { if (strApi) strApi.add(b.dataset.strgo); location.hash = "#train"; render(); scrollTo(0, 0); }); });   // Progress › SBD: "Train bench on Strength"
