@@ -1,6 +1,7 @@
 # Job 8: check the live app after every deploy and every night (no Claude, no credits used).
-# Opens https://lemizalifts.github.io/gym-log/ as a new visitor on a phone and a PC (tools/test/live-check.js).
-# A failure opens one issue labelled "live-check" (or comments on the open one); the next pass closes it.
+# Waits until the live files are the release's files (tools/test/live-wait.js), opens https://lemizalifts.github.io/gym-log/
+# as a new visitor on a phone and a PC (tools/test/live-check.js), then runs the test files that the release changed on the live app.js.
+# A failure turns the run red and opens one issue labelled "live-check" (or comments on the open one); the next pass closes it.
 name: Live check
 on:
   workflow_run:
@@ -11,26 +12,41 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   issues: write
 jobs:
   live:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: main, fetch-depth: 0 }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
       - uses: ./.github/actions/browser
+        with: { packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0 }
+      - id: base
+        name: Find the release before this one (a Deploy that stopped never got its live check, so its tests run now)
+        if: github.event_name == 'workflow_run'
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}" }
+        run: echo "sha=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" --jq "[.workflow_runs[] | select(.id < $RUN)][0].head_sha // empty" || true)" >> "$GITHUB_OUTPUT"
       - id: run
-        name: Check the live app (3 tries, 2 minutes apart, while GitHub Pages updates)
+        name: Wait for the release, open the live app, run the release's tests on it
+        env: { RELEASE: "${{ github.event.workflow_run.head_sha }}", BASE: "${{ steps.base.outputs.sha }}", LIVE_APP: /tmp/live-app.js, JOBS: 4 }
         run: |
-          for i in 1 2 3; do
-            [ "$i" -gt 1 ] || [ "${{ github.event_name }}" != workflow_run ] || sleep 60
-            node tools/test/live-check.js > /tmp/live.txt 2>&1 && { cat /tmp/live.txt; echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; }
-            cat /tmp/live.txt; [ "$i" -lt 3 ] && sleep 120
-          done
-          echo "ok=false" >> "$GITHUB_OUTPUT"
+          set -o pipefail
+          check() {
+            node tools/test/live-wait.js || return 1
+            sha=$(sed -n 's/^sha=//p' "$GITHUB_OUTPUT"); cases=$(sed -n 's/^cases=//p' "$GITHUB_OUTPUT")
+            git checkout -q "$sha" || return 1
+            node tools/test/live-check.js || { echo "Second try:"; node tools/test/live-check.js; } || return 1
+            [ -n "$cases" ] || return 0
+            node tools/test/all.js $cases | tee /tmp/cases.txt && return 0
+            again=$(sed -nE 's|^FAIL ([^ ]+\.js)  [0-9]+ passed.*|/\1|p' /tmp/cases.txt)
+            [ -n "$again" ] && echo "Second try of the failed files:" && node tools/test/all.js $again
+          }
+          if check 2>&1 | tee /tmp/live.txt; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: live-pictures, path: /tmp/live, retention-days: 7 }
@@ -45,4 +61,4 @@ jobs:
             [ -n "$open" ] && gh api -X POST "repos/$R/issues/$open/comments" -f body="Passes again. $URL" >/dev/null && gh api -X PATCH "repos/$R/issues/$open" -f state=closed >/dev/null
           elif [ -n "$open" ]; then gh api -X POST "repos/$R/issues/$open/comments" -f body="$body" >/dev/null
           else gh api -X POST "repos/$R/issues" -f title="The live app failed its check" -f body="$body" -f "labels[]=live-check" >/dev/null; fi
-          true
+          [ "$OK" = true ]
