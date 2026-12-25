@@ -1,1 +1,0 @@
-Practice mode now shows a notice on every page with a way back or out, and a sheet that cannot be saved to now offers "Use another sheet".

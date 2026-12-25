@@ -1,4 +1,5 @@
 [
+  ["1.354.1", "2026-12-25", "Practice mode now shows a notice on every page with a way back or out, and a sheet that cannot be saved to now offers \"Use another sheet\"."],
   ["1.354.0", "2026-12-25", "Weight and tape changes now show only when they are bigger than normal day-to-day spread."],
   ["1.354.0", "2026-12-25", "The weekly weight target now follows your calorie goal: a goal at maintenance aims for a steady weight."],
   ["1.352.0", "2026-12-25", "Hours of sleep, readiness, soreness, protein and stress now always show in the check-in, because the coach needs them. You can still skip a day."],
