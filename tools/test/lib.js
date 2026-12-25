@@ -65,7 +65,8 @@ exports.open = async (opt = {}) => {
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
     if (!f.startsWith(REPO) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
     let body = fs.readFileSync(f);
-    if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
+    if (p === "/app.js" && process.env.LIVE_APP) body = fs.readFileSync(process.env.LIVE_APP);   // the check after a release: the file from the live site
+    else if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
     // the app is one closed function; this line lets a test reach inside it
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(Object.values(window.__names || {}).join("") + s);'));
     if (p === "/import.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__imp = s => eval(s);'));
