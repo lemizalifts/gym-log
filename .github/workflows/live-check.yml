@@ -27,13 +27,16 @@ jobs:
       - uses: ./.github/actions/browser
         with: { packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0 }
       - id: base
-        name: Find the release before this one (a Deploy that stopped never got its live check, so its tests run now)
-        if: github.event_name == 'workflow_run'
-        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}" }
-        run: echo "sha=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" --jq "[.workflow_runs[] | select(.id < $RUN)][0].head_sha // empty" || true)" >> "$GITHUB_OUTPUT"
+        # After a Deploy: that release, and the one before it (a Deploy that stopped never got its live check, so its tests run now).
+        # At night or by hand: the last release that went out, because a newer merge may still wait for its version or its Deploy.
+        name: Find the release to check and the one before it
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}", HEAD: "${{ github.event.workflow_run.head_sha }}" }
+        run: |
+          last=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" --jq "[.workflow_runs[] | select(.id < ${RUN:-9e18})][0].head_sha // empty" || true)
+          echo "sha=$last" >> "$GITHUB_OUTPUT"; echo "release=${HEAD:-$last}" >> "$GITHUB_OUTPUT"
       - id: run
         name: Wait for the release, open the live app, run the release's tests on it
-        env: { RELEASE: "${{ github.event.workflow_run.head_sha }}", BASE: "${{ steps.base.outputs.sha }}", LIVE_APP: /tmp/live-app.js, JOBS: 4 }
+        env: { RELEASE: "${{ steps.base.outputs.release }}", BASE: "${{ steps.base.outputs.sha }}", LIVE_APP: /tmp/live-app.js, JOBS: 4 }
         run: |
           set -o pipefail
           check() {

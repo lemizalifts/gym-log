@@ -37,5 +37,9 @@ const { check } = require("../lib.js"), { strip } = require("../../strip.js"), R
   check("a newer release is live already: green on that one", r.code === 0 && r.set.startsWith(`sha=${s4}\n`), r);
   site = two; r = await run(m4, 1);
   check("the next release is not live yet: red", r.code === 1 && /this release has 1\.2\.0/.test(r.out), r.out);
+  const m5 = commit("Five (#5)", { "app.css": "c{}", [CASE + "five.js"]: "1" }); site = from(s4);
+  r = await run(m4, 1, m4);
+  check("at night, a merge that has no version yet: green on the last release, with no tests", r.code === 0 && r.set === `sha=${s4}\ncases=\n`, r);
+  r = await run(m5, 1); check("that merge itself is not live yet: red", r.code === 1 && /no version stamp on main yet/.test(r.out), r.out);
   srv.close(); fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(d + ".out", { force: true });
 })();
