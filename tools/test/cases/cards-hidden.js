@@ -130,6 +130,25 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
     const look = e => { const c = getComputedStyle(e), b = getComputedStyle(e, "::before"); return [c.backgroundColor, c.backgroundImage, c.backgroundBlendMode, b.backgroundColor, b.opacity].join("|"); };
     return [t[0], look(out.querySelector(".fin136r")), look(out.querySelector(".tb b")), look(out.querySelector(".fin136lt"))]; }), [SAMPLE, [["power", "PW98"], ["pump", "PU02"], ["grind", "GR81"], ["engine", "EN45"], ["iron", "IR218"], ["body", "BO04"]]]);
   check("both corner tabs have the exact border colour and paper, on all six types", tabs.every(x => /url\(/.test(x[1]) && x[2] === x[1] && x[3] === x[1]), tabs.filter(x => x[2] !== x[1] || x[3] !== x[1] || !/url\(/.test(x[1])).map(x => x.map(y => y.slice(0, 60))));
+  // a saved row becomes a card (GymCards.face)
+  const fc = await page.evaluate(async () => {
+    const li = (name, load, reps, now, o) => Object.assign({ name, sets: 3, hard: 3, reps, load, own: { now, best: 100, n: 5 } }, o);
+    const c = { n: 2, date: "2026-12-21", day: "W2 D1", type: "power", art: "PW98", rarity: 1, mods: [], wear: "", misprint: "", signed: false, grade: 10, serial: "0002", text: { name: "Lower A - Quads", block: 1, week: 2, weeks: 9, hard: 20, kg: 27420, rest: 72, level: 6, lifts: [li("Leg press", 240, 12, 96), li("Pendulum squat", 160, 10, 101), li("Calf raise", 200, 12, 95)] } };
+    const but = (o, t) => Object.assign({}, c, o, { text: Object.assign({}, c.text, t) }), F = GymCards.face, M = (o, t) => GymCards.merit(but(o, t)), mv = l => F(but({}, { lifts: [l] })).data.moves[0].value; await GymCards.load({});
+    const f = F(c), draw = x => { const k = F(x), out = document.getElementById("out"); out.innerHTML = GymCards.render(k.type, k.data, k.opts); return { t: out.innerText, chalk: (out.querySelector(".fin136lt img") || {}).alt, role: (out.querySelector(".tb .role") || {}).innerText }; };
+    const far = [li("A", 50, 8, 94), li("B", 50, 8, 100), li("C", 50, 8, 60, { own: { now: 60, n: 0 } })], row = F(but({ misprint: "doodled-alien", wear: "burn", n: 3 }));
+    return { nums: f.data.nums.map(x => x.label + " " + x.value).join(", "), date: f.data.date, name: f.data.name, six: draw(c), teen: draw(but({}, { level: undefined })), opts: row.opts, odd: draw(but({}, { name: "<img src=x onerror=alert(1)>" })),
+      merit: [M({}), M({}, { lifts: far }), M({ grade: 7.4 }, { lifts: [] }), M({ grade: 9, wear: "burn" }), M({ grade: 10, wear: "chalk", signed: true }), M({}, { lifts: [li("A", 30, 8, 60, { deload: 1 })] }), M({ grade: "" })],
+      vals: [mv(li("A", 20, 12, 1, { unit: "pin" })), mv(li("A", 405, 10, 1, { unit: "lb" })), mv(li("A", 0, 22, 1, { bw: 1 })), mv(li("A", 10, 8, 1, { bw: 1 })), mv(li("A", 15, 8, 1, { as: 1 })), mv(li("A", null, 90, 1, { bw: 1, sec: 1 })), mv(li("A", null, 8, 1))],
+      base: F(but({ grade: "" }, { lifts: undefined, kg: undefined, start: "17:00", end: "17:53", nth: 12 })).data, long: F(but({}, { name: "Overhead press and lateral raise specialisation - B", lifts: [li("Overhead cable triceps extension", 20, 12, 1)] })).data };
+  });
+  check("a saved row gives the five boxes, the date and the name", fc.nums === "Top 240 kg, Hard sets 20, Work 27.4 t, Recover 72 h, Merit +15" && fc.date === "21 Dec 2026" && fc.name === "LOWER", [fc.nums, fc.date, fc.name]);
+  check("Merit: 10 for the plan and 5 for lifts within 5% of the best; a new lift is not counted, wear and a light week cost nothing, no weights give none", JSON.stringify(fc.merit) === "[15,13,7,15,15,15,null]", fc.merit);
+  check("World Class shows six marks and the role; no level (under 18) shows no chalk tab", fc.six.chalk === "Level 6" && /strike/i.test(fc.six.role) && fc.teen.chalk === undefined && /strike/i.test(fc.teen.role), [fc.six, fc.teen]);
+  check("pins, pounds, bodyweight, help, seconds and a weight that was left out read right", fc.vals.join("|") === "pin 20 \u00d7 12|405 lb \u00d7 10|22 reps|+10 kg \u00d7 8|\u221215 kg \u00d7 8|90 s|3 sets", fc.vals);
+  check("a card with no weights shows only what the app timed", fc.base.moves.map(m => m.value).join() === "17:00,17:53,\u2013" && fc.base.nums[4].value === "\u2013" && fc.base.nums[0].value === "12", fc.base);
+  check("a long name is cut at a word, so the date and the load stay", fc.long.session === "Overhead press" && fc.long.moves[0].name === "Overhead cable triceps", fc.long);
+  check("a misprint, its doodle and a wear find their look; a session name cannot add tags", fc.opts.misprint === "CL246" && fc.opts.doodle === "alien" && fc.opts.wear === "CL169" && /<IMG/i.test(fc.odd.t), [fc.opts, fc.odd.t.slice(0, 80)]);
   check("no style lost its value in the export", !/[\w-]+: ;/.test(fs.readFileSync(path.join(C, "cards.css"), "utf8")));
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);

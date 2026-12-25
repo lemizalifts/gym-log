@@ -24,7 +24,7 @@ if (require.main !== module) module.exports = { madeFrom }; else (async () => {
     const r = await page.evaluate(([part, kind]) => {
       const code = part.pieces[0].code, out = document.getElementById("out"), G = window.GymCards; G.use(code, part);
       // every piece of this look, in each border, with 0 to 6 modifiers and all three kinds of week tick
-      const d = { name: "A", session: "B", date: "C", serial: "1", level: 3, week: 3, weeks: 6, moves: [], nums: [] }, art = p => /\{\{art\}\}/.test(p.html) && part.doodles ? Object.keys(part.doodles)[0] : p.key.slice(1);
+      const d = { role: "Strike", name: "A", session: "B", date: "C", serial: "1", level: 3, week: 3, weeks: 6, moves: [], nums: [] }, art = p => /\{\{art\}\}/.test(p.html) && part.doodles ? Object.keys(part.doodles)[0] : p.key.slice(1);
       out.innerHTML = part.pieces.flatMap(p => [0, 1, 2, 3, 4, 5, 6].map(i => G.render(p.type, { ...d, art: art(p), mods: ["RP", "DS", "SS", "LP", "SH", "BFR"].slice(0, i) },
         { rarity: i || 1, doodle: "alien", lettering: p.key[0], ...(kind === "base" ? {} : { [kind]: code }) }))).join("");
       const bare = s => s.replace(/::?(before|after|placeholder|selection|marker|-webkit-[a-z-]+)\b(\([^)]*\))?/g, "").replace(/:(hover|focus|focus-visible|focus-within|active)\b/g, "").replace(/:not\(\s*\)/g, "").trim();

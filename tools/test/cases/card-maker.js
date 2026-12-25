@@ -37,6 +37,12 @@ check('one misprint name for each accepted misprint', R.MIS.length === new Set(p
 const dood = [...Array(200000).keys()].map(i => R.misprint('d', i + 1, 1)).filter(m => m.startsWith('doodled')), dn = w => dood.filter(m => m === 'doodled-' + w).length / dood.length;
 check('Doodled is always one of the three, each about a third, and a card asked again gives the same one', [...Array(20000).keys()].every(i => R.misprint('d', i + 1, 1) === R.misprint('d', i + 1, 1)) && dood.length > 300 && ['pirate', 'alien', 'pencil'].every(w => near(dn(w), 1 / 3, 0.09)) && near(dn('pirate') + dn('alien') + dn('pencil'), 1, 1e-9) && R.DOODLE.every(w => pieces.arts.every(a => pieces.doodles[a][w].length)), ['pirate', 'alien', 'pencil'].map(dn));
 
+/* level: 1 to 6 from the scores of the session (Kyle, 25 Dec) */
+const LV = window.GN_CM({ ls: {}, settings: {}, tierOf: v => ({ k: [20, 40, 60, 80, 95].filter(t => v >= t).length }) }).rules.level, bar = score => ({ score, bar: true }), oth = score => ({ score, bar: false });
+check('level: the best barbell lift sets it, Beginner 1 to World Class 6', [5, 25, 45, 65, 85, 97].map(v => LV([bar(v), bar(3)])).join() === '1,2,3,4,5,6');
+check('level: a World Class machine never beats the barbell, and with only machines the middle one counts, Advanced at most', LV([bar(45), oth(99)]) === 3 && LV([oth(99), oth(45), oth(10)]) === 3 && LV([oth(99), oth(98)]) === 4);
+check('level: nothing with a score, no level', LV([]) === 0 && LV([{ bar: true }]) === 0);
+
 /* packs */
 const c1 = R.make(F(), [], 's');
 check('one pack a day', R.make(F(), [c1], 's') === null);
@@ -206,6 +212,11 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   const typo = await reps('Push-up', 8, [8, 80, 8]), high = await reps('Push-up', 90, [120, 80, 80]), hold = await reps('Plank', '1:30', [120, 80, 80]);
   check('one old typing error in the reps is not the best before', typo && typo.now === 8 && typo.best === 8 && typo.n === 3, typo);
   check('over 100 push-ups and a long hold are real', high && high.now === 90 && high.best === 120 && hold && hold.now === 90 && hold.best === 120, [high, hold]);
+  // hours to recover (Recovery Encyclopedia 1.5): the hard sets of each muscle, failure on a compound lift, a new lift with a loaded stretch
+  const rest = (sets, rir, name = '', old = 3) => J(h, `(() => { __past(3, ${old}); __set(50, 8, 17, 47); const X = dayRows(week, day), x = X[0], p = x.plain, w = x.variant; ${name ? `x.plain = ${JSON.stringify(name)}; x.variant = "";` : ''}
+    X.forEach(y => y.s.forEach((z, k) => { if (k < ${sets} && (k === 0 || y === x)) { z.reps = "8"; z.rir = "${rir}"; z.load = "50"; } else z.reps = z.rir = ""; })); ls.set("gl.fin", { [sessKey()]: 1 }); const r = [cmApi.facts(week, day).text.rest, libList().some(e => e.name === x.plain)]; ls.del("gl.fin"); x.plain = p; x.variant = w; return r; })()`);
+  const r1 = await rest(1, 2), rf = await rest(1, 0), rn = await rest(1, 2, 'Romanian deadlift', 0), ro = same.text.rest, most = await J(h, `(() => { __set(50, 8, 17, 47); const n = {}; dayRows(week, day).forEach(x => { const e = libList().find(v => v.name === x.plain); if (e) Object.keys(PB_GROUPS).forEach(g => { if (pbGcred(e.cred, g) >= 1) n[g] = (n[g] || 0) + (+hardLocal(x) || 0); }); }); return Math.max(...Object.values(n)); })()`);
+  check('one hard set of each lift: 48 h; a set to failure on a compound lift, or a new Romanian deadlift: 72 h; a full day follows its hard sets', r1[0] === 48 && rf[0] === 72 && rn[0] === 72 && ro === (most >= 8 ? 72 : 48), { r1, rf, rn, ro, most });
   await h.ev('settings.deloadW = [week]'); const dl = await fx('50, 8, 17, 47'); await h.ev('settings.deloadW = []'); check('a deload week is marked on each lift', dl.text.lifts.every(l => l.deload === 1), dl.text.lifts);
   // the strength score of the day (Kyle, 25 Dec)
   check('no body weight in the sheet: no score', same.text.lifts.every(l => l.score === undefined && l.own)); await h.ev('D.targets = [["Start bodyweight", "80"]]');

@@ -72,7 +72,9 @@
     opts = opts || {}; const code = codeOf(opts); if (!LOOKS[code]) throw new Error("GymCards.load(opts) first");
     const p = piece(type, opts, d); if (!p) return "";
     // a mask picture kept in a style value (Burn) is looked up from the css file, not from the page: give it the full address
-    let h = fill(p.html.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
+    // the role sits after the type's name; a card with no level (under 18, or nothing to rank) has no chalk tab
+    const src = p.html.replace(/<\/b>(<span class="fin136lt">.*?<\/span>)/, (_, tab) => (d.role ? '<i class="role">' + esc(d.role) + "</i>" : "") + "</b>" + (d.level === 0 ? "" : tab));
+    let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = RAR[opts.rarity]; if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
     defs(LOOKS[code].defs || {});
     return '<div class="gcard p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
@@ -81,5 +83,37 @@
   // the back of a card: one finished picture per type (CL138 K, tools/cards/backs.py), nothing to load first
   const back = type => TYPES.includes(type) ? '<img class="gback" src="cards/img/back_' + type + '.webp" alt="Card back" style="display:block;width:100%;aspect-ratio:2/3">' : "";
   const effect = name => Object.hasOwn(FX, name) ? "cards/fx/" + FX[name] : "";
-  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, back, effect, TYPES };
+  /* A saved row (cardmaker.js cardOf) -> what render() takes: GymCards.render(f.type, f.data, f.opts). It reads the row only, so a card
+     looks the same for ever. The row at the bottom: Top, Hard sets, Work, Recover, Merit (Kyle, 25 Dec). */
+  const ROLE = { power: "Strike", pump: "Gather", grind: "Outlast", engine: "Outrun", iron: "Protect", body: "Evade" };   // Kyle, 24 Dec
+  const MIS = { starved: 140, inverted: 141, dropped: 142, hostile: 144, pied: 145, black: 148, splice: 149, struck: 176, notes: 177, register: 186, bleed: 196, pencil: 200, doodled: 246 };
+  const WEAR = { dusty: 215, chalk: 219, early: 244, knurl: 213, rain: 208, bag: 214, owl: 218, coffee: 167, burn: 169 };
+  const NONE = "\u2013", n1 = v => String(Math.round(v * 10) / 10);
+  // 10 for the full plan (wear on the card takes nothing off), and up to 5 for the share of lifts within 5% of the own best before.
+  // A light week is part of the plan, so its lifts count as near. With nothing to compare yet: the plan points only
+  function merit(c) {
+    if (c.grade === "" || c.grade == null) return null; const l = (c.text.lifts || []).filter(x => x.deload || (x.own && x.own.best > 0));
+    const plan = Math.min(10, +c.grade + (c.wear && !c.signed ? 1 : 0)), near = l.filter(x => x.deload || x.own.now >= 0.95 * x.own.best).length;
+    return Math.round(plan + (l.length ? 5 * near / l.length : 0));
+  }
+  function setOf(l) {   // "240 kg × 12", "pin 8 × 10", "+10 kg × 8", "12 reps", "60 s"
+    const r = l.sec ? l.reps + " s" : l.reps + " reps", w = l.load == null ? "" : l.unit === "pin" ? "pin " + n1(l.load) : l.unit === "num" ? n1(l.load) : (l.as ? "\u2212" : l.bw ? "+" : "") + n1(Math.abs(l.load)) + " " + (l.unit || "kg");
+    return !w || ((l.bw || l.as) && !l.load) ? r : w + " \u00d7 " + (l.sec ? r : l.reps);
+  }
+  // whole words that fit in the row, so a long name never pushes out the date or the load
+  const cut = (s, max) => { const w = String(s || "").split(/\s+/); while (w.length > 1 && w.join(" ").length > max) w.pop(); return w.join(" ").replace(/\s+(and|or|with|to|the|of|&|\+)$/i, "").slice(0, max); };
+  function face(c) {
+    const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), [mis, doodle] = String(c.misprint || "").split("-");
+    const kg = L.filter(l => l.load > 0 && !l.unit && !l.as && !l.bw), lb = L.filter(l => l.load > 0 && l.unit === "lb"), top = kg.length ? kg : lb, mr = merit(c);
+    const v = (label, value) => ({ label, value }), mv = (name, value) => ({ name, value });
+    const data = { name: (session.replace(/\s+[A-Z0-9]$/, "") || session).toUpperCase(), session, date: +d + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y, serial: c.serial, art: c.art, mods: c.mods, role: ROLE[c.type],
+      level: t.level || 0, block: t.block, week: t.week, weeks: t.weeks };
+    // a base card with no weights (typed in later, or a lift that cannot be true) shows only what the app timed itself
+    if (!L.length) Object.assign(data, { moves: [mv("Started", t.start || NONE), mv("Finished", t.end || NONE), mv("Time", t.min ? t.min + " min" : NONE)], nums: [v("Session", String(t.nth || c.n)), v("Block", String(t.block || 1)), v("Week", String(t.week ?? NONE)), v("Recover", NONE), v("Merit", NONE)] });
+    else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
+      nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", (t.rest || 48) + " h"), v("Merit", mr == null ? NONE : "+" + mr)] });
+    const code = n => n ? "CL" + n : undefined;
+    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
+  }
+  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };
 })();

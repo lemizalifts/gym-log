@@ -97,7 +97,7 @@ window.GN_CM = G => {
     return { n, at: r[1], date: r[2], day: r[3], type: r[4], art: r[5], rarity: Math.max(1, RAR.indexOf(r[6])), mods: String(r[7] || "").split(" ").filter(Boolean), wear: r[8] || "", misprint: r[9] || "",
       signed: String(r[10]) === "1", grade: r[11], edition: +r[12] || 1, serial: r[13], text, flags: r[15] || "" };
   }
-  const rules = { rnd, odds, rarity, misprint, art, typeOf, honest, wear, make, rowOf, cardOf, ART, MIS, DOODLE, WEAR, HEAD, RAR };
+  const rules = { level, rnd, odds, rarity, misprint, art, typeOf, honest, wear, make, rowOf, cardOf, ART, MIS, DOODLE, WEAR, HEAD, RAR };
 
   /* ---------- the session as facts ---------- */
   const { ls, num, loggedSets, mk, sLoad, trueLoad, isoDay } = G;
@@ -143,6 +143,8 @@ window.GN_CM = G => {
         const e = G.sessE1(Object.assign({}, y, { s: y.s.map(z => G.repsTyped(z.reps) > 15 ? Object.assign({}, z, { reps: "" }) : z) }), st, bw).e1, sc = e ? Math.round(G.scoreFor(st, e, bw) * 10) / 10 : null; if (sc != null && !(sc <= o.score)) o = { score: sc, sig: Math.round(G.sigOf(mk(y), st) * 100) / 100 }; }
       return o; } catch (_) { return {}; }
   }
+  // what the number of a lift is, when it is not plain kg and reps: another unit, bodyweight, assistance, seconds
+  const kindOf = x => { const u = G.unitOf(mk(x)); return { ...(u !== "kg" ? { unit: u } : {}), ...(G.isAssist(mk(x)) ? { as: 1 } : G.bwLift(x) ? { bw: 1 } : {}), ...(G.timed(x.plain) ? { sec: 1 } : {}) }; };
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
     const plan = rs.reduce((a, x) => a + Math.max(x.sets, loggedSets(x)) * (G.restSec((G.prog()[x.plain] || {}).rest) / 60 + 0.75), 0) + 8, at = rs.map(x => x.at).filter(Boolean).sort()[0];
@@ -183,15 +185,27 @@ window.GN_CM = G => {
     // the plan as the coach left it: x.sets is already cut by the coach, "I feel ill" and a short day. A lift stopped for pain (3 or more out of 10) counts as done, an added lift does not count (CS2)
     const planned = G.dayRows(week, day).filter(x => x.sets > 0 && !x.added), want = planned.reduce((a, x) => a + x.sets, 0), did = planned.reduce((a, x) => a + (/(?:^|\s)P([3-9]|10)\b/.test(x.flag || "") ? x.sets : Math.min(x.sets, loggedSets(x))), 0);
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
-      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), own: slip ? null : own.own, ...(slip || f.teen ? {} : dayScore(x, own.old)), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
+      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), ...kindOf(x), own: slip ? null : own.own, ...(slip || f.teen ? {} : dayScore(x, own.old)), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
-    if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => l.x.plain)); if (l) text.level = l; }
+    text.rest = rest(lifts); if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => ({ score: text.lifts[rs.indexOf(l.x)].score, bar: G.eqOf(l.x.plain) === "bar" }))); if (l) text.level = l; }
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });
   }
-  // 1 to 5: the rank of the session's best lift against the strength standards; only lifts with 3 or more past sessions, never under 18
-  function level(names) {
-    try { const S = G.strength("now"), sc = S ? S.groups.flatMap(g => g.parts || []).filter(p => !p.guard && names.includes(p.e.name)).map(p => p.e.score) : [];
-      return sc.length ? Math.min(5, G.tierOf(Math.max(...sc)).k + 1) : 0; } catch (_) { return 0; }
+  /* 1 to 6, Beginner to World Class: the rank of the lifts of this session (Kyle, 25 Dec), from their score of the day. The best
+     barbell lift sets it. With no barbell lift the middle lift sets it, Advanced at most, because the tables read machines too high.
+     Only lifts with 3 or more past sessions; none under 18 or without a score. */
+  function level(l) {
+    const s = l.filter(o => o.score != null), bar = s.filter(o => o.bar).map(o => o.score); if (!s.length) return 0;
+    return bar.length ? G.tierOf(Math.max(...bar)).k + 1 : Math.min(4, G.tierOf(med(s.map(o => o.score))).k + 1);
+  }
+  /* Hours before the same muscles train hard again: 48, or 72 after 8 or more hard sets for one muscle, a set to failure on a compound
+     lift, or a new lift with a loaded stretch (Recovery Encyclopedia 1.2 and 1.5). That a lift is such a one is read from its name [EXTRAPOLATION] */
+  const STRETCH = /nordic|romanian|\brdl\b|stiff.?leg|good.?morning|eccentric|negative/i;
+  function rest(lifts) {
+    const lib = G.libList(), n = {}; let hard = false;
+    for (const { x, n: old } of lifts) { const e = lib.find(v => v.name === x.plain), h = +G.hardLocal(x) || 0;
+      if (e) for (const g of G.muscles) if (G.pbGcred(e.cred, g) >= 1) n[g] = (n[g] || 0) + h;
+      if ((!old && STRETCH.test(x.plain)) || (G.exInfo(x).compound && done(x).some(z => z.rir !== "" && z.rir != null && +z.rir <= 0))) hard = true; }
+    return hard || Object.values(n).some(v => v >= 8) ? 72 : 48;
   }
 
   /* ---------- the Cards tab ---------- */

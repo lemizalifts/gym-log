@@ -137,3 +137,4 @@
 .gcard.p-CL200 .pc200c{border-color: rgb(216, 214, 208) !important; box-shadow: none !important; background: rgb(236, 233, 226) !important;}
 .gcard.p-CL200 .pc200c > .fin136r{display: none !important;}
 .gcard.p-CL200 .it,.gcard.p-CL200 .wvc{background: none !important; border: 0px !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; border-radius: 0px !important; min-height: 0px !important;}
+.gcard.p-CL200 .tb b .role{font: 800 3.2cqw / 1 "Card Inter", sans-serif; display: inline-block; margin-left: 2.1cqw; padding: 0.8cqw 1.8cqw; border-radius: 99px; background: var(--ac); color: var(--dk); text-shadow: none; letter-spacing: 0px; vertical-align: middle;}
