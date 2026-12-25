@@ -51,7 +51,7 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   h = await open({ now: "2026-12-23T09:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(500);
   t = await today(h); check("N6: habit line in week 2, no fixed day count", /One day off does not break a habit\./.test(t) && !/\b(21|66) days/.test(t), t); await h.browser.close();
   h = await open({ now: "2026-12-24T09:00:00", token: true, mut: done([1, 2]), ls: { "gl.attHabit": "2026-12-23" } }); await h.page.waitForTimeout(500);
-  check("N6: shown once only", !/gym habit/.test(await today(h))); await h.browser.close();
+  check("N6: shown once only", !/does not break a habit/.test(await today(h))); await h.browser.close();
 
   // patterns: under the guard, a count of what is needed
   h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900); await lines(h);
