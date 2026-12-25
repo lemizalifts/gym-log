@@ -23,7 +23,7 @@ if (!r) { console.error("Not Found"); process.exit(1); } console.log(JSON.string
   const start = git("rev-parse", "HEAD");
 
   branch("good", { "app.js": APP.replace("last = 9", "last = 10"), "tools/x.js": 'ls.set("gl.test", 1);\n' });
-  let r = tool("good"); check("a branch made from main passes, and a new key in the tools does not count", r.code === 0 && r.has(/touches no saved data/) && r.has(/RESULT {2}GO$/m), r.out);
+  let r = tool("good"); check("a branch made from main passes, and a new key in the tools does not count", r.code === 0 && r.has(/found no saved data/) && r.has(/RESULT {2}GO$/m), r.out);
   r = tool(); check("with no name it checks the own work", r.code === 0 && r.has(/^good /), r.out);
   put({ "app.css": "b{}\n" }); r = tool(); check("work that is not committed is named", r.has(/not committed/), r.out); git("checkout", "-q", "--", ".");
 
@@ -35,9 +35,12 @@ if (!r) { console.error("Not Found"); process.exit(1); } console.log(JSON.string
   branch("reads", { "app.js": APP + 'if (settings.units === "x") y = `<b id="z">${settings.units}</b>`;\n' }); r = tool("reads"); check("a line that only reads a setting does not count as a save", !r.has(/save or send/), r.out);
   branch("tabs", { "app.js": APP + ["get(`'${NB_TAB}'!A1:Z2000`);", "get(`'Block ${n} Log'!A5:BG700`);", 'get(HIST + "!A1:K9");', "get(`${tabOf(t)}!A1:Z400`);"].join("\n") + "\n" });
   r = tool("tabs"); check("each tab name from the code is on its own, also when another tab has that column", r.has(/new cells \(tabOf\(t\)\)!A, \(NB_TAB\)!Z, Block \(n\) Log!BG, \(HIST\)!K, \(tabOf\(t\)\)!Z$/m), r.out);
-  const saves = ["delete settings.units;", "settings.units += x;", "settings.units -= 1;", "settings.units ??= 1;", "settings.units ||= 1;", "settings.units++;", "++settings.units;", 'settings["units"] = 2;', "settings[k] = 2;", "settings.units.kg = 2;"];
-  branch("changes", { "app.js": APP + saves.join("\n") + "\n" }); r = tool("changes"); check("each way to change a setting counts as a save", r.has(new RegExp("^READ +" + saves.length + " changed lines that save", "m")), r.out);
-  branch("made", { "app.js": APP + "get(`Log!${colName(48)}${r}`);\nget(`Log!${LAST}5`);\nget('Log!' + colName(3) + 9);\n" }); r = tool("made"); check("a column that the code works out is for the reviewer", r.has(/^READ .*code works out: .*colName\(48\).*LAST.*\+ colName/m) && !r.has(/touches no saved data/), r.out);
+  const saves = ["delete settings.units;", "settings.units += x;", "settings.units -= 1;", "settings.units ??= 1;", "settings.units ||= 1;", "settings.units++;", "++settings.units;", 'settings["units"] = 2;', "settings[k] = 2;", "settings.units.kg = 2;",
+    'api("POST", "/values:batchUpdate", { data });', 'api("PUT", "/values/" + id, v);', "enqueueOnce(setRows());", "settings.units.push(p);", "settings.units[0].nt?.splice(1, 1);", "setSync(true);", "setSyncSoon();", "reqs.push({ addSheet: { properties } });", "localStorage.removeItem(k);", "localStorage[k] = v;"];
+  branch("changes", { "app.js": APP + saves.join("\n") + "\n" }); r = tool("changes"); check("each way to change a setting or to send data counts as a save", r.has(new RegExp("^READ +" + saves.length + " changed lines that save", "m")), r.out);
+  branch("cells", { "app.js": APP + ['get(tabOf(t) + "!CZ5");', 'get(T[0] + "!CZ5");', 'get(TAB+"!CZ5");', 'get("Log!$CZ$5:$DA$9");'].join("\n") + "\n" });
+  r = tool("cells"); check("a tab from a function or a list, no spaces and dollar signs are read too", r.has(/new cells \(tabOf\(t\)\)!CZ, \(T\[0\]\)!CZ, \(TAB\)!CZ, Log!CZ, Log!DA$/m), r.out);
+  branch("made", { "app.js": APP + "get(`Log!${colName(48)}${r}`);\nget(`Log!${LAST}5`);\nget('Log!' + colName(3) + 9);\nget('Log!' + LAST2 + r);\n" }); r = tool("made"); check("a column that the code works out is for the reviewer", r.has(/^READ .*code works out: .*colName\(48\).*LAST.*\+ colName.*\+ LAST2/m) && !r.has(/found no saved data/), r.out);
   branch("known", { "app.js": APP + 'get("Log!A9:AV20", "Log!H" + r, `${t}!A7:Z9`, `\'${NB_TAB}\'!A9:I20`, `\'Block ${n} Log\'!A9:AV9`, HIST + "!A3:F3"); x = settings["units"];\nObject.assign(settings, { brandNew: 1 });\n' });
   r = tool("known"); check("known columns in other rows and known settings are not new", !r.has(/^ASK/m), r.out); check("many settings at one time are for the reviewer", r.has(/^READ .*save or send/m), r.out);
 
