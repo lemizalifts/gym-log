@@ -3808,6 +3808,7 @@ const GYM_HEAD = ["Id", "Name", "Main gym (1)", "Places (lat,lon; lat,lon)", "Ki
 const gymJ = (t, d) => { try { const v = JSON.parse(t || ""); return v && typeof v === "object" ? v : d; } catch (_) { return d; } };
 const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pts || []).map(p => p.lat + "," + p.lon).join("; "), JSON.stringify(g.has || {}), JSON.stringify(g.swaps || {}), g.upd || ""];
 const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || ""), nt: (n => ({ ...n, ...n.s != null && { s: Math.max(0, Math.min(5, Math.round(num(n.s)) || 0)) }, ...n.n != null && { n: String(n.n).slice(0, 500) } }))(gymJ(r[7], {})) });
+const gymNoMain = s => { try { const j = JSON.parse(s); j[4] = 0; return JSON.stringify(j); } catch (_) { return s; } };
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain, ...g.nt && (g.nt.s || g.nt.n) ? [g.nt] : []]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
 
@@ -3879,8 +3880,7 @@ function setMerge(v) {
     else if (at < (t[k] || 0)) up = true; }
   if (!seen.has("rvMiss")) missBase("{}");
   if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) {   // the other phone deleted the main gym
-    const g = gyms()[0], s = ls.get("gl.gymSnap", {}), same = s[g.id] === gymSig(g); settings.gymMain = g.id; ch = up = true;
-    if (same) { s[g.id] = gymSig(g); ls.set("gl.gymSnap", s); } }   // the app chose it, so it does not count as a change that waits on this phone: else a new name from the other phone was lost
+    settings.gymMain = gyms()[0].id; ch = up = true; }
   gymPassOut();
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
@@ -3931,7 +3931,7 @@ async function loadGyms() {
   for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id); inSheet.add(sh.id);
     if (gymGone().includes(sh.id)) continue;
     if (!me) { settings.gyms = [...(settings.gyms || []), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
-    else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
+    else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && gymNoMain(snap[me.id]) === gymNoMain(gymSig(me))) { Object.assign(me, sh); const j = JSON.parse(gymSig(me)); j[4] = String(r[2]) === "1"; snap[me.id] = JSON.stringify(j); ch = true; } }   // a change waiting on this phone is not overwritten
   for (const id of gymGone()) if (inSheet.has(id) !== !!snap[id]) { ch = true; if (inSheet.has(id)) snap[id] = "x"; else delete snap[id]; }   // a deleted gym has a snap only while its row is in the sheet: gymSync takes that row out
   if (featOn("settingsSync")) for (const g of gyms()) if (snap[g.id] && !inSheet.has(g.id)) { delete snap[g.id]; ch = true; }   // the other phone wrote its list over this row: gymSync writes it again. Without the settings sync this phone cannot know if the other one deleted it
   if ((settings.gyms || []).length > gyms().length) { settings.gyms = gyms(); ch = true; }   // deleted on another phone: its place and notes leave this phone too
