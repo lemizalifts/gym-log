@@ -1,1 +1,0 @@
-The line on the left of Today always runs down to the bottom bar.
