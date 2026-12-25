@@ -396,15 +396,26 @@ window.GN_PT = G => {
   }
   // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
   async function awPlace(q) {
-    const { m, st } = q.aw, ids = Object.keys(m), [v] = await G.getRanges([`Log!A5:AV${G.ADDN}`]), row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
-    if (ids.every(r => is(r, 1)) || ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) return true;
+    const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300"; let v, sv;
+    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR]); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR]); }   // 400: no settings tab yet
+    if (sv) {   // the rows and the pause itself go in one write, so another phone never sees one without the other
+      const J = x => JSON.stringify(x || []), [, a, b] = st.find(x => x[0] === "away"), s = shSet(sv, "away");
+      if (J(s) === J(b)) return awIn(q);   // it landed and its answer was lost, or another phone made the same change
+      G.setStamp(); G.setMerge(sv); if (J(settings.away) !== J(b) || J(s) !== J(a)) { awBack(q, sv); return false; }   // another phone set or removed a pause after this one
+    }
+    const send = () => { if (sv) { const r = G.setRows(sv); q.data = q.data.filter(w => !/^'App settings'/.test(w.range)).concat(sv.length ? r.slice(1) : r); } return true; };
+    const row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
+    if (ids.every(r => is(r, 1)) || ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) return send();
     // every row is in its new week: the write landed and its answer was lost, then a lift got another name. The settings are right, so only the wait ends
-    if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; }
-    awBack(q); return false;
+    if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
+    awBack(q, sv); return false;
   }
-  function awBack(q) {
-    const { st } = q.aw; G.qDrop(q); const on = (settings.away || []).length > ((st.find(x => x[0] === "away") || [])[1] || []).length;
-    for (const [k, a, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { if (a === null) delete settings[k]; else settings[k] = a; }
+  const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
+  const awIn = q => { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
+  // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
+  function awBack(q, sv) {
+    const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
+    for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
     new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4)); save(); G.digest();
     setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}</div>`; }), 0);
   }
@@ -444,7 +455,9 @@ window.GN_PT = G => {
   async function awDo(b) {
     if (awBusy) return; awBusy = true; const o = $("ptawOut"), v = ["ptawA", "ptawB"].map(k => ($(k) || {}).value), say = t => { awBusy = false; b.disabled = false; o.textContent = t; };
     b.disabled = true; o.textContent = "Saving…";
-    let fx; try { await G.flush(); if (await Promise.race([G.loadAll().then(() => 0), new Promise(r => setTimeout(() => r(1), 20000))]) || await G.loadSettingsTab()) throw 0; fx = await awFx(); } catch (e) { return say("Your sheet did not answer. Nothing was changed. Try again when you are online."); }
+    let fx; try { await G.flush(); if (await Promise.race([G.loadAll().then(() => 0), new Promise(r => setTimeout(() => r(1), 20000))]) || await G.loadSettingsTab()) throw 0; if (G.setNone()) { await G.setSync(true); if (G.setNone()) throw 0; }
+      for (let i = 0; i < 4 && (!i || G.waits()); i++) { await G.flush(); fx = await awFx(); } if (G.waits()) return say("Other changes still wait to go to your sheet. Nothing was changed. Try again in a moment."); }   // a settings write that still waits would carry the pause before its rows
+    catch (e) { return say("Your sheet did not answer. Nothing was changed. Try again when you are online."); }
     const p = awCur(), st = JSON.parse(JSON.stringify(settings)); let err;
     if (b.dataset.pt === "awoff") err = p ? awOff(p, fx, st) : "";
     else { const a = p ? { err: "Another device already set a pause. Close this and look at it first." } : awPlan(...v); err = a.err;
