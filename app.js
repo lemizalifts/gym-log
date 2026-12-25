@@ -3166,6 +3166,11 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
   return out;
 }
 const repsTxt = t => new Set(t).size > 1 ? t.join(", ") : t[0];   // "10, 9, 8", or one number when every set has the same target
+/* Normal progress the coach adds to the last session's strength (Rulebook P16): up to 1% a week for a new lifter, 0.4% at 1 to 3 years,
+   0.25% from 3 years. Under 18 counts as new. Counted by the days between the two sessions, and never more than one week's worth.
+   It starts at once in a running block (Kyle, 25 Dec), so COACH_V stays 1. */
+const GROW_WK = { new: 0.01, int: 0.004, adv: 0.0025 };
+const growOf = (x, p) => 1 + GROW_WK[u18() ? "new" : expLevel()] * Math.max(0, Math.min(1, (dnum(x) - dnum(p)) / 7));
 function coach(x) {
   const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
@@ -3215,7 +3220,7 @@ function coach0(x) {
   const wave = hist[2] && full[3] && ew(capOf(full[3], t, B).Lw) >= ew(hist[1].Lw) * 0.9 && Math.max(ew(hist[0].Lw), ew(hist[2].Lw)) < ew(hist[1].Lw) * 0.9;
   const eased = hist[1] && !wave && ew(hist[0].Lw) < ew(hist[1].Lw) * 0.9 && hist[0].rg[0] <= hist[1].rg[0];
   if (hist[1] && !eased && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
-  cap *= 1.01;
+  const grow = growOf(x, p); cap *= grow;
   if (miss && !(oneOff && miss.s)) cap = Math.min(cap, Math.max(miss.floor, miss.e * (1 + (miss.s + 1) / 30)));
   // the most work the next load may be: 5% under a load failed last time, or under a load that gave 0 reps in the 2 sessions
   // before, until that load or one near it goes up
@@ -3246,7 +3251,10 @@ function coach0(x) {
      add 2-10%). Not when every set had 4+ reps left (still finding the weight), or when today's rep range starts lower. A heavy day after a light one counts from the last heavy day. */
   let cut = false; const from = Math.max(...sets.filter(z => z.r > 0).map(z => ew(z.w)), wave ? ew(hist[1].Lw) : 0) || E0;
   if (sets.some(z => z.q < 4) && lo >= range(p.reps)[0]) while (E - from > st + 1e-6 && E - B > (from - B) * 1.1 + 1e-6) { E -= st; cut = true; }
-  while (repsE(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
+  // the slower growth asks for less, but it never lowers a load that the old 1% would have kept: 15 reps at the plan's lower RIR met the plan.
+  // A load above last time must fit the slower growth; after a failed set there is no such protection, so the load may go lower
+  const keep = miss ? 1 : Math.max(1, 1.01 / grow), repsK = E => Math.floor(30 * (cap * keep / E - 1) - t + 1e-9);
+  while ((E > E0 + 1e-6 ? repsE : repsK)(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0.05)) E -= st;
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
   /* Coach audit 22 Dec. Big step: the top of the range is reached, but the next weight is too big a jump to land in the range
@@ -3289,7 +3297,7 @@ function coach0(x) {
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
   // a new lighter start, a deload before it or reps past the range each have their own reason in why
-  return { load: W, reps: rp, t, why, stalled, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / 1.01, off: oneOff, cut } : null };
+  return { load: W, reps: rp, t, why, stalled, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
