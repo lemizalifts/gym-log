@@ -18,7 +18,7 @@ const ASK = /\bsingles?\b|× ?[12]\b|1 rep\b|best single|attempt|opener|prove it
     const t = await h.page.evaluate(() => document.querySelector("#view").innerText), chips = await h.page.evaluate(() => [...document.querySelectorAll("#view [data-pl=reps]")].map(b => b.textContent).join(" "));
     check(`${name}: the SBD page ${old ? "asks for no single, attempt or max" : "keeps meet, attempts and singles"}`, ASK.test(t) === !old, (t.match(new RegExp(".*(" + ASK.source + ").*", "i")) || [])[0]);
     check(`${name}: top set reps`, chips === (old ? "3 5" : "1 2 3 5"), chips);
-    const tr = await h.ev(`(plReps = 1, trSbdHtml())`), x = +(tr.match(/× (\d+)/) || [])[1];
+    const tr = await h.ev(`(plReps = 1, settings.goals = ["strength"], trSbdHtml())`), _g = await h.ev('(settings.goals = [], 1)'), x = +(tr.match(/× (\d+)/) || [])[1];
     check(`${name}: Train asks for ${old ? "3 reps or more" : "the picked reps"}`, old ? x >= 3 && !/This week/.test(tr) : x > 0, tr.slice(-200));
     const reps = await h.ev(`rows.filter(x => x.plain === "Squat").map(x => String(x.reps))`);
     check(`${name}: a plan target of 2-5 shows as ${old ? "3-5" : "2-5"}`, reps.length === 5 && reps.every(r => r === (old ? "3-5" : "2-5")), reps);
