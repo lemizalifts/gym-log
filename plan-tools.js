@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.355.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -261,10 +261,11 @@ window.GN_PT = G => {
   // Recovery 13.2: RIR guesses are usable at 12 reps or fewer and 3 or fewer in reserve, so the last ramp set must be one of
   // those. Load from it with the coach's formula (Epley with RIR). It is kept in settings.ptWW (not startW, which a
   // new plan file replaces) and only fills the load box until the lift has logged sets; coach() then works from those sets.
+  const kgL = (x, v) => G.lbv(G.mk(x)) ? G.fmtL(G.mk(x), v) : fmtKg(v) + " kg";
   function wwBtn(x) {
     if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
     const sw = (settings.ptWW || {})[G.mk(x)];
-    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}">${sw ? "Find again" : "Find my working weight"}</button></div>`;
+    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${kgL(x, sw)}. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}">${sw ? "Find again" : "Find my working weight"}</button></div>`;
   }
   let wwX = null, wwQ = 2;
   function wwOpen(x) {
@@ -274,7 +275,7 @@ window.GN_PT = G => {
     el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-pt="close" aria-label="Close">✕</button><h2>Find my working weight</h2><span></span></div><div class="sheetbody">
       <section class="card"><h2>${esc(nice(x.plain))}</h2><p class="sub">Target: ${esc(x.reps)} reps at RIR ${esc(x.rir)}. These ramp sets are warm-ups; they are not logged.</p>
       <ol class="sub" style="padding-left:18px;margin:10px 0 0;display:grid;gap:6px"><li>A light weight you could lift about 15 times. Do 8 reps.</li><li>Add weight. Do 5 reps, stopping with about 4 left.</li><li>Add weight again, to a weight you think you can lift ${lo} to ${Math.min(hi, 12)} times. Stop with 1 to 3 reps left, and enter it below.</li></ol>
-      <div class="ptin"><label for="ptwwW">Last ramp set, weight (kg)</label><input id="ptwwW" inputmode="decimal" autocomplete="off"><label for="ptwwR">Reps</label><input id="ptwwR" inputmode="numeric" autocomplete="off"></div>
+      <div class="ptin"><label for="ptwwW">Last ramp set, weight (${G.lbv(G.mk(x)) ? "lb" : "kg"})</label><input id="ptwwW" inputmode="decimal" autocomplete="off"><label for="ptwwR">Reps</label><input id="ptwwR" inputmode="numeric" autocomplete="off"></div>
       <div class="pq" style="margin-top:10px">Reps left in reserve</div><div class="chips eq" style="--n:4" data-ptq>${[1, 2, 3, 4].map(v => `<button type="button" data-pt="wwq" data-v="${v}" class="${v === wwQ ? "on" : ""}" aria-pressed="${v === wwQ}">${v === 4 ? "4+" : v}</button>`).join("")}</div>
       <div id="ptwwOut" class="sub" style="margin-top:12px" aria-live="polite"></div>
       <button type="button" class="btn full" data-pt="wwgo" style="margin-top:12px">Work it out</button></section></div>`;
@@ -282,14 +283,14 @@ window.GN_PT = G => {
   }
   function wwCalc() {
     // the same number rules as a set on Train: "-20" is not read as 20, and no lift is over SANE_KG
-    const x = wwX, wt = G.setNum(($("ptwwW") || {}).value), rt = G.setNum(($("ptwwR") || {}).value), w = +wt, r = +rt, out = $("ptwwOut"); if (!x || !out) return;
-    if (wt && !/^\d*\.?\d+\.?$/.test(wt) || wt && !(w > 0) || w > G.SANE_KG || /^\d{1,3}\.\d{3}$/.test(wt)) { out.textContent = `Enter a weight between 1 and ${fmtKg(G.SANE_KG)} kg, for example 60 or 62.5.`; return; }
+    const x = wwX, wt = x && $("ptwwW") ? G.setNum(G.boxKg(G.mk(x), $("ptwwW"))) : "", rt = G.setNum(($("ptwwR") || {}).value), w = +wt, r = +rt, out = $("ptwwOut"); if (!x || !out) return;
+    if (wt && !/^\d*\.?\d+\.?$/.test(wt) || wt && !(w > 0) || w > G.SANE_KG || /^\d{1,3}\.\d{3}$/.test(wt)) { out.textContent = `Enter a weight between 1 and ${kgL(x, G.SANE_KG)}, for example 60 or 62.5.`; return; }
     if (rt && !/^\d{1,3}$/.test(rt)) { out.textContent = "Enter the reps as a whole number, for example 8."; return; }
     if (!w || !(r > 0)) { out.textContent = "Enter the weight and the reps of your last ramp set."; return; }
     if (r > 12 || wwQ >= 4) { out.textContent = "That set was too light to read: more than 12 reps or 4 or more left. Add weight and do one more ramp set."; return; }
     const [lo] = G.range(x.reps), t = G.rirT(x.rir), e1 = w * (1 + (r + G.effQ(wwQ)) / 30), st = G.stepFor(x, w), W = G.snapFrom(e1 / (1 + (lo + t) / 30), w, st, x);
-    out.innerHTML = `Your working weight: <b>${fmtKg(W)} kg</b> for ${lo} reps at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
-    const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${fmtKg(W)} kg`; b.dataset.pt = "wwuse"; b.dataset.w = W;
+    out.innerHTML = `Your working weight: <b>${kgL(x, W)}</b> for ${lo} reps at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
+    const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${kgL(x, W)}`; b.dataset.pt = "wwuse"; b.dataset.w = W;
   }
 
   // One idea each, about 30 seconds to read, from the research books. One card on a rest day, the same card all day; none

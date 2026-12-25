@@ -14,7 +14,7 @@
   ],
   [".skiprest", "Busy morning? Tap this to mark the empty boxes as done. Even a few answers help the coach."],
   ["#top .daynav, #top .ttl:has([data-act=dprev])", "Use ‹ and › to move between dates. Forgot a day? You can fill it in later."],
-  ["#top .avatar", "Want to track more, or less? Tap here, then Check-in fields, and turn each box on or off."]
+  ["#top .avatar", "Want to track more, or less? Tap here, then Check-in fields, and turn boxes on or off."]
  ],
  "train": [
   [null, "Here you do the session. Each exercise is one line. Tap a line to open its card."],
@@ -96,7 +96,7 @@
  ],
  "progress/body": [
   [null, ["Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way.", "Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way.", "Your food and recovery averages live here, week by week. They come from your daily check-ins, so this page grows as you log."]],
-  ["#view .tapec", "If you want a clearer picture than weight alone, add measurements. Tap Measure every 2 weeks, in the morning before food, so each one is taken the same way. Three readings per site cut tape errors."],
+  ["#view .tapec", "If you want a clearer picture than weight alone, add measurements. Tap Measure in the morning before food: waist every 2 weeks or more, arms, thighs and calves every 4 weeks. Three readings per site cut tape errors."],
   ["#view .photoc", "Want to see your progress side by side? Add a photo now and then. They are kept in your own Drive, not by us, and nobody sees them unless you share them yourself."]
  ],
  "progress/review": [

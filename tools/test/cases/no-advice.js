@@ -14,7 +14,7 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   h = await go({ goals: ["fatloss"] }, 80, "Keep calories"); r = await h.ev(READ);
   check("Lose fat, adult: the loss target and the advice stay", r.lo === -0.56 && r.hi === -0.4 && /Target loss/.test(r.line) && r.advW.length === 0, r); await h.browser.close();
   h = await go({ goals: ["muscle"] }, 62, "Take away 150 kcal"); r = await h.ev(READ);
-  check("Build muscle, adult: the gain target and the advice stay", r.lo === 0.1 && r.hi === 0.25 && /Target gain/.test(r.line) && r.adv && r.advW.length === 0, r); await h.browser.close();
+  check("Build muscle, adult: the gain target stays, the sheet's 2-week advice is not shown (K1) and its cell is left alone", r.lo === 0.1 && r.hi === 0.25 && /Target gain/.test(r.line) && !r.adv && r.advW.length === 0, r); await h.browser.close();
   // under 18: the loss target main writes, "Take away 150 kcal" on screen, and the same words in the sheet cell
   for (const [name, s, adv, cells] of [["age 16, Lose fat", { goals: ["fatloss"] }, "Take away 150 kcal", null], ["age 16, Lose fat, sheet already holds the app's loss target", { goals: ["fatloss"] }, "Take away 150 kcal", ["-0.42", "-0.3"]], ["age 16, Build muscle, growing fast", { goals: ["muscle"] }, "Take away 150 kcal", null], ["age 16, Get fitter, flat weight", { goals: ["fitness"] }, "Add 150 kcal", null]]) {
     h = await go(Object.assign({ age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, s), 60, adv, cells); if (cells) await h.ev(`ls.set("gl.rateW", [-0.42, -0.3])`); r = await h.ev(READ);
@@ -28,7 +28,7 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   h = await go({ goals: ["muscle"] }, 62, ""); r = await h.ev(READ);
   check("adult who emptied the advice cell on their own: the app leaves it empty", r.advW.length === 0, r.advW); await h.browser.close();
   h = await go({ goals: ["muscle"], advOff: 1 }, 62, ""); r = await h.ev(READ);   // turned 18, or the hold ended: the app emptied the cell before
-  check("adult whose cell the app emptied before: the sheet's formula comes back, once, and the mark is cleared", (await h.ev("settings.advOff")) == null && r.advW.length === 1 && /^=IF\(B\d+="","Wait for week 3",IF\(B\d+<B\d+,"Add 150 kcal",IF\(B\d+>B\d+\+0\.05,"Take away 150 kcal","Keep calories"\)\)\)$/.test(r.advW[0]), r.advW); await h.browser.close();
+  check("adult whose cell the app emptied before: the old 2-week formula does not come back (K1)", r.advW.length === 0, r.advW); await h.browser.close();
   h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]); r = await h.ev(READ);
   check("age 16, loss target written from another phone: it still goes", r.lo === 0.1 && r.hi === 0.25 && r.advW[0] === "", r); await h.browser.close();
   h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true }, nutri: "manual" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]);
@@ -40,12 +40,12 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   h = await go({ goals: ["fatloss"], height: 180 }, 58, "Keep calories");
   r = await h.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = "Targets!B" + tgtRow("Calorie advice"), kg = v => { D.daily.slice(0, 14).forEach(r => { r[8] = String(v); r[9] = String(v); }); const s = D.targets.find(x => x[0] === "Start bodyweight"); if (s) s[1] = String(v); settings.weight = String(v); nutriApply(); };
     kg(58); await wait(800); kg(68); await wait(800); kg(58); await wait(800); return queue.flatMap(x => x.data || []).filter(x => x.range === a).map(x => String(x.values[0][0]).slice(0, 4)); })()`);
-  check("held, then a wrong weight typed and put right in one visit: the advice cell ends empty", r.length >= 2 && r[r.length - 1] === "" && r[r.length - 2] === "=IF(", r); await h.browser.close();
+  check("held, then a wrong weight typed and put right in one visit: the advice cell ends empty", r.length >= 1 && r.every(v => v === ""), r); await h.browser.close();
   h = await go({ goals: ["fatloss"] }, 80, "Keep calories");
   r = await h.ev(`(async () => { const set = (l, v) => { const r = D.targets.find(x => x && String(x[0]).startsWith(l)); if (r) r[1] = v; }; nutriApply(); await new Promise(r => setTimeout(r, 900)); const before = String(ls.get("gl.rateW", null)), q0 = queue.length;
-    ls.set("gl.cview", { id: "lifter", name: "L", who: "L", at: 1 }); const cv = CV(); set("Target gain, low", "0.1"); set("Target gain, high", "0.25"); set("Calorie advice", ""); nutriApply.adv = 0; nutriApply(); await new Promise(r => setTimeout(r, 900));
-    const out = { cv: !!cv, before, inCv: String(ls.get("gl.rateW", null)), adv: nutriApply.adv || 0, lo: num(tgt("Target gain, low")), queued: queue.length - q0 }; ls.del("gl.cview"); return out; })()`);
-  check("coach view: the lifter's sheet and the coach's own stored pair are left alone", r.cv && r.inCv === r.before && !r.adv && r.lo === 0.1 && r.queued === 0, r); await h.browser.close();
+    ls.set("gl.cview", { id: "lifter", name: "L", who: "L", at: 1 }); const cv = CV(); set("Target gain, low", "0.1"); set("Target gain, high", "0.25"); set("Calorie advice", "Add 150 kcal"); nutriApply(); await new Promise(r => setTimeout(r, 900));
+    const out = { cv: !!cv, before, inCv: String(ls.get("gl.rateW", null)), adv: tgt("Calorie advice"), lo: num(tgt("Target gain, low")), queued: queue.length - q0 }; ls.del("gl.cview"); return out; })()`);
+  check("coach view: the lifter's sheet and the coach's own stored pair are left alone", r.cv && r.inCv === r.before && r.adv === "Add 150 kcal" && r.lo === 0.1 && r.queued === 0, r); await h.browser.close();
   // standard cases: no signal and a fast double call
   h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, 60, "Take away 150 kcal", ["-0.42", "-0.3"], { token: true, mode: "offline" });
   r = await h.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), q = () => queue.flatMap(x => x.data || []), lo = "Targets!B" + tgtRow("Target gain, low"), a = "Targets!B" + tgtRow("Calorie advice");
