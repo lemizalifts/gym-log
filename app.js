@@ -3021,9 +3021,9 @@ function rirBias() {
   for (const y of rows) {
     const L = num(y.load); if (L == null || techOf(y.flag).length) continue;
     const ss = y.s.filter(z => !z.v).map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
-    const f = ss.findIndex(z => z.q === 0 && z.r > 0); if (f <= 0) continue;
-    const capF = ss[f].w * (1 + ss[f].r / 30);
-    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2) continue;
+    const f = ss.findIndex(z => z.q === 0 && z.r > 0); if (f <= 0 || !(ss[f].w > 0)) continue;
+    const capF = ss[f].w * (1 + ss[f].r / 30), body = bwLift(y) || hasTag(mk(y), "bw") || isAssist(mk(y));   // the load is not the whole work here: only sets at the same load compare
+    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2 || !(e.w > 0) || (body && e.w !== ss[f].w)) continue;   // 0 kg (a pull-up with no added weight) divides by 0, and one such session took the target from every lift
       const capJ = capF * (1 + 0.025 * (f - j)); diffs.push((30 * (capJ / e.w - 1) - e.r) - e.q); }
   }
   const n = diffs.length, mean = n ? diffs.reduce((a, b) => a + b, 0) / n : 0;
@@ -3306,6 +3306,7 @@ function coach0(x) {
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + (miss && miss.zero ? " · no rep at " + mw + " last time" : " · last time was too heavy");
   else if (bigStep && rp > hi && rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
   else if (rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · same load";
+  else if (rp > r1) why = "Hold · the first set at this load was low last time";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
@@ -9981,7 +9982,7 @@ const machFull = row => Array.from({ length: 14 }, (_, c) => textSafe(String(row
 function saveMach(n, vals, last = "N") {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v.some(c => String(c ?? "").trim())); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; const g = gymNow(); if (g && g.id !== settings.gymMain && n.endsWith(VSEP + gymMach(g))) D.mach[i][11] = g.name; }
-  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; ls.set("gl.cache", D);
+  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; biasCache = null; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:${last}${i + 2}`, values: [row.slice(0, colIdx(last) + 1).map((v, c) => !c || c in vals ? textSafe(String(v ?? "")) : null)] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])], null, { q: { full: machFull(row) } });
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
