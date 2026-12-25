@@ -15,6 +15,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 <canvas class="gh" width="768" height="1152"></canvas><canvas class="gh" width="768" height="1152"></canvas><canvas class="gh" width="768" height="1152"></canvas>
 <div id="sh"></div><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt="">
 </div></div></div>
+<script src="pics.js"></script>
 <script>
 {
 // Own code. Superset "holographic ghost in 3D" x3, Card Lab CL156 (rework of CL151 D, Kyle 20 Dec 17:10).
@@ -42,7 +43,7 @@ function holo(src,col,lift){const [c,x]=mk(src.width,src.height);x.drawImage(src
   x.globalCompositeOperation='source-over';return c;}
 // cheap blur that works on every phone: shrink, then draw back up smoothed
 function soft(src){const [s,sx]=mk(W2/8,H2/8);sx.drawImage(src,0,0,W2/8,H2/8);const [c,x]=mk();x.imageSmoothingEnabled=true;x.drawImage(s,0,0,W2,H2);return c;}
-const img=new Image();img.src=Q.get('a')||'card_SS.webp';const bimg=new Image();bimg.src='../img/mod_SS.png';
+const img=new Image();img.src=cardPic(Q.get('a'),'card_fin_SS2.webp');const bimg=new Image();bimg.src='../img/mod_SS.png';
 let n=0;const ready=()=>{if(++n<2)return;
   [BASE]=(()=>{const [c,x]=mk();x.drawImage(img,0,0,W2,H2);return [c]})();
   GT=holo(BASE,TEAL,'rgb(0,84,80)');GM=holo(BASE,MAG,'rgb(86,0,64)');GLT=soft(GT);GLM=soft(GM);

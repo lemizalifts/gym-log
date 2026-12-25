@@ -7,6 +7,7 @@ html,body{margin:0;background:transparent;overflow:hidden}#wrap{width:384px;heig
 #sh{mix-blend-mode:soft-light}
 </style></head><body>
 <div id="wrap"><div id="card"><canvas id="art" width="768" height="1152"></canvas><canvas id="cv" width="768" height="1152"></canvas><div id="sh"></div><div id="vg"></div><img id="fin" alt=""></div></div>
+<script src="pics.js"></script>
 <script>
 const fit=()=>{document.getElementById('wrap').style.transform=`scale(${innerWidth/384})`};addEventListener('resize',fit);fit();
 // Veins test 2 (Kyle 17 Dec 23:42): veins lift the art (raised bulge with light and shadow), card bulges on each beat,
@@ -132,8 +133,8 @@ function front(t){let f=0;BEATS.forEach((b,k)=>{if(t>=b){const p=(t-b);
   f=Math.max(f,(k+c)/BEATS.length);}});return cl(f);}
 
 // ---------- pictures
-document.getElementById('fin').src=Q.get('b')||'../img/mod_BFR.png';
-const img=new Image(); img.src=Q.get('a')||'card_pw.webp'; let base=null;
+document.getElementById('fin').src='../img/mod_BFR.png';
+const img=new Image(); img.src=cardPic(Q.get('a'),'card_r1.webp'); let base=null;
 img.onload=()=>{ag.drawImage(img,0,0,768,1152); base=ag.getImageData(0,0,768,1152); tick();};
 
 function veinPath(v,fr,m){ // points shown at growth fr, morph m (0-1) toward the badge
