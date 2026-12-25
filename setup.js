@@ -128,7 +128,7 @@ function obChips() {
     if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
   } else if (k !== "done") delete box.dataset.fin;
 }
-const obInitials = n => initialsOf(n, "?");   // the same rule as the header avatar
+const obInitials = n => initialsOf(n, "?");
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
 function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
 // a name in a headline is shown at full size on one line, or the headline is used without it (never cut, never tiny)
@@ -280,7 +280,7 @@ function obPage() {
   return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === G_.ob.gender) || ["", "–"])[1])}${row("age", "Age", G_.ob.age + "")}${row("height", "Height", hLabel(G_.ob.hcm, G_.ob.hu))}${row("weight", "Weight", wLabel(G_.ob.wkg, G_.ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", G_.ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", G_.ob.split === "own" ? "My own" : (SPLITS[G_.ob.split] || {}).name || "–")}${G_.ob.start ? row("start", "Start", new Date(G_.ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
     ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(G_.ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[G_.ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in Me › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
-    ${st(4, `<p class="obnote left">Change any answer later in Me (tap your initials).</p>`)}`;
+    ${st(4, `<p class="obnote left">Change any answer later in Me (tap the profile icon).</p>`)}`;
 }
 const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
 /* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */

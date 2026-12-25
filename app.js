@@ -1500,7 +1500,7 @@ function render() {
     frLoad().then(() => { const t = ls.get("gl.invite", ""); if (!frApi || !t) return; ls.del("gl.invite"); const p = frApi.inviteRead(t); if (!p) return alertMsg("That invite link is broken."); imp = { plan: p, msg: "", inv: 1 }; location.hash = "#plan/import"; }); }
   dskAfter();
   privCard(); holdHint(); holdNote(); pracBar(); exApi ? exApi.after(route) : (route === "train" || route === "me" || settings.ex) && exLoad();
-  rvAuto(); moIni(); guideAuto();
+  rvAuto(); guideAuto();
 }
 /* NX3 A (Kyle 21 Dec 13:02; a friend asked for a short guide on each page, with Skip). The first visit to Today, Train,
    Progress and Plan dims the page and lights up one part at a time, with one sentence each. Skip or Done ends it, and it
@@ -1608,14 +1608,6 @@ addEventListener("pointerdown", ev => {
   const z = parseFloat(getComputedStyle(document.body).zoom) || 1, px = parseFloat(getComputedStyle(e).fontSize);   // Large and Larger text scale the body
   if (px * (document.body.contains(e) ? z : 1) < 16) e.style.fontSize = Math.ceil(160 / z) / 10 + "px";
 }, true);
-/* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
-   (and once on the first open), never on an ordinary render. */
-function moIni() {
-  const s = document.querySelector(".avatar .mo-ini"), v = initials(); if (!s || ls.get("gl.moIni") === v) return;
-  ls.set("gl.moIni", v); if (reduceMotion || !s.animate) return;
-  s.animate([{ transform: "scale(2.2)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.55,0,.75,.3)" });
-  s.parentElement.animate([{ transform: "none" }, { transform: "scale(.9)" }, { transform: "none" }], { duration: 220, delay: 280, easing: "ease-out" });
-}
 addEventListener("hashchange", go);
 // Back, Forward or a side bar link while a sheet is open: the sheet stayed open over the next page (PC hunt 22 Dec)
 let sheetRoute = location.hash.split("/")[0];
@@ -1669,16 +1661,17 @@ const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new I
 // a word gives its first letter, number or whole emoji; punctuation and marks are skipped ("<b> Sam" = S, O'Neil "Bob" = OB)
 const initialsOf = (n, none) => { const ws = cleanTxt(n).split(" ").map(w => graphemes(w).find(g => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g))).filter(Boolean);
   return ws.length ? ws.slice(0, 2).join("").toUpperCase() : none; };
-const initials = () => initialsOf(settings.name, "M");   // no name: "M" for Me, as before
 /* Me hunt (Kyle 22 Dec): a name is kept as the person would read it. Control, zero-width and right-to-left override marks are
    taken out (they made the avatar letter invisible or flipped it), stacked accent marks (Zalgo text) are cut to two per letter,
    and the length is cut to 40 letters (a pasted book went to the App settings tab, where a cell holds at most 50,000 characters). */
 const cleanName = v => graphemes(String(v ?? "").replace(/[\u0000-\u001F\u007F-\u009F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim()).slice(0, 40).join("").trim();
-/* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
+/* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round button opens settings. A small cogwheel (8 teeth, not a
    sun) sits on its corner. */
 const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
+/* the Kitchen app's profile icon (Kyle 25 Dec) */
+const ME_ICON = `<svg class="meic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/></svg>`;
 const gdBtn = () => GUIDE_KEYS.includes(guideKey()) ? `<button type="button" class="fbbtn gdbtn" data-act="guide" aria-label="How this page works">?</button>` : "";
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>${gdBtn()}<button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span>${COG_BADGE}</button></div>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>${gdBtn()}<button type="button" class="avatar" data-act="me" aria-label="Me and settings">${ME_ICON}${COG_BADGE}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */

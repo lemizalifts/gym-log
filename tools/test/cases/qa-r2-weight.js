@@ -95,7 +95,7 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
 
   // 6. avatar initials from an emoji name
   h = await open(nf.opt);
-  const ini = await h.ev(`(() => { settings.name = "💪🔥🏋️"; return initials(); })()`), ini2 = await h.ev(`(() => { settings.name = "Sam Lee"; return initials(); })()`);
+  const ini = await h.ev(`(() => { settings.name = "💪🔥🏋️"; return initialsOf(settings.name, "M"); })()`), ini2 = await h.ev(`(() => { settings.name = "Sam Lee"; return initialsOf(settings.name, "M"); })()`);
   check("emoji name: initials are whole characters", ini.length && !/[\uD800-\uDFFF]/.test(ini.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "")), JSON.stringify(ini));
   check("Sam Lee: initials SL", ini2 === "SL", ini2);
   await h.browser.close();
