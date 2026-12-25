@@ -92,7 +92,7 @@ window.GN_STR = A => {
     const m = A.plMeet(); return `<p class="st-wk"><span><b>${m && m.days ? `${m.weeks} week${m.weeks === 1 ? "" : "s"} to your meet` : "Meet day"}</b> · ${P.rest ? (m.days ? "rest" : "lift well") : { vol: "volume", str: "strength", peak: "peaking", tap: "taper" }[w.b]}</span></p>`;
   }
   function maxForm(l, P) {
-    if (A.u18() || P.max && !OLY.includes(l)) return ""; if (P.max && !(armed === "max")) return "";
+    if (A.noMax() || P.max && !OLY.includes(l)) return ""; if (P.max && !(armed === "max")) return "";
     return `<div class="st-max"><label>Your best ${esc(lc(l))} for 1 rep, ${un(l)}. An estimate is fine.<input id="stMax" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="btn" data-st="max">Save best</button></div><p class="hint">${STR_KEY[l] ? "It also goes to Progress › SBD." : "The app needs it to show % of max."}</p>`;
   }
   function setRow(l, P, k) {
@@ -105,7 +105,7 @@ window.GN_STR = A => {
     const wu = top ? WU.map(([f, n]) => [lbv(l) ? lb5(top[1] * f) : plN25(top[1] * f), n]).filter(([w], i, a) => w >= 20 && (!i || w > a[i - 1][0])).map(([w, n]) => `${wt(l, w)} × ${n}`).join(", ") : "", isB = l === "Bench press", paused = r && r[2] ? /^y/i.test(r[2]) : !cfg().tng;
     const every = weekly().includes(l), ro = A.CV();
     return `${weekLine(P, l)}<section class="card st-c" data-l="${esc(l)}"><div class="st-hd"><h2>${esc(l)}</h2><span class="st-k num">${sv}/${n}</span></div>
-      <p class="sub">${P.max ? `Max ${wt(l, P.max)}` : "No max yet"}${last ? ` · Last: ${esc(fmtDate(parseDay(last[0])))}, ${setTx(l, best(last))}` : ""}${P.max && !k && !ro && !A.u18() ? ` · <button type="button" class="linkbtn" data-st="maxopen">Change max</button>` : ""}</p>
+      <p class="sub">${P.max ? `Max ${wt(l, P.max)}` : "No max yet"}${last ? ` · Last: ${esc(fmtDate(parseDay(last[0])))}, ${setTx(l, best(last))}` : ""}${P.max && !k && !ro && !A.noMax() ? ` · <button type="button" class="linkbtn" data-st="maxopen">Change max</button>` : ""}</p>
       ${ro ? "" : maxForm(l, P)}${wu ? `<p class="st-wu"><b>Warm-up</b> ${wu}</p>` : ""}${isB && !ro ? `<button type="button" class="st-pz${paused ? " on" : ""}" data-st="paused" aria-pressed="${paused}"><i aria-hidden="true">${paused ? "✓" : ""}</i><span><b>Paused reps</b> ${paused ? "These sets count on SBD." : "Off: these sets do not count on SBD."}</span></button>` : ""}
       ${P.why ? `<p class="sub st-why">${P.why}</p>` : ""}${wk && !sv ? `<p class="sub st-why">You did this week's heavy sets on ${esc(fmtDate(parseDay(wk[0])))}. More is your choice.</p>` : ""}
       <div class="st-se st-hh" aria-hidden="true"><span>of max</span><span>${un(l)}</span><span>reps</span><span></span></div>

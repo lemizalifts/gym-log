@@ -123,7 +123,7 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     no.v = true; await tap(h, 0); await wait(h, 700); [[0, "2026-12-22"], [1, "Squat"], [7, "140"], [8, "5"]].forEach(([c, v]) => s.set(TAB, 2, c, v)); no.v = false; await h.ev("(flush(), 1)"); await wait(h, 1200);
     check("a row another phone added meanwhile is not written over", rowsIn(s).length === 2 && rowsIn(s).some(r => /Squat/.test(r)) && rowsIn(s).some(r => /Bench/.test(r)), rowsIn(s)); await h.browser.close();
     const [o, b] = await live(null, {}, g => g); o.tabs[TAB] = { r0: 1, rows: [["Week", "My lift", "Sets"], ["1", "Squat", "5"]] }; await tap(b, 0); await wait(b, 900);
-    check("a tab of that name that the person made is never written", o.tabs[TAB].rows.length === 2 && o.tabs[TAB].rows[0][0] === "Week" && /Rename that tab/.test(await ban(b)), await ban(b)); await b.browser.close();
+    check("a tab of that name that the person made is never written", o.tabs[TAB].rows.length === 2 && o.tabs[TAB].rows[0][0] === "Week" && /rename that tab/.test(await ban(b)), await ban(b)); await b.browser.close();
   });
   await part("switch", async () => {
     for (const [n, js] of [["coach view", 'ls.set("gl.cview", { id: "other", name: "L", who: "L", at: 1 })'], ["another sheet", 'settings.sheetId = "y"']]) { const on = { v: false }, [s, h] = await live([], {}, slowRead(on)); on.v = true; await tap(h, 0); await wait(h, 200); await h.ev(`(${js}, 1)`); await wait(h, 1700);
@@ -142,11 +142,34 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     await h.ev(`(plLift = "${k}", location.hash = "#progress/pl", 1)`); await wait(h, 1100);
     o.cell = await h.page.evaluate(() => [...document.querySelectorAll(".pltri tr")].filter(r => /Top set/.test(r.cells[0].textContent)).map(r => (r.querySelector("td.on") || {}).innerText || "")[0] || ""); check("phone table on SBD: the same top set as Strength", o.cell === "" || (o.sets[0] ? o.cell.replace(/ × /, "×").startsWith(o.sets[0]) : /rest/.test(o.cell)), [o.cell, o.sets]);
     await h.page.setViewportSize({ width: 1280, height: 900 }); await h.ev("(render(), 1)"); await wait(h, 700); o.sbd = (await txt(h, ".plhome .plnow")).replace(/\s+/g, " "); o.card = (await txt(h, ".plstr")).replace(/\s+/g, " "); o.fat = await h.page.evaluate(() => (document.querySelector(".pltab") || {}).innerText || ""); o.view = await txt(h, "#view"); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return o; };
-  await part("age", async () => {   // Rulebook G2 and OL10: under 18 and from 70 no heavy singles, no meet, no goal; under 18 no box for a 1-rep max
+  await part("age", async () => {   // Rulebook G2 and OL10: under 18 and from 70 no heavy singles, no meet, no goal; no box for a 1-rep max
     for (const [n, x] of [["72 years", { age: 72, dob: "1954-01-01" }], ["16 years", { age: 16, dob: "2010-06-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }]]) {
       const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: "2026-12-22", l: ["Bench press", "Snatch"] } } }, x)) }); await wait(h, 900); const t = await txt(h, ".stw");
       check(`${n}: 3 sets of 8 at 70%, no goal`, /3 sets of 6 to 8/.test(t) && !/goal/i.test(t), t.slice(0, 200)); await h.page.click('.st-strip [data-v="Snatch"]'); await wait(h, 200);
-      check(`${n}: the 1-rep max box`, !!(await h.page.$("#stMax")) === /72/.test(n)); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+      check(`${n}: no 1-rep max box`, !(await h.page.$("#stMax"))); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+  });
+  await part("theirs", async () => {   // a tab of this name that is not in the app's shape: read by nobody, written by nobody
+    const cut = r => r.filter((_, i) => i !== 5);
+    for (const [n, rs] of [["the person's own table", [["Date", "Lift", "Weight", "Reps", "Sets", "RPE", "Mood"], ["2026-12-22", "Bench press", "100", "5", "3", "8", "good"]]], ["the Notes column deleted", [cut(HEAD), cut(row("2026-12-22", "Bench press", "yes", 150, "", 120, 5))]], ["an empty first row above data", [[], ["2026-12-22", "Bench press", "100", "5"]]]]) {
+      const s = make(seed()); s.tabs[TAB] = { r0: 1, rows: rs.map(r => r.slice()) }; const was = JSON.stringify(rs), h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(DAY), google: s.handler }); await wait(h, 1500);
+      const v = await h.page.inputValue('[data-k="0"] [data-f=kg]'); await tap(h, 0); await wait(h, 900); await h.page.click("[data-st=off]"); await h.page.click("[data-st=off]").catch(() => {}); await wait(h, 900);
+      check(`${n}: not read, not written, and the app says so`, v === "127.5" && JSON.stringify(s.tabs[TAB].rows) === was && /does not have the columns/.test(await ban(h)) && !/refused|Skip/.test(await ban(h)), [v, await ban(h), JSON.stringify(s.tabs[TAB].rows).slice(0, 200)]); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+  });
+  await part("others", async () => {   // Progress > SBD for someone without the Strength style
+    const see = async (x, mut) => { const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp: [1280, 900] }); await wait(h, 1300); const t = (await txt(h, ".plhome")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
+    const typed = await see({}), nw = await see({ exp: "lt1" });
+    check("only typed bests: the first volume week at about 70%, not 85% x 5", /volume/i.test(typed) && /Bench 105 × 5/.test(typed), typed.slice(0, 700)); check("a new lifter: sets of 8 at 70%", /Bench 105 × 8/.test(nw), nw.slice(0, 700));
+  });
+  await part("coach", async () => {   // a lifter's page in coach view never adds a lift to the coach's own settings
+    const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET() }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
+    await h.ev('(ls.set("gl.cview", { id: "x", name: "A lifter", who: "", at: Date.now() }), render(), 1)'); await wait(h, 300);
+    const r = await h.page.evaluate(() => { const gone = !document.querySelector("[data-strgo]"), b = document.createElement("button"); b.dataset.strgo = "bench"; document.body.append(b); b.click(); return gone; }); await wait(h, 600); check("coach view: no Train button, and a tap does nothing", r && !(await h.ev("!!settings.str")) && await h.ev("route") === "progress", [r, await h.ev("JSON.stringify(settings.str || 0)")]); await h.browser.close();
+  });
+  await part("small", async () => {   // 320 px with the largest text
+    const h = await open({ now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(Object.assign({ ts: "xl", units: { w: "lb" } }, DAY)) }); await wait(h, 900);
+    const c = await h.page.evaluate(() => { const card = document.querySelector(".st-c").getBoundingClientRect(); return [...document.querySelectorAll(".st-se .st-b,.st-ft .linkbtn")].map(b => { const r = b.getBoundingClientRect(); return [b.textContent, b.scrollWidth <= b.clientWidth + 1, r.right <= card.right, Math.round(r.height)]; }); });
+    check("Save and Add a set fit and are at least 44 px high", c.length >= 5 && c.every(x => x[1] && x[2] && x[3] >= 44), c); await h.browser.close();
+    const g = await open({ now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(DAY) }); await wait(g, 900); const m = await g.page.evaluate(() => [...document.querySelectorAll(".st-ft .linkbtn")].map(b => Math.round(b.getBoundingClientRect().height))); check("Add a set at 320 px is at least 44 px high", m.length && m.every(v => v >= 44), m); await g.browser.close();
   });
   await part("lb", async () => {   // Kyle 24 Dec: a person who picked pounds sees and types pounds. The sheet stays in kg
     const boxes = h => h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [r.querySelector(".st-pt").textContent, ...[...r.querySelectorAll("input")].map(i => i.value)].join(" ")).join());
