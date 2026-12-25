@@ -91,7 +91,7 @@ const ls = {
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 // T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
-const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms"];
+const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms", "gymDel"];
 for (const k of SET_LISTS) if (k in settings && !Array.isArray(settings[k])) { if (SET_WORDS.includes(k) && typeof settings[k] === "string" && settings[k]) settings[k] = [settings[k]]; else delete settings[k]; }
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
@@ -3769,14 +3769,15 @@ function setupLine(x, p, part) {   // part: "text" or "edit" = the phone card, w
    3+ days since the last session "Same gym as last time?". A gym other than the main one asks "Just today, or for a trip
    until...?" and then once per lift what it has; missing kit gets a muscle-matched swap that the gym remembers. */
 const GYM_R = 250;
-const gyms = () => settings.gyms || [];
+const gymGone = () => settings.gymDel || [];   // ids of deleted gyms: another phone still has the gym in its own list, so without this it came back
+const gyms = () => (settings.gyms || []).filter(g => !gymGone().includes(g.id));
 const gymBy = id => gyms().find(g => g.id === id) || null;
-function gymNow() { const a = settings.gymAt, t = isoDay(today0()); if (a && (a.day === t || (a.until && t <= a.until))) return gymBy(a.id); return gymBy(settings.gymMain); }
+function gymNow() { const a = settings.gymAt, t = isoDay(today0()); if (a && (a.day === t || (a.until && t <= a.until)) && gymBy(a.id)) return gymBy(a.id); return gymBy(settings.gymMain); }
 function setGymToday(g, until) { settings.gymAt = { id: g.id, day: isoDay(today0()), until: until || null }; saveSettings(); }
 function addGym(name, pos) {
   const ex = gyms().find(g => g.name.toLowerCase() === name.toLowerCase()); if (ex) { if (pos) ex.pts = [...(ex.pts || []), pos].slice(-5); saveSettings(); return ex; }
   const g = { id: "g" + Date.now().toString(36), name, pts: pos ? [pos] : [], has: {}, swaps: {} };
-  settings.gyms = [...gyms(), g]; if (!settings.gymMain) settings.gymMain = g.id; saveSettings(); return g;
+  settings.gyms = [...(settings.gyms || []), g]; if (!settings.gymMain) settings.gymMain = g.id; saveSettings(); return g;
 }
 const distM = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); };
 const nearGym = pos => (gyms().map(g => ({ g, d: Math.min(1e9, ...(g.pts || []).map(p => distM(p, pos))) })).filter(x => x.d <= GYM_R).sort((a, b) => a.d - b.d)[0] || {}).g || null;
@@ -3802,7 +3803,7 @@ let hcRes = null, hcBusy = false;
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
-const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
+const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs", "gymDel"]),
   SET_OBJ = new Set(["deloadAt", "plateMix", "plateMixLb", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets", "sport", "str"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
@@ -3846,7 +3847,7 @@ function setMerge(v) {
   const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = false;
   const seen = new Set(), read = setSeen; setSeen = true;
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0, was = k in setSeenT ? setSeenT[k] : read ? 0 : undefined; setSeenT[k] = at;
-    if (k === "att" || k === "felt") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+    if (k === "att" || k === "felt" || k === "gymDel") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "gymDel") { m = [...new Set([...(Array.isArray(o) ? o : []), ...gymGone()])]; if (settings.gyms) settings.gyms = settings.gyms.filter(g => !m.includes(g.id)); } else if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
       if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings[k] || null)) { settings[k] = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
@@ -3862,6 +3863,8 @@ function setMerge(v) {
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (!seen.has("rvMiss")) missBase("{}");
+  if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) { settings.gymMain = gyms()[0].id; ch = up = true; }   // the other phone deleted the main gym
+  gymPassOut();
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
   return up;
@@ -3907,32 +3910,40 @@ function setRows(v) {
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
   try { [v] = await getRanges(["Gyms!A2:H60"]); gymTab = true; tabOk("gym"); } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
-  let ch = false; const snap = ls.get("gl.gymSnap", {});
+  let ch = false; const snap = ls.get("gl.gymSnap", {}), inSheet = new Set();
   for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
-    if (!me) { settings.gyms = [...gyms(), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
+    if (gymGone().includes(sh.id)) { inSheet.add(sh.id); continue; }
+    if (!me) { settings.gyms = [...(settings.gyms || []), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
     else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
+  for (const id of gymGone()) if (inSheet.has(id) !== !!snap[id]) { ch = true; if (inSheet.has(id)) snap[id] = "x"; else delete snap[id]; }   // a deleted gym has a snap only while its row is in the sheet: gymSync takes that row out
+  if ((settings.gyms || []).length > gyms().length) { settings.gyms = gyms(); ch = true; }   // deleted on another phone: its place and notes leave this phone too
   if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
-  gymSync();
+  gymPassOut();
+  gymSync(Math.max(1, (v || []).length));
 }
 let gymSyncT = 0;
 function gymSyncSoon() { if (gymTab === undefined) return; clearTimeout(gymSyncT); gymSyncT = setTimeout(gymSync, 1200); }
-async function gymSync() {
-  if (gymTab === undefined || !settings.sheetId || CV() || !gyms().length) return;
-  const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
+function gymPassOut() { const m = ls.get("gl.cgpass", {}) || {}; for (const id of gymGone()) if (m[id]) cgLoad().then(c => c?.passDel(id)); }   // the entry pass of a deleted gym leaves each phone
+async function gymSync(read) {   // read: the number of rows just read, when loadGyms calls
+  const gone = gymGone().filter(id => ls.get("gl.gymSnap", {})[id]), empty = gone.length ? Math.max(gone.length, (read || 0) - gyms().length) : 0, pad = v => Array(empty).fill(v);   // the rows of deleted gyms are written empty
+  if (gymTab === undefined || !settings.sheetId || CV() || !(gyms().length || (gone.length && gymTab))) return;
+  const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null || gone.some(id => snap[id]);
   for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now > (g.upd || "") ? now : new Date((Date.parse(g.upd) || Date.now()) + 1).toISOString(); ch = true; }   // T56: always newer than the last change, as in setStamp
   if (!ch) return;
+  if (gone.length && !read) return loadGyms();   // the rows move up: a gym that another phone added must be known first
   if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: 8, frozenRowCount: 1 } } } }] }); } catch (e) { if (!tabThere(e)) return; }
     gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
   ls.set("gl.settings", settings);
   // AF97: notes and stars go to column H, once the tab has one (tabs made before 22 Dec have 7 columns)
   const noted = g => g.nt && (g.nt.s || g.nt.n);
-  let h = false; if (gyms().some(noted)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
+  let h = false; if (gone.length || gyms().some(noted)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
     if (!h) try { const sh = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).find(z => z.properties.title === "Gyms")?.properties, n = sh ? sh.gridProperties.columnCount : 8;
       if (n < 8) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 8 - n } }] }); sh.gridProperties.columnCount = 8; }
-      k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) { if (!(e && e.code === "http")) return; } }   // no signal: nothing is marked as sent, so the next read keeps the phone's note and sends it
+      k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) { if (gone.length || !(e && e.code === "http")) return; } }   // no signal: nothing is marked as sent, so the next read keeps the phone's note and sends it
   for (const g of gyms()) if (h || !noted(g)) snap[g.id] = gymSig(g);
+  for (const id of gone) delete snap[id];
   ls.set("gl.gymSnap", snap);
-  enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }, ...h ? [{ range: `Gyms!H1:H${gyms().length + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))])] }] : []]);
+  enqueue([{ range: `Gyms!A2:G${gyms().length + empty + 1}`, values: [...gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))), ...pad(Array(7).fill(""))] }, ...h ? [{ range: `Gyms!H1:H${gyms().length + empty + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))]), ...pad([""])] }] : []]);
 }
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
@@ -6966,6 +6977,8 @@ document.addEventListener("click", async ev => {
   if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); geoOn(pos); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
   if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
+  if (act === "gymdel") { const g = gymBy(b.dataset.id); if (!g || !confirm(`Delete ${g.name}? Its place, kit, swaps and notes go too. The sets you logged there stay.`)) return;
+    settings.gymDel = [...gymGone(), g.id]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g.id) settings.gymMain = ""; saveSettings(); render(); return; }
   if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }

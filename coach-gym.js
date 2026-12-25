@@ -297,5 +297,5 @@ window.GN_CG = A => {
     if (a === "rtundo") return rtFlag(x, false);
     if (a === "rtskip") { const m = rtSkip(), k = x.week + "|" + x.day; m[k] = [...(m[k] || []), x.plain]; ls.set("gl.cgrtskip", m); return A.render(); }
   }
-  return { click, rt, trace, needs, solve, rtOk };
+  return { click, rt, trace, needs, solve, rtOk, passDel };
 };
