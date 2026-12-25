@@ -1777,8 +1777,15 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .ntline,.topline{margin-top:6px;font-size:13px}.topline{flex-basis:100%}.ntline .chips{margin-top:4px}
 
 /* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
-#pracbar ol{margin:6px 0 12px;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
-body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
+#pracbar ol{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:19px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
+/* Practice in the new look (Kyle 25 Dec): the top bar and the notice share one amber tint; the bar stays on screen, so practice is always marked */
+body.practice #top{background:color-mix(in srgb,var(--amb) 24%,var(--card))!important}
+html #view>:is(#pracnote,#pracbar){box-sizing:border-box;margin:12px 16px 14px;padding:9px 12px 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--amb) 24%,var(--card));box-shadow:3px 3px 0 var(--shadow,#121212)}
+html #view>#pracnote.pin{margin:0 0 14px}
+#view>:is(#pracnote,#pracbar)::before,#view>:is(#pracnote,#pracbar)::after{content:none}
+#pracnote b,#pracbar h2{display:block;font-size:15px;line-height:20px;margin:0 0 2px}html:not([data-skin]) #pracbar h2{font-size:18px}
+#view>:is(#pracnote,#pracbar) .sub{margin:0;font-size:13px;line-height:17px;color:var(--ink)}
+#pracnote .ssbtns{margin:8px 0 0;gap:8px}#pracnote .btn,#pracbar .btn{height:auto;min-height:44px;margin:0;padding-block:0;font-size:15px;white-space:normal;line-height:18px}
 
 .valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .valrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid var(--line)}

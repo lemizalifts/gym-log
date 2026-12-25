@@ -70,7 +70,7 @@ html.cp:not(.dsk) body #view .sscore .ssh{min-height:36px}
 html.cp:not(.dsk) body #view .sscore .nutlabel,html.cp:not(.dsk) body #view .sscore .sst,html.cp:not(.dsk) body #view .sscore .ssn .num{font-size:16.5px;line-height:19px}
 html.cp:not(.dsk) body #view .sscore .ssnext span{font-size:12px;line-height:15px}
 html.cp:not(.dsk) body #view .sscore .ssnext .up{font-size:11.5px}
-html.cp:not(.dsk) body #view .sscore .bodywrap{width:300px;margin:4px auto 0}
+html.cp:not(.dsk) body #view .sscore .bodywrap{width:min(300px,100%);margin:4px auto 0}
 html.cp:not(.dsk) body #view .sscore .chips{margin:6px 0 0}
 html.cp:not(.dsk) body #view .sscore .chips button{height:36px;min-height:36px;font-size:12.5px}
 html.cp:not(.dsk) body #view .sscore .tlegend{margin:8px 0 0;gap:4px 10px}
@@ -243,7 +243,7 @@ html.cp.dsk body #view .sscore .ssn .num{font-size:28px;line-height:28px}
 html.cp.dsk body #view .sscore .ssnext{margin:4px 0 0}
 html.cp.dsk body #view .sscore .ssnext span{font-size:12px;line-height:15px}
 html.cp.dsk body #view .sscore .chips{margin:8px 0 0}
-html.cp.dsk body #view .sscore .bodywrap{width:330px;margin:8px auto 0}
+html.cp.dsk body #view .sscore .bodywrap{width:min(330px,100%);margin:8px auto 0}
 html.cp.dsk body #view .sscore .hint{font-size:11.5px;line-height:15px;margin:4px 0 0}
 html.cp.dsk body #view .sscore .sglist{margin:8px 0 0;gap:8px}
 html.cp.dsk body #view .sscore .sglist button{padding:5px 10px;gap:2px 6px}

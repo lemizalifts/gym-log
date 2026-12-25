@@ -6192,7 +6192,7 @@ function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k)
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
   $("pracnote")?.remove();
   let el = $("pracbar"); if (!PRACTICE || route !== "train") { el?.remove();
-    if (PRACTICE) $("view").insertAdjacentHTML("afterbegin", `<section class="card" id="pracnote"><b>Practice is on</b><p class="sub">Nothing is saved, and changes in Me are not saved either.</p><div class="ssbtns"><button type="button" class="btn alt" data-act="pracgo">Back to practice</button><button type="button" class="btn alt" data-act="pracend">End practice</button></div></section>`);   // #461
+    if (PRACTICE) $("view").insertAdjacentHTML("afterbegin", `<section class="card" id="pracnote"><b>Practice is on</b><p class="sub">Nothing is saved, and changes in Me are not saved either.</p><div class="ssbtns"><button type="button" class="btn alt" data-act="pracgo">Back to practice</button><button type="button" class="btn alt" data-act="pracend">End practice</button></div></section>`), $("pracnote").classList.toggle("pin", parseFloat(getComputedStyle($("view")).paddingLeft) > 0);   // #461; pin: this page has its own side space
     return; }
   if (!el || el.parentNode !== $("view")) { el?.remove(); el = document.createElement("section"); el.id = "pracbar"; el.className = "card"; $("view").prepend(el); }
   const all = pracSteps().every(([k]) => pracDone.has(k));

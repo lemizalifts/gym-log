@@ -15,6 +15,10 @@ const { open } = require("../lib.js");
       ok(d && d.same && d.glow === "none", "the head and the list of the open day have the same shadow, and no glow round the head only");
       ok(d && d.gap <= 0 && Math.abs(d.left) < 1 && Math.abs(d.right) < 1, "the head and the list of the open day join: " + JSON.stringify(d));
     }
+    await h.ev("startPractice(); 1");   // practice has the same look on every page
+    for (const r of ["today", "progress", "plan", "me"]) { await go(r); await h.page.waitForTimeout(700);
+      const m = await h.page.evaluate(() => { const n = document.getElementById("pracnote"), v = document.getElementById("view"), a = n.getBoundingClientRect(), p = parseFloat(getComputedStyle(v).paddingLeft), w = v.getBoundingClientRect(); return { l: Math.round(a.left - w.left), r: Math.round(w.right - a.right), p, cut: [...n.querySelectorAll("button")].filter(b => b.scrollWidth > b.clientWidth).length, line: getComputedStyle(document.getElementById("top")).outlineStyle }; });
+      ok(!m.cut && m.line === "none" && Math.abs(m.l - m.r) <= 2 && (pc || Math.abs(m.l - 16) <= 2), n + r + ": the practice notice has even sides and no dashed line " + JSON.stringify(m)); }
     await h.browser.close();
   }
   process.exit(bad ? 1 : 0);
