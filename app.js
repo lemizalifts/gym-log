@@ -2645,7 +2645,7 @@ function gymSlot() {
   if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
   if (s.firstChild.outerHTML !== h) { s.firstChild.remove(); s.insertAdjacentHTML("afterbegin", h); }
   s.querySelector(".gln i").style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the line of saved sets goes under the band (Kyle 25 Dec) and stays under the top bar on a scroll
-  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top")); }
+  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
 }
 let topRO = null;
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
