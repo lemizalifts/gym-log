@@ -54,7 +54,7 @@ The MIT License text is above. The Apache License 2.0 text is at https://www.apa
 ## Card pieces (cards/, not on the live site yet)
 
 The card art, misprints, wears and effects were made for this app in the Card Lab. Fonts used inside cards/cards.css
-(embedded) and drawn into the pencil-card pictures:
+(embedded) and used as text on the cards:
 
 - Font: Dela Gothic One (SIL Open Font License 1.1, Google Fonts)
 - Font: Barlow Condensed (SIL Open Font License 1.1, Google Fonts)
@@ -62,7 +62,7 @@ The card art, misprints, wears and effects were made for this app in the Card La
 - Font: Nothing You Could Do (SIL Open Font License 1.1, Google Fonts)
 - Font: Caveat (SIL Open Font License 1.1, Google Fonts)
 - Font: Kalam (SIL Open Font License 1.1, Google Fonts)
-- Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A
-- Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B
+- Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A and the numbers of Crayon Shift
+- Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B and Crayon Shift
 
 The full licence text and the copyright line of each OFL font are in fonts/OFL.txt.

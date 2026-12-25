@@ -1,0 +1,50 @@
+/* Made by tools/cards/split.js from cards/cards.css */
+@font-face { font-family: "Card Architects Daughter"; font-weight: 400; src: url("../../fonts/architects-daughter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Patrick Hand"; font-weight: 400; src: url("../../fonts/patrick-hand-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Barlow Condensed"; font-weight: 700; src: url("../../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Space Mono"; font-weight: 700; src: url("../../fonts/space-mono-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Inter"; font-weight: 500; src: url("../../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Inter"; font-weight: 600; src: url("../../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+.gcard.p-CL262{--bg: #121212; --card: #1B1A18; --ink: #F4F1EA; --line: #3A3833; --red: #FF5A1F;}
+.gcard.p-CL262 *{box-sizing: border-box;}
+.gcard.p-CL262{margin: 0px; background: var(--bg); color: var(--ink); font: 500 15px / 1.5 "Card Inter", system-ui, sans-serif;}
+.gcard.p-CL262 .it{border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); padding: 16px; margin: 0px 0px 18px;}
+@media (prefers-reduced-motion: reduce){.gcard.p-CL262 *,.gcard.p-CL262 ::before,.gcard.p-CL262 ::after{animation: auto ease 0s 1 normal none running none !important; transition: none !important;}}
+.gcard.p-CL262 .sr{margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); border: .35cqw solid var(--dk); border-radius: 1.2cqw; overflow: hidden; background: var(--dk); gap: 0.35cqw;}
+.gcard.p-CL262 .sr span{background: var(--lt); text-align: center; font: 700 4.6cqw / 1.05 "Card Barlow Condensed", sans-serif; padding: 0.8cqw 0px 0.9cqw;}
+.gcard.p-CL262 .sr b{display: block; font: 700 2.5cqw / 1.3 "Card Space Mono", monospace; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.75;}
+.gcard.p-CL262,.gcard.p-CL262{overflow-x: hidden;}
+.gcard.p-CL262 section.it{overflow-x: clip;}
+.gcard.p-CL262 .fin136lt{position: relative; overflow: hidden; display: flex; align-items: center; background: var(--dk); border-radius: 0 var(--fin136ir) 0 2.4cqw; padding: 1.4cqw 3cqw 1.3cqw 2.6cqw;}
+.gcard.p-CL262 .fin136lt::after{content: ""; position: absolute; inset: 0px; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(100deg,#fff0 0 1px,#ffffff14 1px 2px),linear-gradient(105deg,#fff0 calc(var(--sx,40%) - 22%),#ffffff59 var(--sx,40%),#fff0 calc(var(--sx,40%) + 22%)); mix-blend-mode: soft-light;}
+.gcard.p-CL262 .fin161ch{display: block; width: auto; filter: drop-shadow(rgba(0, 0, 0, 0.7) 0px 0px 0.6cqw);}
+.gcard.p-CL262 .mp137lb{position: relative; z-index: 10; margin: 0.6cqw -3px 0px; height: 12.5cqw; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; color: rgb(20, 18, 16); filter: drop-shadow(rgb(139, 140, 136) 0px 0.45cqw 0px) drop-shadow(rgba(0, 0, 0, 0.55) 0px 0.6cqw 0.4cqw) drop-shadow(rgba(0, 0, 0, 0.42) 0px 2cqw 1.6cqw); pointer-events: none;}
+.gcard.p-CL262 .mp137lb::before,.gcard.p-CL262 .mp137lb::after{content: ""; position: absolute; inset: -8% -1.7cqw; z-index: -1; border-radius: 2cqw / 50%;}
+.gcard.p-CL262 .mp137lb::before{background: url("../img/band3.webp") center center / 100% 100% no-repeat;}
+.gcard.p-CL262 .mp137lb::after{mask: url("../img/band3.webp") center center / 100% 100% no-repeat; background: linear-gradient(90deg, rgba(14, 14, 14, 0.78) 0px, rgba(22, 22, 22, 0.5) 1.1cqw, rgba(22, 22, 22, 0.3) 1.5cqw, rgba(255, 255, 255, 0.75) 1.75cqw, rgba(255, 255, 255, 0) 2.3cqw, rgba(30, 30, 30, 0.2) 2.7cqw, rgba(30, 30, 30, 0) 6cqw, rgba(30, 30, 30, 0) calc(100% - 6cqw), rgba(30, 30, 30, 0.2) calc(100% - 2.7cqw), rgba(255, 255, 255, 0) calc(100% - 2.3cqw), rgba(255, 255, 255, 0.75) calc(100% - 1.75cqw), rgba(22, 22, 22, 0.3) calc(100% - 1.5cqw), rgba(22, 22, 22, 0.5) calc(100% - 1.1cqw), rgba(14, 14, 14, 0.78) 100%), linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.1));}
+.gcard.p-CL262 .mp137lb span{position: relative; font: 700 4.6cqw "Card Space Mono", monospace; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; filter: url("#fin136ink");}
+.gcard.p-CL262 .mp137one{padding: 6px 4px 2px;}
+.gcard.p-CL262 .it,.gcard.p-CL262 .wvc{background: none !important; border: 0px !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; border-radius: 0px !important; min-height: 0px !important;}
+.gcard.p-CL262 .cr262{position: relative; aspect-ratio: 2 / 3; container-type: inline-size; border-radius: 18px; background: center center / 100% 100% no-repeat rgb(254, 253, 243); color: rgb(43, 42, 41); font: 400 5cqw / 1 "Card Patrick Hand", cursive;}
+.gcard.p-CL262 .cr262 > *{position: absolute;}
+.gcard.p-CL262 .cr262 .kid{font-style: normal; font-weight: 400; white-space: nowrap; -webkit-text-stroke: 0.32cqw currentcolor; filter: url("#cr262f");}
+.gcard.p-CL262 .cr262 .kid u{display: inline-block; text-decoration: none;}
+.gcard.p-CL262 .cr262 .kid.num{font-family: "Card Architects Daughter", cursive; font-size: 0.86em; letter-spacing: 0.02em;}
+.gcard.p-CL262 .cr262 .kid u{line-height: 1;}
+.gcard.p-CL262 .cr262 .sr .num{-webkit-text-stroke-width: 0.24cqw;}
+.gcard.p-CL262.t-engine .cr262 .role{left: 56%;}
+.gcard.p-CL262 .cr262 .fin136lt{right: 9%; top: 6.3%; width: auto; height: 6.6%; padding: 0px; background: none; border-radius: 0px;}
+.gcard.p-CL262 .cr262 .fin161ch{height: 100%; width: auto; filter: brightness(0) opacity(0.8);}
+.gcard.p-CL262 .cr262 .role{left: 50%; top: 7.8%; font-size: 5.6cqw; color: rgb(47, 85, 200);}
+.gcard.p-CL262 .cr262 .mp137lb{left: 0px; right: 0px; top: 14.9%; margin: 0px -3px;}
+.gcard.p-CL262 .cr262 .nm{left: 11%; top: 60.7%; font-size: 7.4cqw; max-width: 58%;}
+.gcard.p-CL262 .cr262 .ck{right: 7.4%; top: 59.9%; display: flex; gap: 0.8cqw;}
+.gcard.p-CL262 .cr262 .ck i{font-style: normal; width: 8.4cqw; height: 8.4cqw; box-sizing: border-box; display: grid; place-items: center; border: 0.7cqw solid rgb(43, 42, 41); border-radius: 48% 52% 50% 47%; background: rgb(254, 253, 243); font-size: 3.7cqw; -webkit-text-stroke: 0.2cqw currentcolor; filter: url("#cr262f");}
+.gcard.p-CL262 .cr262 .mvs{left: 11%; right: 10%; top: 69.2%; display: grid; gap: 1.2cqw; color: rgb(36, 80, 207);}
+.gcard.p-CL262 .cr262 .mvs p{margin: 0px; display: flex; justify-content: space-between; gap: 2cqw; font-size: calc(5.5cqw * var(--fr, 1));}
+.gcard.p-CL262 .cr262 .sr{left: 10%; right: 9.5%; top: 83.3%; display: grid; grid-template-columns: repeat(5, 1fr); text-align: center;}
+.gcard.p-CL262 .cr262 .sr span{display: grid; justify-items: center; gap: 0.9cqw; font-size: calc(4.9cqw * var(--fx, 1)); color: rgb(36, 80, 207);}
+.gcard.p-CL262 .cr262 .sr span + span{border-left: 0.5cqw solid rgba(43, 42, 41, 0.667);}
+.gcard.p-CL262 .cr262 .sr b{font-size: 2.9cqw; color: rgb(43, 42, 41); -webkit-text-stroke-width: 0.12cqw;}
+.gcard.p-CL262 .cr262 .dt{left: 9.5%; right: 9.5%; top: 92.9%; display: flex; justify-content: space-between; font-size: 4.2cqw;}
+.gcard.p-CL262 .cr262 .dt .kid,.gcard.p-CL262 .cr262 .mvs .kid{-webkit-text-stroke-width: 0.24cqw;}

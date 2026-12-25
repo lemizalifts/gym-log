@@ -19,7 +19,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const kinds = D.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {});
   check("base card for all six types", ["PW", "PU", "GR", "EN", "IR", "BO"].every(k => D.pieces.some(p => p.id === "CL165~" + k)), kinds);
   const codes = k => [...new Set(D.pieces.filter(p => p.kind === k).map(p => p.code))];
-  check("13 accepted misprints, each on all six types", codes("misprint").length === 13 && codes("misprint").filter(c => c !== "CL200").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("misprint"));
+  check("15 accepted misprints, each on all six types", codes("misprint").length === 15 && codes("misprint").every(c => D.pieces.filter(p => p.code === c).length === (c === "CL200" ? 12 : 6)), codes("misprint"));
   check("9 accepted wears, each on all six types", codes("wear").length === 9 && codes("wear").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("wear"));
   check("Rest-pause, Superset, Drop set and Deep end effects", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => D.pieces.some(p => p.kind === "effect" && p.name === n)));
   check("the decided binder idle (CL233 C) is stored", D.pieces.some(p => p.id === "CL233~C" && p.kind === "binder" && /cards\/fx\/binder\.html\?v=6/.test(p.html)));
@@ -30,9 +30,8 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const kept = Object.values(KEPT).join(" ").split(" ").sort(), files = fs.readdirSync(path.join(C, "art")).map(f => f.replace(/\.webp$/, "")).sort();
   check("the art list is exactly the arts Kyle kept", JSON.stringify([...D.arts].sort()) === JSON.stringify(kept), D.arts.filter(a => !kept.includes(a)).concat(kept.filter(a => !D.arts.includes(a))));
   check("cards/art holds only the kept arts", JSON.stringify(files) === JSON.stringify(kept), files.filter(a => !kept.includes(a)).concat(kept.filter(a => !files.includes(a))));
-  check("no pencil misprint of a dropped art", D.pieces.filter(p => p.code === "CL200").every(p => kept.includes(p.key.slice(1))), D.pieces.filter(p => p.code === "CL200" && !kept.includes(p.key.slice(1))).map(p => p.id).slice(0, 4));
-  const penImgs = fs.readdirSync(path.join(C, "img")).filter(f => /^(pen198|pc200a|pc200b)_/.test(f) && !kept.includes(f.replace(/^\w+?_|\.webp$/g, "")));
-  check("no pencil drawing of a dropped art in cards/img", !penImgs.length, penImgs.slice(0, 4));
+  const drawn = k => fs.readdirSync(path.join(C, "img")).filter(f => f.startsWith(k)).map(f => f.slice(k.length, -5)).sort();
+  check("each kept art, and no other, has a pencil drawing and a plan drawing", ["pen198_", "plan_"].every(k => JSON.stringify(drawn(k)) === JSON.stringify(kept)), ["pen198_", "plan_"].map(k => kept.filter(a => !drawn(k).includes(a))));
   check("8 to 11 arts for every type", Object.keys(KEPT).every(k => { const n = D.arts.filter(a => a.startsWith(k)).length; return n >= 8 && n <= 11; }));
   for (const f of ["fx/flood9.html", "fx/binder.html"]) check(`${f} loads nothing from outside the app`, !/https?:\/\//.test(fs.readFileSync(path.join(C, f), "utf8")));
   // 2. every file a piece or the CSS points at is in the repo
@@ -85,7 +84,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
     for (const t of GymCards.TYPES) {
       const d = Object.assign({}, S, { art: ARTS[t] });
       for (const o of [{}, { rarity: 5 }, ...misprints.map(m => ({ misprint: m, doodle: "alien" })), ...wears.map(w => ({ wear: w }))]) {
-        const h = GymCards.render(t, d, o), pc = o.misprint || o.wear, fixed = !!pc && PC.some(p => p.code === pc && p.type === t && p.fixedText); res.push({ t, o, fixed, empty: !h, marks: /\{\{|§/.test(h), name: h.includes("IRON WILL"), bench: h.includes("Bench 102.5 kg"), gold: /fin136rg/.test(h) });
+        const h = GymCards.render(t, d, o), said = o.misprint === "CL262" ? h.replace(/<\/?u[^>]*>/g, "").toLowerCase() : h, low = s => said === h ? s : s.toLowerCase(), pc = o.misprint || o.wear, fixed = !!pc && PC.some(p => p.code === pc && p.type === t && p.fixedText); res.push({ t, o, fixed, empty: !h, marks: /\{\{|§/.test(h), name: said.includes(low("IRON WILL")), bench: said.includes(low("Bench 102.5 kg")), gold: /fin136rg/.test(h) });
       }
     }
     out.innerHTML = GymCards.render("iron", Object.assign({}, S, { art: "IR218" })) + GymCards.render("power", Object.assign({}, S, { art: "PW98" }), { wear: "CL213" })
@@ -97,8 +96,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
       text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause"),
       odd: GymCards.render("power", Object.assign({}, S, { art: "PW98", block: '"><img src=x onerror=alert(1)>', week: "<svg/onload=1>", weeks: 1e9, level: "abc" })),
       dood: ["pirate", "alien", "pencil", "constructor"].map(w => GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: w })),
-      penNone: GymCards.render("body", Object.assign({}, S, { art: "BO10" }), { misprint: "CL200" }),
-      penOther: GymCards.render("iron", Object.assign({}, S, { art: "PW98" }), { misprint: "CL200" }) };
+      pen: GymCards.TYPES.map(t => ["A", "B"].map(l => GymCards.render(t, Object.assign({}, S, { art: "BO10" }), { misprint: "CL200", lettering: l }))) };
   }, [SAMPLE, ARTS, D.pieces.map(({ code, kind, type, fixedText }) => ({ code, kind, type, fixedText }))]);
   await page.waitForTimeout(300);
   const fxOf = await page.evaluate(() => Object.fromEntries(["Rest-pause", "Superset", "Drop set", "Deep end"].map(n => [n, GymCards.effect(n)])));
@@ -165,8 +163,8 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("the border of the first half stays under the second half of a Splice", await page.evaluate(S => { document.getElementById("out").innerHTML = GymCards.render("power", Object.assign({}, S, { art: "PW98" }), { misprint: "CL149" }); return getComputedStyle(document.querySelector(".mp137sa")).isolation === "isolate"; }, SAMPLE));
   const none = await page.evaluate(async ([S, looks]) => { const bad = [], T = { power: "PW98", pump: "PU02", grind: "GR81", engine: "EN17", iron: "IR110", body: "BO04" };
     for (const [misprint, wear] of looks) for (const type of GymCards.TYPES) { const row = { type, art: T[type], date: "2026-12-21", n: 1, rarity: 1, mods: [], misprint, wear, serial: "0003", grade: 10, text: { v: 1, name: "Upper A", lifts: [{ name: "Row", sets: 3, reps: 8, load: 60 }] } }, f = GymCards.face(row); await GymCards.load(f.opts);
-      const h = GymCards.render(f.type, f.data, f.opts); if (!h || /chalk161|fin136lt|Level |pc200/.test(h) || f.data.nums[3].value !== "\u2013" || (!misprint && !/Recover<\/b>\u2013/.test(h))) bad.push([type, misprint, wear]); row.text.level = 2; const g = GymCards.face(row); await GymCards.load(g.opts); if (!/chalk161_2/.test(GymCards.render(g.type, g.data, g.opts))) bad.push([type, misprint, wear, "level 2 gone"]); }
-    return bad; }, [SAMPLE, ["", ..."starved inverted dropped hostile pied black splice struck notes register bleed pencil doodled-alien".split(" ")].map(m => [m, ""]).concat("dusty chalk early knurl rain bag owl coffee burn".split(" ").map(w => ["", w]))]);
+      const h = GymCards.render(f.type, f.data, f.opts); if (!h || /chalk161|fin136lt|Level /.test(h) || f.data.nums[3].value !== "\u2013" || (!misprint && !/Recover<\/b>\u2013/.test(h))) bad.push([type, misprint, wear]); row.text.level = 2; const g = GymCards.face(row); await GymCards.load(g.opts); if (!/chalk161_2/.test(GymCards.render(g.type, g.data, g.opts))) bad.push([type, misprint, wear, "level 2 gone"]); }
+    return bad; }, [SAMPLE, ["", ..."starved inverted dropped hostile pied black splice struck notes register bleed pencil doodled-alien crayon plan".split(" ")].map(m => [m, ""]).concat("dusty chalk early knurl rain bag owl coffee burn".split(" ").map(w => ["", w]))]);
   check("a card with no level shows no level mark in any misprint, wear or type; no saved recovery time shows a dash", !none.length, none);
   const rips = await page.evaluate(([S, arts]) => { const T = { PW: "power", PU: "pump", GR: "grind", EN: "engine", IR: "iron", BO: "body" }, out = document.getElementById("out"), g = document.createRange(), bad = [], ways = new Set(); let words = 0;
     const lifts = [["Incline dumbbell press", "Chest-supported row", "Bulgarian split squat"], ["Dip", "Overhead cable triceps", "Row"], ["Barbell bench press", "Plank", "Single-arm cable raise"]];
@@ -190,8 +188,16 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("the filters are added once", r.defs);
   check("the Rest-pause effect page is in the repo", !!r.fx && fs.existsSync(path.join(REPO, r.fx.split("?")[0])), r.fx);
   check("odd block, week and level values cannot add tags and still draw a card", !/onerror|<svg\/onload|<img src=x/.test(r.odd) && !/NaN/.test(r.odd) && ((r.odd.match(/fin136bw[\s\S]*?<\/em>/) || [""])[0].match(/<i class/g) || []).length === 52);
-  check("the pencil misprint on an art with no drawing still gives a card of that type", /data-piece="CL200~/.test(r.penNone) && !/CL200~[AB](?!BO)/.test(r.penNone.match(/data-piece="[^"]+"/)[0]), r.penNone.slice(0, 80));
-  check("the pencil misprint never puts another type's art on the card", /data-piece="CL200~[AB]IR/.test(r.penOther), (r.penOther.match(/data-piece="[^"]+"/) || [""])[0]);
+  check("Pencil has each handwriting on each type, with the drawing of the card's own art", r.pen.every((x, i) => x.every((h, k) => h.includes('data-piece="CL200~' + "AB"[k] + "ABCDEF"[i] + '"') && h.includes("pen198_BO10.webp"))));
+  const fit = await page.evaluate(async S => { const bad = [], out = document.getElementById("out"), clash = (a, b) => a && b && a.right > b.left + 0.5 && a.bottom > b.top + 1 && b.bottom > a.top + 1, box = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+    const long = Object.assign({}, S, { name: "PUSH PULL LEGS FULL", mods: ["LP", "DS", "SS"], role: "Protect", level: 6, week: 12, weeks: 12, moves: ["Incline dumbbell bench press", "Single-arm cable raise", "Chest-supported row"].map(name => ({ name: name.slice(0, 26), value: "117.5 kg \u00d7 12" })), nums: [["Top", "237.5 kg"], ["Hard sets", "24"], ["Work", "27.4 t"], ["Recover", "72 h"], ["Merit", "+15"]].map(([label, value]) => ({ label, value })) });
+    for (const [misprint, lettering] of [["CL200", "A"], ["CL200", "B"], ["CL262"], ["CL263"]]) { await GymCards.load({ misprint }); for (const t of GymCards.TYPES) { out.innerHTML = '<div style="width:300px">' + GymCards.render(t, Object.assign({}, long, { art: "PU02" }), { misprint, lettering }) + "</div>"; await document.fonts.ready;
+      const card = out.querySelector(".gcard").getBoundingClientRect(), rows = [...out.querySelectorAll(".mh, .mvs p")].map(r => [...r.querySelectorAll("b, i:not(.dot)")].slice(-2).map(box)), cells = [...out.querySelectorAll(".sr > span")].map(box), val = [...out.querySelectorAll(".mh > i")];
+      if (rows.length !== 3 || rows.some(([a, b]) => clash(a, b) || b.right > card.right - 8)) bad.push([misprint, lettering, t, "row"]); if (cells.some((c, i) => clash(c, cells[i + 1]))) bad.push([misprint, lettering, t, "boxes"]); if (val.some(v => v.scrollWidth > v.clientWidth + 1)) bad.push([misprint, lettering, t, "load cut off"]); } }
+    return bad; }, SAMPLE);
+  check("Pencil, Crayon Shift and Plan print hold long names and loads: no row or box runs into the next", !fit.length, fit);
+  const kid = await page.evaluate(S => ["0001", "0001", "0002"].map(serial => { const e = document.createElement("div"); e.innerHTML = GymCards.render("pump", Object.assign({}, S, { serial }), { misprint: "CL262" }); return [e.innerHTML, [...e.querySelectorAll(".num")].slice(0, 8).map(x => x.textContent).join("|")]; }), SAMPLE);
+  check("Crayon Shift writes each card another way, one card always the same, and never changes a number", kid[0][0] === kid[1][0] && kid[0][0] !== kid[2][0] && SAMPLE.nums.every(n => kid[0][1].includes(n.value)), kid[0][1]);
   check("no page errors", !errs.length, errs.slice(0, 3));
   await browser.close();
 })();

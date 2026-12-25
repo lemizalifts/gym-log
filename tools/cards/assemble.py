@@ -39,11 +39,10 @@ def tmpl(h):
 
 pieces = []
 for f in frags:
-    if f['code'] == 'CL200' and f['key'][1:] not in keep: continue   # no pencil drawing of an art Kyle dropped
+    if f['code'] == 'CL200': continue   # Pencil has live text now: drawn.py below
     if f['code'] == 'CL138': continue   # the card back: backs.py below
     h = tmpl(f['html']); x = {k: f[k] for k in ('id', 'code', 'key', 'kind', 'name', 'type')} | {'html': h}
-    if f['code'] == 'CL200': x['fixedText'] = True   # the pencil card is a drawing of the lab sample card, text and all
-    elif f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
+    if f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
     pieces.append(x)
 
 # CL208 B Raindrops (decided 21 Dec 12:16): the live card; card.js wet() adds the waves and the drops, others on each card.
@@ -87,10 +86,14 @@ for i in ids:
     seen.add(id(svg)); defs.append(str(svg))
 missing_ids = [i for i in ids if not soup.find(id=i)]
 
+# Pencil, Crayon Shift and Plan print: live text on a drawing (their pictures stay in cards/img)
+import drawn
+pieces, joined = drawn.build(pieces, ''.join(defs))
+
 # files
 need = set()
 for u in assets:
-    if (m := re.match(r'img/(?:pen198|pc200a|pc200b)_(\w+)\.webp', u)) and m.group(1) not in keep: continue
+    if (m := re.match(r'img/(?:pen198|pc200a|pc200b)_(\w+)\.webp', u)): continue
     if u.startswith('#'): continue
     need.add(u.split('?')[0].split('#')[0])
 for p in pieces:
@@ -104,7 +107,9 @@ need |= {f'img/chalk161_{n}.webp' for n in range(1, 6)}
 copied, gone = 0, []
 for n in sorted(need):
     s = os.path.join(LAB, n)
-    if not os.path.exists(s): gone.append(n); continue
+    if not os.path.exists(s):
+        if not os.path.exists(os.path.join(APP, n)): gone.append(n)
+        continue
     d = os.path.join(APP, n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(s, d); copied += 1
 for n in ['flood9.html', 'card_fin_LP.webp', 'binder.html'] + ['bnd/' + f for f in sorted(os.listdir(FX2 + '/bnd'))]:
     d = os.path.join(APP, 'fx', n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(os.path.join(FX2, n), d); copied += 1
@@ -125,7 +130,7 @@ open(APP + '/cards.css', 'w').write('/* Card pieces Kyle accepted in the Card La
     '/* the band lies on the foot of the picture here: at the top, as on the other misprints, it would hide the hat, hair and antennae */\n.gcard .mp246 .mp137lb{margin-top:auto!important}\n.gcard .wv.fin136.mp246 .fin136bot{margin-top:0!important}\n')
 json.dump({'note': 'Every card piece Kyle accepted in the Card Lab (cards, misprints, wears, effects, back, binder, and older picks as reference). '
                    'Hidden: nothing in the app loads this yet. {{x}} marks are filled from the locked session data at card time.',
-           'defs': ''.join(defs), 'arts': sorted(c for c in arts if os.path.exists(f'{APP}/art/{c}.webp')), 'doodles': DOODLES, 'pieces': pieces},
+           'defs': joined, 'arts': sorted(c for c in arts if os.path.exists(f'{APP}/art/{c}.webp')), 'doodles': DOODLES, 'pieces': pieces},
           open(APP + '/pieces.json', 'w'), separators=(',', ':'))
 left = sorted({m for p in pieces for m in re.findall(r'§\w+§', p['html'])})
 print('pieces', len(pieces), 'files', copied, 'missing', gone[:20], 'defs', len(defs), 'missing ids', missing_ids[:10], 'markers left', left[:10])

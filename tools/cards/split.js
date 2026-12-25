@@ -10,7 +10,7 @@ const sha = b => crypto.createHash("sha1").update(b).digest("hex");
 const madeFrom = () => sha([path.join(C, "pieces.json"), path.join(C, "cards.css"), __filename].map(f => sha(fs.readFileSync(f))).join()) + "\n";
 if (require.main !== module) module.exports = { madeFrom }; else (async () => {
   const F = path.join(C, "..", "fonts"), own = Object.fromEntries(fs.readdirSync(F).map(f => [sha(fs.readFileSync(path.join(F, f))), f]));
-  const names = s => s.replace(/"?\b(Dela Gothic One|Barlow Condensed|Space Mono|Inter|Caveat|Kalam|Nothing You Could Do)\b"?(?=\s*[,;}]|$)/gm, '"Card $1"');
+  const names = s => s.replace(/"?\b(Dela Gothic One|Barlow Condensed|Space Mono|Inter|Caveat|Kalam|Nothing You Could Do|Architects Daughter|Patrick Hand)\b"?(?=\s*[,;}]|$)/gm, '"Card $1"');
   const D = JSON.parse(fs.readFileSync(path.join(C, "pieces.json"), "utf8"));
   const css = names(fs.readFileSync(path.join(C, "cards.css"), "utf8")).replace(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g, (_, b) => {
     const f = own[sha(Buffer.from(b, "base64"))]; if (!f) throw new Error("a card font is not in fonts/"); return "../../fonts/" + f; }).replace(/url\("img\//g, 'url("../img/');

@@ -1,4 +1,4 @@
-Fonts in this repository under the SIL Open Font License, Version 1.1 (files in fonts/, embedded in cards/cards.css, or drawn into the pencil cards).
+Fonts in this repository under the SIL Open Font License, Version 1.1 (files in fonts/, embedded in cards/cards.css, used in the cards).
 The licence text below applies to each of them.
 
 Caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)

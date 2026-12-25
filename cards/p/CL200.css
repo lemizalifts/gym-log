@@ -1,4 +1,6 @@
 /* Made by tools/cards/split.js from cards/cards.css */
+@font-face { font-family: "Card Architects Daughter"; font-weight: 400; src: url("../../fonts/architects-daughter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Patrick Hand"; font-weight: 400; src: url("../../fonts/patrick-hand-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Barlow Condensed"; font-weight: 700; src: url("../../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Space Mono"; font-weight: 700; src: url("../../fonts/space-mono-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Inter"; font-weight: 500; src: url("../../fonts/inter-latin-500-normal.woff2") format("woff2"); }
@@ -123,9 +125,39 @@
 .gcard.p-CL200 .mp137lb::after{mask: url("../img/band3.webp") center center / 100% 100% no-repeat; background: linear-gradient(90deg, rgba(14, 14, 14, 0.78) 0px, rgba(22, 22, 22, 0.5) 1.1cqw, rgba(22, 22, 22, 0.3) 1.5cqw, rgba(255, 255, 255, 0.75) 1.75cqw, rgba(255, 255, 255, 0) 2.3cqw, rgba(30, 30, 30, 0.2) 2.7cqw, rgba(30, 30, 30, 0) 6cqw, rgba(30, 30, 30, 0) calc(100% - 6cqw), rgba(30, 30, 30, 0.2) calc(100% - 2.7cqw), rgba(255, 255, 255, 0) calc(100% - 2.3cqw), rgba(255, 255, 255, 0.75) calc(100% - 1.75cqw), rgba(22, 22, 22, 0.3) calc(100% - 1.5cqw), rgba(22, 22, 22, 0.5) calc(100% - 1.1cqw), rgba(14, 14, 14, 0.78) 100%), linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.1));}
 .gcard.p-CL200 .mp137lb span{position: relative; font: 700 4.6cqw "Card Space Mono", monospace; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; filter: url("#fin136ink");}
 .gcard.p-CL200 .mp137one{padding: 6px 4px 2px;}
-.gcard.p-CL200 .pc200{position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); z-index: 9; border-radius: 18px; pointer-events: none;}
-.gcard.p-CL200 .pc200c{border-color: rgb(216, 214, 208) !important; box-shadow: none !important; background: rgb(236, 233, 226) !important;}
-.gcard.p-CL200 .pc200c > .fin136r{display: none !important;}
 .gcard.p-CL200 .it,.gcard.p-CL200 .wvc{background: none !important; border: 0px !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; border-radius: 0px !important; min-height: 0px !important;}
+.gcard.p-CL200 .wv.pc200c .fin150sn{color: rgb(93, 90, 85); letter-spacing: 0.12em; font-size: 3cqw; filter: url("#pc200f");}
+.gcard.p-CL200 .wv.pc200c .fin150sn{color: rgb(93, 90, 85); letter-spacing: 0.12em; font-size: 3cqw; filter: url("#pc200f");}
+.gcard.p-CL200 .wv.pc200c .fin150sn{color: rgb(93, 90, 85); letter-spacing: 0.12em; font-size: 3cqw; filter: url("#pc200f");}
+.gcard.p-CL200 .wv.fin136.pc200c{background: rgb(238, 235, 227); --dk: #45433f !important; --lt: #eeebe3 !important; --ac: #eeebe3 !important; --fa: #eeebe3 !important; --fb: #eeebe3 !important;}
+.gcard.p-CL200 .wv.fin136.pc200c[class*="fin153LN"] > .tb{z-index: 8;}
+.gcard.p-CL200 .wv.fin136.pc200c > .tb b{border-right: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
+.gcard.p-CL200 .wv.fin136.pc200c .fin136lt{border-left: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
+.gcard.p-CL200 .pc200a{--hand: "Card Architects Daughter", cursive;}
+.gcard.p-CL200 .pc200b{--hand: "Card Patrick Hand", cursive;}
+.gcard.p-CL200 .wv.fin136.pc200c > .tb b,.gcard.p-CL200 .wv.fin136.pc200c .fin136lt{background: rgb(238, 235, 227);}
+.gcard.p-CL200 .wv.fin136.pc200c > .tb b,.gcard.p-CL200 .wv.fin136.pc200c > .tb b .role,.gcard.p-CL200 .wv.fin136.pc200c .bnm > b,.gcard.p-CL200 .wv.fin136.pc200c .tyl,.gcard.p-CL200 .wv.fin136.pc200c .fin136bw *,.gcard.p-CL200 .wv.fin136.pc200c .fin150m .mh *,.gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .sr b,.gcard.p-CL200 .wv.pc200c .fin150sn{font-family: var(--hand); font-weight: 400; text-shadow: none;}
+.gcard.p-CL200 .wv.fin136.pc200c > .tb b .role{background: none; box-shadow: inset 0 0 0 .3cqw var(--dk); padding: 0.7cqw 1.7cqw 0.6cqw;}
+.gcard.p-CL200 .wv.fin136.pc200c .fin161ch{filter: brightness(0) opacity(0.7);}
+.gcard.p-CL200 .wv.fin136.pc200c .bnm{background: repeating-linear-gradient(122deg, rgb(141, 138, 131) 0px, rgb(141, 138, 131) 0.5cqw, rgb(195, 191, 182) 0.7cqw, rgb(195, 191, 182) 1cqw, rgb(170, 166, 158) 1.2cqw, rgb(170, 166, 158) 1.5cqw); color: rgb(29, 28, 27); border-color: rgb(44, 43, 41); filter: url("#pc200f");}
+.gcard.p-CL200 .wv.fin136.pc200c .bnm > b{font-size: 6cqw; -webkit-text-stroke: 0.3cqw rgb(29, 28, 27);}
+.gcard.p-CL200 .wv.fin136.pc200c .bnm .mods img{filter: grayscale(1) invert(1) contrast(1.5);}
+.gcard.p-CL200 .wv.fin136.pc200c .tx{background: rgb(238, 235, 227);}
+.gcard.p-CL200 .wv.fin136.pc200c .tx > *{filter: url("#pc200f");}
+.gcard.p-CL200 .wv.pc200c .fin136bw b{background: none; color: var(--dk); box-shadow: inset 0 0 0 .3cqw var(--dk);}
+.gcard.p-CL200 .wv.fin136.pc200c .bnm .mods img{border-radius: 50%; box-shadow: rgb(228, 228, 228) 0px 0px 0px 0.35cqw;}
+.gcard.p-CL200 .wv.fin136.pc200c .mc .dot{background: none; border: .5cqw double var(--dk); box-shadow: none; box-sizing: border-box;}
+.gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .sr.chg span:last-child{background: rgb(238, 235, 227) !important; color: var(--dk) !important;}
+.gcard.p-CL200 .wv.fin136.pc200c .sr b{opacity: 1; font-size: 2.7cqw; color: var(--dk) !important;}
+.gcard.p-CL200 .wv.fin136.pc200c .sr span{white-space: nowrap; font-size: calc(4.7cqw * var(--fx, 1)); letter-spacing: 0.03em;}
+.gcard.p-CL200 .wv.fin136.pc200a .sr span{font-size: calc(4.2cqw * var(--fx, 1)); letter-spacing: 0.06em;}
+.gcard.p-CL200 .wv.fin136.pc200a .fin150m .mh b{font-size: calc(3.7cqw * var(--fr, 1)); letter-spacing: 0px;}
+.gcard.p-CL200 .wv.fin136.pc200a .fin150m .mh i{font-size: calc(3.6cqw * var(--fr, 1));}
+.gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .mh *,.gcard.p-CL200 .wv.fin136.pc200c .tyl span:first-child{-webkit-text-stroke: 0.14cqw currentcolor;}
+.gcard.p-CL200 .wv.pc200c .fin150sn{color: rgb(93, 90, 85); letter-spacing: 0.12em; font-size: 3cqw; filter: url("#pc200f");}
+.gcard.p-CL200 .pc200c > .fin136r::before{opacity: 0.35;}
+.gcard.p-CL200 .pc200l{position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); z-index: 7; pointer-events: none; fill: none; stroke: rgb(69, 67, 63); filter: url("#pc200f");}
+.gcard.p-CL200 .pc200l .g{stroke-width: 0.5; opacity: 0.3;}
+.gcard.p-CL200 .pc200l .f{stroke-width: 1.1; opacity: 0.8;}
 .gcard.p-CL200 .tb b .role{font: 800 3.2cqw / 1 "Card Inter", sans-serif; display: inline-block; margin-left: 2.1cqw; padding: 0.8cqw 1.8cqw; border-radius: 99px; background: var(--ac); color: var(--dk); text-shadow: none; letter-spacing: 0px; vertical-align: middle;}
 .gcard.p-CL200.t-iron .fin136rp .fin161ch,.gcard.p-CL200.t-body .fin136rp .fin161ch{filter: drop-shadow(rgba(0, 0, 0, 0.95) 0px 0px 0.35cqw) drop-shadow(rgba(0, 0, 0, 0.7) 0px 0px 0.7cqw);}

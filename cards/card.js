@@ -47,10 +47,10 @@
   }
   function fill(html, d, opts) {
     const mv = d.moves || [], nm = d.nums || [];
-    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, art2: splice(d), level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)) };
+    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, art2: splice(d), level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)), role: d.role, week: d.week || 1 };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
     for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; v["n" + (i + 1) + "x"] = wrong((nm[i] || {}).value); }
-    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
+    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "letters" ? (d.mods || []).filter(m => MODN[m]).map(m => '<i title="' + MODN[m] + '">' + m + "</i>").join("") : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
   }
   // Splice: the other half is a card of another type (the same pairs as the frames in the pieces), with a picture that stays the same for this card
   const OTHER = { PW: "EN", PU: "IR", GR: "PU", EN: "PW", IR: "PU", BO: "PU" }, ARTS = { PW: "PW101 PW121 PW123 PW12a PW45 PW64 PW67 PW77 PW81 PW82 PW98", PU: "PU02 PU101 PU113 PU130 PU147 PU211 PU61 PU97", EN: "EN107 EN124 EN17 EN41 EN45 EN58 EN85 EN86 EN93", IR: "IR110 IR163 IR218 IR231 IR235 IR237 IR241 IR250 IR251 IR64" };
@@ -59,6 +59,8 @@
      picture, so one card always looks the same. The filters stand in the card with a name of their own. */
   const chance = s => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.charCodeAt(0), 16777619); return () => { a = a + 0x6d2b79f5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; };
   const between = (r, a, b) => +(a + r() * (b - a)).toFixed(3), LAYER = 'aria-hidden="true" class="mp137is" preserveAspectRatio="none" viewBox="0 0 200 300"';
+  // Crayon Shift: a child wrote it. Each letter leans, jumps and changes size, some words mix capitals; a number keeps its form, so the card stays true
+  const child = (r, s, num) => s.replace(/&[^;]+;|[^ ]/g, c => `<u style="${c === "+" ? "margin-right:.2em;" : ""}transform:translateY(${between(r, -9, 9)}%) rotate(${between(r, -11, 11)}deg) scale(${!num && /[a-z]/i.test(c) ? between(r, 0.86, 1.16) : 1})">${!num && /^[a-z]$/i.test(c) ? r() < 0.4 ? c.toUpperCase() : c.toLowerCase() : c}</u>`);
   function starved(r, id) {   // the ink runs out from any side or corner, from two sides, or in a band; the streaks run any way
     const a = r() * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a), len = 100 * Math.abs(x) + 150 * Math.abs(y), kind = r(), e = between(r, 0.5, 0.85), p = v => +v.toFixed(1);
     const stops = kind < 0.7 ? [[0, 1], [e * 0.62, 0.4], [e, 0]] : kind < 0.85 ? [[0, 1], [e * 0.55, 0], [1 - e * 0.35, 0], [1, 0.9]] : [[0.5 - e * 0.45, 0], [0.5, 1], [0.5 + e * 0.45, 0]];
@@ -148,10 +150,7 @@
   const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
     const L = "ABCDEF"[TYPES.indexOf(type)], S = LOOKS[codeOf(opts)], find = (code, key) => S.byId.get(code + "~" + key);
-    if (opts.misprint === "CL200") {   // pencil: drawn per art; an art with no drawing (or another type's art) uses a drawing of this type
-      const lt = opts.lettering === "B" ? "B" : "A", own = find("CL200", lt + d.art);
-      return own && own.type === type ? own : S.pieces.find(p => p.type === type && p.key[0] === lt);
-    }
+    if (opts.misprint === "CL200") return find("CL200", (opts.lettering === "B" ? "B" : "A") + L);   // Pencil has two handwritings
     if (opts.misprint) return find(opts.misprint, L);
     if (opts.wear) return find(opts.wear, L) || S.pieces.find(p => p.type === type);
     return find("CL165", BASE[type]);
@@ -177,6 +176,9 @@
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
       else { const [layer, flt] = bled(r, id, size); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
     }
+    const room = { CL200: opts.lettering === "B" ? [44, 8] : [38, 6.4], CL262: [30, 6.2], CL263: [35, 7] }[code];   // these letters are wide: letters that fit in a row and in a box, then the text gets smaller
+    if (room) { const long = (l, f) => Math.max(1, ...(l || []).map(x => String(f(x)).length)), k = [long(d.moves, x => x.name + x.value), long(d.nums, x => x.value)].map((n, i) => Math.min(1, room[i] / n).toFixed(3)); h = h.replace('class="mp137one"', 'class="mp137one" style="--fr:' + k[0] + ";--fx:" + k[1] + '"'); }
+    if (code === "CL262") { const r = chance(code + key); h = h.replace(/(<(?:i|b|time) class="kid[^>]*>)([^<]*)/g, (_, tag, s) => tag + child(r, s, / num"/.test(tag))); }
     if (code === "CL208") { const [flt, drops] = wet(chance(code + key), id, size); h = h.replace(/(<div class="wet208"><div [^>]*style=")/, "$1" + flt).replace('<svg class="wet208d"></svg>', drops); }
     if (code === "CL149") {
       const [half, edge, tape] = rip(chance(code + key), words(h.match(/<div class="mp137sa">([\s\S]*?)<\/div><div class="mp137sb">/)[1]), id);
@@ -192,7 +194,7 @@
   /* A saved row (cardmaker.js cardOf) -> what render() takes: GymCards.render(f.type, f.data, f.opts). It reads the row only, so a card
      looks the same for ever. The row at the bottom: Top, Hard sets, Work, Recover, Merit (Kyle, 25 Dec). */
   const ROLE = { power: "Strike", pump: "Gather", grind: "Outlast", engine: "Outrun", iron: "Protect", body: "Evade" };   // Kyle, 24 Dec
-  const MIS = { starved: 140, inverted: 141, dropped: 142, hostile: 144, pied: 145, black: 148, splice: 149, struck: 176, notes: 177, register: 186, bleed: 196, pencil: 200, doodled: 246 };
+  const MIS = { starved: 140, inverted: 141, dropped: 142, hostile: 144, pied: 145, black: 148, splice: 149, struck: 176, notes: 177, register: 186, bleed: 196, pencil: 200, doodled: 246, crayon: 262, plan: 263 };
   const WEAR = { dusty: 215, chalk: 219, early: 244, knurl: 213, rain: 208, bag: 214, owl: 218, coffee: 167, burn: 169 };
   const NONE = "\u2013", n1 = v => String(Math.round(v * 10) / 10);
   // 10 for the full plan (wear on the card takes nothing off), and up to 5 for the share of lifts within 5% of the own best before.
@@ -219,7 +221,6 @@
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
       nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", t.rest ? t.rest + " h" : NONE), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
-    if (mis === "pencil") mis = "";   // its pictures still hold the words and chalk marks of a sample card: a plain card until they are repaired
     return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }
   (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };

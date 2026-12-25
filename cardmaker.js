@@ -12,7 +12,7 @@
 "use strict";
 window.GN_CM_V = "1.355.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CM = G => {
-  const RULES_V = 2, PIECES_V = 1, DAY = 864e5;
+  const RULES_V = 3, PIECES_V = 1, DAY = 864e5;
   const HEAD = ["Card", "Locked at", "Session date", "Plan day", "Type", "Art", "Rarity", "Modifiers", "Wear", "Misprint", "Signed", "Grade", "Edition", "Serial", "Card text (JSON)", "Flags", "Rules version", "Pieces version"];
   // the decided base art of each type (Kyle's marks 22 Dec; tools/cards/assemble.py DECIDED). An art in use is never taken out (CS14).
   const ART = {
@@ -20,7 +20,7 @@ window.GN_CM = G => {
     grind: "GR81 GR88 GR112 GR130 GR141 GR164 GR184 GR197", engine: "EN17 EN41 EN45 EN58 EN85 EN86 EN93 EN107 EN124",
     iron: "IR64 IR110 IR163 IR218 IR231 IR235 IR237 IR241 IR250 IR251", body: "BO04 BO10 BO64 BO68 BO77 BO83 BO102 BO142 BO180 BO184 BO205" };
   const RAR = ["", "paper", "tone", "silver", "holo", "gold", "prism"], CAP = { 6: 1, 5: 4, 4: 15 };   // most in the last 365 days (CS5)
-  const MIS = "starved inverted dropped hostile pied black splice struck notes register bleed pencil doodled".split(" "), DOODLE = ["pirate", "alien", "pencil"];   // Doodled is one of three, at random, kept as "doodled-alien"
+  const MIS = "starved inverted dropped hostile pied black splice struck notes register bleed pencil doodled crayon plan".split(" "), DOODLE = ["pirate", "alien", "pencil"];   // Doodled is one of three, at random, kept as "doodled-alien"
   // wear causes stay hidden from users (CS8). signed = a good cause: the mascot's paw, and no loss of grade
   const WEAR = ["dusty", "chalk", "early", "knurl", "rain", "bag", "owl", "coffee", "burn"], SIGNED = ["dusty", "chalk", "early"];
 
