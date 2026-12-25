@@ -125,6 +125,24 @@ window.GN_CM = G => {
     const f = e == null ? most : e1, now = f(t), v = last.map(f).filter(a => a > 0), real = v.filter((a, i) => [now, ...v.filter((_, j) => j !== i)].some(b => a <= b * 1.5 || a - b < 20));
     return Object.assign(e == null ? { reps: 1 } : {}, { now: r1(now), n: last.length }, real.length ? { best: r1(Math.max(...real)) } : {});
   }
+  /* The strength score of one lift from this session only, 0 to 100 on the same tables as Progress (Kyle, 25 Dec: a card's level comes
+     from its session). sig = how rough the table and the machine's numbers are, 0.05 (a barbell) to 0.45: a later rule must not let a
+     machine lift set a high level alone. A lift with sets of two kinds (normal, paused) gives its best one. A card never changes, so no score where a
+     typo could make one: no body weight, only sets of more than 15 reps (else those sets are left out, as in e1), or a load that
+     jumped: with 3 or more earlier sessions, over 1.5 times and 10 more than ever (or as much less help). With fewer sessions nothing is
+     checked: own.n on the card says so. */
+  function jumped(x, old) {
+    const less = G.isAssist(mk(x)), top = y => { const v = done(y).map(z => sLoad(y, z) || 0); return v.length ? (less ? Math.min : Math.max)(...v) : null; };
+    const now = top(x), was = old.slice(0, 30).map(top).filter(v => v != null); if (now == null || was.length < 3) return false;
+    const b = (less ? Math.min : Math.max)(...was), [hi, lo] = less ? [b, now] : [now, b]; return hi > lo * 1.5 && hi - lo >= 10;
+  }
+  function dayScore(x, old) {
+    try { if (jumped(x, old)) return {}; const bw = G.bwAt(G.dIndexOf(x), 0); if (!bw) return {}; let o = {};
+      for (const y of G.vrows()) { if (y.arch || y.r !== x.r || y.week !== x.week || y.day !== x.day || y.plain !== x.plain) continue;
+        const s0 = G.liftInfo(G.keyOf(y)).st, st = s0 && y.vr ? Object.assign({}, s0, { measured: G.machOf(mk(y)).cal === "scale" }) : s0; if (!st) continue;
+        const e = G.sessE1(Object.assign({}, y, { s: y.s.map(z => G.repsTyped(z.reps) > 15 ? Object.assign({}, z, { reps: "" }) : z) }), st, bw).e1, sc = e ? Math.round(G.scoreFor(st, e, bw) * 10) / 10 : null; if (sc != null && !(sc <= o.score)) o = { score: sc, sig: Math.round(G.sigOf(mk(y), st) * 100) / 100 }; }
+      return o; } catch (_) { return {}; }
+  }
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
     const plan = rs.reduce((a, x) => a + Math.max(x.sets, loggedSets(x)) * (G.restSec((G.prog()[x.plain] || {}).rest) / 60 + 0.75), 0) + 8, at = rs.map(x => x.at).filter(Boolean).sort()[0];
@@ -145,7 +163,7 @@ window.GN_CM = G => {
     const past = [...by].map(([k, r]) => ({ k, r, date: dateOf(r) })).filter(p => p.date < today).sort((a, b) => a.date < b.date ? 1 : -1);
     const s = summary(rs, min), last12 = past.slice(0, 12).map(p => summary(p.r, minOf(p.k))), codes = week ? G.weekCodes().length : 3;
     // honesty, lift by lift, against the same lift on the same machine (mk)
-    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old) }; });
+    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old), old }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
@@ -165,7 +183,7 @@ window.GN_CM = G => {
     // the plan as the coach left it: x.sets is already cut by the coach, "I feel ill" and a short day. A lift stopped for pain (3 or more out of 10) counts as done, an added lift does not count (CS2)
     const planned = G.dayRows(week, day).filter(x => x.sets > 0 && !x.added), want = planned.reduce((a, x) => a + x.sets, 0), did = planned.reduce((a, x) => a + (/(?:^|\s)P([3-9]|10)\b/.test(x.flag || "") ? x.sets : Math.min(x.sets, loggedSets(x))), 0);
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
-      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), own: slip ? null : own.own, ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
+      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), own: slip ? null : own.own, ...(slip || f.teen ? {} : dayScore(x, own.old)), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
     if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => l.x.plain)); if (l) text.level = l; }
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });

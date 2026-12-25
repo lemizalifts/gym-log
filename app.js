@@ -8325,9 +8325,9 @@ function curve(st, bw) {
 }
 function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) return 100; for (let i = 1; i < c.length; i++) if (e1 <= c[i][0]) return c[i - 1][1] + (e1 - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); return 100; }
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
-function bwAt(i) {
+function bwAt(i, none = 77) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = wAvg(j) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
-  return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
+  return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || none;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
    part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
@@ -10640,7 +10640,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
 let cmApi = null;
 const cmLoad = () => cmApi ? Promise.resolve() : cmLoad.p || (cmLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardmaker.js?v=" + (CFG.version || "");
   s.onload = () => { if (cmLoad.k === "done" ? verGt(window.GN_CM_V, CFG.version) : lazyStale(window.GN_CM_V)) { cmLoad.p = null; s.remove(); return res(); }   /* a newer app is live: no reload on the done screen, the marked session waits for the next open */ try { cmApi = window.GN_CM({ ls, num, settings, api, getRanges, layoutLocked, readOnly: () => PRACTICE || !!CV(), loggedSets, hardLocal, mk, sLoad, trueLoad, isoDay, today0, dateForIndex, dIndexOf, tkey, isAssist, bwLift, restSec, prog: () => prog,
-    dayShift: () => Math.max(dayEndH(), lateShiftH()), dayRows, sessFinished, sessMins, rowsAll: () => hrows.concat(rows), weekCodes, maxWeek, planFor, expLevel, isDlRow, setBad, repsTyped, gymNow, geoOn, u18, runOff, streaks, strength, tierOf, isPR, eqOf, modsOf, ssOf, ssLive, shortName,
+    dayShift: () => Math.max(dayEndH(), lateShiftH()), dayRows, sessFinished, sessMins, rowsAll: () => hrows.concat(rows), weekCodes, maxWeek, planFor, expLevel, isDlRow, vrows, keyOf, liftInfo, machOf, sessE1, bwAt, scoreFor, sigOf, setBad, repsTyped, gymNow, geoOn, u18, runOff, streaks, strength, tierOf, isPR, eqOf, modsOf, ssOf, ssLive, shortName,
     sessName: (w, d) => (w === 0 ? (INTRO[d] || [])[1] : sessNames[d]) || d, block: () => ((settings.lastBlock || {}).n || 0) + 1 }); } catch (e) { console.error(e); cmLoad.p = null; } res(); };
   s.onerror = () => { cmLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function cardsRun(k) { if (PRACTICE || CV() || !settings.sheetId || ls.get("gl.preview") || !featOn("cards") || !(arrOf("gl.cardWait").length || Object.keys(ls.get("gl.cardFin", {}) || {}).length)) return; cmLoad.k = k; cmLoad().then(() => { if (cmApi) cmApi[k](); }).catch(() => {}); }
