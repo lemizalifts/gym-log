@@ -10875,7 +10875,7 @@ const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = st
    A tap on Missed always counts: from the load that was done, and never from more than was planned. */
 function strCap(x, kg, reps) {
   const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
-  if (top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);
+  if (x.mx && top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);   // no Max kg in the row: the app planned nothing that day (typed in the sheet, or moved from Muscle)
   if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }

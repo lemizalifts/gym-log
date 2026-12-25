@@ -216,6 +216,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     const c = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "Missed", 135, 0)]); check("0 reps at 135 in week 2: 127.5, not 140", c[0] === "127.5×3", c);
     const d = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 135, 1)]); check("1 of 3 reps at 135 with no feel tapped: 127.5, not 140", d[0] === "127.5×3", d);
     const ok = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 147.5, 1)]); check("a heavier single by choice is not a miss", ok[0] === "140×2", ok);
+    const np = [["2026-12-12", 140, 1], ["2026-12-15", 150, 1], ["2026-12-22", 140, 1, 140, 1]].map(([d, ...z]) => row(d, "Bench press", "yes", "", "", ...z)), own = await top(np, {}, "2026-12-25T16:00:00"); check("a day with no Max kg was not planned by the app: 140 x 1 in the 140 x 2 week is no miss", own[0] === "140×2" && !/did not go up/i.test(own[2]), [own[0], own[2]]);
     const bo = await top([b("2026-12-22", "", 127.5, 5, 120, 0)]); check("a missed back-off does not cut the top set", bo[0] === "135×3", bo);
     const back = await top([b("2026-12-15", "Missed", 127.5, 0), b("2026-12-22", "", 120, 5)]); check("made at the lighter load: the weeks go on", back[0] === "135×3", back);
     const same = await top([b("2026-12-28", "Missed", 127.5, 0)]); check("a second day in the same week is lighter too", same[0] === "120×5", same);
