@@ -325,7 +325,6 @@ svg.chart polyline{stroke:var(--red)}
 body:has(.splash){background:#0E0E0E}
 .splash h1,.onboard h1{font-size:44px;line-height:.95}
 .wordmark{font-family:"Dela Gothic One";font-size:56px;line-height:.9;text-transform:uppercase;color:#ECE8DF;position:relative;display:inline-block}
-.wordmark .k{display:block;font:700 12px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.3em;color:var(--pink);margin-top:12px}
 .blocks{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 .blocks i{position:absolute;display:block}
 .onboard .obwrap{position:relative;z-index:0}
@@ -881,8 +880,6 @@ html[data-skin] .pm{border-radius:inherit}
 @keyframes obWr{from{opacity:0;transform:translateX(70px)}80%{opacity:1;transform:translateX(-3px)}}
 .obul{display:block;height:3px;margin:10px auto 0;width:72%;background:#FF5A1F;transform-origin:left;animation:obUl .3s ease-out .74s both}
 @keyframes obUl{from{transform:scaleX(0)}}
-.obwm .k{animation:obK .3s ease-out .9s both}
-@keyframes obK{from{opacity:0}}
 .obwm{font-size:clamp(34px,11vw,46px)!important;margin-top:22px;text-align:center}
 .obhello .oblead{margin:18px auto 0;max-width:290px;color:var(--o-lead,#C9C3B8)}
 @keyframes obFloat{to{transform:translateY(-14px) rotate(3deg)}}

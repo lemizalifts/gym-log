@@ -1,7 +1,7 @@
 # Third-party notices
 
 ## Body drawings (body.js)
-From react-native-body-highlighter 3.2.0 (https://github.com/HichamELBSI/react-native-body-highlighter). Colours, shading and muscle grouping changed for GN Training Log.
+From react-native-body-highlighter 3.2.0 (https://github.com/HichamELBSI/react-native-body-highlighter). Colours, shading and muscle grouping changed for Gym Nut Training.
 
 ```
 MIT License
