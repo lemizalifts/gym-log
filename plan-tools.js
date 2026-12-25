@@ -398,6 +398,8 @@ window.GN_PT = G => {
   async function awPlace(q) {
     const { m, st } = q.aw, ids = Object.keys(m), [v] = await G.getRanges([`Log!A5:AV${G.ADDN}`]), row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
     if (ids.every(r => is(r, 1)) || ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) return true;
+    // every row is in its new week: the write landed and its answer was lost, then a lift got another name. The settings are right, so only the wait ends
+    if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; }
     awBack(q); return false;
   }
   function awBack(q) {
