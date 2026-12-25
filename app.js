@@ -839,9 +839,18 @@ const hasCardioPlan = () => !!cardioGoal();
 const hasMeet = () => !!(settings.pl && settings.pl.date);
 const isIll = () => !!illState();
 const hasInjury = () => (settings.issues || []).length > 0;
-/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). An older saved
-   index.html has no gates.js: then tagged parts stay as they are drawn and can() says no, until the next open. */
-const { can } = window.GN_GATES ? window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }) : { can: () => false };
+/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). hideOff(root)
+   does it at once, for code that reads or moves the parts it has just drawn. An older saved index.html has no gates.js: then every
+   tagged part stays hidden (two :not(#x), to win over desktop.css) and can() says no, until the file is here. It stays so without a connection.
+   gates.js is a start file, not a lazy one: this only repairs a page that lacks it (hence no .src line for lazy-contract.js). */
+let gApi = null;
+const can = q => !!gApi && gApi.can(q), hideOff = el => { if (gApi && gApi.sweep) gApi.sweep(el); };
+const gStart = () => { gApi = window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }); };
+if (window.GN_GATES) gStart();
+else { const st = document.createElement("style"), s = document.createElement("script"); st.textContent = "[data-needs]:not(#x):not(#x){display:none!important}"; document.head.append(st);
+  s.setAttribute("src", "gates.js?v=" + (CFG.version || "")); s.onload = () => { if (!window.GN_GATES) return; gStart(); hideOff(document.body); st.remove(); draw(); };
+  // the new draw waits while a person types in a box of the page
+  const draw = () => { const a = document.activeElement; if (a && a.matches("#view input,#view select,#view textarea")) a.addEventListener("focusout", () => setTimeout(draw), { once: true }); else if (D) render(); }; document.head.append(s); }
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
@@ -1470,7 +1479,7 @@ function render() {
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
   if (route === "train") { if (tAl) { tAl = null; tKept = 0; } }
   else if (tEnd > Date.now() && document.querySelector("#view .card[data-i]")) { const a = restLive(); tAl = a && { ...a, sig: restSig() }; tKept = 0; }   // the Train cards are still on the page here
-  trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
+  trDraftTake(); VIEWS[route](); hideOff($("view")); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -2058,12 +2067,12 @@ function viewToday() {
   if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable())) continue;   // every box is off: no empty part
+    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : can("wearable"))) continue;   // every box is off: no empty part
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2>${cols.length ? `<div class="sub">${secSub(key, cols)}</div>` : ""}</div><span class="tick ${tot && n === tot ? "ok" : ""}">${tot ? n + "/" + tot : ""}</span>${noteRows(key)}</summary><div class="secbody">`;
     // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
-    if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
+    if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -2163,7 +2172,7 @@ function pasteParse(text) {
 // prompt for a watch app's coach; its answer pastes back here
 const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp from baseline (°C, + or -)|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
-const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
+const pasteTile = key => `<button type="button" class="pastetile" data-needs="wearable" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
   const opts = cur => `<option value="">Do not fill</option>${[...new Set(PASTE_F.map(p => p[0]))].map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(pasteName(c))}</option>`).join("")}`;
   let rows = "";
@@ -2171,7 +2180,7 @@ function pasteCard(i) {
       return `<div class="pstrow"><span class="pstl">${esc(r.label)} <b>${esc(r.raw)}</b></span><select data-pastecol="${k}" aria-label="Field for ${esc(r.label)}">${opts(r.col)}</select>${r.col && v == null ? `<span class="pstn bad">Not a number this field takes</span>` : r.col && old !== "" ? `<span class="pstn">${pasteRepl ? "Replaces" : "Keeps"} ${esc(old)}</span>` : ""}</div>`; }).join("")}</div>
     <label class="pstrep"><input type="checkbox" data-act="pasterepl" ${pasteRepl ? "checked" : ""}> Replace numbers that are already there</label>
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
-  return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
+  return `<div class="pastecard" data-needs="wearable"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
     <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
     <button type="button" class="btn alt full" data-act="pasteprompt">Copy the prompt</button><p class="sub">Paste it into the coach in Whoop, Garmin or Fitbit, then paste its answer below.</p>
     <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
@@ -2358,8 +2367,8 @@ function nightAsk(i) {   // under the recovery numbers, only when they are off (
 function nightFood(i) {   // with Food. A drink today is a mark on the coming night. One optional tap: nothing to answer on a day without a drink (Kyle 16 Dec 18:56)
   if (u18() || (hiddenF("U") && hiddenF("V"))) return "";   // RW120: no alcohol under 18
   const m = markOf(i + 1);
-  return m.alc ? `<div class="nightfood on"><span>Alcohol today is marked. Tonight stays out of your HRV and resting heart rate normal.</span> <button type="button" class="linkbtn" data-rec="alcnext" data-v="0">Undo</button></div>`
-    : `<div class="nightfood"><button type="button" class="linkbtn" data-rec="alcnext" data-v="1">+ Add alcohol today</button></div>`;
+  return m.alc ? `<div class="nightfood on" data-needs="adult"><span>Alcohol today is marked. Tonight stays out of your HRV and resting heart rate normal.</span> <button type="button" class="linkbtn" data-rec="alcnext" data-v="0">Undo</button></div>`
+    : `<div class="nightfood" data-needs="adult"><button type="button" class="linkbtn" data-rec="alcnext" data-v="1">+ Add alcohol today</button></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-rec]"); if (!b || !D) return;
@@ -5344,7 +5353,7 @@ let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
-    progApi = window.GN_PROG({ noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
+    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
       BENCH_TNG, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
@@ -5361,7 +5370,7 @@ function viewProgress0() {
   if (sub === "cardio") { if (cdApi) $("view").innerHTML = cdApi.progCardioView(); else lazyPage(cdApiLoad); moProg(); return; }
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
   if (!progApi && (sub === "pl" || (!isDsk() && !progFail))) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
-  if (sub === "pl") { $("view").innerHTML = progApi.plView(); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
+  if (sub === "pl") { $("view").innerHTML = progApi.plView(); hideOff($("view")); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -5405,8 +5414,8 @@ function viewProgress0() {
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, f0 = wtFirstAvg(tIdx), sw = f0 == null ? null : Math.round(bwNum(f0) * 10) / 10, wr = wtRate(tIdx);
   const chg = num(rv(w, RV.chg)), chgOk = chg != null && lastAvg != null && Math.abs(bwNum(chg)) > lastAvg * 0.005;
   const trendKpi = `<div class="kpi"><div class="v">${wr.rate == null ? "–" : (wr.rate >= 0 ? "+" : "−") + Math.abs(bwNum(wr.rate)).toFixed(2)}</div><div class="l">${wr.rate == null ? "4-week trend: not enough weigh-ins yet" : `4-week trend, ${bwU()} a week`}</div></div>`;
-  if (u18()) h += `<section class="card"><h2>Body weight</h2><div class="kpis">${trendKpi}</div><div class="hint">Weigh in on 4 or more mornings a week. The trend uses the last 4 weeks.</div></section>`;
-  else h += `<section class="card"><h2>Body weight</h2><div class="kpis">
+  if (u18()) h += `<section class="card" data-needs="body"><h2>Body weight</h2><div class="kpis">${trendKpi}</div><div class="hint">Weigh in on 4 or more mornings a week. The trend uses the last 4 weeks.</div></section>`;
+  else h += `<section class="card" data-needs="body adult"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
     ${trendKpi}
     <div class="kpi"><div class="v">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "−") + Math.abs(lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} ${bwU()})` : ""}</div></div></div>
@@ -5421,9 +5430,9 @@ function viewProgress0() {
   S.sets = h; h = "";
   // recovery
   const prev = w > 0 ? w - 1 : null;
-  const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => (hasWearable() || !/Restorative|Recovery|HRV|RHR/.test(r[0])) && !(calmMode() && r[0] === "Calories"));
+  const WN = ' data-needs="wearable"', rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest, WN],["Recovery %", RV.rec, WN],["HRV ms", RV.hrv, WN],["RHR bpm", RV.rhr, WN],["Calories", RV.kcal, ' data-needs="body"'],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => (r[2] !== WN || can("wearable")) && !(calmMode() && r[0] === "Calories"));   // the phone page copies the text of these rows: a tag alone is not enough
   h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
-    ${rec.map(([l, c]) => `<tr><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
+    ${rec.map(([l, c, needs = ""]) => `<tr${needs}><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
   S.recovery = h;
   const prList = rows.filter(x => loggedSets(x) && isPR(x)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8);
   S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
@@ -5444,7 +5453,7 @@ function viewProgress0() {
   const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), ...(progApi && sub === "strength" ? progApi.stCards().map(([t, h]) => stTag(t, h)) : []), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), pt("body"), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
-  $("view").innerHTML = stTabs + pick.join("");
+  $("view").innerHTML = stTabs + pick.join(""); hideOff($("view"));
   if (progApi && !isDsk()) progApi.phone(sub, $("view"), stTab, w);
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
@@ -5545,7 +5554,7 @@ function strengthMore() {
       ${ks.map(k => { const o = P[k], f = n => { const F = plForecast(o, nowWk + n, nowWk); if (!F) return "–"; const r = o.e1 * (0.01 + 0.005 * n); return `${plKg(plN25(F.at - r))}–${plKg(plN25(F.at + r))}`; }; return `<tr><td>${PL_NAME[k]}</td><td class="n">${plKg(o.e1)}</td><td class="n">${f(4)}</td><td class="n">${f(8)}</td></tr>`; }).join("")}</table><p class="hint">A forecast, not a promise. Lifts need 3 weeks with a logged set to show here.</p></section>`;
     if (PL_KEYS.every(k => P[k]) && !u18()) { const tot = PL_KEYS.reduce((a, k) => a + P[k].e1, 0), bw = bwAt(), L = compLadder("pl_total", bw);
       if (L) { const tiers = [[2, "Local"], [3, "Regional"], [4, "National"], [6, "Continental"]];
-        out.place = `<section class="card dsplace"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
+        out.place = `<section class="card dsplace" data-needs="adult"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
           ${tiers.map(([i, n]) => { const v = L[2][i], gap = tot - v; return `<tr><td>${n}</td><td class="n">${plKg(v)}</td><td class="n ${gap >= 0 ? "up" : ""}">${gap >= 0 ? "Would win" : plKg(plN25(-gap)) + " kg short"}</td></tr>`; }).join("")}</table>
           <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold.</p></section>`; } } }
   // DS15 variants and gyms
@@ -5638,7 +5647,7 @@ function bodyCharts(tIdx) {
   const W = 340, H = 150, L = 34, R = 34, T = 12, B = 24, n = v => num(v);
   const ax = (x0, x1, y0, y1) => ({ X: x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y: y => T + (y1 - y) / ((y1 - y0) || 1) * (H - T - B) });
   const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }); };
-  const card = (t, sub, svg, hint) => `<section class="card dych"><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
+  const card = (needs, t, sub, svg, hint) => `<section class="card dych" ${needs}><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
   let out = "";
   // DY2 weigh-in calendar: last 5 weeks, filled = weighed in (K2)
   if (!calmMode() && !u18()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let any = 0;
@@ -5648,9 +5657,9 @@ function bodyCharts(tIdx) {
       const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
       let g = `<svg class="chart dycal" viewBox="0 0 ${7 * (cw + 4)} ${svgH}" role="img" aria-label="Weigh-in calendar">` + "MTWTFSS".split("").map((d, k) => `<text x="${k * (cw + 4) + cw / 2}" y="11" text-anchor="middle">${d}</text>`).join("");
       cells.forEach(([i, v], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${ch - 1}" rx="4" fill="${col(v)}" stroke="var(--line)"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
-      out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--card))"></span> weighed in. An empty square = no weigh-in. The square with the thick outline is today. 4 or more a week is enough for your trend.`); } }
+      out += card('data-needs="body adult"', "Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--card))"></span> weighed in. An empty square = no weigh-in. The square with the thick outline is today. 4 or more a week is enough for your trend.`); } }
   // DY3 hard sets per week against weekly HRV
-  if (hasWearable()) { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
+  { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
     const last = wk.slice(-8); if (last.filter(x => x[1]).length >= 2) { const sm = Math.max(...last.map(x => x[1]), 10), hv = last.map(x => x[2]).filter(v => v != null), h0 = hv.length ? Math.min(...hv) - 3 : 0, h1 = hv.length ? Math.max(...hv) + 3 : 1;
       const bw = (W - L - R) / last.length, Yb = v => H - B - v / sm * (H - T - B), Yh = v => T + (h1 - v) / ((h1 - h0) || 1) * (H - T - B);
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hard sets and HRV by week">`;
@@ -5658,14 +5667,14 @@ function bodyCharts(tIdx) {
       const hp = last.map(([, , v], k) => v != null ? [L + k * bw + bw / 2, Yh(v)] : null).filter(Boolean);
       if (hp.length > 1) g += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${hp.map(p => p.join(",")).join(" ")}"/>` + hp.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--red)"/>`).join("");
       g += `<text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(sm)}</text>${hv.length ? `<text x="${W - R + 4}" y="${T + 8}">${Math.round(h1)}</text><text x="${W - R + 4}" y="${H - B}">${Math.round(h0)}</text>` : ""}</svg>`;
-      out += card("Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
+      out += card('data-needs="wearable"', "Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
   // DY4 sleep against next-day HRV
-  if (hasWearable()) { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
+  { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
     if (pts.length >= 5) { const x0 = Math.floor(Math.min(...pts.map(p => p[0]))), x1 = Math.ceil(Math.max(...pts.map(p => p[0]))), y0 = Math.min(...pts.map(p => p[1])) - 3, y1 = Math.max(...pts.map(p => p[1])) + 3, A = ax(x0, x1, y0, y1);
       const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep against HRV">` + pts.map(p => `<circle cx="${A.X(p[0])}" cy="${A.Y(p[1])}" r="3.5" fill="var(--mut)" opacity=".6"/>`).join("");
       g += `<line x1="${A.X(x0)}" y1="${A.Y(my + b * (x0 - mx))}" x2="${A.X(x1)}" y2="${A.Y(my + b * (x1 - mx))}" stroke="var(--red)" stroke-width="2.5"/>${(y => `<text class="mo-endl" x="${A.X(x1)}" y="${y < T + 10 ? y + 16 : y - 8}" text-anchor="end" style="fill:var(--red)">Trend</text>`)(A.Y(my + b * (x1 - mx)))}<text x="${L}" y="${H - 6}">${x0} h</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${x1} h</text><text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${Math.round(y0)}</text></svg>`;
-      out += card("Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
+      out += card('data-needs="wearable"', "Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
   // DY5 calories against target, protein as dots
   if (!calmMode()) { const days = []; for (let i = Math.max(0, tIdx - 13); i <= tIdx; i++) days.push([i, n(dval(i, "K")), n(dval(i, "L"))]);
     const kt = n(tgt("Calorie target, now")), pt = n(tgt("Protein target")); if (days.filter(d => d[1] != null).length >= 3) {
@@ -5675,7 +5684,7 @@ function bodyCharts(tIdx) {
       if (kt) g += `<line x1="${L}" x2="${W - R}" y1="${Yk(kt)}" y2="${Yk(kt)}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${L - 4}" y="${Yk(kt) + 4}" text-anchor="end">${Math.round(kt)}</text>`;
       g += `<text x="${L}" y="${H - 6}">${lb(days[0][0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lb(days[days.length - 1][0])}</text><text x="${W - R + 4}" y="${T + 8}">${Math.round(pm)} g</text></svg>`;
       const on = days.filter(d => d[1] != null && kt && Math.abs(d[1] - kt) <= kt * .1).length, logged = days.filter(d => d[1] != null).length;
-      out += card("Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
+      out += card('data-needs="body"', "Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
   // DY6 tape change per site (K6): site order, one colour (teal) for up and down, each bar says if the change is real
   if (!calmMode() && !u18()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(tapeOk) : [];
     const ch = TAPE_SITES.map(st => { const c = tapeChange(st, Tp); return c ? [st, c] : null; }).filter(Boolean);
@@ -5684,7 +5693,7 @@ function bodyCharts(tIdx) {
       ch.forEach(([st, c], k) => { const d = c.d, y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="color-mix(in srgb,var(--cyan,#19D3DA) ${c.real ? 90 : 25}%,var(--card))" stroke="color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--ink))"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${esc(tapeLbl(c))}</text>`; });
       const lim = ch.filter(([st, c]) => tapeLimb(st) && c.real), bwA = wAvg, t0 = lim.length ? lim[0][1].a : null, bw0 = t0 ? bwA(Math.max(0, Math.min(tIdx, /^\d{4}-\d\d-\d\d$/.test(t0.date) ? dailyIndexFor(new Date(t0.date + "T00:00:00")) : 4 + (t0.week - 1) * 7))) : null, bw1 = bwA(tIdx);
       const fat = lim.length && bw0 && bw1 && Math.abs(bw1 - bw0) / bw0 >= 0.01;   // App Feature Evidence 7.2: limb change while body weight moved 1%+
-      out += card("Tape: change per site", "Change since your first measurement, in cm. Arms, thighs and calves: the last entry in each 4 weeks counts.", g + "</svg>", `Solid bar = a real change (bigger than your measuring spread). Pale bar = within measuring spread.${fat ? " Body weight also changed, so part of the arm, thigh or calf change may be fat or water." : ""}`); } }
+      out += card('data-needs="body adult"', "Tape: change per site", "Change since your first measurement, in cm. Arms, thighs and calves: the last entry in each 4 weeks counts.", g + "</svg>", `Solid bar = a real change (bigger than your measuring spread). Pale bar = within measuring spread.${fat ? " Body weight also changed, so part of the arm, thigh or calf change may be fat or water." : ""}`); } }
   return out;
 }
 
@@ -8850,7 +8859,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cp
 function compCard() {
   if (u18()) return "";
   const L = compData(), sex = stdF() ? "women's" : "men's";
-  if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
+  if (!L.length) return `<section class="card comp" data-needs="adult"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
   const tots = L.filter(p => p.parts), T = tots[0], lifts = L.filter(p => !p.parts);
   const tag = p => ({ squat: "S", bench: "B", deadlift: "D", snatch: "Sn", cleanjerk: "C&J" })[p.key] || p.label;
@@ -8866,7 +8875,7 @@ function compCard() {
     return `<div class="cpa-strip"><div class="cpa-sg">${COMP_LV.map((l, k) => `<button type="button" data-cpk="${k}" aria-label="${esc(l[0])}" aria-pressed="${k === sel}" class="${k === sel ? "on" : ""}" style="background:${k === 9 && !cvOn() ? COMP_PRISM : compBg(k)}"></button>`).join("")}</div><i class="cpa-you" style="left:${pos}%"></i><span class="cpa-yt" style="left:${pos}%">You</span></div>
       <div class="cpa-note">${compGem(sel, 2)}<div><b>${esc(COMP_LV[sel][0])}</b>${sel === P.k ? ' <span class="cpa-me">You</span>' : ""}<div class="sub">${sel ? (P.cut[sel] ? "Total from " + kgT(P.cut[sel]) + " kg" : "No meet data for this level") : "The start"}${sel > P.k && P.cut[sel] ? " · " + kgT(P.cut[sel] - P.kg) + " kg to go" : ""}</div></div></div>`; };
   const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div><span data-cpk="${P.k}">${compGem(P.k, big ? 5 : 3)}</span></div>${lvl(P)}${big && P.key === "pl_total" ? strip(P) : bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
-  return `<section class="card comp cpa"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
+  return `<section class="card comp cpa" data-needs="adult"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
     ${T ? hero(T, true) : ""}${tots.slice(1).map(P => hero(P, false)).join("")}
     <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span><span data-cpk="${p.k}">${compGem(p.k, 3)}</span></div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
       ${noMax() ? "" : `<div class="cpa-att">${att(p).map((a, i) => `<div><i>${["1st", "2nd", "3rd"][i]}</i><b>${kgT(a)}</b></div>`).join("")}</div>`}${p.b && p.b.tng ? `<small class="cpa-tng">From touch-and-go sets. Log a paused set for meet form.</small>` : ""}</div>`).join("")}</div>
@@ -9368,7 +9377,7 @@ function tapeCard() {
   const T = tapeRows().filter(tapeOk); if (!T.length) return "";
   const done = T.filter(t => tMean(t) != null);
   const first = s => tapeUse(s, T)[0], last = s => tapeUse(s, T).slice(-1)[0];
-  return `<section class="card tapec"><div class="ch"><div><h2>Measurements</h2><div class="sub">Waist: every 2 weeks or more. Arms, thighs, calves: every 4 weeks.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
+  return `<section class="card tapec" data-needs="body adult"><div class="ch"><div><h2>Measurements</h2><div class="sub">Waist: every 2 weeks or more. Arms, thighs, calves: every 4 weeks.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
     ${done.length ? `<table class="t"><tr><th>Site</th><th style="text-align:right">First</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th></tr>${TAPE_SITES.map(s => { const a = first(s), b = last(s); if (!b) return ""; const c = tapeChange(s, T);
       return `<tr><td>${esc(s)}</td><td class="n">${fmtKg(tMean(a))}</td><td class="n">${fmtKg(tMean(b))}</td><td class="n">${a === b ? "–" : c ? `${c.d >= 0 ? "+" : "−"}${fmtKg(Math.abs(c.d))}<br><small>${c.real ? "real" : "within spread"}</small>` : "<small>too soon</small>"}</td></tr>`; }).join("")}</table>` : `<p class="sub">No readings yet. ${tapWord(1)} Measure in the morning before food.</p>`}</section>`;
 }
@@ -9414,13 +9423,13 @@ function saveTapeLocal() {
 function healthCard() {
   const t = dailyIndexFor(today0()), last = Math.min(t, D.daily.length - 1);
   const avg = (col, a, b) => { const v = []; for (let i = Math.max(0, a); i <= Math.min(b, D.daily.length - 1); i++) { const x = num(dval(i, col)); if (x != null) v.push(col === "AC" ? (num(hoursIn(dval(i, col))) ?? x) : x); } return v.length >= 3 ? v.reduce((p, q) => p + q, 0) / v.length : null; };
-  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]].filter(m => hasWearable() || !/^[UVT]$/.test(m[1]));
+  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]].filter(m => can("wearable") || !/^[UVT]$/.test(m[1]));
   const rowsH = M.map(([l, c, u, dec, good]) => { const now = avg(c, last - 13, last), prev = avg(c, last - 27, last - 14), series = []; for (let i = Math.max(0, last - 27); i <= last; i++) series.push(num(dval(i, c)));
     const d = now != null && prev != null ? now - prev : null, pct = d != null && prev ? d / prev : 0, cls = d == null || Math.abs(pct) < 0.03 ? "" : (d * good > 0 ? "up" : "down");
     return { l, c, now, d, pct, cls, html: `<tr><td>${l}</td><td>${spark(series)}</td><td class="n">${now != null ? (dec ? now.toFixed(1) : Math.round(now).toLocaleString("en-GB")) + (u ? " " + u : "") : "–"}</td><td class="n ${cls}">${d == null ? "" : (d >= 0 ? "+" : "") + (dec ? d.toFixed(1) : Math.round(d))}</td></tr>` }; });
   const g = k => rowsH.find(r => r.c === k), tips = [];
   if (g("AC").now != null && g("AC").now < 7) tips.push("7 hours of sleep or more a night is the cheapest way to grow.");
-  if (hasWearable() && g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
+  if (can("wearable") && g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
   if (rowsH.every(r => r.now == null)) return "";
   return `<section class="card"><h2>Recovery trends</h2><div class="sub">Last 14 days against the 14 before.</div><table class="t">${rowsH.map(r => r.html).join("")}</table>${tips.map(t2 => `<div class="nexttip">${esc(t2)}</div>`).join("")}</section>`;
 }
@@ -9849,8 +9858,8 @@ const photoURL = {};
 async function photoSrc(id) { if (photoURL[id]) return photoURL[id]; const b = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).blob(); return (photoURL[id] = URL.createObjectURL(b)); }
 let ppose = "front";
 function photoCard() {
-  if (!settings.drive) return `<section class="card photoc"><h2>Progress photos</h2><p class="sub">Photos go to a folder the app makes in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
-  return `<section class="card photoc"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
+  if (!settings.drive) return `<section class="card photoc" data-needs="body"><h2>Progress photos</h2><p class="sub">Photos go to a folder the app makes in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
+  return `<section class="card photoc" data-needs="body"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
     <div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
     <div class="pcmp" id="pcmp"><div class="sk" style="height:220px"></div></div>
     <label class="btn full pbtn">${pBusy ? "Uploading…" : `Add ${ppose} photo`}<input type="file" accept="image/*" id="pfile" hidden${pBusy ? " disabled" : ""}></label></section>`;
