@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.360.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.362.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -82,7 +82,7 @@ window.GN_PT = G => {
   function bq() {
     const o = G.pb.o, chip = (key, v, l) => { const on = String(o[key] || (key === "spec" ? "none" : "keep")) === v; return `<button type="button" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; };
     let h = "";
-    if (o.exp !== "new" && !u18()) h += `<div class="pbq"><label>Specialise one muscle <span class="u">optional. That muscle gets more sets this block; other muscles give up the same number, so the weekly total stays the same.</span></label><div class="chips" data-pb="spec">${chip("spec", "none", "None")}${GROUPS.map(g => chip("spec", g, g)).join("")}</div></div>`;
+    if (o.exp !== "new" && !u18()) h += `<div class="pbq" data-needs="adult"><label>Specialise one muscle <span class="u">optional. That muscle gets more sets this block; other muscles give up the same number, so the weekly total stays the same.</span></label><div class="chips" data-pb="spec">${chip("spec", "none", "None")}${GROUPS.map(g => chip("spec", g, g)).join("")}</div></div>`;
     if (curNames().size) h += `<div class="pbq"><label>Accessories <span class="u">Main lifts stay the same, so their numbers carry on. Fresh accessories swap one isolation lift per muscle for a similar one you have not done this block.</span></label><div class="chips eq" style="--n:2" data-pb="rot">${chip("rot", "keep", "Keep them")}${chip("rot", "rot", "Fresh accessories")}</div></div>`;
     return h;
   }
@@ -480,7 +480,7 @@ window.GN_PT = G => {
   function tapeCard() {
     if (calmMode() || u18()) return "";
     const T = G.tapeRows().filter(t => G.tMean(t) != null);
-    if (!settings.ptTape) return T.length ? `<section class="card" id="pttape"><h2>Tape trend and sets</h2><p class="sub">Shows your arm, thigh and calf tape over the block, next to the weekly sets for that muscle. Off until you switch it on.</p><div class="ptrow"><button type="button" class="btn alt" data-pt="tape" data-v="1">Switch on</button></div></section>` : "";
+    if (!settings.ptTape) return T.length ? `<section class="card" id="pttape" data-needs="body adult"><h2>Tape trend and sets</h2><p class="sub">Shows your arm, thigh and calf tape over the block, next to the weekly sets for that muscle. Off until you switch it on.</p><div class="ptrow"><button type="button" class="btn alt" data-pt="tape" data-v="1">Switch on</button></div></section>` : "";
     const rowsH = [];
     SITES.forEach(([re, lab, gs, mdc]) => {
       const sites = [...new Set(T.filter(t => re.test(t.site) && !/flex/i.test(t.site)).map(t => t.site))];   // relaxed only (7.3)
@@ -494,7 +494,7 @@ window.GN_PT = G => {
         rowsH.push(`<tr><td><b>${esc(site)}</b><br><span class="hint">${esc(readF)}</span></td><td>${fmtKg(G.tMean(a))} → ${fmtKg(G.tMean(z))}</td><td>${fmtKg(r1(avg))}<br><span class="hint">${esc(andJ(gs.map(g => g.toLowerCase())))}</span></td></tr>`);
       });
     });
-    return `<section class="card" id="pttape"><h2>Tape trend and sets</h2><p class="sub">Your tape trend and your sets. One tape cannot show which sets caused a change: growth differs along a muscle, and sleep, food and bodyweight change too.</p>
+    return `<section class="card" id="pttape" data-needs="body adult"><h2>Tape trend and sets</h2><p class="sub">Your tape trend and your sets. One tape cannot show which sets caused a change: growth differs along a muscle, and sleep, food and bodyweight change too.</p>
       ${rowsH.length ? `<table class="pttab"><tr><th>Site</th><th>First → latest, cm</th><th>Sets a week</th></tr>${rowsH.join("")}</table>` : `<p class="sub" style="margin-top:8px">No arm, thigh or calf readings yet. Measure in the morning, relaxed, at least 48 hours after training that muscle.</p>`}
       <p class="hint">Chest and waist are left out: they mix muscle, fat and breathing. Flexed readings are left out too. <button type="button" class="linkbtn ptlk" data-pt="tape" data-v="0">Switch off</button></p></section>`;
   }
