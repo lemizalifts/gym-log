@@ -3911,11 +3911,12 @@ async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
   try { [v] = await getRanges(["Gyms!A2:H60"]); gymTab = true; tabOk("gym"); } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
   let ch = false; const snap = ls.get("gl.gymSnap", {}), inSheet = new Set();
-  for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
-    if (gymGone().includes(sh.id)) { inSheet.add(sh.id); continue; }
+  for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id); inSheet.add(sh.id);
+    if (gymGone().includes(sh.id)) continue;
     if (!me) { settings.gyms = [...(settings.gyms || []), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
     else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
   for (const id of gymGone()) if (inSheet.has(id) !== !!snap[id]) { ch = true; if (inSheet.has(id)) snap[id] = "x"; else delete snap[id]; }   // a deleted gym has a snap only while its row is in the sheet: gymSync takes that row out
+  for (const g of gyms()) if (snap[g.id] && !inSheet.has(g.id)) { delete snap[g.id]; ch = true; }   // the other phone wrote its list over this row: gymSync writes it again
   if ((settings.gyms || []).length > gyms().length) { settings.gyms = gyms(); ch = true; }   // deleted on another phone: its place and notes leave this phone too
   if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
   gymPassOut();
