@@ -34,8 +34,8 @@ const bad = tags.filter(([n]) => !needs.includes(n) && !/^box:[A-Z]{1,4}$/.test(
   check("tag: a heading stays when more follows it", (await Promise.all(["<section>x</section>", "plain text"].map(x => put("1", `<h3>Size</h3><p data-needs="body">84</p>${x}`)))).every(x => /Size/.test(x)));
   check("tag: a card with a button stays", /button/.test(await put("1", `<section class="card"><p data-needs="body">84</p><button></button></section>`)));
   const c = x => h.ev(`can(${JSON.stringify(x)})`); await h.ev(`(${on}, 1)`);
-  check("can: two needs, not, and a check-in box", await c("body wearable") && !await c("!wearable") && await c("box:AC")); await h.ev(`(settings.hideF = ["AC"], sourceSet("None"), 1)`);
-  check("can: off", !await c("box:AC") && !await c("body wearable") && await c("body !wearable")); check("can: a name that is not in the list hides the part", !await c("bodi"));
+  check("can: two needs, not, and a check-in box", await c("body wearable") && !await c("!wearable") && await c("box:P")); await h.ev(`(settings.hideF = ["P"], sourceSet("None"), 1)`);
+  check("can: off", !await c("box:P") && !await c("body wearable") && await c("body !wearable")); check("can: a name that is not in the list hides the part", !await c("bodi"));
   for (const [n, [js]] of Object.entries(map.OFF)) if (n !== "box") { const set = `(${on}, settings.goals = ["muscle", "fatloss", "cardio"], settings.cardioPlan = true, settings.pl = { date: "2027-03-20" }, settings.issues = ["knee"], settings.coach = "ABC123", settings.gyms = [], addGym("Home gym"), Object.assign(settings, { dob: "1996-06-01", age: 30, ageOk: { band: "adult" } }), 1)`;
     await h.ev(set); const a = await c(n); await h.ev(`(${js}, 1)`); check(`need ${n}: on, then off`, a === true && await c(n) === false, a); await h.ev(set); }
   const own = h.errs.filter(e => /need bodi/.test(e)); check("a wrong need is written to the console, once", own.length === 1); const errs = h.errs.filter(e => !own.includes(e)); check("no other page errors", !errs.length, errs); await h.browser.close(); })();

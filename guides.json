@@ -14,7 +14,7 @@
   ],
   [".skiprest", "Busy morning? Tap this to mark the empty boxes as done. Even a few answers help the coach."],
   ["#top .daynav, #top .ttl:has([data-act=dprev])", "Use ‹ and › to move between dates. Forgot a day? You can fill it in later."],
-  ["#top .avatar", "Want to track more, or less? Tap here, then Check-in fields, and turn each box on or off."]
+  ["#top .avatar", "Want to track more, or less? Tap here, then Check-in fields, and turn boxes on or off."]
  ],
  "train": [
   [null, "Here you do the session. Each exercise is one line. Tap a line to open its card."],

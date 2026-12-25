@@ -1,0 +1,1 @@
+Hours of sleep, readiness, soreness, protein and stress now always show in the check-in, because the coach needs them. You can still skip a day.
