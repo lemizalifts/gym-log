@@ -41,9 +41,9 @@ html.cp:not(.dsk) body #view .tc .coach .last,html.cp:not(.dsk) body #view .tc .
 html.cp:not(.dsk) body #view .tc .coach>b,html.cp:not(.dsk) body #view .tc .coach .wu b{line-height:19px}
 html.cp:not(.dsk) body #view .tc .load{margin:7px 0 19px}
 html.cp:not(.dsk) body #view .tc .load:has(+.sh+.set.saved){margin-bottom:8px}
-html.cp:not(.dsk) body #view .tc .meta:has(.tpo){margin-top:6px}
-html.cp:not(.dsk) body #view .tc .meta .tpo{padding-bottom:27px;margin-bottom:-27px}
-html.cp:not(.dsk) body #view .tc .meta:has(.tpo)~.pr{margin-top:29px}
+html.cp:not(.dsk) body #view .tc .meta:has(.tpo){margin-top:7px}
+html.cp:not(.dsk) body #view .tc .meta .tpo{padding-bottom:28px;margin-bottom:-28px}
+html.cp:not(.dsk) body #view .tc .meta:has(.tpo)~.pr{margin-top:30px}
 html.cp:not(.dsk) body #view .tc .load .step,html.cp:not(.dsk) body #view .tc .load>input{height:46px}
 html.cp:not(.dsk) body #view .tc .lbx label{font-size:13px;line-height:16px}
 html.cp:not(.dsk) body #view .tc .set.saved{height:44px;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
