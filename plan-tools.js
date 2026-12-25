@@ -388,7 +388,7 @@ window.GN_PT = G => {
   const kStr = v => G.keyJoin([0, 1, 2].map(k => v[k]).map(c => String(c ?? "").replace(/^'/, "")));
   // aw: for each row its week, day and lift before and after, and the settings that changed. awPlace reads the rows again just before the write goes
   function awWrite(move, add, i0, i1, dy, st) {
-    const data = [], m = {}, at0 = r => kStr(G.D.log[r - 5] || []); for (const v of move) { const o = at0(v[0]); m[v[0]] = [o, o.replace(/^[^|]*/, v[1])]; } for (const [r, v] of add) m[r] = [at0(r), kStr(v)];
+    const data = [], m = {}, old = {}, at0 = r => kStr(G.D.log[r - 5] || []); for (const v of move) { const o = at0(v[0]); m[v[0]] = [o, o.replace(/^[^|]*/, v[1])]; } for (const [r, v] of add) { m[r] = [at0(r), kStr(v)]; if (!String(v[2])) { const c = (G.D.log[r - 5] || []).map(c => String(c ?? "")); old[r] = [c.slice(0, 6), c.slice(26, 29)]; } }
     const lg = G.D.log, put = (r, c, v) => { const q = lg[r - 5] || (lg[r - 5] = []); while (q.length < 29) q.push(""); q[c] = String(v ?? ""); };
     for (const q of runs(move)) { const at = c => `Log!${c}${q[0][0]}:${c}${q[q.length - 1][0]}`;
       data.push({ range: at("A"), values: q.map(v => [v[1]]) }, { range: at("D"), values: q.map(v => [v[3] || v[2]]) }); q.forEach(v => { put(v[0], 0, v[1]); put(v[0], 3, v[2]); }); }   // D is written as a number: the template's formula reads the sets from the week number. Remove the pause writes the formula back (v[3])
@@ -398,7 +398,7 @@ window.GN_PT = G => {
     G.digest(); ls.set("gl.cache", G.D); save();
     const day = []; for (let i = i0; i <= Math.min(i1, G.D.daily.length - 1); i++) { const p = G.planFor(G.dateForIndex(i)); day.push([p && p.over && dy ? dy[i - i1 - 1 + dy.length] ?? "Rest" : p && p.week > 0 && p.code || "Rest"]); }
     data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + day.length}`, values: day });
-    return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
+    return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, old, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
   }
   // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
   // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
@@ -420,7 +420,12 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
-  const awIn = q => { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
+  // a set from another phone can land in a row of the Return week just before or after this write empties it: the row gets its lift back
+  const awLate = q => { const old = q.aw.old || {}, ids = Object.keys(old); if (ids.length) for (const ms of [0, 4000]) setTimeout(async () => { try {
+    const [v] = await G.getRanges([`Log!A${G.ADD0}:AV${G.ADDN}`], 20000), row = r => v[r - G.ADD0] || [], hit = ids.filter(r => !row(r).slice(0, 3).join("") && [8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== "")), t = L => [L.map(c => G.textSafe(c))];
+    if (hit.length) { await G.enqueue(hit.flatMap(r => [{ range: `Log!A${r}:F${r}`, values: t(old[r][0]) }, { range: `Log!AA${r}:AC${r}`, values: t(old[r][1]) }])); await G.loadAll(); G.render(); }
+  } catch (_) {} }, ms); };
+  const awIn = q => { G.qDrop(q); awLate(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
   // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
   function awBack(q, sv, skip) {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
@@ -565,5 +570,5 @@ window.GN_PT = G => {
   }
   document.addEventListener("input", ev => { if (/^ptaw/.test(ev.target.id)) return awShow(); if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, body: () => tapeCard() + mobCard() };
+  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };

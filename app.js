@@ -514,7 +514,7 @@ function flush() {
       const first = queue[0];
       try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); });
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -1199,11 +1199,13 @@ function logShift(hd) {
   return [-3, -2, -1, 1, 2, 3].some(o => want.filter((v, c) => h[c + o] === v).length >= 3);
 }
 const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped while a read was open: nothing of it may be drawn or kept
+// the settings first, then the week marks of the Daily tab: another phone can have moved a deload week, and this phone still has the old one
+const setLoad = () => setTimeout(async () => { const d = D; if (!await loadSettingsTab() && d === D && marksSync() && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
-    if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
+    if (setTabFail) setLoad();   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
     if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
@@ -1234,7 +1236,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   if (strShown()) setTimeout(() => loadStr(), 0);
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
-  setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
+  setLoad();   // BS3: settings follow the sheet too
   setTimeout(() => cardsRun("sync"), 0);
   migCred();   // before digest, so this load already counts the new credits
   digest();
@@ -1244,7 +1246,7 @@ async function loadAll(maySkip) {
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
   migHunger();
-  marksSync();
+  marksSync(1);   // the week marks follow in setLoad
   migVW();
   if (mod) { const m = ls.get("gl.mod", {}) || {}; m[sid] = mod; ls.set("gl.mod", m); }
 }
@@ -1309,8 +1311,8 @@ const weekCodes = w => { if (wkDays(w)) return weekCodes().sort((a, b) => dayOff
 /* Holiday pause (FR7, Kyle: option B), built and removed in plan-tools.js: from = first day away, back = first training day,
    ret = the Return week, n = days away, b = Week 1 start of its block. */
 const awayL = () => settings.away && start && !CV() ? settings.away.filter(p => p && p.b === isoDay(start)) : [];
-// the pause that still runs, or that has no logged session after it
-const awNow = () => awayL().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
+// the newest pause that still runs, or that has no logged session after it. Remove takes the newest first: an older one lies under it
+const awNow = () => awayL().reverse().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
 const retW = w => w ? awayL().find(p => p.ret === w) : null;
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
@@ -2328,23 +2330,26 @@ function marksWrite(i) {
   const v = marksCell(i), row = D && D.daily ? (D.daily[i] = D.daily[i] || []) : null; if (row) { while (row.length <= MARKC) row.push(""); row[MARKC] = v; ls.set("gl.cache", D); }
   enqueue([{ range: `Daily!BM${D0 + i}`, values: [[v]] }]);
 }
-function marksSync() {
+// day = only the marks of a day. The week marks (dl, mw) count when the settings are read
+function marksSync(day) {
   const sid = settings.sheetId; if (!sid || !D || !D.daily || !(ls.get("gl.grid65", {}) || {})[sid]) return;
   const all = ls.get("gl.marks", {}) || {}, dl = new Set(settings.deloadW || []), at = Object.assign({}, settings.deloadAt); let mw = settings.maintWk, ch = false, chS = false;
   D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
     c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1]; else if ((x = /^gym:(\S+)$/.exec(t))) m.gym = x[1];
-      else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
+      else if (day) return; else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
       else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(addD(d, 6)) }; chS = true; } });
     const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
     if (JSON.stringify(m) !== JSON.stringify(keep)) { Object.keys(was).forEach(k => { if (LOCAL_MARK.has(k)) m[k] = was[k]; }); if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
   if (ch) { ls.set("gl.marks", all); markMemo = null; }
   if (chS) { settings.deloadW = [...dl].sort((a, b) => a - b); settings.deloadAt = at; if (mw) settings.maintWk = mw; saveSettings(); }
+  if (day) return;
   // once per sheet: what this phone already holds goes up
-  const up = ls.get("gl.marksUp", {}); if (up[sid]) return; up[sid] = 1; ls.set("gl.marksUp", up);
+  const up = ls.get("gl.marksUp", {}); if (up[sid]) return chS; up[sid] = 1; ls.set("gl.marksUp", up);
   const td = dailyIndexFor(today0()); let st = false; (settings.deloadW || []).forEach(w => { if (!(settings.deloadAt || {})[w]) { settings.deloadAt = Object.assign({}, settings.deloadAt, { [w]: dayKey(td) }); st = true; } }); if (st) saveSettings();
   const days = new Set(Object.keys(all)); Object.values(settings.deloadAt || {}).forEach(k => days.add(k)); if (settings.maintWk) days.add(settings.maintWk.from);
   const w = []; days.forEach(k => { const i = dailyIndexFor(new Date(k + "T00:00:00")); if (i < 0 || i > DLAST - D0) return; const v = marksCell(i), row = D.daily[i] = D.daily[i] || []; while (row.length <= MARKC) row.push(""); if (row[MARKC] !== v) { row[MARKC] = v; w.push({ range: `Daily!BM${D0 + i}`, values: [[v]] }); } });
   if (w.length) { ls.set("gl.cache", D); enqueue(w); }
+  return chS;
 }
 let markMemo = null;
 const LOCAL_MARK = new Set(["none", "noalc"]);   // answers that only hide a question on this phone; never in the sheet
