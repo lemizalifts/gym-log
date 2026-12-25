@@ -6,7 +6,7 @@
    card is locked with (CARD DATA rule: a card never changes after it is made) and returns HTML, scoped under .gcard.p-<look>.
    data: { name, session, date, serial, level 1-6, block, week, weeks, mods: ["RP", ...], art: "PW98",
            moves: [{ name, value } x3], nums: [{ label, value } x5] }
-   opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6, width: 300 (px it is drawn at) }
+   opts: { misprint: "CL140", doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6, width: 300 (px it is drawn at) }
    Pieces with fixedText keep the lab's sample text: Pied type (CL145) scrambles its letters. */
 (function () {
   "use strict";
@@ -151,7 +151,6 @@
   const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
     const L = "ABCDEF"[TYPES.indexOf(type)], S = LOOKS[codeOf(opts)], find = (code, key) => S.byId.get(code + "~" + key);
-    if (opts.misprint === "CL200") return find("CL200", (opts.lettering === "B" ? "B" : "A") + L);   // Pencil has two handwritings
     if (opts.misprint) return find(opts.misprint, L);
     if (opts.wear) return find(opts.wear, L) || S.pieces.find(p => p.type === type);
     return find("CL165", BASE[type]);
@@ -177,7 +176,7 @@
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
       else { const [layer, flt] = bled(r, id, size); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
     }
-    const room = { CL200: opts.lettering === "B" ? [44, 8] : [38, 6.4], CL262: [30, 5.6], CL263: [35, 7] }[code];   // these letters are wide: letters that fit in a row and in a box, then the text gets smaller
+    const room = { CL200: [44, 8], CL262: [30, 5.6], CL263: [35, 7] }[code];   // these letters are wide: letters that fit in a row and in a box, then the text gets smaller
     if (room) { const long = (l, f) => Math.max(1, ...(l || []).map(x => String(f(x)).length)), k = [long(d.moves, x => x.name + x.value), long(d.nums, x => x.value)].map((n, i) => Math.min(1, room[i] / n).toFixed(3)); h = h.replace('class="mp137one"', 'class="mp137one" style="--fr:' + k[0] + ";--fx:" + k[1] + '"'); }
     if (code === "CL262") { const r = chance(code + key); h = h.replace(/(<(?:i|b|time) class="kid[^>]*>)([^<]*)/g, (_, tag, s) => tag + child(r, s, / num"/.test(tag))); }
     if (code === "CL208") { const [flt, drops] = wet(chance(code + key), id, size); h = h.replace(/(<div class="wet208"><div [^>]*style=")/, "$1" + flt).replace('<svg class="wet208d"></svg>', drops); }
@@ -253,7 +252,7 @@
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
       nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", t.rest ? t.rest + " h" : NONE), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
-    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
+    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle } };
   }
   (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, effectOn, TYPES };
 })();

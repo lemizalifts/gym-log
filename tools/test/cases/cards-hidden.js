@@ -19,7 +19,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const kinds = D.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {});
   check("base card for all six types", ["PW", "PU", "GR", "EN", "IR", "BO"].every(k => D.pieces.some(p => p.id === "CL165~" + k)), kinds);
   const codes = k => [...new Set(D.pieces.filter(p => p.kind === k).map(p => p.code))];
-  check("15 accepted misprints, each on all six types", codes("misprint").length === 15 && codes("misprint").every(c => D.pieces.filter(p => p.code === c).length === (c === "CL200" ? 12 : 6)), codes("misprint"));
+  check("15 accepted misprints, each on all six types", codes("misprint").length === 15 && codes("misprint").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("misprint"));
   check("9 accepted wears, each on all six types", codes("wear").length === 9 && codes("wear").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("wear"));
   check("Rest-pause, Superset, Drop set and Deep end effects", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => D.pieces.some(p => p.kind === "effect" && p.name === n)));
   check("the decided binder idle (CL233 C) is stored", D.pieces.some(p => p.id === "CL233~C" && p.kind === "binder" && /cards\/fx\/binder\.html\?v=6/.test(p.html)));
@@ -96,7 +96,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
       text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause"),
       odd: GymCards.render("power", Object.assign({}, S, { art: "PW98", block: '"><img src=x onerror=alert(1)>', week: "<svg/onload=1>", weeks: 1e9, level: "abc" })),
       dood: ["pirate", "alien", "pencil", "constructor"].map(w => GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: w })),
-      pen: GymCards.TYPES.map(t => ["A", "B"].map(l => GymCards.render(t, Object.assign({}, S, { art: "BO10" }), { misprint: "CL200", lettering: l }))) };
+      pen: GymCards.TYPES.map(t => GymCards.render(t, Object.assign({}, S, { art: "BO10" }), { misprint: "CL200" })) };
   }, [SAMPLE, ARTS, D.pieces.map(({ code, kind, type, fixedText }) => ({ code, kind, type, fixedText }))]);
   await page.waitForTimeout(300);
   const fxOf = await page.evaluate(() => Object.fromEntries(["Rest-pause", "Superset", "Drop set", "Deep end"].map(n => [n, GymCards.effect(n)])));
@@ -188,12 +188,12 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("the filters are added once", r.defs);
   check("the Rest-pause effect page is in the repo", !!r.fx && fs.existsSync(path.join(REPO, r.fx.split("?")[0])), r.fx);
   check("odd block, week and level values cannot add tags and still draw a card", !/onerror|<svg\/onload|<img src=x/.test(r.odd) && !/NaN/.test(r.odd) && ((r.odd.match(/fin136bw[\s\S]*?<\/em>/) || [""])[0].match(/<i class/g) || []).length === 52);
-  check("Pencil has each handwriting on each type, with the drawing of the card's own art", r.pen.every((x, i) => x.every((h, k) => h.includes('data-piece="CL200~' + "AB"[k] + "ABCDEF"[i] + '"') && h.includes("pen198_BO10.webp"))));
+  check("Pencil has the drawing of the card's own art on each type", r.pen.every((h, i) => h.includes('data-piece="CL200~' + "ABCDEF"[i] + '"') && h.includes("pen198_BO10.webp")));
   const fit = await page.evaluate(async S => { const bad = [], out = document.getElementById("out"), clash = (a, b) => a && b && a.right > b.left + 0.5 && a.bottom > b.top + 1 && b.bottom > a.top + 1, box = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
     const long = Object.assign({}, S, { name: "PUSH PULL LEGS FULL", mods: ["LP", "DS", "SS"], role: "Protect", level: 6, week: 12, weeks: 12, moves: ["Incline dumbbell bench press", "Single-arm cable raise", "Chest-supported row"].map(name => ({ name: name.slice(0, 26), value: "117.5 kg \u00d7 12" })), nums: [["Top", "237.5 kg"], ["Hard sets", "24"], ["Work", "27.4 t"], ["Recover", "72 h"], ["Merit", "+15"]].map(([label, value]) => ({ label, value })) });
-    for (const [misprint, lettering] of [["CL200", "A"], ["CL200", "B"], ["CL262"], ["CL263"]]) { await GymCards.load({ misprint }); for (const t of GymCards.TYPES) { out.innerHTML = '<div style="width:300px">' + GymCards.render(t, Object.assign({}, long, { art: "PU02" }), { misprint, lettering }) + "</div>"; await document.fonts.ready;
+    for (const misprint of ["CL200", "CL262", "CL263"]) { await GymCards.load({ misprint }); for (const t of GymCards.TYPES) { out.innerHTML = '<div style="width:300px">' + GymCards.render(t, Object.assign({}, long, { art: "PU02" }), { misprint }) + "</div>"; await document.fonts.ready;
       const card = out.querySelector(".gcard").getBoundingClientRect(), rows = [...out.querySelectorAll(".mh, .mvs p")].map(r => [...r.querySelectorAll("b, i:not(.dot)")].slice(-2).map(box)), cells = [...out.querySelectorAll(".sr > span")].map(box), val = [...out.querySelectorAll(".mh > i")];
-      if (rows.length !== 3 || rows.some(([a, b]) => clash(a, b) || b.right > card.right - 8)) bad.push([misprint, lettering, t, "row"]); if (cells.some((c, i) => clash(c, cells[i + 1]))) bad.push([misprint, lettering, t, "boxes"]); if (val.some(v => v.scrollWidth > v.clientWidth + 1)) bad.push([misprint, lettering, t, "load cut off"]); } }
+      if (rows.length !== 3 || rows.some(([a, b]) => clash(a, b) || b.right > card.right - 8)) bad.push([misprint, t, "row"]); if (cells.some((c, i) => clash(c, cells[i + 1]))) bad.push([misprint, t, "boxes"]); if (val.some(v => v.scrollWidth > v.clientWidth + 1)) bad.push([misprint, t, "load cut off"]); } }
     return bad; }, SAMPLE);
   const lostFx = []; page.on("response", r => { if (r.status() >= 400) lostFx.push(r.url()); });
   const own = await page.evaluate(async S => { const out = document.getElementById("out"), bad = [], look = [["Drop set", "DS", {}], ["Rest-pause", "RP", { misprint: "CL262" }], ["Superset", "SS", { wear: "CL208" }], ["Deep end", "LP", { rarity: 4 }], ["Blood flow", "BFR", { misprint: "CL149" }]];
@@ -206,7 +206,7 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const asked = []; page.on("request", q => { if (/evil/.test(q.url())) asked.push(q.url()); });
   check("a lift named like a web address keeps its effect and asks no other site", await page.evaluate(async S => /a=own/.test(await GymCards.effectOn("Drop set", { type: "iron", data: Object.assign({}, S, { art: "IR110", mods: ["DS"], moves: [{ name: "Row url(//evil.co/x)", value: "60 kg" }] }), opts: { wear: "CL169" } })), SAMPLE) && !asked.length, asked);
   const read = await page.evaluate(async S => { const out = document.getElementById("out"), bad = [], lum = c => c.match(/[\d.]+/g).slice(0, 3).reduce((a, v) => a + +v / 3, 0);
-    for (const o of [{ misprint: "CL200", lettering: "A" }, { misprint: "CL200", lettering: "B" }, { misprint: "CL262" }, { misprint: "CL263" }]) for (const t of GymCards.TYPES) { await GymCards.load(o); out.innerHTML = GymCards.render(t, Object.assign({}, S, { art: "PU02" }), o);
+    for (const o of [{ misprint: "CL200" }, { misprint: "CL262" }, { misprint: "CL263" }]) for (const t of GymCards.TYPES) { await GymCards.load(o); out.innerHTML = GymCards.render(t, Object.assign({}, S, { art: "PU02" }), o);
       const b = out.querySelector(".sr > span:last-child b"), dark = o.misprint !== "CL263", l = lum(getComputedStyle(b).color); if (dark ? l > 120 : l < 180) bad.push([o.misprint, t, l]); } return bad; }, SAMPLE);
   check("the word Merit can be read on Pencil, Crayon Shift and Plan print of each type", !read.length, read);
   check("each effect plays on the person's own card, also a misprint or a worn one; no badge, no effect", !own.length, own);

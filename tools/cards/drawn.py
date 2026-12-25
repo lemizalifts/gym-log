@@ -1,5 +1,5 @@
 """The three misprints that are drawn as a whole card, with the person's own text in them (25 Dec 2026).
-CL200 Pencil: cards/img/pen198_<art>.webp, two handwritings. CL262 Crayon Shift: six drawings with the sample writing taken out,
+CL200 Pencil: cards/img/pen198_<art>.webp, one handwriting (Kyle, 25 Dec). CL262 Crayon Shift: six drawings with the sample writing taken out,
 cards/img/crayon_<type>.webp. CL263 Plan print: cards/img/plan_<art>.webp. Their styles are in cards/cards.css (.pc200, .cr262, .pl263).
 assemble.py calls build(); alone, this file puts them into cards/pieces.json again. Then run node tools/cards/split.js."""
 import json, os, re
@@ -14,13 +14,12 @@ LINES = '<svg class="pc200l" viewBox="0 0 300 450" preserveAspectRatio="none" ar
 
 def pencil(base):
     new = []
-    for lt in 'AB':
-        for L,t in zip('ABCDEF',TYPES):
-            h=base[t]['html']
-            h=h.replace('fin136rp ','fin136rp mp137 pc200c pc200'+lt.lower()+' ',1).replace('cards/art/{{art}}.webp','cards/img/pen198_{{art}}.webp')
-            h=h.replace('<div class="fin136bot">','<div class="mp137lb"><span>Misprint · Concept sketch</span></div><div class="fin136bot">',1)
-            h=h.replace(RING, RING+LINES, 1)
-            new.append({'id':f'CL200~{lt}{L}','code':'CL200','key':lt+L,'kind':'misprint','name':'Pencil (whole card)','type':t,'html':'<div class="mp137one">'+h+'</div>'})
+    for L,t in zip('ABCDEF',TYPES):
+        h=base[t]['html']
+        h=h.replace('fin136rp ','fin136rp mp137 pc200c ',1).replace('cards/art/{{art}}.webp','cards/img/pen198_{{art}}.webp')
+        h=h.replace('<div class="fin136bot">','<div class="mp137lb"><span>Misprint · Concept sketch</span></div><div class="fin136bot">',1)
+        h=h.replace(RING, RING+LINES, 1)
+        new.append({'id':f'CL200~{L}','code':'CL200','key':L,'kind':'misprint','name':'Pencil (whole card)','type':t,'html':'<div class="mp137one">'+h+'</div>'})
     return new
 
 def crayon():

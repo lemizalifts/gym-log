@@ -489,10 +489,8 @@
 .gcard .wv.fin136.pc200c[class*="fin153LN"] > .tb{z-index: 8;}
 .gcard .wv.fin136.pc200c > .tb b{border-right: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
 .gcard .wv.fin136.pc200c .fin136lt{border-left: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
-.gcard .pc200a{--hand: "Architects Daughter", cursive;}
-.gcard .pc200b{--hand: "Patrick Hand", cursive;}
 .gcard .wv.fin136.pc200c > .tb b,.gcard .wv.fin136.pc200c .fin136lt{background: #eeebe3;}
-.gcard .wv.fin136.pc200c > .tb b,.gcard .wv.fin136.pc200c > .tb b .role,.gcard .wv.fin136.pc200c .bnm > b,.gcard .wv.fin136.pc200c .tyl,.gcard .wv.fin136.pc200c .fin136bw *,.gcard .wv.fin136.pc200c .fin150m .mh *,.gcard .wv.fin136.pc200c .sr span,.gcard .wv.fin136.pc200c .sr b,.gcard .wv.pc200c .fin150sn{font-family: var(--hand); font-weight: 400; text-shadow: none;}
+.gcard .wv.fin136.pc200c > .tb b,.gcard .wv.fin136.pc200c > .tb b .role,.gcard .wv.fin136.pc200c .bnm > b,.gcard .wv.fin136.pc200c .tyl,.gcard .wv.fin136.pc200c .fin136bw *,.gcard .wv.fin136.pc200c .fin150m .mh *,.gcard .wv.fin136.pc200c .sr span,.gcard .wv.fin136.pc200c .sr b,.gcard .wv.pc200c .fin150sn{font-family: "Patrick Hand", cursive; font-weight: 400; text-shadow: none;}
 .gcard .wv.fin136.pc200c > .tb b .role{background: none; box-shadow: inset 0 0 0 .3cqw var(--dk); padding: .7cqw 1.7cqw .6cqw;}
 .gcard .wv.fin136.pc200c .fin161ch{filter: brightness(0) opacity(.7);}
 .gcard .wv.fin136.pc200c .bnm{background: repeating-linear-gradient(122deg, #8d8a83 0 .5cqw, #c3bfb6 .7cqw 1cqw, #aaa69e 1.2cqw 1.5cqw); color: #1d1c1b; border-color: #2c2b29; filter: url("#pc200f");}
@@ -508,9 +506,6 @@
 .gcard .wv.fin136.pl263 .sr.chg span:last-child b{color: var(--dk) !important;}
 .gcard .wv.fin136.pc200c .sr b{opacity: 1; color: var(--dk) !important; font-size: 2.7cqw;}
 .gcard .wv.fin136.pc200c .sr span{white-space: nowrap; font-size: calc(4.7cqw * var(--fx, 1)); letter-spacing: .03em;}
-.gcard .wv.fin136.pc200a .sr span{font-size: calc(4.1cqw * var(--fx, 1)); letter-spacing: .13em; word-spacing: -.12em;}
-.gcard .wv.fin136.pc200a .fin150m .mh b{font-size: calc(3.7cqw * var(--fr, 1)); letter-spacing: 0;}
-.gcard .wv.fin136.pc200a .fin150m .mh i{font-size: calc(3.6cqw * var(--fr, 1)); letter-spacing: .13em; word-spacing: -.12em;}
 .gcard .wv.fin136.pc200c .sr span,.gcard .wv.fin136.pc200c .mh *,.gcard .wv.fin136.pc200c .tyl span:first-child{-webkit-text-stroke: .14cqw currentColor;}
 .gcard .wv.pc200c .fin150sn{color: #5d5a55; letter-spacing: .12em; font-size: 3cqw; filter: url("#pc200f");}
 .gcard .pc200c > .fin136r::before{opacity: .35;}

@@ -1,5 +1,4 @@
 /* Made by tools/cards/split.js from cards/cards.css */
-@font-face { font-family: "Card Architects Daughter"; font-weight: 400; src: url("../../fonts/architects-daughter-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Patrick Hand"; font-weight: 400; src: url("../../fonts/patrick-hand-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Barlow Condensed"; font-weight: 700; src: url("../../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Card Space Mono"; font-weight: 700; src: url("../../fonts/space-mono-latin-700-normal.woff2") format("woff2"); }
@@ -133,10 +132,8 @@
 .gcard.p-CL200 .wv.fin136.pc200c[class*="fin153LN"] > .tb{z-index: 8;}
 .gcard.p-CL200 .wv.fin136.pc200c > .tb b{border-right: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
 .gcard.p-CL200 .wv.fin136.pc200c .fin136lt{border-left: .4cqw solid var(--dk); border-bottom: .4cqw solid var(--dk); filter: url("#pc200f");}
-.gcard.p-CL200 .pc200a{--hand: "Card Architects Daughter", cursive;}
-.gcard.p-CL200 .pc200b{--hand: "Card Patrick Hand", cursive;}
 .gcard.p-CL200 .wv.fin136.pc200c > .tb b,.gcard.p-CL200 .wv.fin136.pc200c .fin136lt{background: rgb(238, 235, 227);}
-.gcard.p-CL200 .wv.fin136.pc200c > .tb b,.gcard.p-CL200 .wv.fin136.pc200c > .tb b .role,.gcard.p-CL200 .wv.fin136.pc200c .bnm > b,.gcard.p-CL200 .wv.fin136.pc200c .tyl,.gcard.p-CL200 .wv.fin136.pc200c .fin136bw *,.gcard.p-CL200 .wv.fin136.pc200c .fin150m .mh *,.gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .sr b,.gcard.p-CL200 .wv.pc200c .fin150sn{font-family: var(--hand); font-weight: 400; text-shadow: none;}
+.gcard.p-CL200 .wv.fin136.pc200c > .tb b,.gcard.p-CL200 .wv.fin136.pc200c > .tb b .role,.gcard.p-CL200 .wv.fin136.pc200c .bnm > b,.gcard.p-CL200 .wv.fin136.pc200c .tyl,.gcard.p-CL200 .wv.fin136.pc200c .fin136bw *,.gcard.p-CL200 .wv.fin136.pc200c .fin150m .mh *,.gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .sr b,.gcard.p-CL200 .wv.pc200c .fin150sn{font-family: "Card Patrick Hand", cursive; font-weight: 400; text-shadow: none;}
 .gcard.p-CL200 .wv.fin136.pc200c > .tb b .role{background: none; box-shadow: inset 0 0 0 .3cqw var(--dk); padding: 0.7cqw 1.7cqw 0.6cqw;}
 .gcard.p-CL200 .wv.fin136.pc200c .fin161ch{filter: brightness(0) opacity(0.7);}
 .gcard.p-CL200 .wv.fin136.pc200c .bnm{background: repeating-linear-gradient(122deg, rgb(141, 138, 131) 0px, rgb(141, 138, 131) 0.5cqw, rgb(195, 191, 182) 0.7cqw, rgb(195, 191, 182) 1cqw, rgb(170, 166, 158) 1.2cqw, rgb(170, 166, 158) 1.5cqw); color: rgb(29, 28, 27); border-color: rgb(44, 43, 41); filter: url("#pc200f");}
@@ -151,9 +148,6 @@
 .gcard.p-CL200 .wv.fin136.pc200c .sr.chg span:last-child b{color: var(--dk) !important;}
 .gcard.p-CL200 .wv.fin136.pc200c .sr b{opacity: 1; font-size: 2.7cqw; color: var(--dk) !important;}
 .gcard.p-CL200 .wv.fin136.pc200c .sr span{white-space: nowrap; font-size: calc(4.7cqw * var(--fx, 1)); letter-spacing: 0.03em;}
-.gcard.p-CL200 .wv.fin136.pc200a .sr span{font-size: calc(4.1cqw * var(--fx, 1)); letter-spacing: 0.13em; word-spacing: -0.12em;}
-.gcard.p-CL200 .wv.fin136.pc200a .fin150m .mh b{font-size: calc(3.7cqw * var(--fr, 1)); letter-spacing: 0px;}
-.gcard.p-CL200 .wv.fin136.pc200a .fin150m .mh i{font-size: calc(3.6cqw * var(--fr, 1)); letter-spacing: 0.13em; word-spacing: -0.12em;}
 .gcard.p-CL200 .wv.fin136.pc200c .sr span,.gcard.p-CL200 .wv.fin136.pc200c .mh *,.gcard.p-CL200 .wv.fin136.pc200c .tyl span:first-child{-webkit-text-stroke: 0.14cqw currentcolor;}
 .gcard.p-CL200 .wv.pc200c .fin150sn{color: rgb(93, 90, 85); letter-spacing: 0.12em; font-size: 3cqw; filter: url("#pc200f");}
 .gcard.p-CL200 .pc200c > .fin136r::before{opacity: 0.35;}

@@ -26,7 +26,7 @@ if (require.main !== module) module.exports = { madeFrom }; else (async () => {
       // every piece of this look, in each border, with 0 to 6 modifiers and all three kinds of week tick
       const d = { role: "Strike", name: "A", session: "B", date: "C", serial: "1", level: 3, week: 3, weeks: 6, moves: [], nums: [] }, art = p => /\{\{art\}\}/.test(p.html) && part.doodles ? Object.keys(part.doodles)[0] : p.key.slice(1);
       out.innerHTML = part.pieces.flatMap(p => [0, 1, 2, 3, 4, 5, 6].map(i => G.render(p.type, { ...d, art: art(p), mods: ["RP", "DS", "SS", "LP", "SH", "BFR"].slice(0, i) },
-        { rarity: i || 1, doodle: "alien", lettering: p.key[0], ...(kind === "base" ? {} : { [kind]: code }) }))).join("");
+        { rarity: i || 1, doodle: "alien", ...(kind === "base" ? {} : { [kind]: code }) }))).join("");
       const bare = s => s.replace(/::?(before|after|placeholder|selection|marker|-webkit-[a-z-]+)\b(\([^)]*\))?/g, "").replace(/:(hover|focus|focus-visible|focus-within|active)\b/g, "").replace(/:not\(\s*\)/g, "").trim();
       const used = s => s.split(/,(?![^(]*\))/).map(x => x.trim()).filter(x => { try { return !!out.querySelector(bare(x)); } catch (_) { return true; } });
       const walk = (rules, wrap) => [...rules].flatMap(q => { if (q.selectorText) { const s = used(q.selectorText); return s.length ? [wrap(s.join(",").replace(/\.gcard(?![\w-])/g, ".gcard.p-" + code) + "{" + q.style.cssText + "}")] : []; }
