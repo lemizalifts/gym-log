@@ -21,9 +21,13 @@ async function files() {
   slow = 300; const c1 = await b.newContext({ serviceWorkers: "block" }); let r = await one(c1);
   check("F first open: the program files are asked for together, not one after the other", r.spread < 900, r.spread); await c1.close();
   // later opens, the worker holds the files
-  slow = 0; const c2 = await b.newContext(); r = await one(c2); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.reload(); await r.pg.waitForTimeout(1500);
+  slow = 0; const c2 = await b.newContext(); r = await one(c2); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.reload();
+  // a busy machine stores the files late: wait until the phone has each one (red after 15 s)
+  const kept = await r.pg.waitForFunction(async () => { const u = [...document.querySelectorAll("script[src*='?v='], link[href*='?v=']")].map(e => e.src || e.href); return u.length > 5 && (await Promise.all(u.map(x => caches.match(x)))).every(Boolean); }, null, { timeout: 15000, polling: 200 }).then(() => true, () => false);
   slow = 1200; await r.pg.close(); r = await one(c2);
-  check("F later open: only index.html waits for the line (1.2 s), its files come from the phone's copy", r.ms >= 1150 && r.ms < 2300, r.ms);
+  // each file is timed on its own, so a slow processor does not look like a slow line
+  const line = await r.pg.evaluate(() => { const n = performance.getEntriesByType("navigation")[0], f = performance.getEntriesByType("resource").filter(e => /\?v=/.test(e.name) && e.startTime < n.domContentLoadedEventEnd); return { page: Math.round(n.responseStart), files: f.length, slowest: Math.round(Math.max(...f.map(e => e.responseEnd - e.startTime))) }; });
+  check("F later open: only index.html waits for the line (1.2 s), its files come from the phone's copy", kept && line.page >= 1150 && line.page < 2300 && line.files > 5 && line.slowest < 1100, JSON.stringify({ kept, ...line, ms: r.ms }));
   // a release: the site gives the OLD gem.js once, at the new ?v= address (which then fails) or at the plain address that the install reads
   const src = f => fs.readFileSync(path.join(REPO, f), "utf8"), gem = n => src("gem.js") + `\nwindow.__rel = ${n}; t_ran(new URL(document.currentScript.src).search + " ran ${n}");`;
   for (const plain of [false, true]) {
