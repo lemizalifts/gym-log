@@ -50,7 +50,7 @@ const PHONE = [390, 844], PC = [1440, 900];
     const maxW = await h.ev("maxWeek()");
     await h.ev("(week = 8, day = 'D1', curEx = 0, render())"); await W(h, 400);
     const f8 = await h.ev("rows.indexOf(dayRows(8, 'D1')[0])");
-    await logSet(h, f8, 0, 8, 2, 100); await W(h, 600);
+    await logSet(h, f8, 0, 8, 2, 100); await W(h, 600); for (let i = 0; i < 40 && !await h.ev(`document.querySelector('.card[data-i="${f8}"] .err')?.textContent || ""`); i++) await W(h, 250);
     const r5 = JSON.parse(await h.ev(`JSON.stringify({ reps: rows[${f8}].s[0].reps, err: document.querySelector('.card[data-i="${f8}"] .err')?.textContent || "" })`));
     check(`${tag} week 8 in week 2: the set is not logged`, maxW >= 8 && r5.reps === "", [maxW, r5.reps]);
     check(`${tag} week 8 in week 2: a sentence names the start date`, /Week 8 starts on/.test(r5.err), r5.err);

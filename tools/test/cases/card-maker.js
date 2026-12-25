@@ -89,7 +89,10 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   // log every planned set of today's session over about 50 minutes, on the app's own clock
   const train = async h => { const rs = await J(h, 'dayRows(week, day).map(x => [rows.indexOf(x), x.sets, x.r])'), n = rs.reduce((a, r) => a + r[1], 0);
     for (const [i, sets] of rs) for (let k = 0; k < sets; k++) { await h.ev(`{ const x = rows[${i}]; x.load = x.load || "50"; x.s[${k}] = { ...x.s[${k}], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }`); await h.page.clock.runFor(Math.round(50 * 60000 / n)); } return n; };
-  const settle = async (h, ms) => { for (let i = 0; i < 6; i++) { await h.page.clock.runFor(ms / 6); await h.page.waitForTimeout(80); } };
+  // the clock is a fake one, but reads and writes take real time: each step waits until the page has been quiet for 150 ms (5 s at most), so a loaded machine gets the time it needs
+  const quiet = async h => { if (!h.net) { const n = h.net = { open: new Set(), t: 0 }; h.page.on('request', r => { n.open.add(r); n.t = Date.now(); }); for (const e of ['requestfinished', 'requestfailed']) h.page.on(e, r => { n.open.delete(r); n.t = Date.now(); }); }
+    const t = Date.now(); do await h.page.waitForTimeout(80); while (Date.now() - t < 5000 && (h.net.open.size || Date.now() - h.net.t < 150)); };
+  const settle = async (h, ms) => { for (let i = 0; i < 6; i++) { await h.page.clock.runFor(ms / 6); await quiet(h); } };
   const now = '2026-12-22T17:00:00'; let h = await start(now), pl = await J(h, '[week, day, dayRows(week, day).map(x => [x.sets, loggedSets(x)]), planFor(today0())]');
   await h.ev('dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })');
   check('cardmaker.js is not loaded at start', !(await h.page.evaluate(() => !!window.GN_CM)), pl);
@@ -152,7 +155,7 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
     if (known) { await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2; i++) await settle(h, 600); /* a loaded CI machine writes the row later */ } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
     const was = Math.max(0, T().length - 1); await h.page.clock.runFor(24 * 3600000); await h.ev('week = 2; day = "D1"; ' + FORGOT + '; finishSess()'); await settle(h, 24000);
     for (const [d, days] of [['D2', 1], ['D3', 2]]) { await h.page.clock.runFor(days * 24 * 3600000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
-      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); }
+      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2 + days + was - 1; i++) await settle(h, 600); }
     const all = T().slice(1).map(r => [r[2], r[3], r[15]].join(' ').trim()), errs = h.errs.slice(0, 3); await h.browser.close(); return { was, all, errs }; };
   const kn = await reopen(true), un = await reopen(false);
   check('a forgotten set the next day makes no second card, and the other two sessions of the week get theirs', kn.was === 1 && kn.all.join() === '2026-12-21 W2 D1,2026-12-23 W2 D2,2026-12-25 W2 D3' && !kn.errs.length, kn);

@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (obApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_SETUP_V = "1.364.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SETUP_V = "1.368.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SETUP = G_ => {
 "use strict";
 const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel, ISSUES, KITS, issueKinds } = G_;
@@ -128,7 +128,7 @@ function obChips() {
     if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
   } else if (k !== "done") delete box.dataset.fin;
 }
-const obInitials = n => initialsOf(n, "?");   // the same rule as the header avatar
+const obInitials = n => initialsOf(n, "?");
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
 function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
 // a name in a headline is shown at full size on one line, or the headline is used without it (never cut, never tiny)
@@ -280,7 +280,7 @@ function obPage() {
   return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === G_.ob.gender) || ["", "–"])[1])}${row("age", "Age", G_.ob.age + "")}${row("height", "Height", hLabel(G_.ob.hcm, G_.ob.hu))}${row("weight", "Weight", wLabel(G_.ob.wkg, G_.ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", G_.ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", G_.ob.split === "own" ? "My own" : (SPLITS[G_.ob.split] || {}).name || "–")}${G_.ob.start ? row("start", "Start", new Date(G_.ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
     ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(G_.ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[G_.ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in Me › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
-    ${st(4, `<p class="obnote left">Change any answer later in Me (tap your initials).</p>`)}`;
+    ${st(4, `<p class="obnote left">Change any answer later in Me (tap the profile icon).</p>`)}`;
 }
 const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
 /* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */

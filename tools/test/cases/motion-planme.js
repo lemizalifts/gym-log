@@ -1,5 +1,5 @@
 // Motion group "planme" (lab 2 and 3 picks on the real app). PN6 Save plan prints rows into a sheet icon, PL2 reordered
-// exercises slide like tiles, YU1 initials stamp into the avatar once, ME3 weight unit number rolls kg -> lb, SI1 ring then
+// exercises slide like tiles, ME3 weight unit number rolls kg -> lb, SI1 ring then
 // tick on the Google button, SI11 failed sign-in says why and retries, SY10 update badge on the PC logo, NV12/OB25 install
 // row folds out of the icon and the icon drops, CA9 breathing ring and talk test on the cardio effort buttons.
 // PN13 (weeks staircase) and PN14 (week note fold) are BLOCKED: Plan > Build has no weeks row and the app has no week note.
@@ -7,15 +7,9 @@ const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelector(s); return e ? e.getAnimations().length : -1; }, sel);
 (async () => {
-  // ---- YU1 avatar, PN6 save plan, PL2 tiles (phone) ----
+  // ---- PN6 save plan, PL2 tiles (phone) ----
   let h = await open({ hash: "#plan" });
   await h.page.waitForTimeout(300);
-  ok(await h.ev('ls.get("gl.moIni")') === await h.ev("initials()"), "YU1 the first open stamps the initials once and remembers them");
-  await h.ev("render(); 1"); await h.page.waitForTimeout(30);
-  ok(await anims(h, ".avatar .mo-ini") === 0, "YU1 an ordinary render does not stamp again");
-  await h.ev('settings.name = "Zed Quinn"; render(); 1'); await h.page.waitForTimeout(60);
-  const yu = await h.page.evaluate(() => { const s = document.querySelector(".avatar .mo-ini"); return { t: s.textContent, a: s.getAnimations().length }; });
-  ok(yu.t === "ZQ" && yu.a > 0, "YU1 new initials stamp into the avatar circle " + JSON.stringify(yu));
 
   await h.ev("openPlanEditor(); ped.locked = false; drawPlanEditor(); 1"); await h.page.waitForTimeout(400);
   const names = () => h.page.evaluate(() => [...document.querySelectorAll("#pled .pedsess")[0].querySelectorAll(".pedex>span")].map(e => e.textContent.trim()));
@@ -41,7 +35,6 @@ const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelecto
 
   // ---- less motion: end states, no animation ----
   h = await open({ hash: "#plan", settings: { motion: "less" } });
-  ok(await anims(h, ".avatar .mo-ini") === 0 && await h.ev('ls.get("gl.moIni")') === await h.ev("initials()"), "YU1 with less motion: initials shown, no stamp");
   await h.plan("openPlanEditor(); savePlanEditor = async () => {}; 1"); await h.page.waitForTimeout(400);
   await h.page.evaluate(() => document.querySelector("#pled [data-act=pedsave]").click()); await h.page.waitForTimeout(150);
   ok(!(await h.ev('$("pled").classList.contains("on")')), "PN6 with less motion the editor closes at once");
