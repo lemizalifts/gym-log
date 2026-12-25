@@ -8,7 +8,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
     return { names: [wl, wr, ul, ring].map(e => cs(e).animationName), text: wm.textContent.replace(/\s+/g, " ").trim(), label: wm.getAttribute("aria-label"), ringOp: cs(ring).opacity, ulW: r(ul).width, wmW: r(wm).width, op: [wl, wr].map(e => cs(e).opacity), tx: [wl, wr].map(e => cs(e).transform), markW: r(mark).width, over: document.documentElement.scrollWidth > innerWidth }; });
   let a = await g();
   ok(a.names.join() === "obWl,obWr,obUl,obRing", "the two words, the line and the ring each have their animation (" + a.names.join() + ")");
-  ok(/^Training Log ?BY GYM NUT$/.test(a.text) && a.label === "Training Log by Gym Nut", "the words did not change (" + a.text + ")");
+  ok(a.text === "Gym Nut Training" && a.label === "Gym Nut Training", "the words are the app name (" + a.text + ")");
   await h.page.waitForTimeout(1500);
   a = await g();
   ok(a.op.join() === "1,1" && a.tx.every(t => t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)"), "after 1.5 s the two words are at rest and fully visible");

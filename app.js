@@ -1,4 +1,4 @@
-/* GN Training Log (Gym Nut) — single-user PWA. Data lives in the user's Google Sheet (Sheets API, OAuth implicit redirect flow). */
+/* Gym Nut Training — single-user PWA. Data lives in the user's Google Sheet (Sheets API, OAuth implicit redirect flow). */
 (() => {
 "use strict";
 const CFG = window.GYM_CONFIG || {};
@@ -9183,7 +9183,7 @@ async function shareCard(kind) {
       for (const [gr, ps] of V.p) for (const d of ps) { if (gr === "_hair" && noHair()) continue; const p = new Path2D(d);
         g.fillStyle = gr === "_hair" ? "#24221F" : gr ? col(gr) : "#4A4742"; g.fill(p); if (gr && gr[0] !== "_") { g.fillStyle = sh; g.fill(p); } g.lineWidth = 3; g.strokeStyle = "#0E0E0E"; g.stroke(p); }
       g.restore(); } };
-  T("GN TRAINING LOG", 70, 110, "700 30px 'Space Mono', monospace", pk);
+  T("GYM NUT TRAINING", 70, 110, "700 30px 'Space Mono', monospace", pk);
   if (kind === "session") {
     const rs = dayRows(week, day), f = sessionFacts(rs), eq = equivalents(rs, "s|" + sessKey()).map(pastDay), nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
     T(nm.toUpperCase(), 70, 200, "400 64px 'Dela Gothic One', sans-serif");
@@ -9209,7 +9209,7 @@ async function shareCard(kind) {
     T(ta.label.toUpperCase(), 230, 1170, "400 38px 'Dela Gothic One', sans-serif", ta.color, "center"); T(tb.label.toUpperCase(), 850, 1170, "400 38px 'Dela Gothic One', sans-serif", tb.color, "center");
     T(String(Math.round(A0.overall ?? 0)), 230, 1250, "400 64px 'Dela Gothic One', sans-serif", "#ECE8DF", "center"); T(String(Math.round(B0.overall ?? 0)), 850, 1250, "400 64px 'Dela Gothic One', sans-serif", "#ECE8DF", "center");
   }
-  const blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "gn-" + kind + ".png", { type: "image/png" });
+  const blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "gym-nut-" + kind + ".png", { type: "image/png" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
   let el = $("sharecard"); if (!el) { el = document.createElement("div"); el.id = "sharecard"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="shareclose" aria-label="Close">✕</button><h2>Share card</h2><span></span></div><div class="sheetbody"><img class="shareimg" alt="Share card" src="${c.toDataURL("image/png")}"><p class="hint" style="text-align:center">Press and hold the picture to save or share it.</p></div>`;
@@ -9726,7 +9726,7 @@ async function uploadClip(file, name) {
 async function uploadClip0(file, name, run, live) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
-    body: JSON.stringify({ name: `GN demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
+    body: JSON.stringify({ name: `Gym Nut demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
   const loc = r.headers.get("Location"); if (!loc) throw { code: "http", msg: "Drive gave no upload link." };
   if (run.over) return; live();
   return new Promise((ok, no) => { const q = run.q = new XMLHttpRequest(); q.open("PUT", loc); q.setRequestHeader("Content-Type", type); q.upload.onprogress = live; q.onerror = () => no({ code: "offline" });
@@ -9785,7 +9785,7 @@ async function photoFolder() {
   const q = encodeURIComponent("appProperties has { key='gn' and value='folder' } and trashed=false");
   const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
   id = j.files?.[0]?.id;
-  if (!id) id = (await (await gfetch("https://www.googleapis.com/drive/v3/files?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "GN Training photos", mimeType: "application/vnd.google-apps.folder", appProperties: { gn: "folder" } }) })).json()).id;
+  if (!id) id = (await (await gfetch("https://www.googleapis.com/drive/v3/files?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Gym Nut Training photos", mimeType: "application/vnd.google-apps.folder", appProperties: { gn: "folder" } }) })).json()).id;
   ls.set("gl.pfolder", id); return id;
 }
 async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also drops the photo's location data
@@ -9804,7 +9804,7 @@ async function uploadPhoto(file, pose) {
 }
 async function uploadPhoto0(file, pose, signal) {
   const blob = await shrink(file), parent = await photoFolder(), date = isoDay(today0()), w = (planFor(today0()) || {}).week ?? "";
-  const meta = { name: `GN ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
+  const meta = { name: `Gym Nut ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
   const fd = new FormData(); fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" })); fd.append("file", blob);
   if (signal.aborted) return; await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd, signal });
 }
@@ -9817,7 +9817,7 @@ const photoURL = {};
 async function photoSrc(id) { if (photoURL[id]) return photoURL[id]; const b = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).blob(); return (photoURL[id] = URL.createObjectURL(b)); }
 let ppose = "front";
 function photoCard() {
-  if (!settings.drive) return `<section class="card photoc"><h2>Progress photos</h2><p class="sub">Photos go to a "GN Training photos" folder in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
+  if (!settings.drive) return `<section class="card photoc"><h2>Progress photos</h2><p class="sub">Photos go to a folder the app makes in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
   return `<section class="card photoc"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
     <div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
     <div class="pcmp" id="pcmp"><div class="sk" style="height:220px"></div></div>
@@ -9931,7 +9931,7 @@ function copyGuard(h = location.hostname) {
 }
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
-  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
+  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">Gym Nut Training</div>
     <p>${msg || (settings.sheetMode === "linked" ? "Sign in with the Google account that owns your training sheet." : "Sign in with Google. Next you pick your own training sheet, or start a new one.")}</p>
     ${CFG.clientId ? `<button class="btn full mo-gbtn" type="button" data-act="signin"><svg class="mo-g" viewBox="0 0 24 24" aria-hidden="true"><circle class="mo-gr" cx="12" cy="12" r="10.5" pathLength="100"/><path class="mo-gg" d="M17 8.6A6 6 0 1 0 18 12.4h-5.4"/><path class="mo-gt" pathLength="100" d="M6.8 12.6l3.5 3.5L17.4 8.6"/></svg><span class="mo-gtx">Sign in with Google</span></button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     ${settings.sheetId && !ls.get("gl.signedIn") ? `<p class="hint">This phone keeps your settings${queue.length ? ` and ${queue.length} change${queue.length === 1 ? " that is" : "s that are"} not in your sheet yet` : ""} for your next sign-in.</p><button class="linkbtn" type="button" data-act="signoutall">Not you? Clear this phone</button>` : ""}
