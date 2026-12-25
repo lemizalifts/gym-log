@@ -1,6 +1,6 @@
 /* Cut cards/pieces.json and cards/cards.css into one small set of files per card look, so a phone loads only what one card needs.
    Writes cards/p/<code>.json (templates and SVG filters), cards/p/<code>.css (scoped under .gcard.p-<code>).
-   The five fonts inside cards.css are the app's own files (fonts/), so the cards point there. They get their own names ("Card Inter"):
+   The eight fonts inside cards.css are the app's own files (fonts/), so the cards point there. They get their own names ("Card Inter"):
    the app also has other weights of them, and a card must keep the weights it was approved with.
    Each css file is complete and in the first file's order, and its scope keeps it off the other cards: two looks on one page cannot
    change each other. Run it after assemble.py, or after a change to pieces.json or cards.css: node tools/cards/split.js */
@@ -10,7 +10,7 @@ const sha = b => crypto.createHash("sha1").update(b).digest("hex");
 const madeFrom = () => sha([path.join(C, "pieces.json"), path.join(C, "cards.css"), __filename].map(f => sha(fs.readFileSync(f))).join()) + "\n";
 if (require.main !== module) module.exports = { madeFrom }; else (async () => {
   const F = path.join(C, "..", "fonts"), own = Object.fromEntries(fs.readdirSync(F).map(f => [sha(fs.readFileSync(path.join(F, f))), f]));
-  const names = s => s.replace(/"?\b(Dela Gothic One|Barlow Condensed|Space Mono|Inter)\b"?(?=\s*[,;}]|$)/gm, '"Card $1"');
+  const names = s => s.replace(/"?\b(Dela Gothic One|Barlow Condensed|Space Mono|Inter|Caveat|Kalam|Nothing You Could Do)\b"?(?=\s*[,;}]|$)/gm, '"Card $1"');
   const D = JSON.parse(fs.readFileSync(path.join(C, "pieces.json"), "utf8"));
   const css = names(fs.readFileSync(path.join(C, "cards.css"), "utf8")).replace(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g, (_, b) => {
     const f = own[sha(Buffer.from(b, "base64"))]; if (!f) throw new Error("a card font is not in fonts/"); return "../../fonts/" + f; }).replace(/url\("img\//g, 'url("../img/');

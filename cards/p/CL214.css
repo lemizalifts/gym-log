@@ -153,3 +153,4 @@
 .gcard.p-CL214 .wv.fin136.fin136rb[class*="fin153LN"] .fin136lt::before{background-position: right calc(200cqw * (var(--rp,.5) - 1)) top 0;}
 .gcard.p-CL214 .wv.fin136.fin136rb[class*="fin153LN"] > .tb b{color: var(--lt);}
 .gcard.p-CL214 .wv.fin136.fin136rs[class*="fin153LN"] .fin161ch,.gcard.p-CL214 .wv.fin136.fin136rh[class*="fin153LN"] .fin161ch,.gcard.p-CL214 .wv.fin136.fin136rg[class*="fin153LN"] .fin161ch{filter: drop-shadow(rgba(0, 0, 0, 0.95) 0px 0px 0.35cqw) drop-shadow(rgba(0, 0, 0, 0.7) 0px 0px 0.7cqw);}
+.gcard.p-CL214.t-iron .fin136rp .fin161ch,.gcard.p-CL214.t-iron .fin136rt .fin161ch,.gcard.p-CL214.t-body .fin136rp .fin161ch,.gcard.p-CL214.t-body .fin136rt .fin161ch{filter: drop-shadow(rgba(0, 0, 0, 0.95) 0px 0px 0.35cqw) drop-shadow(rgba(0, 0, 0, 0.7) 0px 0px 0.7cqw);}

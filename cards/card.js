@@ -78,7 +78,7 @@
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
     if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
     defs(LOOKS[code].defs || {});
-    return '<div class="gcard p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
+    return '<div class="gcard t-' + type + ' p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
   }
   // effects play once when the card is revealed; each is its own page, shown in a frame
   // the back of a card: one finished picture per type (CL138 K, tools/cards/backs.py), nothing to load first
@@ -105,14 +105,14 @@
   const cut = (s, max) => { const w = String(s || "").split(/\s+/); while (w.length > 1 && w.join(" ").length > max) w.pop(); return w.join(" ").replace(/\s+(and|or|with|to|the|of|&|\+)$/i, "").slice(0, max); };
   function face(c) {
     const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), [mis, doodle] = String(c.misprint || "").split("-");
-    const kg = L.filter(l => l.load > 0 && !l.unit && !l.as && !l.bw), lb = L.filter(l => l.load > 0 && l.unit === "lb"), top = kg.length ? kg : lb, mr = merit(c);
+    const kg = L.filter(l => l.load > 0 && !l.unit && !l.as && !l.bw), lb = L.filter(l => l.load > 0 && l.unit === "lb"), top = kg.length ? kg : lb, bw = L.filter(l => l.bw && !l.sec), add = bw.filter(l => l.load > 0), mr = merit(c);
     const v = (label, value) => ({ label, value }), mv = (name, value) => ({ name, value });
     const data = { name: (session.replace(/\s+[A-Z0-9]$/, "") || session).toUpperCase(), session, date: +d + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y, serial: c.serial, art: c.art, mods: c.mods, role: ROLE[c.type],
       level: t.level || 0, block: t.block, week: t.week, weeks: t.weeks };
     // a base card with no weights (typed in later, or a lift that cannot be true) shows only what the app timed itself
     if (!L.length) Object.assign(data, { moves: [mv("Started", t.start || NONE), mv("Finished", t.end || NONE), mv("Time", t.min ? t.min + " min" : NONE)], nums: [v("Session", String(t.nth || c.n)), v("Block", String(t.block || 1)), v("Week", String(t.week ?? NONE)), v("Recover", NONE), v("Merit", NONE)] });
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
-      nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", (t.rest || 48) + " h"), v("Merit", mr == null ? NONE : "+" + mr)] });
+      nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", (t.rest || 48) + " h"), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
     return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }

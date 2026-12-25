@@ -58,5 +58,7 @@ The card art, misprints, wears and effects were made for this app in the Card La
 - Font: Barlow Condensed (SIL Open Font License 1.1, Google Fonts)
 - Font: Space Mono (SIL Open Font License 1.1, Google Fonts)
 - Font: Nothing You Could Do (SIL Open Font License 1.1, Google Fonts)
+- Font: Caveat (SIL Open Font License 1.1, Google Fonts)
+- Font: Kalam (SIL Open Font License 1.1, Google Fonts)
 - Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A
 - Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B

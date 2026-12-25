@@ -154,6 +154,10 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
     return one() && one("::before") ? "" : misprint + " " + rarity; })), [SAMPLE]).then(l => l.filter(Boolean));
   check("both corner tabs are the border's own material in all six borders, also on Hostile", !rar.length, rar);
   check("a misprint keeps the Paper border, also when an old row has a rarity", await page.evaluate(S => { const h = GymCards.render("pump", Object.assign({}, S, { art: "PU02" }), { rarity: 5, misprint: "CL144" }); return /fin136rp/.test(h) && !/fin136rg/.test(h); }, SAMPLE));
+  const used = [...new Set((fs.readFileSync(path.join(C, "cards.css"), "utf8").replace(/@font-face[^}]*}/g, "").match(/(?:mp137|mp176)[^{]*{[^}]*(Caveat|Kalam|Nothing You Could Do)/g) || []).map(x => x.match(/(Caveat|Kalam|Nothing You Could Do)$/)[0]))];
+  check("each pen font of a misprint is in the css that the card loads", used.length === 3 && used.every(f => new RegExp('font-family: "Card ' + f + '"; font-weight').test(fs.readFileSync(path.join(C, "p", f === "Caveat" ? "CL177.css" : "CL176.css"), "utf8"))), used);
+  check("a Press note holds the person's own set, no sample lift", D.pieces.filter(p => p.code === "CL177").every(p => /\{\{m1v\}\} - get the/.test(p.html) && !/\d+ kg/.test(p.html)));
+  check("a bodyweight session fills the Top box", await page.evaluate(() => { const f = l => GymCards.face({ type: "body", art: "BO04", date: "2026-12-21", n: 1, mods: [], grade: 10, text: { name: "A", lifts: l } }).data.nums[0].value, b = (load, reps, o) => Object.assign({ name: "x", sets: 3, load, reps, bw: 1 }, o); return f([b(10, 8), b(0, 22)]) === "+10 kg" && f([b(0, 12), b(0, 22)]) === "22 reps" && f([b(null, 90, { sec: 1 })]) === "\u2013"; }));
   check("no style lost its value in the export", !/[\w-]+: ;/.test(fs.readFileSync(path.join(C, "cards.css"), "utf8")));
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);
