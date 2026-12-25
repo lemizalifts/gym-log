@@ -91,7 +91,7 @@ const ls = {
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 // T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
-const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms"];
+const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms", "gymDel"];
 for (const k of SET_LISTS) if (k in settings && !Array.isArray(settings[k])) { if (SET_WORDS.includes(k) && typeof settings[k] === "string" && settings[k]) settings[k] = [settings[k]]; else delete settings[k]; }
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
@@ -274,7 +274,7 @@ document.addEventListener("pointerdown", ev => { if (ev.target.closest('[data-ac
 let meApi = null;
 const meApiLoad = () => meApi ? Promise.resolve(true) : meApiLoad.p || (meApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "me.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, gymUi, gymNow, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
   s.onerror = () => { meApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const cvBar = () => { const c = CV(); return c ? `<div class="cvbar" role="status"><span>Coach view · ${esc(c.who ? c.who + "'s sheet" : c.name || "a lifter's sheet")}</span><button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button></div>` : ""; };
 async function cvOpen() {
@@ -2655,8 +2655,8 @@ let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
 /* Supersets by kit (1.40.0, feedback item 16, agreed 13 Dec): a planned pair runs as one slide only when both lifts
    share kit: the same cable station, a dumbbell pair, one barbell, the same machine (calf raise on the hack squat), or one
-   of them is bodyweight. Across kit types the pair is split by default. "Too far apart" splits any pair and "Pair them
-   anyway" joins one; the answer is remembered for the gym you are at (or for everywhere when no gym is set). */
+   of them is bodyweight. Across kit types the pair is split by default. "Too far apart" splits any pair and "Pair
+   them" joins one; the answer is remembered for the gym you are at (or for everywhere when no gym is set). */
 function ssKitOf(n) {
   const T = tagsOf(n), nm = n.toLowerCase();
   if (T.includes("bw") && !T.some(t => ["pin", "plate", "cable", "smith", "bar", "free"].includes(t))) return "bw";
@@ -2671,6 +2671,17 @@ const ssKitOK = (a, b) => { const x = ssKitOf(a), y = ssKitOf(b); return x === "
 const ssStore = () => { const g = gymNow(); if (g) return (g.ss = g.ss || {}); return (settings.ss = settings.ss || {}); };
 const ssKey = (a, b) => [a, b].sort().join(" + ");
 function ssJoined(a, b) { const v = ssStore()[ssKey(a.plain, b.plain)]; return v === "keep" ? true : v === "split" ? false : ssKitOK(mk(a), mk(b)); }
+/* SQ2 (Kyle 25 Dec): the lifts of a superset stand above the card, joined by a line. The line is broken while the app asks if the two
+   are close together, because it does not know where the kit stands (Kyle 24 Dec), and solid when they are a pair. */
+const ssBtn = (how, a, b, t, cls = "") => `<button type="button" class="linkbtn${cls}" data-ssx="${how}" data-a1="${esc(a.plain)}" data-a2="${esc(b.plain)}">${t}</button>`;
+function ssHead(g, on) {
+  const rs = dayRows(week, day), row = (y, k) => `<b class="ssjn">${slideIx(rs, y) + 1}${on ? "abcdef"[k] || "" : ""}</b><b class="ssjw">${esc(shortName(y, 9))}</b>`;
+  return `<div class="ssj${on ? " on" : ""}">${row(g[0], 0)}<div class="ssjq"><span>${on ? `${esc(ssLabel(rs, ssOf(g[0])))}: one set of each, then rest` : "Close together here? Then do them as a superset."}</span>${!on ? ssBtn("keep", g[0], g[1], "Yes", " go") + ssBtn("split", g[0], g[1], "No") : g.length > 2 ? "" : ssBtn("split", g[0], g[1], "Unpair")}</div>${g.slice(1).map((y, k) => row(y, k + 1)).join("")}</div>`;
+}
+const ssMate = x => { const s = !CV() && ssOf(x), rs = dayRows(x.week, x.day), y = s && !slides(rs).some(g => g.length > 1 && g.includes(x)) && rs.find(y => y !== x && ssOf(y) === s); return y && ![x, y].some(z => loggedSets(z) >= z.sets) ? { g: rs.indexOf(x) < rs.indexOf(y) ? [x, y] : [y, x], off: ssStore()[ssKey(x.plain, y.plain)] === "split" } : null; };
+const ssAsk = x => { const m = ssMate(x); return m && !m.off && m.g[0] === x ? ssHead(m.g) : ""; };   // once, on the first lift: above the second it pushed Save off the screen
+// The second lift offers the pair too. "asked" = the question already stands above the first lift, so a closed row on the phone hides the button.
+const ssBack = x => { const m = ssMate(x); return m && m.g[1] === x ? ssBtn("keep", ...m.g, `Pair with ${slideIx(dayRows(x.week, x.day), m.g[0]) + 1}`, ` sspair${ssAsk(m.g[0]) ? " asked" : ""}`) : ""; };
 function slides(rs) {
   const out = [], at = {};
   for (const x of rs) { const s = ssOf(x); if (s && at[s] != null && out[at[s]].every(y => ssJoined(y, x))) out[at[s]].push(x); else { if (s && at[s] == null) at[s] = out.length; out.push([x]); } }
@@ -2678,7 +2689,10 @@ function slides(rs) {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-ssx]"); if (!b) return; const [how, a, c] = [b.dataset.ssx, b.dataset.a1, b.dataset.a2];
-  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap"); render();
+  const rs = dayRows(week, day), x = rs.find(x => x.plain === a), y = rs.find(y => y.plain === c), st = ssStore();
+  st[ssKey(a, c)] = how; if (how === "keep" && x && y) for (const p of ssGroup(x)) st[ssKey(p.plain, y.plain)] = how;   // a third lift joins each lift of the pair
+  saveSettings(); haptic("tap"); if (x) curEx = slideIx(rs, x);   // the slides behind a pair move up or down
+  render(); document.querySelector(isDsk() ? "#deck [data-ssx]" : "#deck>.tli.on [data-ssx]")?.focus({ preventScroll: true });
 });
 const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
 /* Supersets and giant sets (1.65.0, roadmap item 8): a group is 2 or more lifts with the same letter that stand side by
@@ -3770,14 +3784,15 @@ function setupLine(x, p, part) {   // part: "text" or "edit" = the phone card, w
    3+ days since the last session "Same gym as last time?". A gym other than the main one asks "Just today, or for a trip
    until...?" and then once per lift what it has; missing kit gets a muscle-matched swap that the gym remembers. */
 const GYM_R = 250;
-const gyms = () => settings.gyms || [];
+const gymGone = () => settings.gymDel || [];   // ids of deleted gyms: another phone still has the gym in its own list, so without this it came back
+const gyms = () => (settings.gyms || []).filter(g => !gymGone().includes(g.id));
 const gymBy = id => gyms().find(g => g.id === id) || null;
-function gymNow() { const a = settings.gymAt, t = isoDay(today0()); if (a && (a.day === t || (a.until && t <= a.until))) return gymBy(a.id); return gymBy(settings.gymMain); }
+function gymNow() { const a = settings.gymAt, t = isoDay(today0()); if (a && (a.day === t || (a.until && t <= a.until)) && gymBy(a.id)) return gymBy(a.id); return gymBy(settings.gymMain); }
 function setGymToday(g, until) { settings.gymAt = { id: g.id, day: isoDay(today0()), until: until || null }; saveSettings(); }
 function addGym(name, pos) {
   const ex = gyms().find(g => g.name.toLowerCase() === name.toLowerCase()); if (ex) { if (pos) ex.pts = [...(ex.pts || []), pos].slice(-5); saveSettings(); return ex; }
   const g = { id: "g" + Date.now().toString(36), name, pts: pos ? [pos] : [], has: {}, swaps: {} };
-  settings.gyms = [...gyms(), g]; if (!settings.gymMain) settings.gymMain = g.id; saveSettings(); return g;
+  settings.gyms = [...(settings.gyms || []), g]; if (!settings.gymMain) settings.gymMain = g.id; saveSettings(); return g;
 }
 const distM = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); };
 const nearGym = pos => (gyms().map(g => ({ g, d: Math.min(1e9, ...(g.pts || []).map(p => distM(p, pos))) })).filter(x => x.d <= GYM_R).sort((a, b) => a.d - b.d)[0] || {}).g || null;
@@ -3793,6 +3808,7 @@ const GYM_HEAD = ["Id", "Name", "Main gym (1)", "Places (lat,lon; lat,lon)", "Ki
 const gymJ = (t, d) => { try { const v = JSON.parse(t || ""); return v && typeof v === "object" ? v : d; } catch (_) { return d; } };
 const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pts || []).map(p => p.lat + "," + p.lon).join("; "), JSON.stringify(g.has || {}), JSON.stringify(g.swaps || {}), g.upd || ""];
 const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || ""), nt: (n => ({ ...n, ...n.s != null && { s: Math.max(0, Math.min(5, Math.round(num(n.s)) || 0)) }, ...n.n != null && { n: String(n.n).slice(0, 500) } }))(gymJ(r[7], {})) });
+const gymNoMain = s => { try { const j = JSON.parse(s); j[4] = 0; return JSON.stringify(j); } catch (_) { return s; } };
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain, ...g.nt && (g.nt.s || g.nt.n) ? [g.nt] : []]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
 
@@ -3803,7 +3819,7 @@ let hcRes = null, hcBusy = false;
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
-const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
+const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs", "gymDel"]),
   SET_OBJ = new Set(["deloadAt", "plateMix", "plateMixLb", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets", "sport", "str"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
@@ -3847,7 +3863,7 @@ function setMerge(v) {
   const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = false;
   const seen = new Set(), read = setSeen; setSeen = true;
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0, was = k in setSeenT ? setSeenT[k] : read ? 0 : undefined; setSeenT[k] = at;
-    if (k === "att" || k === "felt") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+    if (k === "att" || k === "felt" || k === "gymDel") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "gymDel") { m = [...new Set([...(Array.isArray(o) ? o : []), ...gymGone()])]; if (settings.gyms) settings.gyms = settings.gyms.filter(g => !m.includes(g.id)); } else if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
       if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings[k] || null)) { settings[k] = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
@@ -3863,6 +3879,9 @@ function setMerge(v) {
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (!seen.has("rvMiss")) missBase("{}");
+  if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) {   // the other phone deleted the main gym
+    settings.gymMain = gyms()[0].id; ch = up = true; }
+  gymPassOut();
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
   return up;
@@ -3908,36 +3927,57 @@ function setRows(v) {
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
   try { [v] = await getRanges(["Gyms!A2:H60"]); gymTab = true; tabOk("gym"); } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
-  let ch = false; const snap = ls.get("gl.gymSnap", {});
-  for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
-    if (!me) { settings.gyms = [...gyms(), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
-    else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
+  let ch = false; const snap = ls.get("gl.gymSnap", {}), inSheet = new Set();
+  for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id); inSheet.add(sh.id);
+    if (gymGone().includes(sh.id)) continue;
+    if (!me) { settings.gyms = [...(settings.gyms || []), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
+    else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && gymNoMain(snap[me.id]) === gymNoMain(gymSig(me))) { Object.assign(me, sh); const j = JSON.parse(gymSig(me)); if (!(v || []).some(x => x && String(x[2]) === "1" && gymBy(String(x[0])))) j[4] = false; snap[me.id] = JSON.stringify(j); ch = true; } }   // a change waiting on this phone is not overwritten
+  for (const g of gyms()) if (snap[g.id] && inSheet.has(g.id) && (v || []).filter(r => r && r[0] === g.id).every(r => String(r[6] || "") < (g.upd || ""))) { delete snap[g.id]; ch = true; }   // an older write of the other phone landed over this phone's row: it goes out again
+  for (const id of gymGone()) if (inSheet.has(id) !== !!snap[id]) { ch = true; if (inSheet.has(id)) snap[id] = "x"; else delete snap[id]; }   // a deleted gym has a snap only while its row is in the sheet: gymSync takes that row out
+  if (featOn("settingsSync")) for (const g of gyms()) if (snap[g.id] && !inSheet.has(g.id)) { delete snap[g.id]; ch = true; }   // the other phone wrote its list over this row: gymSync writes it again. Without the settings sync this phone cannot know if the other one deleted it
+  if ((settings.gyms || []).length > gyms().length) { settings.gyms = gyms(); ch = true; }   // deleted on another phone: its place and notes leave this phone too
   if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
-  gymSync();
+  gymPassOut();
+  gymSync(Math.max(1, (v || []).length));
 }
 let gymSyncT = 0;
 function gymSyncSoon() { if (gymTab === undefined) return; clearTimeout(gymSyncT); gymSyncT = setTimeout(gymSync, 1200); }
-async function gymSync() {
-  if (gymTab === undefined || !settings.sheetId || CV() || !gyms().length) return;
-  const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
+function gymPassOut() { if (PRACTICE) return; const m = ls.get("gl.cgpass", {}) || {}; for (const id of gymGone()) if (m[id]) cgLoad().then(c => c?.passDel(id, true)); }   // the entry pass of a deleted gym leaves each phone
+async function gymSync(read) {   // read: the number of rows just read, when loadGyms calls
+  const gone = gymGone().filter(id => ls.get("gl.gymSnap", {})[id]), empty = gone.length ? Math.max(gone.length, (read || 0) - gyms().length) : 0, pad = v => Array(empty).fill(v);   // the rows of deleted gyms are written empty
+  if (gymTab === undefined || !settings.sheetId || CV() || !(gyms().length || (gone.length && gymTab))) return;
+  const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null || gone.some(id => snap[id]);
   for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now > (g.upd || "") ? now : new Date((Date.parse(g.upd) || Date.now()) + 1).toISOString(); ch = true; }   // T56: always newer than the last change, as in setStamp
   if (!ch) return;
+  if (gone.length && !read) return loadGyms();   // the rows move up: a gym that another phone added must be known first
   if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: 8, frozenRowCount: 1 } } } }] }); } catch (e) { if (!tabThere(e)) return; }
     gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
   ls.set("gl.settings", settings);
   // AF97: notes and stars go to column H, once the tab has one (tabs made before 22 Dec have 7 columns)
   const noted = g => g.nt && (g.nt.s || g.nt.n);
-  let h = false; if (gyms().some(noted)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
+  let h = false; if (gone.length || gyms().some(noted)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
     if (!h) try { const sh = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).find(z => z.properties.title === "Gyms")?.properties, n = sh ? sh.gridProperties.columnCount : 8;
       if (n < 8) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 8 - n } }] }); sh.gridProperties.columnCount = 8; }
-      k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) { if (!(e && e.code === "http")) return; } }   // no signal: nothing is marked as sent, so the next read keeps the phone's note and sends it
+      k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) { if (gone.length || !(e && e.code === "http")) return; } }   // no signal: nothing is marked as sent, so the next read keeps the phone's note and sends it
   for (const g of gyms()) if (h || !noted(g)) snap[g.id] = gymSig(g);
+  for (const id of gone) delete snap[id];
   ls.set("gl.gymSnap", snap);
-  enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }, ...h ? [{ range: `Gyms!H1:H${gyms().length + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))])] }] : []]);
+  enqueue([{ range: `Gyms!A2:G${gyms().length + empty + 1}`, values: [...gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))), ...pad(Array(7).fill(""))] }, ...h ? [{ range: `Gyms!H1:H${gyms().length + empty + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))]), ...pad([""])] }] : []]);
 }
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
 let geoSt = "", gymMsg = "";
+/* DG2 (Kyle 25 Dec): one line for each gym, one open at a time. open: undefined = the gym you are at; ask: the open gym shows the delete question;
+   drop: a deleted gym that Undo can still bring back. It is deleted for real after 9 seconds, or when the page is left. */
+const gymUi = { ask: false };
+function gymDropGo() {
+  const g = gymUi.drop; if (!g) return; clearTimeout(gymUi.t); gymUi.drop = null; document.querySelector("#swtoast [data-act=gymback]")?.parentElement.remove();
+  if (!gymBy(g)) return; settings.gymDel = [...gymGone(), g]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g) settings.gymMain = gyms()[0]?.id || ""; saveSettings();
+  if (route === "me" && !document.activeElement?.matches("input,textarea,select")) render();   // a redraw empties the box they type in
+}
+const gymDropNo = () => { clearTimeout(gymUi.t); gymUi.drop = null; };   // the end of practice: nothing of it may reach the real settings
+addEventListener("hashchange", () => { gymUi.ask = false; gymDropGo(); }); addEventListener("pagehide", gymDropGo); document.addEventListener("visibilitychange", () => { if (document.hidden) gymDropGo(); });
+const gymFocus = q => { render(); document.querySelector("#ms-gyms " + q)?.focus({ preventScroll: true }); };
 async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && geoOn() ? "on" : "ask"; } catch (_) { st = geoOn() ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
 
 let gymQ = null, gymChecked = "";
@@ -4136,7 +4176,6 @@ function card(x, i) {
   machSet(x);
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsNow(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = planOf(x), rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
-  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // 3 or more modifier badges show as icon tiles; morph = the fold or unfold animation after a drawer change crossed 3
   const nb = mods.length + (ss && !inSS ? 1 : 0), morph = modMorph && modMorph.r === x.r ? modMorph.dir : "";
   const si = isUni(x) ? sideInfo(x) : null, xtra = si && si.extra && x.sets > 0 && x.sets < REPS.length ? 1 : 0;   // weaker side: one extra set row
@@ -4157,7 +4196,7 @@ function card(x, i) {
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
   const boxes = `${needsSetup(x) && (!(machOf(mk(x)).unit || lbv(mk(x)) && machOf(mk(x)).step) || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}`, boxTop = x._setup === "load";
   const ph = !isDsk();
-  let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">
+  let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">${ph ? "" : ssAsk(x)}
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : skipped(x.week, x.day) ? "–" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span>${tempoOf(p.cue) ? `<button type="button" class="tpo" data-tpo aria-expanded="false">Tempo <b>${tempoTxt(tempoOf(p.cue))}</b> <i aria-hidden="true">i</i></button>` : ""}</div>${tempoBox(p.cue)}
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${feltPill(x)}${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
@@ -4193,7 +4232,7 @@ function card(x, i) {
   if (co.none) h += pt("ww", x);
   if (co.big && (needsSetup(x) || (machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith")))) h += `<div class="wu bigstep">Smaller plates or pin steps make each jump smaller. <button type="button" class="linkbtn" data-a="msetup">Machine setup</button></div>`;
   const why = co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`, cue = p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : "";
-  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
+  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ssBack(x)}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   const chips = `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
@@ -4571,7 +4610,7 @@ function viewTrain() {
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full${isDsk() ? "" : " lastfin"}" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map((g, k) => (h => isDsk() ? h : `<div class="tli${k === curEx ? " on" : ""}"><button type="button" class="tll" data-ex="${k}" aria-expanded="false"></button>${h}</div>`)(g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`)).join("")}${fk && !isDsk() ? "" : addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
+  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map((g, k) => (h => isDsk() ? h : `<div class="tli${k === curEx ? " on" : ""}"><button type="button" class="tll" data-ex="${k}" aria-expanded="false"></button>${g.length === 1 ? ssBack(g[0]) + ssAsk(g[0]) : ""}${h}</div>`)(g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup">${ssHead(g, true)}${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`)).join("")}${fk && !isDsk() ? "" : addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
   gymSlot(); if (fk) fkSlide();
   const deck = $("deck"); if (!deck) return;
   trLines();
@@ -6365,10 +6404,10 @@ let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; T
 function startPractice() {
   if (PRACTICE) { location.hash = "#train"; return; }   // #461: a second start kept nothing of the first
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
-  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
+  gymDropGo(); ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); if ($("banner").dataset.kind === "sync") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } location.hash = "#train"; render(); pracBar();
 }
-function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
+function endPractice() { gymDropNo(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }   // PRACTICE stays on until the reload: a waiting timer or read must not send the practice settings as real ones
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
   $("pracnote")?.remove();
@@ -6856,7 +6895,7 @@ document.addEventListener("click", async ev => {
   if (act === "sheetchk") { meApi.sheetCheck(); return; }
   if (act === "sheetfix") { meApi.sheetFix(); return; }
   if (act === "signout") { const n = waitN(); if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    const prac = PRACTICE; if (prac) { PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
+    const prac = PRACTICE; if (prac) { gymDropNo(); PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
     revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); if (prac) location.reload(); return; }   // the settings of the practice are still in memory: a new start drops them, as in endPractice
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
@@ -6965,9 +7004,17 @@ document.addEventListener("click", async ev => {
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
   if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); geoOn(pos); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
-  if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
-  if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
-  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
+  if (act === "gymhere") { const g = gymBy(b.dataset.id); if (!g) return; const a = settings.gymAt, t = isoDay(today0()); if (a?.id !== g.id || (a.until || a.day) < t) setGymToday(g); gymQ = null; gymDone(); gymMsg = `You are at ${g.name} today.`;
+    if (geoSt === "on" || geoSt === "ask") { b.querySelector("span").textContent = "Finding…"; const pos = await getPos(); if (pos && gymBy(g.id)) { const g2 = gymBy(g.id); g2.pts = [...(g2.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg += " Its place is saved."; } else gymMsg += " The app could not find its place. Check Location above."; geoSt = ""; await geoRead(); }
+    render(); return; }
+  if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); gymFocus(".gymrow.on .gmb"); return; }
+  if (act === "gymopen") { const on = b.getAttribute("aria-expanded") === "true"; gymUi.open = on ? "" : b.dataset.id; gymUi.ask = false; gymFocus(`.gmb[data-id="${b.dataset.id}"]`); return; }
+  if (act === "gymdel") { gymUi.ask = true; gymFocus("[data-act=gymkeep]"); document.querySelector(".gmq")?.scrollIntoView({ block: "nearest" }); return; }
+  if (act === "gymkeep") { gymUi.ask = false; gymFocus("[data-act=gymdel]"); return; }
+  if (act === "gymdelgo") { gymDropGo(); const g = gymBy(b.dataset.id); if (!g) return; Object.assign(gymUi, { drop: g.id, open: "", ask: false, t: setTimeout(gymDropGo, 9000) }); render(); $("swtoast")?.remove();
+    document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); document.querySelector("#swtoast button").focus({ preventScroll: true }); return; }
+  if (act === "gymback") { clearTimeout(gymUi.t); gymUi.open = gymUi.drop; gymUi.drop = null; $("swtoast")?.remove(); haptic("ok"); gymFocus(".gymrow.on .gmb"); return; }
+  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } $("meGym").value = ""; gymDropGo(); addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
@@ -8259,16 +8306,19 @@ function sourceSet(src) {
 const PV_KEEP = ["gl.auth", "gl.email", "gl.signedIn", "gl.authstate", "gl.authErr"], PV_BAK = "glpreview.backup";
 const glKeys = () => Object.keys(localStorage).filter(k => k.startsWith("gl.") && !PV_KEEP.includes(k));
 function previewStart() {
+  gymDropGo();
   if (queue.length) return alertMsg ? alertMsg("Wait until every change is saved, then try again.") : null;
   const bak = {}; for (const k of glKeys()) bak[k] = localStorage.getItem(k);
   localStorage.setItem(PV_BAK, JSON.stringify(bak));
   for (const k of glKeys()) localStorage.removeItem(k);
-  ls.set("gl.preview", true); location.hash = ""; location.reload();
+  ls.set("gl.preview", true); ls.off = true; location.hash = ""; location.reload();
 }
 function previewExit() {
+  gymDropNo();
   const bak = JSON.parse(localStorage.getItem(PV_BAK) || "null"); if (!bak) { ls.del("gl.preview"); return location.reload(); }
   for (const k of glKeys()) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(bak)) localStorage.setItem(k, v);
+  ls.off = true;   // the preview settings in memory must not go over the data that is back
   localStorage.removeItem(PV_BAK); location.hash = "#me"; location.reload();
 }
 function previewBar() {
@@ -11015,7 +11065,7 @@ const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
    entry pass live in coach-gym.js, loaded the first time one of them is needed (app.js is at its size budget). */
 let cgApi = null;
 const cgLoad = () => cgApi ? Promise.resolve(cgApi) : cgLoad.p || (cgLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "coach-gym.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_CG_V)) { cgLoad.p = null; s.remove(); return res(); } try { cgApi = window.GN_CG({ get rows() { return rows; }, noFail, old70, settings, ls, esc, num, coach, setReps, repsTxt, prevDone, sessionsOf, rirT, range, stepFor, assistK, lbStack, isDlRow, topOf, fmtL, mk, fmtKg, fmtRir, rirBias, r3Load, gapLoad, r3Of, r3Mode, exInfo, nice, sessDate, planFor, today0, loggedSets, saveSettings, render, writeLog, quickMsg, gyms, gymBy, gymSyncSoon, bigDb, eqOf, tagsOf, isAssist, dayRows, u18, illState, nightH, dailyIndexFor, machOf, lbv }); } catch (e) { console.error(e); } cgLoad.p = null; res(cgApi); };
+  s.onload = () => { if (lazyStale(window.GN_CG_V)) { cgLoad.p = null; s.remove(); return res(); } try { cgApi = window.GN_CG({ get PRACTICE() { return PRACTICE; }, get rows() { return rows; }, noFail, old70, settings, ls, esc, num, coach, setReps, repsTxt, prevDone, sessionsOf, rirT, range, stepFor, assistK, lbStack, isDlRow, topOf, fmtL, mk, fmtKg, fmtRir, rirBias, r3Load, gapLoad, r3Of, r3Mode, exInfo, nice, sessDate, planFor, today0, loggedSets, saveSettings, render, writeLog, quickMsg, gyms, gymBy, gymSyncSoon, bigDb, eqOf, tagsOf, isAssist, dayRows, u18, illState, nightH, dailyIndexFor, machOf, lbv }); } catch (e) { console.error(e); } cgLoad.p = null; res(cgApi); };
   s.onerror = () => { cgLoad.p = null; cgLoad.f = Date.now(); s.remove(); res(null); }; document.head.append(s); }));
 const cgRt = (x, co) => cgApi ? cgApi.rt(x, co) : (settings.cgRT !== false && x.week > 3 && !cgLoad.p && Date.now() - (cgLoad.f || 0) > 6e4 && cgLoad().then(a => a && route === "train" && render()), "");
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cg]"); if (!b) return; ev.stopImmediatePropagation(); cgLoad().then(a => a ? a.click(b) : quickMsg("This could not load. Check your connection.")); }, true);

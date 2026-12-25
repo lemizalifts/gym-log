@@ -10,7 +10,7 @@ const G1 = { id: "g1", name: "Iron Works", pts: [{ lat: 51.5, lon: -0.1 }], has:
   await withGyms(h, [], 400); await h.ev("loadGyms()"); await h.page.waitForTimeout(2200);
   let w = h.writes.join("\n"); check("no Gyms tab: the app makes it", /addSheet/.test(w) && /"title":"Gyms"/.test(w), w.slice(0, 200));
   check("the gym is written as one row", /Gyms!A2:G2/.test(w) && /Iron Works/.test(w) && /51\.5,-0\.1/.test(w) && /Hack squat/.test(w), (w.match(/Gyms!A2[^\]]{0,300}/) || [""])[0]);
-  let t = await h.page.evaluate(() => (document.querySelector("#ms-gyms") || {}).innerText || ""); check("Me > Gyms lists it with the map link", /Iron Works/.test(t) && /Main/i.test(t) && /Show on map/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
+  let t = await h.page.evaluate(() => (document.querySelector("#ms-gyms") || {}).innerText || ""); check("Me > Gyms lists it with the map link", /Iron Works/.test(t) && /Main/i.test(t) && await h.page.evaluate(() => !!document.querySelector("#ms-gyms .gymrow.on a[href*='query=51.5,-0.1']")), t.replace(/\s+/g, " ").slice(0, 300));
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. a new phone with no gyms: they come from the sheet
   h = await open({ now: "2026-12-21T09:00:00", hash: "#me/gyms", token: true, settings: { gymSkip: "2099-01-01" } });
@@ -37,7 +37,7 @@ const G1 = { id: "g1", name: "Iron Works", pts: [{ lat: 51.5, lon: -0.1 }], has:
   await h.page.evaluate(() => document.querySelector("[data-act=gymhere]").click()); await h.page.waitForTimeout(900);
   const p = await h.ev("gyms()[0].pts"); check("I am here now saves the place", p.length === 1 && p[0].lat === 53.48 && p[0].lon === -2.24, p);
   await h.ev(`geoSt = "blocked"; render()`); await h.page.waitForTimeout(200); t = await h.page.evaluate(() => document.querySelector("#ms-gyms").innerText.replace(/\s+/g, " "));
-  check("blocked: the row says where to allow it, with Try again", /Blocked/.test(t) && /Your browser blocks it/.test(t) && /Try again/i.test(t), t.slice(0, 300));
+  check("blocked: the row says where to allow it, with Try again", /Blocked/i.test(t) && /Your browser blocks it/.test(t) && /Try again/i.test(t), t.slice(0, 300));
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   check("privacy page names the Gyms tab", /"Gyms" tab of your own Google Sheet/.test(fs.readFileSync(path.join(__dirname, "../../../privacy.html"), "utf8")));
 })();

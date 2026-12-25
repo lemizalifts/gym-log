@@ -10,7 +10,7 @@ exports.GATED = {
   cardio: "cardioPlan cplan ctB ctWalk goals styles stepGoal",
   meet: "pl",
   injury: "issues issueType issueNote issueOther",
-  gym: "gyms gymMain gymAt gymGeo gymClose gymSkip cgHome",
+  gym: "gyms gymDel gymMain gymAt gymGeo gymClose gymSkip cgHome",
   coach: "coach",
   box: "hideF"
 };

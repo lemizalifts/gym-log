@@ -160,7 +160,7 @@ html.dsk .pgt .lbl,html.dsk .pgt .rirp{display:none}
 html.dsk[data-r=me] #view{display:block;columns:auto;max-width:980px;margin:0}
 html.dsk[data-r=me] #view>*{margin:0 0 16px}
 html.dsk[data-r=me] #view>details.msec:not([open]){display:none!important}
-html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:2;column-gap:28px}
+html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:2;column-gap:28px}html.dsk[data-r=me] #view>#ms-gyms[open] .secbody{columns:1;max-width:560px}
 html.dsk[data-r=me] #view>details.msec[open] .secbody>*{break-inside:avoid}
 /* back to top: only on a page longer than 2.5 screens, after 1 screen of scrolling */
 #dtop{display:none}
