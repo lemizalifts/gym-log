@@ -1328,7 +1328,7 @@ let reduceMotion = motionMQ.matches || settings.motion === "less";
 function animateIn(dir) {
   if (reduceMotion) return;
   const v = $("view"), t = $("top");
-  for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
+  for (const el of [v, t.querySelector(".trtop .ttl") || t.querySelector(".wrap") || t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
   countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
@@ -1448,6 +1448,7 @@ function render() {
   holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
+  document.documentElement.classList.toggle("cp", route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
@@ -3908,6 +3909,9 @@ function gymBar() {
   if (q && q.k === "trip") return `<div class="gymq"><b>How long are you at ${esc(q.g ? q.g.name : "this gym")}?</b><div class="row2">${B("today", "Just today")}</div><div class="row2 gytrip"><label for="gymUntil">Or until</label><input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}" value="${esc(q.u ?? isoDay(addD(today0(), 1)))}">${B("trip", "Save")}</div></div>`;
   const away = g && settings.gymAt && settings.gymAt.id !== settings.gymMain && gymBy(settings.gymAt.id) === g;
   const ep = g && ls.get("gl.cgpass", {})[g.id] ? `<button type="button" class="linkbtn" data-cg="pass" data-id="${esc(g.id)}">Entry pass</button>` : "";
+  // HG5 (Kyle 25 Dec): on a phone the gym is one thin band under the top bar, blue away from the usual gym; the whole band changes it
+  if (g && !isDsk() && (gyms().length > 1 || away || ep)) { const n = away && settings.gymAt.until ? Math.round((new Date(settings.gymAt.until + "T00:00") - today0()) / 864e5) : -1, l = n < 0 ? "Change" : n ? `${n} day${n > 1 ? "s" : ""} left` : "Last day";
+    return `<div class="gymat hg${away ? " away" : ""}"><button type="button" data-gym="pick" aria-label="${esc(`At ${g.name}. ${n < 0 ? "" : l + ". "}Change gym`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/></svg><b>${esc(g.name)}</b><span>${l} ›</span></button>${ep}</div>`; }
   return g && (gyms().length > 1 || away || ep) ? `<div class="gymat"><span>At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0")) : ""}</span><span class="gybt">${ep}<button type="button" class="linkbtn" data-gym="pick">Change</button></span></div>` : "";
 }
 // after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
@@ -4530,7 +4534,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
@@ -6299,7 +6303,7 @@ function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k)
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
   $("pracnote")?.remove();
   let el = $("pracbar"); if (!PRACTICE || route !== "train") { el?.remove();
-    if (PRACTICE) $("view").insertAdjacentHTML("afterbegin", `<section class="card" id="pracnote"><b>Practice is on</b><p class="sub">Nothing is saved, and changes in Me are not saved either.</p><div class="ssbtns"><button type="button" class="btn alt" data-act="pracgo">Back to practice</button><button type="button" class="btn alt" data-act="pracend">End practice</button></div></section>`);   // #461
+    if (PRACTICE) $("view").insertAdjacentHTML("afterbegin", `<section class="card" id="pracnote"><b>Practice is on</b><p class="sub">Nothing is saved, and changes in Me are not saved either.</p><div class="ssbtns"><button type="button" class="btn alt" data-act="pracgo">Back to practice</button><button type="button" class="btn alt" data-act="pracend">End practice</button></div></section>`), $("pracnote").classList.toggle("pin", parseFloat(getComputedStyle($("view")).paddingLeft) > 0);   // #461; pin: this page has its own side space
     return; }
   if (!el || el.parentNode !== $("view")) { el?.remove(); el = document.createElement("section"); el.id = "pracbar"; el.className = "card"; $("view").prepend(el); }
   const all = pracSteps().every(([k]) => pracDone.has(k));
@@ -6546,7 +6550,7 @@ function holdHint() { if (route !== "today" || isDsk() || ls.get("gl.holdHint") 
   ls.set("gl.holdHint", 1); holdNote("Hold a tab for shortcuts"); }
 /* SP9 (Kyle 20 Dec): a first-day hint is a line at the top of the page, not a pill over the content; it goes with the next redraw */
 function holdNote(t) {   // route -> hint text in holdNote.now: it stays at the top of that page until the app is closed or the hold menu is used
-  const now = holdNote.now || (holdNote.now = {}); if (t) now[route] = t; const v = $("view"), x = now[route]; if (v && x && !v.querySelector(".holdn")) v.insertAdjacentHTML("afterbegin", `<p class="holdn" role="status">${esc(x)}</p>`); }
+  const now = holdNote.now || (holdNote.now = {}); if (t) now[route] = t; const v = $("view"), x = now[route]; if (v && x && !v.querySelector(".holdn")) { const g = $("gymslot"); (g || v).insertAdjacentHTML(g ? "afterend" : "afterbegin", `<p class="holdn" role="status">${esc(x)}</p>`); } }
 function tabPill() { const nav = $("tabs"); let pill = nav.querySelector(".tpill"); if (!pill) { pill = document.createElement("i"); pill.className = "tpill"; pill.setAttribute("aria-hidden", "true"); nav.insertBefore(pill, nav.firstChild); } return pill; }
 function tabFx(from, to) {
   if (reduceMotion) return;
@@ -10828,7 +10832,7 @@ function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round time
 function raceMaint() { const r = (settings.ttIron || {}).race; if (!(settings.styles || []).includes("iron") || !r || !r.d) return "";
   const left = Math.round((new Date(r.d + "T00:00:00") - today0()) / dayMs); return left >= 0 && left < ({ half: 28, mar: 28, hyrox: 14 }[r.dist] || 7) ? r.d : ""; }
 const ttWm = r => num((String(r[10] || "").match(/"wm":(\d+)/) || [])[1]) || num(r[2]) || 0;
-function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
+function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap trone"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
@@ -10854,7 +10858,7 @@ function trStyleAfter() {
   R.classList.toggle("trcardio", cd); R.classList.toggle("triron", onT && cur[0] === "iron");
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); R.style.setProperty("--onred", TR_ON[cur[0]] || ""); } else applyAccent(); }
   if (!onT || !$("view")) return;
-  if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
+  if (!isDsk() && !$("view").querySelector(".sbdnow")) ($("gymslot") || $("view")).insertAdjacentHTML($("gymslot") ? "afterend" : "afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
   if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !$("view").querySelector(".sdone") && !document.querySelector(".holdn, body > .privline")) { ls.set("gl.trHoldHint", 1); holdNote("Hold Train to change your training type"); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub, .trpl .sub");

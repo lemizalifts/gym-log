@@ -7,7 +7,7 @@ const owner = PROFILES.find(p => p.name === "owner");
 const ratio = () => { const cv = document.createElement("canvas").getContext("2d"), L = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const v = [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
   window.__cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }; };
 // DA4: every rule whose font is Inter asks for 400, 500 or 600 only
-const css = ["app.css", "desktop.css"].map(f => fs.readFileSync(path.join(__dirname, "../../..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n"), heavy = [];
+const css = ["app.css", "desktop.css", "compact.css"].map(f => fs.readFileSync(path.join(__dirname, "../../..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n"), heavy = [];
 for (const [, sel, d] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
   const fam = (d.match(/font-family:\s*([^;]*)/) || d.match(/font:\s*(?:\S+\s+)*?\d+(?:\.\d+)?px(?:\/\S+)?\s+([^;]*)/) || [])[1] || "";
   if (/^\s*"?Inter\b/.test(fam) && /(?:font-weight:\s*|font:\s*)(700|800|bold)\b/.test(d)) heavy.push(sel.trim().slice(0, 60));

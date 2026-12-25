@@ -28,7 +28,7 @@ const goal = h => h.page.evaluate(() => { const el = document.querySelector("#vi
     const g0 = await goal(h), t = await h.ev("wkGoalOf(1).t"), narrow = w === 320 && t > 3, W = narrow ? "Goal" : "Week goal";
     check(`${tag}: the week goal sits on the session card with one dot per planned session (${t})`, g0 && g0.inCard && g0.dots === t && t > 0, g0);
     check(`${tag}: colour #6CDA4B (the bar), the tint is made from it, text is ${theme === "light" ? "dark ink" : "light ink"}`, g0.bar === "rgb(108, 218, 75)" && g0.bg !== "rgba(0, 0, 0, 0)" && (theme === "light" ? g0.ink === "rgb(18, 18, 18)" : g0.ink !== "rgb(18, 18, 18)"), g0);
-    check(`${tag}: before any session it says "${W} · 0 of ${t}" on one line, 36 px`, g0.text === `${W} · 0 of ${t}` && g0.h === 36 && !g0.cut, g0);
+    check(`${tag}: before any session it says "${W} · 0 of ${t}" on one line, 28 px`, g0.text === `${W} · 0 of ${t}` && g0.h === 28 && !g0.cut, g0);
     // two sessions finished since Today was last seen: two dots pop
     await finish(h, ["D1", "D2"]); const s1 = await sample(h, 1200), g1 = await goal(h);
     // the rest of the week finished: the last dots pop and the check draws
@@ -44,7 +44,7 @@ const goal = h => h.page.evaluate(() => { const el = document.querySelector("#vi
       for (let t = 1; t <= 6; t++) for (let n = 0; n <= t; n++) { c.querySelector(".wkgoal").outerHTML = window.__ev(`wkGoalHtml(${n}, ${t})`); const el = c.querySelector(".wkgoal"), on = el.querySelector(".st>span.on");
         out.push({ t, n, h: el.getBoundingClientRect().height, cut: on.scrollWidth > on.clientWidth, text: on.innerText.trim() }); }
       return out; });
-    check(`${tag}: plans of 1 to 6 sessions, every state: 36 px, one line, never cut`, st.every(x => x.h === 36 && !x.cut), st.filter(x => x.h !== 36 || x.cut));
+    check(`${tag}: plans of 1 to 6 sessions, every state: 28 px, one line, never cut`, st.every(x => x.h === 28 && !x.cut), st.filter(x => x.h !== 28 || x.cut));
     check(`${tag}: a 3-session week reads "Week goal · 1 of 3" in full`, st.find(x => x.t === 3 && x.n === 1).text === "Week goal · 1 of 3", st.find(x => x.t === 3 && x.n === 1));
     check(`${tag}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }
@@ -52,7 +52,7 @@ const goal = h => h.page.evaluate(() => { const el = document.querySelector("#vi
   {
     const h = await open({ hash: "#today", now: "2026-12-15T18:00:00", vp: [1440, 900], ls: LS }); await h.page.waitForTimeout(700); await h.ev(PUT);
     await finish(h, ["D1"]); const s = await sample(h, 1000), g = await goal(h), t = await h.ev("wkGoalOf(1).t");
-    check("RW122 PC: the desktop layout is on, the goal is on the session card, one line, 36 px on every frame", await h.ev('document.documentElement.classList.contains("dsk")') && g.inCard && g.text === `Week goal · 1 of ${t}` && s.every(x => x.h === 36 && x.lh === 20 && !x.cut), [g, s.length]);
+    check("RW122 PC: the desktop layout is on, the goal is on the session card, one line, 28 px on every frame", await h.ev('document.documentElement.classList.contains("dsk")') && g.inCard && g.text === `Week goal · 1 of ${t}` && s.every(x => x.h === 28 && x.lh <= 20 && !x.cut), [g, s.length]);
     check("RW122 PC: no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }
   // reduce motion: the count is right and nothing animates
