@@ -56,11 +56,14 @@ const check = () => {
   const diff = lines(git("diff", "-U0", "--no-renames", base, me, ...APP)).filter(l => /^[+-](?![+-]{2} )/.test(l)), added = diff.filter(l => l[0] === "+").join("\n");
   /* the words of one kind in the added lines that main does not have */
   const fresh = (re, clean = x => x.replace(/["'`]/g, "")) => { const r = run("git", ["grep", "-hoE", re, main, ...APP]); if (r.status > 1) throw new Error("git grep: " + r.stderr); const has = new Set(lines(r.stdout).map(clean)); return uniq((added.match(new RegExp(re, "g")) || []).map(clean)).filter(x => !has.has(x)); };
-  const keys = [...fresh("[\"'`]g[lk]\\.[A-Za-z0-9_.]+"), ...fresh("settings\\.[A-Za-z_][A-Za-z0-9_]*"), ...fresh("Store\\.set\\([\"'`][A-Za-z0-9_]+")];
+  const keys = [...fresh("[\"'`]g[lk]\\.[A-Za-z0-9_.]+"), ...fresh("settings([?]?[.]|([?][.])?[[][\"'`])[A-Za-z_][A-Za-z0-9_]*", x => "settings." + /\w+$/.exec(x)[0]), ...fresh("(ls[.]set|setItem)[(][\"'`][A-Za-z0-9_.]+", x => /[\w.]+$/.exec(x)[0]).filter(x => !/^g[lk]\./.test(x)), ...fresh("Store\\.set\\([\"'`][A-Za-z0-9_]+")];
   if (keys.length) say("ASK", "new saved data on the phone: " + some(keys, 12));
-  const cols = fresh("[A-Z][A-Za-z ]*'?![A-Z]{1,2}([0-9]|[$][{])", x => x.replace(/'|\d$|\$\{$/g, "").trim()), sheet = files.filter(f => /^(template\.json|SHEET\.md)$/.test(f)), layout = diff.filter(l => /\b(UPGRADES|LAYOUT_BASE)\b/.test(l)).length;
+  /* a cell address gives its tab with the first and the last column: Log!A5:AV700 is Log!A and Log!AV. A tab name from a variable is "(tab)" */
+  const ROW = "([0-9]+|[$][{][^}]*[}]|[\"'`])", END = ":([A-Z]{1,2}|[$][{][^}]*[}])", tabOf = x => (/([A-Za-z][A-Za-z ]*)'?!/.exec(x) || [, "(tab)"])[1].trim();
+  const cell = n => x => { const m = /!([A-Z]{1,2}).*?(?::([A-Z]{1,2}|\$\{.*))?$/.exec(x); return m[n] ? tabOf(x) + "!" + m[n] : ""; }, addr = `[A-Za-z }"]'?![A-Z]{1,2}(${ROW}(${END})?|${END})`, wide = "([A-Z][A-Za-z ]*)?" + addr;
+  const cols = uniq([...fresh(wide, cell(1)), ...fresh(wide, cell(2)), ...fresh("[\"'`]:[A-Z]{1,2}[\"'`0-9$]", x => "(tab)!" + /[A-Z]+/.exec(x)[0])].filter(Boolean)), sheet = files.filter(f => /^(template\.json|SHEET\.md)$/.test(f)), layout = diff.filter(l => /\b(UPGRADES|LAYOUT_BASE)\b/.test(l)).length;
   if (cols.length || sheet.length || layout) say("ASK", "sheet: " + [cols.length && "new cells " + some(cols, 12), ...sheet, layout && "the list of layout steps"].filter(Boolean).join("; "));
-  const save = diff.filter(l => /\bls\.(set|del)\(|\b(enqueue|saveSettings|flush)\(|\bqueue\s*=|\bqueue\.(push|splice|shift|length\s*=)|\bindexedDB\b|Store\.(put|set)\(/.test(l));
+  const save = diff.filter(l => /\bls\.(set|del)\(|\b(enqueue|saveSettings|flush)\(|\bqueue\s*=|\bqueue\.(push|splice|shift|length\s*=)|\bindexedDB\b|\bsetItem\(|Object\.assign\(settings\b|\bsettings(\.\w+|\[[^\]]*\])+\s*=[^=>]|Store\.(put|set)\(/.test(l));
   if (save.length) say("READ", `${save.length} changed lines that save or send data, for example: ${save[0].slice(0, 140)}`);
   const look = files.filter(f => /\.css$|^(icons|fonts|cards|pics)\/|\.svg$/.test(f)), html = diff.filter(l => /class="|style="|<svg/.test(l)).length + files.filter(f => /\.html$/.test(f)).length;
   if (look.length) say("ASK", "the look: " + some(look)); if (html) say("READ", `${html} changed lines or pages draw something on the screen`);

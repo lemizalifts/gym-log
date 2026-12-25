@@ -10,7 +10,7 @@ const branch = (name, files, msg = name, from = "main") => { git("checkout", "-q
 const G = { down: false, open: [], closed: [], issues: {} }, github = () => fs.writeFileSync(path.join(bin, "state.json"), JSON.stringify(G));
 const tool = (...a) => { github(); const r = spawnSync(process.execPath, [TOOL, ...a], { cwd: dir, env, encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr, has: re => re.test(r.stdout) }; };
 const pr = (number, ref, body = "") => ({ number, head: { ref, sha: git("rev-parse", "origin/" + ref) }, body });
-const APP = 'const one = 1;\n\n\nconst a = ls.get("gl.old");\n\n\nconst b = settings.units;\n\n\nconst c = "Log!H5";\n\n\nconst last = 9;\n';
+const APP = 'const one = 1;\n\n\nconst a = ls.get("gl.old");\n\n\nconst b = settings.units;\n\n\nconst c = ["Log!H5", "Log!A5:AV700", `${t}!A1:Z400`];\n\n\nconst last = 9;\n';
 try {
   fs.mkdirSync(far, { recursive: true }); fs.mkdirSync(dir); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, "gh"), `#!${process.execPath}
@@ -29,6 +29,13 @@ if (!r) { console.error("Not Found"); process.exit(1); } console.log(JSON.string
 
   branch("data", { "app.js": APP + 'ls.set("gl.fresh", settings.newThing); ls.get("gl.old"); put("Log!BZ5", "Log!H7", `Daily!C${n}`);\n', "app.css": "a{color:red}\n" });
   r = tool("data"); check("new phone data, new sheet cells and a look are found, and only the new ones", r.code === 0 && r.has(/^ASK .*phone: gl\.fresh, settings\.newThing$/m) && r.has(/^ASK .*new cells Log!BZ, Daily!C$/m) && r.has(/^ASK .*look: app\.css$/m) && r.has(/^READ .*save or send/m) && r.has(/Kyle said yes/), r.out);
+  /* each form has its own name, and the list must be exact */
+  branch("forms", { "app.js": APP + ['get("Log!H5:BA700");', "get(`Log!A${r + 1}:BB${r}`);", 'get("Log!A:BC");', "get(`'${t}'!A1:BD400`);", 'get("Log!A" + r + ":BE" + r);', 'settings["newA"] = 1;', "x = settings?.newB;", 'ls.set("newC", 1);'].join("\n") + "\n" });
+  r = tool("forms"); check("a range that gets wider is found in each form that the app can write", r.has(/new cells Log!BA, Log!BB, Log!BC, \(tab\)!BD, \(tab\)!BE$/m), r.out); check("a setting and a key are found in each form", r.has(/phone: settings\.newA, settings\.newB, newC$/m), r.out);
+  branch("reads", { "app.js": APP + 'if (settings.units === "x") y = `<b id="z">${settings.units}</b>`;\n' }); r = tool("reads"); check("a line that only reads a setting does not count as a save", !r.has(/save or send/), r.out);
+  branch("known", { "app.js": APP + 'get("Log!A9:AV20", "Log!H" + r, `${t}!A7:Z9`); x = settings["units"];\nObject.assign(settings, { brandNew: 1 });\n' });
+  r = tool("known"); check("known columns in other rows and known settings are not new", !r.has(/^ASK/m), r.out); check("many settings at one time are for the reviewer", r.has(/^READ .*save or send/m), r.out);
+
   branch("layout", { "SHEET.md": "x\n" }); r = tool("layout"); check("a change of the sheet's own files is found", r.has(/^ASK .*sheet: SHEET\.md/m), r.out);
 
   /* main moves on */
