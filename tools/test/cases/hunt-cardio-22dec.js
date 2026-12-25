@@ -9,7 +9,8 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
 (async () => {
   let h = await open({ now: NOW, hash: '#train', token: true, settings: { trMode: 'cardio' } }); await h.page.waitForTimeout(1500); const p = h.page;
   const save = async (min, hr = '', det = '', work = '') => { await setv(h, 'cdMin', min); await setv(h, 'cdHr', hr); await setv(h, 'cdDet', det); await setv(h, 'cdWork', work);
-    const n = h.writes.length; await click(h, '[data-act=cdsave]'); await p.waitForTimeout(900); return { row: rowOf(h.writes.slice(n).join(' ')), msg: await h.ev('($("cdmsg") || {}).textContent || ""') }; };
+    const n = h.writes.length; await click(h, '[data-act=cdsave]'); await p.waitForTimeout(900); let o; const get = async () => ({ row: rowOf(h.writes.slice(n).join(' ')), msg: await h.ev('($("cdmsg") || {}).textContent || ""') });
+    for (let i = 0; i < 25; i++) { o = await get(); if (o.row || o.msg) break; await p.waitForTimeout(200); } return o; };   // a loaded CI machine can take longer than 900 ms
   // T1 T2 U1 U2 C4: minutes
   for (const bad of ['about 1 hour', '80-85', '45 kg', '-20', '0', '2147483648', 'NaN', 'Infinity', 'none', '5:30', '1.5', '4' + ' '.repeat(200000) + '5 min']) {
     const r = await save(bad); check(`minutes "${bad.slice(0, 30)}" is not saved, and the form says what to type`, !r.row && /for example 45 or 90/.test(r.msg), r);
