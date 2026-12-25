@@ -10,12 +10,12 @@
 window.GN_RECAP_V = "1.374.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
-const { can, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
   records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
-const dd = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const ddw = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const dd = dateSay({ day: "numeric", month: "short" });
+const ddw = dateSay({ weekday: "short", day: "numeric", month: "short" });
 const hm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.round((h % 1) * 60) % 60).padStart(2, "0");
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const plural = (n, w, p) => n0(n) + " " + (n === 1 ? w : p || w + "s");

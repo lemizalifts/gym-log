@@ -50,7 +50,7 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
   check('overload stops at 110% and rounds down', await h.ev('(() => { const o = plData().bench, w = Number([...document.querySelectorAll(".plx")].find(c => (c.querySelector("h2") || {}).textContent === "Overload").querySelector(".plbig").textContent.replace(/,/g, "")); return w % 2.5 === 0 && w <= o.e1 * 1.1 && w > o.e1; })()'));
   check('weight class card is there and plans no water cut', await P.evaluate(() => { const c = [...document.querySelectorAll('.plx')].find(c => (c.querySelector("h2") || {}).textContent === "Weight class"); return !!c; }));
   check('badges from triples are estimates, never earned', await P.evaluate(() => document.querySelectorAll('.plbadges > div').length >= 4 && !document.querySelector('.plbadges .got')));
-  const pts = JSON.parse(await h.ev('JSON.stringify([600 * plDotsK("m", 83), 600 * plWilksK("m", 83), 600 * plGlK("m", 83), 400 * plDotsK("f", 63)])'));
+  const pts = JSON.parse(await h.ev('progLoad().then(() => { const { plDotsK, plWilksK, plGlK } = progApi; return JSON.stringify([600 * plDotsK("m", 83), 600 * plWilksK("m", 83), 600 * plGlK("m", 83), 400 * plDotsK("f", 63)]); })'));
   check('DOTS, Wilks and IPF GL match published values', Math.abs(pts[0] - 405.05) < 0.05 && Math.abs(pts[1] - 400.50) < 0.05 && Math.abs(pts[2] - 83.06) < 0.02 && pts[3] > 420 && pts[3] < 440, pts);
   check('points card shows three scores', await P.evaluate(() => [...document.querySelectorAll('.plx h2')].some(x => x.textContent === 'Points') && /DOTS[\s\S]*IPF GL[\s\S]*Wilks/.test(document.querySelector('#view').innerText)));
   check('no page wider than the phone', await P.evaluate(() => document.documentElement.scrollWidth <= 390));

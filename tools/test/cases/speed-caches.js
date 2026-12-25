@@ -15,7 +15,7 @@ const mut = D => {   // 11 earlier blocks x 9 weeks + this block weeks 1-5 (same
 const blocks = {}; for (let n = 1; n <= 11; n++) blocks[n] = { start: iso(new Date(new Date(START + 'T00:00:00Z').getTime() - (12 - n) * 63 * 864e5)) };
 // the same numbers with the memos switched off (tagsRaw, and pctFor with its memo emptied before each call)
 const FP = `JSON.stringify({ ov: (strength("best") || {}).overall, now: (strength("now") || {}).overall, recs: records().map(o => o.kind + o.y.plain).join(), bad: badges().filter(b => b[2]).map(b => b[1]).join("|"), tg: vrows().map(y => tagsOf(mk(y)).join()).join(";"), pct: [1, 2.5, 5, 8.25, 12, 20, 40].flatMap(r => Object.keys(E1R().fam).concat("none").map(f => pctFor(r, f))).join() })`;
-const raw = s => `(() => { const t = tagsOf, p = pctFor; tagsOf = tagsRaw; pctFor = (R, f) => { pctMemo.clear(); return p(R, f); }; try { return ${s}; } finally { tagsOf = t; pctFor = p; } })()`;
+const raw = s => `(() => { const t = tagsOf, k = tagsKept, p = pctFor, m = machOf; tagsOf = tagsKept = tagsRaw; machOf = machRead; pctFor = (R, f) => { pctMemo.clear(); return p(R, f); }; try { return ${s}; } finally { tagsOf = t; tagsKept = k; pctFor = p; machOf = m; } })()`;
 const same = async (h, why) => { const a = await h.ev(FP), b = await h.ev(raw(FP)); check(why, a === b && JSON.parse(a).tg.length > 1000, a === b ? JSON.parse(a).recs.length : [a.slice(0, 200), b.slice(0, 200)]); };
 (async () => {
   const h = await open({ hash: '#today', now: '2026-12-21T09:00:00', mut, settings: { blocks, lastBlock: { n: 11, tops: {} } } });

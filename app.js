@@ -11,7 +11,9 @@ const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " �
    (1,234.5 and 1.234,5); a lone comma is a decimal comma (82,5; 7,375 from a comma-decimal sheet); dots in groups of 3
    (1.234.567) are thousands marks. Whole numbers such as steps use intN, where 12,345 and 12.345 are both 12345. */
 const SCI = /^[-+]?\d*\.?\d+e[-+]?\d+$/i;   // Me hunt 22 Dec: "1e9" was read as 19; nobody types a weight or a count that way, so it is refused
-const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); if (SCI.test(t)) return null; const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
+const PLAIN_NUM = /^-?\d+(\.\d*)?$/;   // nearly every cell: no clean-up needed
+const num = v => { if (v === "" || v == null) return null; if (typeof v === "string" && PLAIN_NUM.test(v)) { const n = +v; return isFinite(n) ? n : null; }
+  let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); if (SCI.test(t)) return null; const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
   if (c >= 0 && d >= 0) { const g = c > d ? "." : ",", x = c > d ? "," : ".", head = t.slice(0, t.indexOf(x)).replace(/[^\d.,\-]/g, "");
     t = new RegExp("^-?\\d{1,3}(\\" + g + "\\d{3})+$").test(head) ? t.split(g).join("").replace(x, ".") : t.slice(0, t.indexOf(x)).replace(g, "."); }   // 1.000,50 = 1000.5; 82.5, or 82,5. = 82.5 (a stray mark after the decimal point is cut off, never a thousands mark)
   else if (c >= 0) t = t.replace(",", ".");
@@ -74,7 +76,7 @@ const ls = {
   // left by an older version or a broken write) reads as the default, so a page never breaks on it.
   get(k, d) { let v; if (PRACTICE && PRAC.has(k)) { v = PRAC.get(k); if (v === undefined) return d; } else { try { v = localStorage.getItem(k); } catch (_) { return d; } if (v == null) return d; }
     try { v = JSON.parse(v); } catch (_) { return d; } return d == null || kindOf(v) === kindOf(d) ? v : d; },
-  set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
+  set(k, v) { if (ls.off) return; if (k === "gl.cview") ls.cv = undefined; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { ls.lastBig = v; try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
     try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return ls.full(k, v); } },   // false = not kept (SH4 banner, PR 393)
@@ -87,7 +89,7 @@ const ls = {
     if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(big()); return true; } catch (_) { try { bigPut(big()); } catch (_) {} } }
     return false;
   },
-  del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
+  del(k) { if (k === "gl.cview") ls.cv = undefined; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 // T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
@@ -266,7 +268,8 @@ async function getRanges(ranges, ms) {
    Read-only means: no request that changes a sheet leaves the phone (api), nothing joins the write queue, the coach's own
    waiting writes stay waiting for their own sheet, and the lifter's App settings and Gyms tabs are not read into the coach's
    settings. The coach's own sheet, settings and backups are not touched. "Back to my sheet" loads the coach's sheet again. */
-const CV = () => ls.get("gl.cview", null);
+// asked for every logged row (30,000 times at a start), so the answer is kept for one task; ls.set and ls.del drop it
+const CV = () => { if (ls.cv === undefined) { ls.cv = ls.get("gl.cview", null); queueMicrotask(() => { ls.cv = undefined; }); } return ls.cv; };
 const cvMsg = m => { $("banner").dataset.kind = "cv"; $("banner").innerHTML = `<div class="msg warn">${esc(m)}</div>`; setTimeout(() => { if ($("banner").dataset.kind === "cv") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 6000); };
 const cvSid = () => (CV() && CV().id) || settings.sheetId;
 /* me.js (app split plan): loaded on first use. meApi is null until then. A press on the way to Me starts the load, so the page is there at the tap. */
@@ -823,12 +826,9 @@ const wtOpen = () => { if (settings.calm != null || u18() || planHold !== "bmi")
    way. tools/test/hunt.js turns each state on and off and reads every page; cases/setting-gates.js checks each checker.
    Day states take a date (default today). restKind: "train" | "rest" | "rest-cardio" (cardio planned today) | "none". */
 const dayPlan = dt => { try { return planFor(dt || today0()); } catch (e) { return null; } };
-const isPreStart = dt => !!dayPlan(dt)?.pre;
 const isTrainDay = dt => !!dayPlan(dt)?.code;
 const isRestDay = dt => { const p = dayPlan(dt); return !!p && !p.pre && !p.code; };
 const restKind = dt => isTrainDay(dt) ? "train" : !isRestDay(dt) ? "none" : (!dt || +dt === +today0()) && cardioToday() ? "rest-cardio" : "rest";
-const isIntroWeek = dt => dayPlan(dt)?.week === 0;
-const isDeloadWeek = w => isDl(+w);   // the plan's deload week, or a deload week the person accepted in the review
 const sessionDoneToday = () => { const p = dayPlan(); return !!(p && p.code && sessFinished(p.week, p.code)); };
 const isFemale = () => settings.gender === "female", isMale = () => settings.gender === "male";
 const stdF = () => settings.std === "f";   // women's strength standards and classes (asked in setup when sex is not male or female)
@@ -840,7 +840,7 @@ const old70 = () => !CV() && ageNow() >= 70, noMax = () => u18() || old70(), e1M
 const minReps = r => old70() && /^\s*\d+(\s*[-–]\s*\d+)?\s*$/.test(r) ? String(r).replace(/\d+/g, n => Math.max(3, n)).replace(/^\s*3\s*[-–]\s*3\s*$/, "3") : r;
 const softTxt = t => !noFail() ? t : t.replace("0 to 3 reps short", "1 to 3 reps short").replace(/after failure/g, "with 1 good rep left").replace("you cannot do one more full rep", "1 good full rep is left").replace(/to failure again/g, "again until 1 good rep is left").replace(/to failure/g, "until 1 good rep is left");
 const teenRir = r => !noFail() || r == null || r === "" ? r : (v => /\d/.test(v) ? v.replace(/^1(?:\.\d+)?\s*[-–]\s*1$/, "1") : "1")(String(r).replace(/,?\s*(?:last set )?F$/i, "").replace(/\d+(?:\.\d+)?/g, n => String(Math.max(1, +n))));
-const isTeen = () => u18(), hasGuardian = () => !!settings.ageOk?.guardian;
+const isTeen = () => u18();
 const hasGoal = g => (settings.goals || []).includes(g);
 const hasCardioPlan = () => !!cardioGoal();
 const hasMeet = () => !!(settings.pl && settings.pl.date);
@@ -1273,7 +1273,11 @@ function lateShiftH() {
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
 const dateForIndex = i => addD(start, i - 4);
-const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+// answers for the same text are kept: a long history asks for a few hundred texts, many thousand times
+const kept = f => { const m = new Map(); return t => { let v = m.get(t); if (v === undefined) { if (m.size > 5000) m.clear(); m.set(t, v = f(t)); } return v; }; };
+// the text of a day in one style, kept: the browser takes about 0.02 ms for each, and a page asks for hundreds
+const dateSay = o => { const f = kept(k => new Date(k / 512 | 0, k % 512 / 32 | 0, k % 32).toLocaleDateString("en-GB", o)); return d => f(d.getFullYear() * 512 + d.getMonth() * 32 + d.getDate()); };
+const fmtDate = dateSay({ weekday: "short", day: "numeric", month: "short" }), fmtDM = dateSay({ day: "numeric", month: "short" }), fmtMon = dateSay({ month: "short" });
 /* their own week (settings.wdays, Mon = 0): the block week starts on their first session date (Week 1 start), session
    codes D1..D6 follow the order of their training days from that weekday, every other day is rest. Before the
    start date nothing is planned (pre). Without wdays (the owner's sheet): Monday to Saturday, D1 = Monday. */
@@ -1367,9 +1371,11 @@ let reduceMotion = motionMQ.matches || settings.motion === "less";
 /* motion: the page slides in from the side of the tab you came from, cards rise one after another, numbers count up */
 function animateIn(dir) {
   if (reduceMotion) return;
-  const v = $("view"), t = $("top");
-  for (const el of [v, t.querySelector(".trtop .ttl") || t.querySelector(".wrap") || t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
-  [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
+  const v = $("view"), t = $("top"), pg = [v, t.querySelector(".trtop .ttl") || t.querySelector(".wrap") || t], cs = [...v.children].slice(0, 10);
+  for (const el of pg) el.classList.remove("in-left", "in-right", "in-fade");
+  cs.forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); });
+  void v.offsetWidth;   // one layout for all, so each animation starts again
+  for (const el of pg) el.classList.add("in-" + dir); for (const c of cs) c.classList.add("rise");
   countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
@@ -1403,13 +1409,13 @@ function dealDays(root, from) {
 function growBars(root) {
   if (reduceMotion || !root || !root.animate) return;
   const E = "cubic-bezier(.22,1,.36,1)";
-  [...root.querySelectorAll('i[style*="width"]')].slice(0, 40).forEach((b, k) => {
-    if (!b.offsetWidth) return;
+  [...root.querySelectorAll('i[style*="width"]')].slice(0, 40).map(b => [b, b.offsetWidth]).forEach(([b, w], k) => {   // every width first: a read after a write makes a new layout
+    if (!w) return;
     b.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%" }, { transform: "none", transformOrigin: "0 50%" }], { duration: 700, delay: 160 + Math.min(k, 12) * 35, easing: E, fill: "backwards" });
     // CH5: the number beside a bar counts up while the bar grows
     const v = b.closest(".bar")?.querySelector(".v") || b.closest("[data-sg]")?.querySelector(".sgv"), txt = v ? v.textContent.trim() : "";
-    if (v && /^\d+(\.\d)?$/.test(txt)) { const end = parseFloat(txt), dec = txt.includes(".") ? 1 : 0, d0 = 160 + Math.min(k, 12) * 35; v.textContent = (0).toFixed(dec);
-      setTimeout(() => { const t0 = performance.now(), step = now => { const q = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - q, 3); v.textContent = q < 1 ? (end * e).toFixed(dec) : txt; if (q < 1 && v.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step); }, d0); }
+    if (v && /^\d+(\.\d)?$/.test(txt)) { const end = parseFloat(txt), dec = txt.includes(".") ? 1 : 0, d0 = 160 + Math.min(k, 12) * 35; v.textContent = (0).toFixed(dec); const tn = v.firstChild;   // the text node: a new node each frame restyled the whole page (body:has() rules)
+      setTimeout(() => { const t0 = performance.now(), step = now => { const q = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - q, 3); tn.data = q < 1 ? (end * e).toFixed(dec) : txt; if (q < 1 && v.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step); }, d0); }
   });
   root.querySelectorAll(".days button.done, .dayprog .ok").forEach((d, k) => {
     d.animate([{ transform: "scale(1.45) rotate(-6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: 260 + k * 90, easing: E, fill: "backwards" });
@@ -1553,7 +1559,9 @@ function fitTitle() {
     while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
   const tx = h.closest(".tx"), broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) || !!tx && Math.max(h.scrollWidth, h.nextElementSibling.offsetWidth) > tx.clientWidth;
   const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
-  const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
+  // the biggest size that fits, in steps of 1 px from the start size. Each try costs a layout, so halve the range
+  const shrink = min => { const top = parseFloat(getComputedStyle(h).fontSize); if (!(top > min) || !broken()) return; const at = n => { h.style.fontSize = Math.max(min, top - n) + "px"; };
+    let lo = 1, hi = Math.ceil(top - min); while (lo < hi) { const n = (lo + hi) >> 1; at(n); if (broken()) lo = n + 1; else hi = n; } at(lo); };
   shrink(tx ? 10 : 18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
   if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); }
   h._fit = key;
@@ -2782,12 +2790,13 @@ function machSet(x) {
 }
 // a load typed for one machine is not the load of the next one
 function loadClear(x) { if (loggedSets(x)) return; x.load = ""; const d = ls.get("gl.loaddraft", {}) || {}; if (x.r in d) { delete d[x.r]; ls.set("gl.loaddraft", d); } }
-const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
+const machRow = n => { const m = keyMemo(); if (!m.row) { m.row = new Map(); (D.mach || []).forEach((v, i) => { if (v && !m.row.has(v[0])) m.row.set(v[0], i); }); } return m.row.get(n) ?? -1; };
 // Progress hunt 22 Dec: Machines J typed by hand as "LB", "lbs" or "Pin" was read as kg, so lb stacks scored 2.2 times too high and pin stacks were scored
 const unitNorm = t => { const u = String(t ?? "").trim().toLowerCase().replace(/\.$/, ""); return /^(lbs?|pounds?)$/.test(u) ? "lb" : /^(kgs?|kilos?|kilograms?)$/.test(u) ? "kg" : /^pins?$/.test(u) ? "pin" : /^(num|numbers?|steps?|levels?)$/.test(u) ? "num" : ""; };
 // a step of -5 or 2147483648 typed before 22 Dec is still in some sheets: + went down, loads snapped to nonsense. Out of range = not set.
 const inR = (v, lo, hi) => v != null && v >= lo && v <= hi ? v : null;
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: inR(num(v[3]), 0.1, 50), bar: inR(num(v[4]), 0, 300), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: unitNorm(v[9]), tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
+function machOf(n) { const c = keyMemo().mach; let o = c.get(n); if (!o) c.set(n, o = machRead(n)); return o; }   // one shared object per machine and task: read it, never change it
+function machRead(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: inR(num(v[3]), 0.1, 50), bar: inR(num(v[4]), 0, 300), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: unitNorm(v[9]), tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
 /* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
    You log the number the machine shows; the app converts only for strength scores. */
 const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
@@ -2824,11 +2833,13 @@ const relabel = (n, str) => { const u = unitOf(n); str = String(str); if (lbv(n)
 const EQTAGS = [["pin", "Pin-loaded"], ["plate", "Plate-loaded"], ["cable", "Cable"], ["smith", "Smith"], ["bar", "Barbell"], ["free", "Dumbbells / kettlebells"], ["uni", "One arm / leg at a time"], ["bw", "Bodyweight / assisted"], ["band", "Bands / chains"]];
 const baseOf = key => String(key).split(VSEP)[0];
 // memo for one task (like vrMemo): rows of 2 years ask for the same few keys thousands of times. saveMach and digest clear it.
-let tagMemo = null;
-function tagsOf(key) {
-  if (!tagMemo) { tagMemo = new Map(); queueMicrotask(() => { tagMemo = null; }); }
-  let t = tagMemo.get(key); if (!t) tagMemo.set(key, t = tagsRaw(key)); return t.slice();
+let tagMemo = null;   // { src: the Machines rows it was read from, tags, mach, row }
+function keyMemo() {
+  if (!tagMemo || tagMemo.src !== D.mach) { tagMemo = { src: D.mach, tags: new Map(), mach: new Map(), row: null }; queueMicrotask(() => { tagMemo = null; }); }
+  return tagMemo;
 }
+function tagsKept(key) { const c = keyMemo().tags; let t = c.get(key); if (!t) c.set(key, t = tagsRaw(key)); return t; }   // the kept list itself: read only
+function tagsOf(key) { return tagsKept(key).slice(); }
 function tagsRaw(key) {
   const m = machOf(key); if (m.tags) return m.tags.split(",").map(t => t.trim()).filter(Boolean);
   const n = baseOf(key), e = eqOf(n), t = new Set(), ce = catOf(n);
@@ -2844,9 +2855,9 @@ function tagsRaw(key) {
    score is bodyweight minus the number typed. A name with "assist" starts with the switch on. The switch lives in the
    Equipment box and is stored with the tags as "assist" (or "unassist" to switch a name-based one off); neither is a chip.
    Bands and chains: the tag gives no score, because the app cannot know the load they add through the rep. */
-const isAssist = key => { const t = tagsOf(key); return t.includes("assist") || (/assist/i.test(baseOf(key)) && !t.includes("unassist")); };
+const isAssist = key => { const t = tagsKept(key); return t.includes("assist") || (/assist/i.test(baseOf(key)) && !t.includes("unassist")); };
 function setAssist(key, on) { const t = new Set(tagsOf(key)); t.delete("assist"); t.delete("unassist"); if (on && !/assist/i.test(baseOf(key))) t.add("assist"); if (!on && /assist/i.test(baseOf(key))) t.add("unassist"); saveMach(key, { 10: [...t].join(",") }); }
-const hasTag = (key, ...ts) => { const t = tagsOf(key); return ts.some(z => t.includes(z)); };
+const hasTag = (key, ...ts) => { const t = tagsKept(key); return ts.some(z => t.includes(z)); };
 const eqSummary = key => tagsOf(key).filter(t => EQTAGS.some(e => e[0] === t)).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
 // one tag on or off -> the old machine fields follow, so the coach, plates and scores keep working
 function setTag(key, tag) {
@@ -2975,7 +2986,7 @@ function backOf(x) {
 function backCalc(x, a) {
   const K = assistK(x), ew = w => K ? K - w : w, ref = loggedSets(x) ? gapT(x) : Date.now();
   const all = hrows.concat(rows).filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && loggedSets(y)).map(y => ({ t: gapT(y), y: lbRow(saneRow(y, true)) })).filter(v => v.t != null && v.t < ref).sort((p, q) => p.t - q.t);
-  const top = y => y.s.filter(z => repsOf(z) > 0 && cLoad(y, z) != null).map(z => ({ w: cLoad(y, z), r: repsOf(z) })).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
+  const top = kept(y => y.s.map(z => ({ w: cLoad(y, z), r: repsOf(z) })).filter(v => v.r > 0 && v.w != null).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0]);
   const best = l => l.map(v => top(v.y)).filter(Boolean).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
   const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x) && !retW(x.week))) return null;
   const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => K || !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
@@ -3070,7 +3081,7 @@ const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a -
    after a warm-up set of 20 is real when the weeks before show 140). With no session before, only a slipped decimal counts:
    8 to 12.5 times the middle load, so a first session of 20, 20, 140 stays as logged. The row load is left out of the middle
    (it repeats set 1). Not caught: the same typo two sessions in a row, and loads under about 2.3 kg. */
-const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || assistK(p) || bwLift(p)) return w;
+const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s.every(v => v.reps === "" || !(sLoad(p, v) > 0) || w <= sLoad(p, v) * 5) || assistK(p) || bwLift(p)) return w;   // the usual row leaves here: no load is far above another
   const all = p.s.filter(v => v.reps !== "").map(v => sLoad(p, v)).filter(v => v > 0).sort((a, b) => a - b), mid = all[Math.floor((all.length - 1) / 2)];
   if (!(mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1)) return w;
   const was = sessionsOf(p).slice(0, 3);
@@ -4686,7 +4697,8 @@ const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\
 /* reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go.
    A note after the count is fine ("12/side", "10 each", "8 paused"), so the set is not called impossible. A weight ("12 kg"), a percentage
    or a date ("10-Aug", "10 Aug", 2026-10-08) is not a count: null. "40 m" stays: carries and sleds are logged in metres. */
-function repsTyped(v) {
+const repsTyped = v => repsKept(String(v ?? "")), repsKept = kept(repsRead), loadKind = kept(loadRead);
+function repsRead(v) {
   const t = String(v ?? "").trim(); let m;
   if ((m = /^(\d{1,2}):([0-5]\d)(?!\S)[^\d]*$/.exec(t))) return m[1] * 60 + +m[2];
   if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)\b[^\d]*$/i.exec(t))) return m[1] * 60;
@@ -4694,7 +4706,7 @@ function repsTyped(v) {
   m = /^(\d{1,5})([.,]\d{1,2})?(?!\s*[-–])[^\d]*$/.exec(t) || /^(\d{1,3})\s*(?:l|r|left|right)?\s*[+/–-]\s*\d{1,3}(?!\s*[-–/])[^\d]*$/i.exec(t); return m ? +m[1] : null;
 }
 // a typed load: "bad" = an impossible or misread number, "none" = words, or a number that is not the whole weight (pin 8, 20/side, 2x20), "kg" = num() reads it right
-function loadKind(t) {
+function loadRead(t) {
   if (/^[+-]?inf(inity)?$|^nan$|^[+-]?[\d.]+e[+-]?\d+$/i.test(t) || /^[£$€]?\s*-\s*[\d.,]/.test(t) || /^\d{1,3}(,\d{3})+$/.test(t)) return "bad";
   const bw = /^(bw|body.?weight)\s*/i.exec(t), r = bw ? t.slice(bw[0].length) : t, n = r.match(/\d+([.,]\d*)?|[.,]\d+/g) || [];
   return n.length !== 1 || (bw && !/^\+/.test(r)) || /\b(pins?|level|setting|hole|plates?)\b|side/i.test(r) ? "none" : "kg";
@@ -4709,7 +4721,8 @@ function setBad(y, z) {
 function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
   const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
   const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
-  const odd = z => z.reps !== "" && (setBad(y, z) || String(repsTyped(z.reps)) !== String(z.reps) || noKg(loadOf(y, z)));
+  // a set at the row's own good load with 0 to 99 reps is never odd
+  const odd = z => z.reps !== "" && !(/^(0|[1-9]\d?)$/.test(z.reps) && loadOf(y, z) === own) && (setBad(y, z) || String(repsTyped(z.reps)) !== String(z.reps) || noKg(loadOf(y, z)));
   if (!ownBad && !y.s.some(odd)) return y;
   // in the copy each set carries its own load, so a set that lost its kg does not take the row's
   /* For the coach, a set with real reps and a load over the limit (2000 typed for 200) stays, at the middle load of the session's
@@ -4941,7 +4954,10 @@ const planOf = x => { const p = prog[x.plain] || {}; if (!(x.week >= 1)) return 
   const v = (D.prog || []).find(v => v && v[0] === x.day && v[16] === x.orig), o = x.orig !== x.plain && prog[x.orig], rest = v ? v[13] || "90 s" : o ? o.rest : p.rest;
   return rest === p.rest ? p : { ...p, rest }; };
 function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
-function audioInit() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
+const audioMake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} };
+function audioInit() { audioMake(); try { ac.resume(); } catch (_) {} }
+// making it takes long on a phone: done at the first touch of a card, not inside the tap on Save
+document.addEventListener("pointerdown", ev => { if (!ac && settings.sound !== false && ev.target.closest?.("#deck")) setTimeout(audioMake, 0); }, { passive: true });
 function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
 /* Smart rest (1.44.0, roadmap item 5; Hypertrophy Encyclopedia 2026.1 rest rules): the plan's rest is the base. The set just
    logged can move it: a compound lift at 0-1 RIR gets at least 3 min; an isolation lift at 2+ RIR gets 90-120 s. Inside a
@@ -4988,8 +5004,10 @@ function restRestore() {
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 let tLast = 0;
+// a clock changes the text it has: a new text node (textContent) makes the browser work out the style of the whole page again
+const putTxt = (el, t) => { const n = el.firstChild; if (!n || n.nodeType !== 3 || n.nextSibling) el.textContent = t; else if (n.data !== t) n.data = t; };
 function tick() { const nw = Date.now(); if (tLast && nw < tLast - 1000) tEnd -= tLast - nw; tLast = nw;   // T56/C40: the clock went back: the rest keeps its time left
-  restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)), o = Math.floor((Date.now() - tEnd) / 1000); $("tT").textContent = o > 0 ? "+" + fmtT(o) : fmtT(s); $("timer").classList.toggle("over", o > 0); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+  restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)), o = Math.floor((Date.now() - tEnd) / 1000); putTxt($("tT"), o > 0 ? "+" + fmtT(o) : fmtT(s)); $("timer").classList.toggle("over", o > 0); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
 /* TN13: +15 drops a small block onto the end of the timer bar, -15 lifts one off, so the tap is seen */
 function restBlk(up) {
   const t = $("timer"); if (reduceMotion || !t.animate) return;
@@ -5003,7 +5021,6 @@ $("tSkip").onclick = () => { pracTick("rest"); ls.del("gl.rest"); clearInterval(
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
 const REGIONS = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves - gastrocnemius","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs","Lower back","Neck","Hip flexors","Shins","Calves - soleus"];
-const PRI = new Set(["Chest - upper","Chest - mid/lower","Quads - vasti","Lats","Upper back"]);
 /* Sunday review groups = the person's own top 3 muscles (settings.priority). The Weekly Review keeps 3 group slots;
    a slot keeps its columns (index, suggestion, decision, soreness average, Daily soreness column) and only its muscle,
    its 2 anchor lifts and its labels change. Slot muscle = the label in row 6 of the index column ("Chest index"). */
@@ -5293,7 +5310,7 @@ function lineChart(pts, avg, proj, band) {
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  const lblS = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
+  const lblS = d => { const dt = dateForIndex(d); return dt.getDate() + " " + fmtMon(dt); };
   const sp = avg.map(p => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), lblS(p[0]) + " · " + p[1].toFixed(1) + " kg"]);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart" data-mokey="${avg.length}|${avg.length ? avg[avg.length - 1].join("|") : ""}|${pts.length}"${sp.length > 1 ? ` data-scrub='${esc(JSON.stringify(sp))}'` : ""}>`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
@@ -5310,7 +5327,7 @@ function lineChart(pts, avg, proj, band) {
     const yl = f[1] + band.lo * wk, yh = f[1] + band.hi * wk; s += `<polygon class="goalband" points="${X(f[0])},${Y(f[1])} ${X(proj.to[0])},${Y(Math.min(yh, y1))} ${X(proj.to[0])},${Y(Math.max(yl, y0))}" fill="color-mix(in srgb,var(--grn) 18%,transparent)"/>`; }
   if (proj && proj.lo != null) s += `<polygon class="projcone" points="${X(proj.from[0])},${Y(proj.from[1])} ${X(proj.to[0])},${Y(proj.hi)} ${X(proj.to[0])},${Y(proj.lo)}" fill="color-mix(in srgb,var(--cyan,#19D3DA) 16%,transparent)"/>`;   // K5: the 95% range of the 4-week trend
   if (proj) s += `<line class="proj" x1="${X(proj.from[0])}" y1="${Y(proj.from[1])}" x2="${X(proj.to[0])}" y2="${Y(proj.to[1])}" stroke="var(--cyan,#19D3DA)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="${X(proj.to[0])}" cy="${Y(proj.to[1])}" r="3" fill="none" stroke="var(--cyan,#19D3DA)" stroke-width="2"/><line x1="${X(proj.from[0])}" x2="${X(proj.from[0])}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(proj.from[0]) + 3}" y="${T + 8}">Today</text>`;
-  const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
+  const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + fmtMon(dt); };
   s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text>${ends}</svg>`;
   return s;
 }
@@ -5431,7 +5448,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
-      BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
+      BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -5448,11 +5465,11 @@ function viewProgress0() {
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
   if (!progApi && (sub === "pl" || (!isDsk() && !progFail))) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
   if (sub === "pl") { $("view").innerHTML = progApi.plView(); hideOff($("view")); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
+  // only the parts of the open sub-tab are worked out (all four were, for each draw)
   let h = "";
-  const S = {};
+  const S = {}, ov = sub === "overview", bo = sub === "body", sr = sub === "strength";
   // week in a nutshell
-  h = "";
-  if (w >= 1) {
+  if (ov && w >= 1) {
     const wr = rows.filter(x => x.week === w), hardW = wr.reduce((a, x) => a + (num(x.hard) || 0), 0), prW = wr.filter(isPR).length;
     const ds = ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length && !skipped(w, d)), daysDone = ds.filter(d => dayRows(w, d).some(loggedSets)).length;
     h += `<section class="card"><div class="nutlabel">Week ${w} in a nutshell</div><div class="kpis">
@@ -5463,6 +5480,7 @@ function viewProgress0() {
   S.nut = h; h = "";
   // Sunday review
   // #268: no suggestion, index or decision yet for this week = nothing to decide: one sentence, no buttons
+  if (sub === "review") {
   const pa = (lsBlk("gl.rvauto")[w - 1] || {}).got || [], paL = w > 1 && pa.length ? `<p class="sub rvautol">The week ${w - 1} review was applied for you at 04:00, because no decision was made: ${pa.map(([g, o]) => esc(g) + " " + o).join(", ")}. <button type="button" class="linkbtn" data-riwk="${w - 1}">See or change week ${w - 1}</button></p>` : "";
   if (w >= 1 && !rvHasData(w)) h += `<section class="card sunrv"><h2>Sunday review</h2>${paL}<p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
   else if (w >= 1) {
@@ -5480,10 +5498,12 @@ function viewProgress0() {
     h += `${cardioNote() ? `<p class="sub" id="rvcardio"><b>Cardio</b> ${esc(cardioNote())}</p>` : ""}<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
   } else h += `<section class="card sunrv"><h2>Sunday review</h2><p class="sub">The first review is on the Sunday of week 1. Use ‹ › to pick a week.</p></section>`;
   S.review = h; h = "";
+  }
+  const tIdx = dailyIndexFor(today0());
+  if (bo) {
   // body weight
   const pts = [], avg = [];
   // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
-  const tIdx = dailyIndexFor(today0());
   D.daily.forEach((r, i) => { if (i > tIdx) return; const a = bwKg(r[colIdx("I")]), b = wAvg(i); if (a != null) pts.push([i, bwNum(a)]); if (b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit; H5: 9999, 0, -5 or "around 80" is not a weigh-in
   /* K4 (Body Composition Measures 9.2.3): no up/down colours; "Change this week" only past 0.5% of body weight;
      "Since start" from the first 7-day average with 4+ weigh-ins; the 4-week trend from wtRate. Under 18 with calm mode
@@ -5500,34 +5520,27 @@ function viewProgress0() {
     ${chg == null ? "" : `<div class="hint">Change this week: ${chgOk ? esc(rv(w, RV.chg)) + " kg" : "within normal day-to-day spread"}.</div>`}
     ${calAdvice(tIdx) ? `<div class="hint">${esc(calAdvice(tIdx))}</div>` : ""}</section>`;
   S.weight = calmMode() ? "" : kgText(h); h = "";   // SG1
-  // sets per region
-  const vals = REGIONS.map((n, k) => [n, num(rv(w, k < 19 ? 24 + k : 68 + k - 19)) || 0]).filter(([, v], k) => k < 19 || v > 0);   // EQ5 regions (Weekly Review BQ:BU) show once they have sets
-  const mx = Math.max(10, ...vals.map(v => v[1]));
-  h += `<section class="card"><h2>Hard sets this week</h2><div class="sub">Sessions done: ${esc(rv(w, RV.sessions) || "0")}. Red = priority muscles.</div><div class="bars">${vals.map(([n, v]) => `<div class="bar ${PRI.has(n) ? "p" : ""}"><span>${esc(n)}</span><span class="tr2"><i style="width:${100 * v / mx}%"></i></span><span class="v">${v ? (Math.round(v * 10) / 10) : "–"}</span></div>`).join("")}</div></section>`;
-  S.sets = h; h = "";
   // recovery
   const prev = w > 0 ? w - 1 : null;
   const WN = ' data-needs="wearable"', rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest, WN],["Recovery %", RV.rec, WN],["HRV ms", RV.hrv, WN],["RHR bpm", RV.rhr, WN],["Calories", RV.kcal, ' data-needs="body"'],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => (r[2] !== WN || can("wearable")) && !(calmMode() && r[0] === "Calories"));   // the phone page copies the text of these rows: a tag alone is not enough
   h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
     ${rec.map(([l, c, needs = ""]) => `<tr${needs}><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
   S.recovery = h;
-  const prList = rows.filter(x => loggedSets(x) && isPR(x)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8);
-  S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
-  const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
-  S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · ${tapWord()} one for its history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
-  const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
+  }
+  if (sr) { const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
+  S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · ${tapWord()} one for its history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`; }
+  if (ov) { const st = streaks(), bd = badges(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
   S.streak = `<section class="card strk"><div class="kpis"${hiddenF("I") ? ' style="grid-template-columns:repeat(2,1fr)"' : ""}>${!runOff() && st.weeks >= 2 ? `<div class="kpi kfire">${streakFire(st.weeks)}<div class="v">${st.weeks}</div><div class="l">Weeks on target</div></div>` : `<div class="kpi"><div class="v">${st.sessions}</div><div class="l">Sessions</div></div>`}${hiddenF("I") ? "" : `<div class="kpi"><div class="v">${st.checks}</div><div class="l">Check-ins</div></div>`}<div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${bdTiles(bd, bdNew)}<details class="bdall"${bd.some(x => x[2] && bdNew.includes(x[1])) ? " open" : ""}><summary>See every badge</summary>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
-      return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
+      return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + fmtDM(new Date(bdWhen[n] + "T12:00:00")) : "") + " · " : "") + how;
         const owl = ok && n === "Night owl";
-        const cnt = /(\d[\d.,]*) of (\d[\d.,]*)/.exec(how || ""), day = bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+        const cnt = /(\d[\d.,]*) of (\d[\d.,]*)/.exec(how || ""), day = bdWhen[n] ? " " + fmtDM(new Date(bdWhen[n] + "T12:00:00")) : "";
         const rs = `<u class="rs" aria-hidden="true"><span>${ok ? "✓" + day : cnt ? cnt[1] + " / " + cnt[2] : Math.round((+p || 0) * 100) + "%"}</span>${ok ? "" : "<i><b></b></i>"}</u>`;   // RW89: short right side of the row
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}${owl ? " owl" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}">${owl ? `<canvas class="bdsky" data-pfx="weather/shooting-stars||.6" data-loop="1" aria-hidden="true"></canvas>` : ""}<i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}${rs}</span>`; }).join("")}</div></div>`; }).join("")}
     </details>
-    <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
-  S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), ...(progApi && sub === "strength" ? progApi.stCards().map(([t, h]) => stTag(t, h)) : []), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), pt("body"), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+    <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`; }
+  const pick = { overview: () => [recStrip(records(), w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: () => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", recCard()), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), ...(progApi && sub === "strength" ? progApi.stCards().map(([t, h]) => stTag(t, h)) : []), stTag("lifts", S.exlist)]; }, body: () => [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), pt("body"), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: () => [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub]();
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join(""); hideOff($("view"));
@@ -5597,7 +5610,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ex
 let stTab = "lifts";
 function strengthMore() {
   const out = {}, done = rows.filter(y => loggedSets(y)), t0 = today0(), nowI = dailyIndexFor(t0), nowWk = Math.floor(nowI / 7);
-  const dOf = y => dateForIndex(dIndexOf(y)), dd = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const dOf = y => dateForIndex(dIndexOf(y)), dd = fmtDM;
   const e1Row = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
   // DS16 anchor lifts: the first lift of each plan day, best estimated max per week from the log
   { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(isDsk() ? 4 : 6)].map((_, k, a) => w - a.length + 1 + k).filter(k => k >= 1);
@@ -5723,7 +5736,7 @@ document.addEventListener("toggle", ev => { const d = ev.target; if (!d.open || 
 function bodyCharts(tIdx) {
   const W = 340, H = 150, L = 34, R = 34, T = 12, B = 24, n = v => num(v);
   const ax = (x0, x1, y0, y1) => ({ X: x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y: y => T + (y1 - y) / ((y1 - y0) || 1) * (H - T - B) });
-  const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }); };
+  const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + fmtMon(d); };
   const card = (needs, t, sub, svg, hint) => `<section class="card dych" ${needs}><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
   let out = "";
   // DY2 weigh-in calendar: last 5 weeks, filled = weighed in (K2)
@@ -5901,6 +5914,7 @@ let planWeek = null, planWeekDay = null;
 const dayMins = rs => Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, nSets = rs => rs.reduce((a, x) => a + (+x.sets || 0), 0);
 // #274: week 0 = the intro days: shown when an intro session is logged or today is an intro day; a new plan starts at week 1
 const planMinW = () => rows.some(y => y.week === 0 && loggedSets(y)) || (p => p && p.week === 0 && p.code)(planFor(today0())) ? 0 : 1;
+const abc = new Intl.Collator("en", { sensitivity: "base" });
 function viewPlan() {
   if (subRoute === "cardio" && trCardio()) { location.replace("#train"); return; }   // on Cardio, the Cardio part is Train
   const sub0 = subRoute === "library" ? "machines" : subRoute, sub = ["week", "program", "machines", "cardio", "build", "import", "ex"].includes(sub0) ? sub0 : "week"; guideSub = sub;
@@ -5965,8 +5979,9 @@ function viewPlan() {
     // every lift in the plan plus every lift swapped or added in the log, grouped by main muscle, closed by default
     // plus every exercise in your Library tab and the app's built-in list: lifts you use show their settings, the rest open on tap
     const used = new Set([...Object.keys(prog), ...rows.map(x => x.plain)].filter(Boolean)), lib = libList(), cat = catList();
-    const names = [...new Set([...used, ...lib.map(e => e.name), ...cat.map(e => e.name)])].filter(Boolean).sort((a, b) => nice(a).localeCompare(nice(b), "en", { sensitivity: "base" }));
-    const credOf = n => (lib.find(e => e.name === n) || cat.find(e => e.name === n) || catOf(n) || {}).cred || MUSC.map(() => 0);
+    const names = [...new Set([...used, ...lib.map(e => e.name), ...cat.map(e => e.name)])].filter(Boolean).map(n => [nice(n), n]).sort((a, b) => abc.compare(a[0], b[0])).map(x => x[1]);
+    const byName = new Map(); for (const e of [...lib, ...cat]) if (!byName.has(e.name)) byName.set(e.name, e);
+    const credOf = n => (byName.get(n) || catOf(n) || {}).cred || MUSC.map(() => 0);
     // one block per exercise (its settings, edit button and saved machines), so search shows or hides the whole block
     const row = n => `<div class="mitem" data-mq="${esc(normQ(n))}"${machQ && !qHit(n, machQ) ? " hidden" : ""}>` + (used.has(n) || machRow(n) >= 0 ? plApi.exForm(n)
       : `<details class="mrow mlite" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(credText(credOf(n)))}</span></summary></details>`) + `</div>`;
@@ -6035,13 +6050,15 @@ document.addEventListener("click", ev => {
 const sessDay = () => { const t = dayRows(week, day).map(atMs).filter(v => v != null).sort((a, b) => a - b)[0], d = t != null ? new Date(t - Math.max(dayEndH(), lateShiftH()) * 3600000) : dateForIndex(dIndexOf({ week, day })); d.setHours(0, 0, 0, 0); return d; };   // the day the open session was done (its first saved set), else its planned day; not the day on the phone (#447)
 const pastDay = t => +sessDay() >= +today0() ? t : t.replace(/\. Today it was /g, ". In that session it was ").replace(/ since you started today\./g, " since you started, in that session.").replace(/\bis ([^.]*?) today, up from/g, "was $1 that day, up from").replace(/more (sessions?) like today/g, "more $1 like that one").replace(/\b(T|t)oday's session/g, (_, c) => (c === "T" ? "T" : "t") + "hat session").replace(/\b(T|t)oday\b/g, (_, c) => (c === "T" ? "T" : "t") + "hat day");
 const dIndexOf = y => y.di != null ? y.di : y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
-function lifeTags(y) {
+// the first row of each logged session of this block, oldest first: lifeTags looks up the one before y (records asks for every session)
+const sessTimes = () => { const by = new Map(); for (const z of rows) if (loggedSets(z)) { const t = tkey(z); if (!by.has(t)) by.set(t, z); } return [...by].sort((a, b) => a[0] - b[0]); };
+function lifeTags(y, S) {
   const i = dIndexOf(y), tags = [], sleep = num(dval(i, "AC")), rec = num(dval(i, "T"));
   const kcalPrev = num(dval(Math.max(0, i - 1), "K")), tgtK = num(tgt("Calorie target, now"));
   if (sleep != null && sleep < 6) tags.push(["sleep", "Slept " + fmtKg(Math.round(sleep * 10) / 10) + " h"]);
   if (rec != null && rec < 34) tags.push(["red", "Red recovery " + rec + "%"]);
   if (kcalPrev != null && tgtK != null && kcalPrev < tgtK - 300 && !calmMode()) tags.push(["deficit", "Deficit day"]);   // Hide weight and calories hides calorie-based tags too
-  const ty = tkey(y); let before = null, tb = -Infinity; for (const z of rows) { const t = tkey(z); if (t < ty && t > tb && loggedSets(z)) { before = z; tb = t; } }   // the session just before y, in one pass (T52 hunt)
+  const ty = tkey(y); let lo = 0, hi = S.length; while (lo < hi) { const m = (lo + hi) >> 1; S[m][0] < ty ? lo = m + 1 : hi = m; } const before = lo ? S[lo - 1][1] : null;   // the session just before y
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
 }
@@ -6072,20 +6089,19 @@ let recMemo = null;
 function records(gymId) { const k = (gymId || "") + "|" + (settings.bestFrom || ""); recMemo = recMemo || {}; return recMemo[k] || (recMemo[k] = records0(gymId)); }
 function records0(gymId) {
   // every logged session, newest first, with what it achieved
-  const out = [], byEx = {}, bf = bestFromI();
+  const out = [], byEx = {}, bf = bestFromI(), S = sessTimes();
   const sess = vrows().filter(y => loggedSets(y) && num(y.load) != null && (!gymId || rowGym(y) === gymId)).sort((a, b) => tkey(a) - tkey(b));
   for (const y of sess) {
-    const c = capOf(y, rirT(y.rir)).cap; if (!c) continue; const i = dIndexOf(y), hist = (byEx[keyOf(y) + "|" + vk(y)] || []).filter(h => bf == null || i < bf || h.i >= bf), tags = lifeTags(y);   // AF202: from the bests-from date, only sets since then count
-    const best = hist.length ? Math.max(...hist.map(h => h.c)) : null;
+    const c = capOf(y, rirT(y.rir)).cap; if (!c) continue; const i = dIndexOf(y), key = keyOf(y) + "|" + vk(y), ex = byEx[key] = byEx[key] || [new Map(), new Map()], tags = lifeTags(y, S);
+    const max = bf == null || i < bf ? ex[0] : ex[1], best = max.has("") ? max.get("") : null;   // AF202: from the bests-from date, only sets since then count
     const top = y.s.filter(z => +z.reps > 0).reduce((a, z) => { const w = sLoad(y, z) || 0; return !a || w > a.w || (w === a.w && +z.reps > a.r) ? { w, r: +z.reps } : a; }, null);
     if (best != null && c > best * 1.005) out.push({ y, kind: "best", label: "New best", tags, top });
     else if (best != null && tags.length) {
       for (const [k, l] of tags) {
-        const same = hist.filter(h => h.tags.some(t => t[0] === k));
-        if ((!same.length || c > Math.max(...same.map(h => h.c))) && c >= best * 0.95) { out.push({ y, kind: k, label: "Best on " + l.toLowerCase().replace(/^slept /, "") , tags, top }); break; }
+        if (!(c <= max.get(k)) && c >= best * 0.95) { out.push({ y, kind: k, label: "Best on " + l.toLowerCase().replace(/^slept /, "") , tags, top }); break; }
       }
     }
-    (byEx[keyOf(y) + "|" + vk(y)] = byEx[keyOf(y) + "|" + vk(y)] || []).push({ c, tags, i });
+    for (const m of bf != null && i >= bf ? ex : [ex[0]]) for (const k of ["", ...tags.map(t => t[0])]) if (!(m.get(k) >= c)) m.set(k, c);
   }
   return out.reverse();
 }
@@ -6125,7 +6141,7 @@ function recCard() {
   if (recGym && !gymBy(recGym)) recGym = "";
   const recs = records(recGym), gc = gyms().length > 1 ? `<div class="chips sm recgyms" role="group" aria-label="Gym">${[["", "All gyms"], ...gyms().map(g => [g.id, g.name])].map(([v, l]) => `<button type="button" data-act="recgym" data-v="${esc(v)}" class="${recGym === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>` : "";
   if (!recs.length) return `<section class="card"><h2>Records</h2>${gc}<p class="sub">No records yet${recGym ? " at this gym" : ""}.</p>${moPlinth()}</section>`;
-  return `<section class="card recs" id="reca"><h2>Records</h2>${gc}${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map((r, i) => i ? recBtn(r) : recBtn(r).replace("<button ", `<button data-rk="${esc(tkey(r.y) + "|" + keyOf(r.y) + "|" + vk(r.y))}" data-rd="${dateForIndex(dIndexOf(r.y)).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}" `)).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
+  return `<section class="card recs" id="reca"><h2>Records</h2>${gc}${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map((r, i) => i ? recBtn(r) : recBtn(r).replace("<button ", `<button data-rk="${esc(tkey(r.y) + "|" + keyOf(r.y) + "|" + vk(r.y))}" data-rd="${fmtDM(dateForIndex(dIndexOf(r.y)))}" `)).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
 }
 function recFilter(card) {   // hide exercises that do not match the search; open folds that hold a hit
   const q = (card.querySelector("[data-recq]")?.value || "").trim().toLowerCase();
@@ -7252,7 +7268,7 @@ let moClkI = 0, moClkHide = 0;
 function moClkPut() {
   const m = moClk(), pl = document.querySelector("#top .trpl"), tb = pl || document.querySelector("#top .tbtns"); if (!m || !tb) return;
   tb.insertAdjacentHTML(pl ? "beforeend" : "afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
-  clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk"), m = e && moClk(); if (!m) { e?.remove(); return clearInterval(moClkI); } e.querySelector("b").textContent = moClkT(m); e.classList.toggle("paused", !!m.pausedAt); }, 1000);
+  clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk"), m = e && moClk(); if (!m) { e?.remove(); return clearInterval(moClkI); } putTxt(e.querySelector("b"), moClkT(m)); e.classList.toggle("paused", !!m.pausedAt); }, 1000);
 }
 function moClkFly(r0) {   // the Save button (rect r0) flies to the clock's place in the header and rounds into it
   const c = document.querySelector("#top .mo-clk"); if (!c || reduceMotion || !c.animate) return;
@@ -8615,7 +8631,8 @@ const varChoices = n => /machine|cable|smith|\bdb\b|dumbbell/i.test(n) && varFam
 // a variant written into the exercise name -> { parent, code }
 const VAR_NAME = [["paused", /\bpause[ds]?\b/i, /\s*\bpause[ds]?\b\s*/i], ["closegrip", /close[- ]grip/i, /\s*close[- ]grip\s*/i], ["larsen", /larsen/i, null], ["spoto", /spoto/i, null], ["feetup", /feet[- ]up/i, /\s*feet[- ]up\s*/i],
   ["tempo", /\btempo\b/i, /\s*\btempo\b\s*/i], ["deficit", /deficit dead/i, /\s*deficit\s*/i], ["rackpull", /rack pull/i, null], ["block", /block pull/i, null], ["snatchgrip", /snatch[- ]grip dead/i, /\s*snatch[- ]grip\s*/i], ["box", /box squat/i, /\s*box\s*/i], ["pin", /pin (press|squat)|anderson/i, null], ["floor", /floor press/i, null], ["board", /board press/i, null], ["pushpress", /push press/i, null], ["zpress", /\bz[- ]press/i, null]];
-function varOfName(n) {
+const varOfName = kept(varRead);
+function varRead(n) {
   for (const [code, rx, strip] of VAR_NAME) if (rx.test(n)) {
     if (code === "deficit" && /push-?up/i.test(n)) return null;
     const fam = ["larsen", "spoto", "board", "floor"].includes(code) || (code === "pin" && /press/i.test(n)) ? "bench" : ["block", "rackpull"].includes(code) ? "deadlift" : ["pushpress", "zpress"].includes(code) ? "ohp" : code === "box" || (code === "pin" && /squat|anderson/i.test(n)) ? "squat" : varFam(n);
@@ -8633,8 +8650,8 @@ function vrows() {
   for (const y0 of hrows.concat(rows)) {   // earlier blocks first (read-only, x.arch = block number), then this block
     const y = saneRow(y0);   // impossible sets left out of Progress (setBad)
     const cv = z => z.v === "str" ? "" : (z.v || "");   // a strength set is the lift itself, not a variant (own PB and score stay shared)
-    const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(cv))];
-    if (!nv && !codes.some(Boolean)) { out.push(y); continue; }
+    const nv = varOfName(y.plain); if (!nv && !y.s.some(z => z.reps !== "" && cv(z))) { out.push(y); continue; }
+    const codes = [...new Set(y.s.filter(z => z.reps !== "").map(cv))];
     for (const c of codes.length ? codes : [""]) {
       const parent = nv ? nv.parent : y.plain, code = c || (nv ? nv.code : ""), fam = nv && !c ? nv.fam : varFam(parent);
       const key = code ? varKey(parent, code) : y.plain;
@@ -8767,7 +8784,7 @@ function strength(win = "now") {
   if (!logged.length) return null;
   const last = Math.max(...logged.map(dIndexOf));
   const ex = {}, byLift = {}, unsc = {};
-  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) (byLift[keyOf(y) + (vk(y) ? VSEP + vk(y) : "")] = byLift[keyOf(y) + (vk(y) ? VSEP + vk(y) : "")] || []).push(y);   // each machine (brand / model / gym) is its own lift: own PB and e1RM
+  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) { const v = vk(y), k = keyOf(y) + (v ? VSEP + v : ""); (byLift[k] = byLift[k] || []).push(y); }   // each machine (brand / model / gym) is its own lift: own PB and e1RM
   const building = win === "start" && !baseDone();
   for (const [n, list] of Object.entries(byLift)) {
     // a machine key "Lift @ Machine" scores on the movement's table; its own Machines row decides "measured" and the trust weight
@@ -9047,14 +9064,6 @@ function plForecast(o, meetWk, nowWk) {
   const sl = Math.max(-0.01 * o.e1, Math.min(0.005 * o.e1, p.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / den)), last = p[p.length - 1];
   return { sl, at: last[1] + sl * Math.max(0, meetWk - Math.max(last[0], nowWk == null ? last[0] : nowWk)), from: last };
 }
-/* points */
-const PL_DOTS = { m: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.0000010930], f: [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706] };
-const PL_WILKS = { m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-06, -1.291e-08], f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-05, -9.054e-08] };
-const PL_GL = { m: [1199.72839, 1025.18162, 0.00921], f: [610.32796, 1045.59282, 0.03048] };   // classic (raw / sleeves)
-const plPoly = (c, x) => c.reduce((a, k, i) => a + k * x ** i, 0), plClamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const plDotsK = (sx, bw) => 500 / plPoly(PL_DOTS[sx], plClamp(bw, 40, sx === "m" ? 210 : 150));
-const plWilksK = (sx, bw) => 500 / plPoly(PL_WILKS[sx], sx === "m" ? plClamp(bw, 40, 201.9) : plClamp(bw, 26.51, 154.53));
-const plGlK = (sx, bw) => { const [A, Bc, C] = PL_GL[sx]; return 100 / (A - Bc * Math.exp(-C * bw)); };
 // fatigue: weeks where the logged effort ran at least 1 rep harder than planned, and weeks where the estimated max fell
 function plFatigue(o) {
   const wks = Object.keys(o.sets).map(Number).sort((a, b) => a - b), rowsW = wks.map(w => { const S = o.sets[w].filter(z => z.q != null); if (!S.length) return null; const top = S.reduce((a, z) => z.w > a.w || (z.w === a.w && z.q < a.q) ? z : a, S[0]); return { w, plan: top.plan, got: top.q, felt: top.felt, hard: top.q <= top.plan - 1 }; }).filter(Boolean).slice(-3);
@@ -10699,16 +10708,16 @@ async function loadBlocks(look) {
   const found = new Set(Object.keys(known).map(Number).filter(n => !(settings.blocks || {})[n] && n > last));
   const want = Object.keys(known).map(Number).filter(n => n > 0 && !(D.hist || []).some(b => b.n === n)); if (!want.length) return;
   const got = [];
-  for (const n of want) {
+  await Promise.all(want.map(async n => {
     try {
       let st = known[n].start;
       const [log, d6] = await getRanges([`'Block ${n} Log'!A5:AV700`, ...(st ? [] : [`'Block ${n} Daily'!A6:A6`])]);
       if (!st) { const d = parseDay(((d6 || [])[0] || [])[0]) || parseDayText(((d6 || [])[0] || [])[0]); if (d) st = isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)); }
-      if (!st) continue;
-      if (found.has(n) && start && st === isoOf(start)) continue;   // copy tabs of "Start the next block" that did not finish: they hold the live block, not a past one
+      if (!st) return;
+      if (found.has(n) && start && st === isoOf(start)) return;   // copy tabs of "Start the next block" that did not finish: they hold the live block, not a past one
       got.push({ n, start: st, log: (log || []).map(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== "") ? v : []) });
     } catch (_) {}   // no tab (deleted or renamed): that block is left out
-  }
+  }));
   if (!got.length) return;
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
@@ -11057,7 +11066,7 @@ const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
 const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, dateSay, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
     records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
