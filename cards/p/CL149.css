@@ -130,7 +130,7 @@
 @keyframes mp137b { 
   50% { opacity: 0; }
 }
-.gcard.p-CL149 .mp137sp .mp137sa{position: relative;}
+.gcard.p-CL149 .mp137sp .mp137sa{position: relative; isolation: isolate;}
 .gcard.p-CL149 .mp137sp .mp137sb{position: absolute; inset: 0px; z-index: 5; mask: url("../img/spr4_a.png") 0px 0px / 100% 100% no-repeat;}
 .gcard.p-CL149 .mp137fibo{position: absolute; inset: 0px; width: 100%; height: 100%; z-index: 7; pointer-events: none; border-radius: 18px;}
 .gcard.p-CL149 .mp137tape{position: absolute; z-index: 12; height: auto; pointer-events: none; filter: drop-shadow(rgba(0, 0, 0, 0.18) 0px 0.15cqw 0.2cqw);}

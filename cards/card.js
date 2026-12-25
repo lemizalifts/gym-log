@@ -47,11 +47,14 @@
   }
   function fill(html, d, opts) {
     const mv = d.moves || [], nm = d.nums || [];
-    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)) };
+    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, art2: splice(d), level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)) };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
     for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; v["n" + (i + 1) + "x"] = wrong((nm[i] || {}).value); }
     return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
   }
+  // Splice: the other half is a card of another type (the same pairs as the frames in the pieces), with a picture that stays the same for this card
+  const OTHER = { PW: "EN", PU: "IR", GR: "PU", EN: "PW", IR: "PU", BO: "PU" }, ARTS = { PW: "PW101 PW121 PW123 PW12a PW45 PW64 PW67 PW77 PW81 PW82 PW98", PU: "PU02 PU101 PU113 PU130 PU147 PU211 PU61 PU97", EN: "EN107 EN124 EN17 EN41 EN45 EN58 EN85 EN86 EN93", IR: "IR110 IR163 IR218 IR231 IR235 IR237 IR241 IR250 IR251 IR64" };
+  const splice = d => { const l = (ARTS[OTHER[String(d.art).slice(0, 2)]] || ARTS.PU).split(" "); return l[[...(d.serial + d.art)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % l.length]; };
   // Struck proof crosses out this wrong number; the right one is written above it
   const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
