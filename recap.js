@@ -6,8 +6,13 @@
    Rules (Attendance and Nudges 2026, Part 4.1 to 4.3): weeks, not days in a row; a run shows only at 2 weeks or more and never
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
+<<<<<<< HEAD
    A page that depends on a setting says so: needs: "wearable" (gates.js); yearPages leaves it out. Motion follows the app's reduced-motion setting. */
 window.GN_RECAP_V = "1.356.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+=======
+   Wearable numbers only behind hasWearable(). Motion follows the app's reduced-motion setting. */
+window.GN_RECAP_V = "1.357.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+>>>>>>> origin/main
 window.GN_RECAP = G => {
 "use strict";
 const { can, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
