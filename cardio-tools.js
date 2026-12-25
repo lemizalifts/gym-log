@@ -14,7 +14,7 @@
    Storage: settings.ctB (last build), settings.ctWalk (presets). Sessions are rows of the Cardio tab with the extra
    fields as JSON in column K ("More"), written by tt.js's addRow (the same save path as runs and conditioning). */
 "use strict";
-window.GN_CT_V = "1.359.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CT_V = "1.360.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CT = A => {
   const { $, esc, num } = A, S = () => A.settings;
   const st = { open: true, tool: "int", res: null, gpx: null, eff: "mod", gEff: "easy" };
