@@ -1,6 +1,6 @@
 /* One list of what a part can need (Kyle 24 Dec). A part that depends on a setting says so once, and hides everywhere by itself:
      <section class="card" data-needs="body">      several needs: data-needs="body adult"      not: data-needs="!wearable"
-     one check-in box: data-needs="box:AC"
+     one check-in box: data-needs="box:P"
    The part goes before the screen shows it. The heading right before it goes too when nothing follows it, and so does a card with
    nothing else in it. A card with an id, or with one in its body, stays: app code
    may look for it. Before a <section>, a <details> or a new card the heading stays: put the tag on their shared parent. Pages draw again when they open: a setting
