@@ -21,13 +21,14 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
       const e = document.querySelector("#gymslot>:is(.gymat,.gymq)"); if (!e) return null;
       const left = n => { const r = document.createRange(); r.selectNodeContents(n); return Math.min(...[...r.getClientRects()].filter(x => x.width).map(x => x.left)); };
       const title = document.querySelector(".tli.on .card h2, .tli.on .card h3"), r = e.getBoundingClientRect();
-      return { dx: Math.round(left(e) - left(title)), edge: [Math.round(r.left), Math.round(innerWidth - r.right)], over: document.documentElement.scrollWidth - innerWidth, h: Math.round(r.height), text: e.innerText.replace(/\s+/g, " "),
+      return { dx: Math.round((e.matches(".hg") ? e.querySelector("svg").getBoundingClientRect().left : left(e)) - left(title)), edge: [Math.round(r.left), Math.round(innerWidth - r.right)], over: document.documentElement.scrollWidth - innerWidth, h: Math.round(r.height), text: e.innerText.replace(/\s+/g, " "),
         cut: [...e.querySelectorAll("button,input,span")].filter(b => { const q = b.getBoundingClientRect(); return q.right > innerWidth || b.scrollWidth > b.clientWidth + 1 && b.matches("button") || b.matches(".btn") && (b.scrollHeight > b.clientHeight + 1 || q.height < 43); }).map(b => b.outerHTML.slice(0, 60)) };
     });
     const ok = r => r && Math.abs(r.dx) <= 2 && !r.edge[0] && !r.edge[1] && r.over <= 0 && !r.cut.length, tag = `${w} px${ts ? " text " + ts : ""}`;
     const line = await look();
-    check(`${tag}: the gym line starts under the lift title's left edge, full width, nothing cut`, ok(line) && line.text.includes(name + " until 3 Jan") && !line.text.includes("·"), line);
-    if (w === 390 && !ts) check(`${tag}: a normal gym name is one slim line`, line && line.h <= 48, line);
+    check(`${tag}: the gym line starts under the lift title's left edge, full width, nothing cut`, ok(line) && line.text.includes(name) && line.text.includes("10 days left") && !line.text.includes("·"), line);
+    if (w === 390 && !ts) check(`${tag}: a normal gym name is one thin band, and a tap in 44 px hits it`, line && line.h <= 28 && await P.evaluate(() => { const r = document.querySelector(".hg").getBoundingClientRect(); return [2, r.height - 2, 42].every(y => document.elementFromPoint(120, r.top + y)?.closest("[data-gym=pick]")); }), line);
+    if (w === 390 && !ts) { const txt = async () => P.evaluate(() => [document.querySelector(".hg span").textContent, document.querySelector(".hg").classList.contains("away")].join()), says = []; for (const u of ["2026-12-25", "2026-12-24", null]) { await h.ev(`(settings.gymAt.until = ${JSON.stringify(u)}, trainHeader(), 1)`); says.push(await txt()); } await h.ev('(settings.gymAt = null, trainHeader(), 1)'); says.push(await txt(), await P.evaluate(() => document.querySelector(".hg b").textContent)); check(`${tag}: the band counts the days, and it is not blue at the usual gym`, says.join("|") === "1 day left ›,true|Last day ›,true|Change ›,true|Change ›,false|Home gym", says); await h.ev('(settings.gymAt = { id: "g2", until: "2027-01-03", day: "2026-12-24" }, trainHeader(), 1)'); }
     for (const k of ["first", "back", "same", "new", "pick", "name", "trip"]) {
       await h.ev(`(gymQ = { k: "${k}", g: gyms()[1], pos: null }, trainHeader(), 1)`); await P.waitForTimeout(150);
       const q = await look(); check(`${tag}: the gym question "${k}" lines up and nothing is cut`, ok(q), q);
