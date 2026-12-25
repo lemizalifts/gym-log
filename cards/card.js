@@ -88,7 +88,7 @@
     const box = all(".bn > b, .tyl > span, .mh > b, .mh > i, .sr > span, .fin150sn").flatMap(x => { const l = [], w = document.createTreeWalker(x, 4); while (w.nextNode()) { g.selectNodeContents(w.currentNode); l.push(g.getBoundingClientRect()); } return l; }).concat(all(".tb > b, .fin136lt, .mods img, .mc .dot").map(x => x.getBoundingClientRect()));
     e.remove(); return box.filter(b => b.width).map(b => [(b.left - o.left) * k, (b.top - o.top) * k, (b.right - o.left) * k, (b.bottom - o.top) * k]);
   }
-  function rip(r, box) {   // [the outline of the second half, the torn paper edge, the place of the tape]
+  function rip(r, box, id) {   // [the outline of the second half, the torn paper edge, the place of the tape]
     const W = 300, H = 450, DY = 3, N = H / DY + 1, X0 = 45, X1 = 262, FAR = 14, SHUT = 1e4, n = (a, b) => between(r, a, b);
     const top = n(110, 205), end = n(95, 205), w1 = n(6, 22), w2 = n(3, 9), p1 = n(0, 6), p2 = n(0, 6), f1 = n(5, 12), f2 = n(19, 38);
     const want = i => { const y = i / (N - 1); return top + (end - top) * y + w1 * Math.sin(p1 + f1 * y) + w2 * Math.sin(p2 + f2 * y); };
@@ -104,15 +104,27 @@
       from.push(back); cost = next;
     }
     let x = cost.indexOf(Math.min(...cost)); const way = [x]; for (let i = N - 2; i >= 0; i--) way.unshift(x = from[i][x]);
-    const edge = [], lip = []; let j = 0, w = 3;
-    for (let y = 0; y <= H; y += 1.5) {   // small teeth on the rip; the white core of the paper shows beside it, narrower next to a word
-      const i = Math.floor(y / DY), a = way[i], b = way[Math.min(N - 1, i + 1)]; j = j * 0.6 + n(-0.95, 0.95); w = Math.max(1, Math.min(8, w + n(-1.5, 1.5)));
-      const x = a + (b - a) * (y % DY) / DY + j, room = Math.min(8, ...box.filter(b => y > b[1] - 1 && y < b[3] + 1 && b[0] > x).map(b => b[0] - x - 1));
-      edge.push([+x.toFixed(1), y]); lip.push([+(x + Math.max(0.6, Math.min(w, room))).toFixed(1), y]);
+    /* The look comes from photos of torn paper (Kyle, 25 Dec): the print lets go before the paper does, so a strip of the white core shows.
+       It is wide where the tear runs at a slant and a hairline where it runs straight, it changes from one half to the other, its plies
+       end in a step, and it gets no wider than the words beside it let it. */
+    const edge = [], lip = [], out = [], ply = []; let j = 0, k = 0, w = 6, u = 0; const a1 = n(0, 6), a2 = n(9, 17), wide = n(15, 24);
+    for (let y = 0; y <= H; y += 1.5) {
+      const i = Math.floor(y / DY), a = way[i], b = way[Math.min(N - 1, i + 1)], slant = Math.abs(way[Math.min(N - 1, i + 5)] - way[Math.max(0, i - 5)]) / 30;
+      j = j * 0.6 + n(-0.95, 0.95); k = k * 0.7 + n(-1.3, 1.3); const x = a + (b - a) * (y % DY) / DY + j, room = Math.min(40, ...box.filter(b => y > b[1] - 3 && y < b[3] + 3 && b[2] > x).map(b => b[0] - x - 2.5));
+      w += (Math.max(0, wide * (0.12 + 0.75 * Math.sin(a1 + a2 * y / H) + slant * 0.55)) - w) * 0.22; w = Math.min(w, Math.max(0.8, room));
+      const free = Math.min(40, ...box.filter(b => y > b[1] - 3 && y < b[3] + 3 && b[0] < x).map(b => x - b[2] - 2.5));
+      u += (Math.max(0, wide * (-0.45 - 0.9 * Math.sin(a1 + a2 * y / H))) - u) * 0.22; u = Math.min(u, Math.max(0, free));
+      out.push([+(x - Math.max(0, Math.min(u + (u > 1 ? k : 0), free))).toFixed(1), y]); ply.push([+(x + w * 0.45 - u * 0.5 + j * 1.6).toFixed(1), y]);
+      edge.push([+x.toFixed(1), y]); lip.push([+(x + Math.max(0.8, Math.min(w + k, room))).toFixed(1), y]);
     }
-    const pts = l => l.map(p => p.join(" ")).join("L"), mid = way.reduce((a, b) => a + b, 0) / N, far = i => i * DY - H / 2, lean = way.reduce((a, v, i) => a + (v - mid) * far(i), 0) / way.reduce((a, _, i) => a + far(i) ** 2, 0);
+    const pts = l => l.map(p => p.join(" ")).join("L"), core = "M" + pts(out) + "L" + pts([...lip].reverse()) + "Z", seed = Math.floor(n(1, 900)), mid = way.reduce((a, b) => a + b, 0) / N, far = i => i * DY - H / 2, lean = way.reduce((a, v, i) => a + (v - mid) * far(i), 0) / way.reduce((a, _, i) => a + far(i) ** 2, 0);
     return ["polygon(" + edge.map(([x, y]) => +(x / 3).toFixed(2) + "% " + +(y / 4.5).toFixed(2) + "%").join(",") + ",100% 100%,100% 0)",
-      `<svg aria-hidden="true" class="mp137fibo" preserveAspectRatio="none" viewBox="0 0 300 450"><path d="M${pts(edge)}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3.2"/><path d="M${pts(edge)}L${pts([...lip].reverse())}Z" fill="#efebe2"/><path d="M${pts(lip)}" fill="none" stroke="#8d877b" stroke-opacity=".55" stroke-width=".5"/><path d="M${pts(edge)}" fill="none" stroke="#fff" stroke-width=".9"/></svg>`,
+      `<svg aria-hidden="true" class="mp137fibo" viewBox="0 0 300 450"><defs><clipPath id="${id}c"><path d="${core}"/></clipPath><filter id="${id}s" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="450"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="${id}t" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="450"><feGaussianBlur stdDeviation=".8"/></filter>`
+      // fine grain eats the outline into fibres; two sizes of bumps, lit from the top left, give the rough torn core
+      + `<filter id="${id}f" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="450" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".42 .85" numOctaves="3" seed="${seed}" result="fine"/><feTurbulence type="fractalNoise" baseFrequency=".055 .11" numOctaves="4" seed="${seed + 1}" result="big"/>`
+      + `<feDisplacementMap in="SourceAlpha" in2="big" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="1.15" result="soft"/><feColorMatrix in="fine" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" result="grain"/><feComposite in="soft" in2="grain" operator="arithmetic" k1="0" k2="2.7" k3="1.5" k4="-1.6" result="e"/><feComponentTransfer in="e" result="shape"><feFuncA type="linear" slope="2.6" intercept="0"/></feComponentTransfer>`
+      + `<feColorMatrix in="big" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" result="h"/><feComposite in="h" in2="grain" operator="arithmetic" k1="0" k2="1" k3=".16" k4="0" result="bumps"/><feDiffuseLighting in="bumps" surfaceScale="2" diffuseConstant="1.17" lighting-color="#fbf8f1" result="lit"><feDistantLight azimuth="225" elevation="56"/></feDiffuseLighting><feComposite in="lit" in2="shape" operator="in"/></filter></defs>`
+      + `<path d="M${pts(out)}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="5" transform="translate(-1.5 1.5)" filter="url(#${id}s)"/><path d="${core}" filter="url(#${id}f)"/><g clip-path="url(#${id}c)"><path d="M${pts(lip)}M${pts(out)}" fill="none" stroke="#3a342c" stroke-opacity=".42" stroke-width="2.2" filter="url(#${id}t)"/><path d="M${pts(out)}L${pts([...ply].reverse())}Z" fill="#7d766a" fill-opacity=".2"/><path d="M${pts(ply)}" fill="none" stroke="#4a4238" stroke-opacity=".38" stroke-width="1.5" filter="url(#${id}t)"/><path d="M${pts(ply)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".7" transform="translate(.9 -.4)"/></g></svg>`,
       `left:${(mid / 3 - 80.75).toFixed(1)}%;top:39.6%;width:161.5%;transform:rotate(${(90 - Math.atan(lean) * 57.3).toFixed(1)}deg)`];
   }
   // Struck proof crosses out this wrong number; the right one is written above it
@@ -142,13 +154,14 @@
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
     if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
+    const key = String(d.serial) + d.art, id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-";   // names of this card's own filters
     if (code === "CL140" || code === "CL196") {
-      const key = String(d.serial) + d.art, r = chance(code + key), id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-";
+      const r = chance(code + key);
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
       else { const [layer, flt] = bled(r, id); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
     }
     if (code === "CL149") {
-      const [half, edge, tape] = rip(chance(code + d.serial + d.art), words(h.match(/<div class="mp137sa">([\s\S]*?)<\/div><div class="mp137sb">/)[1]));
+      const [half, edge, tape] = rip(chance(code + key), words(h.match(/<div class="mp137sa">([\s\S]*?)<\/div><div class="mp137sb">/)[1]), id);
       h = h.replace('<div class="mp137sb">', '<div class="mp137sb" style="clip-path:' + half + '">').replace('<svg class="mp137fibo"></svg>', edge).replace(/(class="mp137tape"[^>]*style=")[^"]*/, "$1" + tape);
     }
     defs(LOOKS[code].defs || {});
