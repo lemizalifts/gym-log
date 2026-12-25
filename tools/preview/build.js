@@ -12,7 +12,8 @@ const PICK = { "new-visitor": "Brand-new visitor: sign in, sheet, setup, Today",
   for (const f of execSync("git ls-files", { cwd: REPO }).toString().split("\n").filter(f => f && !/^(tools\/|\.|.*\.md$)/.test(f))) {
     fs.mkdirSync(path.dirname(path.join(OUT, "app", f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(OUT, "app", f)); }
   let html = fs.readFileSync(path.join(OUT, "app", "index.html"), "utf8").replace(/\?v=[\d.]+/g, "");
-  html = html.replace('<script src="config.js">', '<script src="preview-data.js"></script>\n<script src="preview-shim.js"></script>\n<script src="config.js">');
+  if (!html.includes('<script src="config.js" defer>')) throw new Error("index.html: the config.js line changed, so the fake data would be missing");
+  html = html.replace('<script src="config.js" defer>', '<script src="preview-data.js"></script>\n<script src="preview-shim.js"></script>\n<script src="config.js" defer>');
   fs.writeFileSync(path.join(OUT, "app", "index.html"), html);
   fs.copyFileSync(path.join(__dirname, "shim.js"), path.join(OUT, "app", "preview-shim.js"));
   const data = { first: "new-visitor", version: ver, profiles: {}, seed: JSON.parse(fs.readFileSync(path.join(__dirname, "..", "test", "seed.json"), "utf8")) };
