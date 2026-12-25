@@ -46,6 +46,7 @@ jobs:
     permissions: { contents: read, actions: read }
     outputs:
       job: ${{ steps.j.outputs.job }}
+      zero: ${{ steps.j.outputs.zero }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false, sparse-checkout: .github/actions/claude }
@@ -56,6 +57,7 @@ jobs:
           case "$L" in run-qa|run-fuzz|run-flaky|run-deep) j="${L#run-}" ;; run-deep-all) j=deep ;; esac
           if [ -n "$S" ]; then bash .github/actions/claude/night.sh "$j" || exit 0; fi
           echo "job=$j" >> "$GITHUB_OUTPUT"
+          echo "zero=$(date -u +%F),$j,none,0.0000,$GITHUB_RUN_ID;" >> "$GITHUB_OUTPUT"
   qa:
     needs: night
     if: needs.night.outputs.job == 'qa'
@@ -388,8 +390,9 @@ jobs:
             || gh api "repos/$R/issues" -f title="Flaky-test fix ready on branch $b" -F body=@/tmp/body.md -f "labels[]=flaky" --jq .html_url
 
   spend:
-    needs: [qa, fuzz, flaky, deep-lines]
-    if: always() && format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep-lines.outputs.lines) != ''
+    # A job that ended well with nothing to pay (no flaky test, share used up) gets a zero line, so a later start stops.
+    needs: [night, qa, fuzz, flaky, deep, deep-lines]
+    if: always() && (format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep-lines.outputs.lines) != '' || needs.qa.result == 'success' || needs.fuzz.result == 'success' || needs.flaky.result == 'success' || needs.deep.result == 'success')
     permissions: { contents: write }
     uses: ./.github/workflows/spend-record.yml
-    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}${{ needs.deep-lines.outputs.lines }}" }
+    with: { lines: "${{ format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep-lines.outputs.lines) || needs.night.outputs.zero }}" }
