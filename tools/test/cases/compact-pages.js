@@ -5,7 +5,7 @@ const { open } = require("../lib.js");
   for (const vp of [[390, 844], [1440, 900]]) {
     const h = await open({ hash: "#today", token: true, sheet: true, vp }), pc = vp[0] > 1000, n = pc ? "PC " : "phone ";
     const go = async r => { await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(500); return h.page.evaluate(() => document.documentElement.classList.contains("cp")); };
-    for (const r of ["today", "train", "progress", "progress/overview", "plan", "plan/week", "me"]) ok(await go(r), n + r + " is compact");
+    for (const r of ["today", "train", "progress", "progress/overview", "plan", "plan/week", "me"]) { const c = await go(r); ok(c === (!pc || r === "today"), n + r + (pc && r !== "today" ? " keeps its sizes" : " is compact")); }   // Kyle 25 Dec: on a PC only Today is compact
     for (const r of ["progress/strength", "progress/body", "plan/program", "plan/build"]) ok(!await go(r), n + r + " keeps its sizes");
     if (!pc) {
       ok(!await go("me/gyms"), n + "a page inside Me keeps its sizes");
@@ -18,9 +18,15 @@ const { open } = require("../lib.js");
     await go("train"); await h.page.waitForTimeout(700);
     if (!pc) {   // each tap area on the open lift is 44 px high and no other button takes a part of it
       await h.ev("(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), render(), 1)"); await h.page.waitForTimeout(700);
-      const low = await h.page.evaluate(() => [...document.querySelectorAll(".tli.on .ch .h2btn, .tli.on .cpill, .tli.on .flags button, .tli.on .mo-setab button, .tli.on .tfoot button")].map(e => { e.scrollIntoView({ block: "center" });
+      for (const w of [360, 390, 430]) { await h.page.setViewportSize({ width: w, height: 844 }); await h.page.waitForTimeout(400);
+      const low = await h.page.evaluate(() => [...document.querySelectorAll(".tli.on .ch .h2btn, .tli.on .cpill, .tli.on .flags button, .tli.on .mo-setab button, .tli.on .tfoot button, .tli.on .cprev .morebtn, .tli.on .cue > summary, .tli.on .vpick > summary")].map(e => { e.scrollIntoView({ block: "center" });
         const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => e.contains(document.elementFromPoint(x, y)); let a = r.top + r.height / 2, b = a; while (hit(a - 1) && b - a < 60) a--; while (hit(b + 1) && b - a < 60) b++; return [e.textContent.trim(), Math.round(b - a + 1)]; }).filter(x => x[1] < 43));
-      ok(!low.length, n + "Train: tap areas are 44 px high " + JSON.stringify(low));
+      ok(!low.length, n + "Train, " + w + ": tap areas are 44 px high " + JSON.stringify(low)); }
+      await h.page.setViewportSize({ width: 390, height: 844 });
+      await go("today"); await h.page.setViewportSize({ width: 320, height: 844 }); await h.page.evaluate(() => document.querySelectorAll("details.sec").forEach(d => { d.open = true; }));
+      for (const k of ["raven", "amp", "rodeo", "daisy", "flannel", "varsity", "arcade"]) { await h.page.evaluate(k => { document.documentElement.dataset.skin = k; }, k); await h.page.waitForTimeout(300);   // wide fonts
+        const c = await h.page.evaluate(() => { const b = [...document.querySelectorAll(".pracoffer .btn, .nwt .btn")].filter(b => b.offsetHeight); return b.length < 3 ? ["missing"] : b.filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent); }); ok(!c.length, n + "Today, " + k + ", 320: the words fit in their buttons " + c); }
+      await h.page.evaluate(() => { delete document.documentElement.dataset.skin; }); await h.page.setViewportSize({ width: 390, height: 844 });
     } else for (const w of [1120, 1280, 1366, 1440]) {   // the words of the five reasons stay whole in a narrow window
       await h.page.setViewportSize({ width: w, height: 900 }); await h.page.waitForTimeout(400);
       const cut = await h.page.evaluate(() => [...document.querySelectorAll("#view .flags button")].filter(b => { if (!b.offsetHeight) return false; const g = document.createRange(); g.selectNodeContents(b); const q = b.getBoundingClientRect(); return [...g.getClientRects()].some(r => r.right > q.right + 1 || r.bottom > q.bottom + 2 || r.top < q.top - 2); }).map(b => b.textContent.trim()));

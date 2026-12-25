@@ -1483,7 +1483,8 @@ function render() {
   holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
-  document.documentElement.classList.toggle("cp", route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages
+  document.documentElement.classList.toggle("cp", isDsk() ? route === "today" : route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages; on a PC only Today (Kyle 25 Dec)
+  document.documentElement.classList.remove("gband");   // gymSlot() sets it again; the Strength section has no gym band, so its line stays in the top bar
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
@@ -2639,10 +2640,15 @@ function trLines() {
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
 function gymSlot() {
   const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : ""; let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
+  document.documentElement.classList.toggle("gband", h.includes('"gymat hg'));
   if (!h) { if (s) s.remove(); return; }
-  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
-  if (s.innerHTML !== h) s.innerHTML = h;
+  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
+  const ln = s.querySelector(".gln"), bar = ln.previousSibling;   // no bar: the gym setting is off and hideOff() took it out
+  if (!bar || bar.outerHTML !== h) { if (bar) bar.remove(); s.insertAdjacentHTML("afterbegin", h); }
+  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the line of saved sets goes under the band (Kyle 25 Dec) and stays under the top bar on a scroll
+  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
 }
+let topRO = null;
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
@@ -4580,7 +4586,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom) - (document.querySelector(".gln")?.offsetHeight || 0)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
@@ -10883,7 +10889,7 @@ const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = st
    A tap on Missed always counts: from the load that was done, and never from more than was planned. */
 function strCap(x, kg, reps) {
   const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
-  if (top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);
+  if (x.mx && top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);   // no Max kg in the row: the app planned nothing that day (typed in the sheet, or moved from Muscle)
   if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
@@ -10894,6 +10900,7 @@ function strCap(x, kg, reps) {
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
+  if (!x.mx && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // an unplanned day with fewer reps does not end an older miss
   const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])); return s.deep && top < kg ? { deep: true, up: Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make

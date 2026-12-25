@@ -1,4 +1,4 @@
-/* Compact pages (Kyle 25 Dec): smaller padding and type on Today, Train, Progress > Overview, Plan > Week and the Me menu. render() in app.js sets html.cp on these pages only.
+/* Compact pages (Kyle 25 Dec): smaller padding and type on Today, Train, Progress > Overview, Plan > Week and the Me menu on a phone, and on Today on a PC. render() in app.js sets html.cp on these pages only.
    The other skins keep their own sizes for buttons and titles, because some of their fonts are wider. Keep tap areas at 44 px on a phone and inputs at 16 px (a smaller input makes an iPhone zoom in). */
 /* Phone */
 html.cp:not(.dsk) body #view .tline{gap:10px;padding-bottom:12px}
@@ -55,6 +55,8 @@ html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 4px;margin:0}
 html.cp:not(.dsk) body #view .tc .flaglbl{margin:5px 0 0}
 html.cp:not(.dsk) body #view .tc .flags{margin:4px 0 0}
 html.cp:not(.dsk) body #view .tc .flags button{overflow:visible;height:36px;min-height:36px;font-size:12.5px;padding:0 2px}
+html.cp:not(.dsk) body #view .tc .flags+.tl{margin-top:8px}
+html.cp:not(.dsk) body #view .tc .cprev .morebtn{z-index:1}
 html.cp:not(.dsk) body #view .tc .tfoot{padding:13px 0 0}
 html.cp:not(.dsk) body #view .fdbox{margin-bottom:6px}
 html.cp:not(.dsk) body #view .tc .tfoot .fb{font-size:12.5px}
@@ -136,7 +138,7 @@ html.cp:not(.dsk) body #view .wko,html.cp:not(.dsk) body #view .dayrow.wkd.open 
 html.cp:not(.dsk) body #view .dayrow.wkd.open{box-shadow:none}
 html.cp:not(.dsk) body #view .dayrow.wkd.open::before,html.cp:not(.dsk) body #view .dayrow.wkd.open::after{content:none}
 html.cp[data-ts=xl]:not(.dsk) body #view .merow{height:auto;padding-top:6px;padding-bottom:6px}html.cp[data-ts=xl]:not(.dsk) body #view .merow span{max-height:none}
-/* PC */
+/* PC: only Today is compact. The other pages have the space, so they keep their sizes (Kyle 25 Dec). */
 html.cp.dsk body #view .plancard .plan:has(>.btn~.btn)>.btn{min-height:46px}
 html.cp.dsk body #view .greet{font-size:30px;line-height:34px;margin:0}
 html.cp.dsk body #view .greet span{font-size:30px;line-height:34px}
@@ -177,115 +179,13 @@ html.cp.dsk body #view .secbody .f .u{font-size:11.5px;line-height:14px}
 html.cp.dsk body #view .secbody .f input,html.cp.dsk body #view .secbody .f select,html.cp.dsk body #view .secbody .f .btn{height:30px;min-height:30px;font-size:14px!important;padding-top:0;padding-bottom:0}
 html.cp.dsk body #view .secbody .f.tile>.fghost{height:30px}
 html.cp.dsk body #view .secbody .f.span2>.fghost{height:69px}
-html.cp.dsk body #view .tc .meta:has(.tpo){margin-top:5px}
 html.cp.dsk body #view .secbody .f.tile{min-height:0;align-items:center;row-gap:0}
 html.cp.dsk body #view .secbody .f label{min-height:0}
 html.cp.dsk body #view .prk li{height:34px;min-height:34px}
 html.cp.dsk body #view .prk li b{font-size:13px}
 html.cp.dsk body #view .prk li button{height:26px;width:28px;min-height:0}
 html.cp.dsk body #view .secbody .f.wide .chips{margin:3px 0 0}
-html.cp.dsk body #view .tside{gap:4px}
-html.cp.dsk body #view .tside button{padding:6px 10px;font-size:13px;line-height:17px;min-height:0}
-html.cp.dsk body #view .tside button small{font-size:11.5px;line-height:15px;margin:0}
-html.cp.dsk body #view .tside>b{font-size:12.5px;margin-bottom:2px}
-html.cp.dsk:not([data-skin]) body #view .tc .h2btn{font-size:18px}
-html.cp.dsk body #view .tc .h2btn{line-height:20px}
-html.cp.dsk body #view .tc .meta{margin:2px 0 0}
-html.cp.dsk body #view .tc .meta span{font-size:13px;line-height:20px}
-html.cp.dsk body #view .tc .meta b{font-size:16px;line-height:20px}
-html.cp.dsk body #view .tc .pr{margin:4px 0 0}
-html.cp.dsk body #view .tc .coach{margin:6px 0 0;padding:5px 8px}
-html.cp.dsk body #view .tc .coach .cv{font-size:17px;line-height:19px}
-html.cp.dsk body #view .tc .load{margin:6px 0 2px}
-html.cp.dsk body #view .tc .load .step,html.cp.dsk body #view .tc .load>input{height:36px;min-height:36px}
-html.cp.dsk body #view .tc .load>input{font-size:18px}
-html.cp.dsk body #view .tc .lbx label{font-size:13px;line-height:16px}
-html.cp.dsk body #view .tc .sh span{font-size:11.5px;line-height:14px}
-html.cp.dsk body #view .tc .set{padding:4px 0}
-html.cp.dsk body #view .tc .set .repw input,html.cp.dsk body #view .tc .set .rir button,html.cp.dsk body #view .tc .set .save{height:36px;min-height:36px}
-html.cp.dsk body #view .tc .set .repw input{font-size:16px}
-html.cp.dsk:not([data-skin]) body #view .tc .set .save{font-size:16px}
-html.cp.dsk body #view .tc .rir button:not(.str){font-size:13.5px}
-html.cp.dsk body #view .tc .mo-setab{margin:6px 0 2px}
-html.cp.dsk body #view .tc .mo-setab button{height:34px;min-height:34px;font-size:15px}
-html.cp.dsk body #view .tc .mo-setab i.ic{width:20px;height:20px}
-html.cp.dsk body #view .tc .tools{margin:6px 0 0;padding:3px 0 0}
-html.cp.dsk body #view .tc .flaglbl{margin:6px 0 0}
-html.cp.dsk body #view .tc .flags{margin:4px 0 0}
-html.cp.dsk body #view .tc .flags{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
-html.cp.dsk body #view .tc .flags button{height:32px;min-height:32px;flex-direction:row;gap:6px;display:flex;align-items:center;justify-content:center}
-html.cp.dsk body #view .tc .flags button svg{width:14px;height:14px}
-html.cp.dsk body #view .tc .exvn{margin:6px 0 0}
-html.cp.dsk body #view .tc .notes{margin:6px 0 0}
-html.cp.dsk body #view .tc .notes input,html.cp.dsk body #view .tc .notes select{height:34px;min-height:34px;font-size:14px}
-html.cp.dsk body #view .tc .fb{margin:6px 0 0;font-size:12.5px;line-height:17px}
-html.cp.dsk body #view .tc .hint{margin:2px 0 0;font-size:11.5px;line-height:15px}
-html.cp.dsk body #view .tc .reset{margin:6px 0 0;min-height:30px;height:30px;font-size:12.5px}
-html.cp.dsk body #view .tinfo{gap:12px}
-html.cp.dsk body #view .tinfo .card{padding:10px 12px}
-html.cp.dsk body #view .tinfo td,html.cp.dsk body #view .tinfo th{padding-top:2px;padding-bottom:2px;font-size:12px}
-html.cp.dsk body #view .tinfo .big{font-size:22px;line-height:25px}
-html.cp.dsk body #view .tinfo .sub{margin:2px 0 0;font-size:12px;line-height:16px}
-html.cp.dsk body #view .tinfo .tkpis>div{padding:5px 8px}
-html.cp.dsk body #view .tinfo .tkpis b{font-size:17px;line-height:19px}
-html.cp.dsk body #view .tinfo .tkpis span{font-size:11.5px;line-height:14px;margin:0}
-html.cp.dsk body #view .recstrip{padding:4px 10px}
-html.cp.dsk body #view .recstrip .c{display:flex;gap:8px;align-items:baseline}
-html.cp.dsk body #view .recstrip .c em,html.cp.dsk body #view .recstrip .c b{display:inline}
-html.cp.dsk body #view .recstrip .c em{font-size:11px}
-html.cp.dsk body #view .recstrip .c b{font-size:13px}
-html.cp.dsk body #view .ststrip{padding:7px 12px;margin:0 0 8px}
-html.cp.dsk body #view .ststrip b{font-size:16px;line-height:18px}
-html.cp.dsk body #view .ststrip span{font-size:11.5px;line-height:15px}
-html.cp.dsk body #view .stgrp{gap:8px}
-html.cp.dsk body #view .stgrp .stg{padding:6px 10px}
-html.cp.dsk body #view .stgrp .stg h4{font-size:13px;line-height:16px;margin:0 0 2px}
-html.cp.dsk body #view .stgrp .stg h4 em{font-size:12.5px;line-height:16px}
-html.cp.dsk body #view .stgrp .stbar em{font-size:11px;line-height:13px}
-html.cp.dsk body #view .stgrp .stbar i{height:7px}
-html.cp.dsk body #view .stwin>.sub{margin:6px 0 0}
-html.cp.dsk body #view .sscore .ssb{width:42px;height:42px}
-html.cp.dsk body #view .sscore .ssn .num{font-size:28px;line-height:28px}
-html.cp.dsk body #view .sscore .ssnext{margin:4px 0 0}
-html.cp.dsk body #view .sscore .ssnext span{font-size:12px;line-height:15px}
-html.cp.dsk body #view .sscore .chips{margin:8px 0 0}
-html.cp.dsk body #view .sscore .bodywrap{width:min(330px,100%);margin:8px auto 0}
-html.cp.dsk body #view .sscore .hint{font-size:11.5px;line-height:15px;margin:4px 0 0}
-html.cp.dsk body #view .sscore .sglist{margin:8px 0 0;gap:8px}
-html.cp.dsk body #view .sscore .sglist button{padding:5px 10px;gap:2px 6px}
-html.cp.dsk body #view .sscore .sglist .sgn{font-size:13px;line-height:16px}
-html.cp.dsk body #view .sscore .sglist .sgv{font-size:15px;line-height:16px}
-html.cp.dsk body #view .sscore .sglist .sgb{height:6px}
 html.cp.dsk body #view .ssbtns{margin:8px 0 0}
 html.cp.dsk body #view .rc-entry .sub{margin:4px 0 0}
 html.cp.dsk body #view .rc-entry .rc-row{margin:8px 0 0}
-html.cp.dsk body #view .kpis{gap:8px;margin:6px 0 0}
-html.cp.dsk body #view .kpi{padding:6px 10px;min-height:0}
-html.cp.dsk body #view .kpi .v{font-size:18px;line-height:20px}
-html.cp.dsk body #view .kpi .l{font-size:11.5px;line-height:14px;margin:0;padding:0}
-html.cp.dsk body #view .bdtiles{margin:8px 0 0;gap:8px}
-html.cp.dsk body #view .bdtile{padding:5px 10px 6px;gap:1px 8px;border-top-width:3px}
-html.cp.dsk body #view .bdtile b{font-size:12.5px;line-height:15px}
-html.cp.dsk body #view .bdtile .bdtw{font-size:15px;line-height:17px}
-html.cp.dsk body #view .bdtile .bdtn{font-size:11.5px;line-height:14px}
-html.cp.dsk body #view .bdall{margin:6px 0 0}
-html.cp.dsk body #view .rlegend{margin:6px 0 0}
-html.cp.dsk body #view .plist{margin:8px 0 0;gap:8px}
-html.cp.dsk body #view .plist .dayrow{padding:8px 10px;gap:4px}
-html.cp.dsk body #view .plist .dayrow b{font-size:14px;line-height:17px}
-html.cp.dsk body #view .plist .dayrow small{font-size:11.5px;line-height:14px}
-html.cp.dsk body #view .plist .dayrow .dd{font-size:11px;line-height:13px}
-html.cp.dsk body #view .dtab{margin:4px 0 0}
-html.cp.dsk body #view .dtab td,html.cp.dsk body #view .dtab th{padding-top:3px;padding-bottom:3px;font-size:12.5px;line-height:16px}
-html.cp.dsk body #view .dwk .btn{margin:8px 0 0!important}
-html.cp.dsk body #view .mecard{margin-bottom:14px}
-html.cp.dsk body #view .mecard .mct{margin:0 0 6px}
-html.cp.dsk body #view .mecard .mca{width:36px;height:36px;font-size:17px}
-html.cp.dsk body #view .mecard .kpi{display:flex;align-items:baseline;gap:6px}
-html.cp.dsk body #view .mecard .mcb{margin:8px 0 0}
-html.cp.dsk body #view .msec{margin-bottom:14px}
-html.cp.dsk body #view .msec input.txt{height:30px;min-height:30px}
-html.cp.dsk body #view :is(.card:has(.plist),.card:has(.plist)~.card){border-width:1px;box-shadow:3px 3px 0 var(--shadow,#121212)}
-html.cp.dsk body #view .plist .dayrow{border-width:1px}
 @container (max-width:330px){html.cp.dsk body #view .secbody .f.span2>.fghost{height:85px}}
-@media (max-width:1399px){html.cp.dsk body #view .tc .flags button svg{display:none}}
