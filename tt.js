@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.344.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -456,7 +456,7 @@ window.GN_TT = A => {
     try { T = k; timerEl(); if (T.res) return tResult(); wake(true); tTick(); if (T && !T.res) { tDraw(); T.iv = setInterval(tTick, 250); } }
     catch (e) { if (T) clearInterval(T.iv); T = null; unkeep(); const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }   // a kept timer this version cannot draw is dropped, never a blank screen on every open
   }
-  const cue = (n) => { A.beep(); try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
+  const cue = (n) => { A.beep(); if (A.settings.haptics !== false) try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
   function tTick() {
     if (!T || T.res) return; const now = Date.now(); let dt = (now - T.last) / 1000; T.last = now;
     if (T.paused || !(dt > 0)) return;   // a clock set back (by hand, or a network time fix) gives a step below 0: the timer waits, it never adds time back

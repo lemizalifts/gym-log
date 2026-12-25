@@ -10,7 +10,7 @@
    Rarity, misprint and art come only from the secret seed in the sheet and the card number.
    One row per card, added once, never rewritten. The tab is made hidden. */
 "use strict";
-window.GN_CM_V = "1.344.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CM_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CM = G => {
   const RULES_V = 1, PIECES_V = 1, DAY = 864e5;
   const HEAD = ["Card", "Locked at", "Session date", "Plan day", "Type", "Art", "Rarity", "Modifiers", "Wear", "Misprint", "Signed", "Grade", "Edition", "Serial", "Card text (JSON)", "Flags", "Rules version", "Pieces version"];
@@ -110,6 +110,21 @@ window.GN_CM = G => {
   // best estimated max of one lift in one session (reps + reps in reserve, 15 reps at most); null where the load is not a weight that rises
   function e1(x) { if (G.isAssist(mk(x)) || G.bwLift(x)) return null;
     const v = done(x).filter(z => +z.reps <= 15).map(z => (trueLoad(x, sLoad(x, z)) || 0) * (1 + (+z.reps + Math.min(4, parseFloat(z.rir) || 0)) / 30)); return v.length ? Math.max(...v) || null : null; }
+  /* This session against the person's own best of the last 30 sessions of the lift done the same way (machine and execution), raw,
+     so a later rule can compare a person with themselves (Kyle, 24 Dec). n = the earlier sessions that count: 0 = a new lift.
+     now and best = estimated max in kg. Where that is not possible (bodyweight, assistance, pin numbers, only sets of more than
+     15 reps): reps = 1 and both are the most reps (seconds for a timed lift), with reps in reserve, at this weight or a harder one.
+     n without best = nothing to compare: harder than ever, only earlier sets of over 15 reps, or only a past value that looks like a typo.
+     Left out: sets of 0 reps, sets with no load, sets the app calls impossible (setBad), and a past value that stands alone, 1.5 times
+     and 20 over all others with today's: most likely a typo, but one real best that is so far ahead goes too. */
+  function ownBest(x, old) {
+    const r1 = v => Math.round(v * 10) / 10, ok = y => Object.assign({}, y, { s: done(y).filter(z => !G.setBad(y, z) && G.repsTyped(z.reps) > 0 && (G.bwLift(y) || sLoad(y, z) != null)).map(z => Object.assign({}, z, { reps: String(G.repsTyped(z.reps)) })) });
+    const t = ok(x), last = old.filter(y => (y.ex || "") === (x.ex || "")).map(ok).filter(y => y.s.length).slice(0, 30); if (!t.s.length) return null;
+    const e = e1(t), less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...t.s.map(z => w(t, z)));
+    const most = y => Math.max(0, ...y.s.filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => +z.reps + Math.max(0, Math.min(4, parseFloat(z.rir) || 0))));
+    const f = e == null ? most : e1, now = f(t), v = last.map(f).filter(a => a > 0), real = v.filter((a, i) => [now, ...v.filter((_, j) => j !== i)].some(b => a <= b * 1.5 || a - b < 20));
+    return Object.assign(e == null ? { reps: 1 } : {}, { now: r1(now), n: last.length }, real.length ? { best: r1(Math.max(...real)) } : {});
+  }
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
     const plan = rs.reduce((a, x) => a + Math.max(x.sets, loggedSets(x)) * (G.restSec((G.prog()[x.plain] || {}).rest) / 60 + 0.75), 0) + 8, at = rs.map(x => x.at).filter(Boolean).sort()[0];
@@ -130,7 +145,7 @@ window.GN_CM = G => {
     const past = [...by].map(([k, r]) => ({ k, r, date: dateOf(r) })).filter(p => p.date < today).sort((a, b) => a.date < b.date ? 1 : -1);
     const s = summary(rs, min), last12 = past.slice(0, 12).map(p => summary(p.r, minOf(p.k))), codes = week ? G.weekCodes().length : 3;
     // honesty, lift by lift, against the same lift on the same machine (mk)
-    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)), e = e1(x), was = e == null ? [] : old.sort((a, b) => G.tkey(b) - G.tkey(a)).slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()) }; });
+    const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old) }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
@@ -150,7 +165,7 @@ window.GN_CM = G => {
     // the plan as the coach left it: x.sets is already cut by the coach, "I feel ill" and a short day. A lift stopped for pain (3 or more out of 10) counts as done, an added lift does not count (CS2)
     const planned = G.dayRows(week, day).filter(x => x.sets > 0 && !x.added), want = planned.reduce((a, x) => a + x.sets, 0), did = planned.reduce((a, x) => a + (/(?:^|\s)P([3-9]|10)\b/.test(x.flag || "") ? x.sets : Math.min(x.sets, loggedSets(x))), 0);
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
-      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], slip = !good.some(l => l.x === x); return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t) }; }) });
+      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), own: slip ? null : own.own, ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
     if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => l.x.plain)); if (l) text.level = l; }
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });

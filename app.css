@@ -81,6 +81,7 @@ h3:first-child:not(.obh3){margin-top:4px}
 .tag.g{background:color-mix(in srgb,var(--grn) 15%,var(--card));color:var(--grn)}
 .tick{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--soft);color:var(--mut);font-weight:700;font-size:14px}
 .card.done .tick,.tick.ok{background:var(--grn);color:var(--ongrn)}
+.tick:empty{display:none}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 4px;font-size:15px}
 .meta b{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:700}
 .last{font-size:14px;color:var(--mut)}
@@ -382,6 +383,7 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .cpill{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;height:24px;font:700 11px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#0D0D0F;padding:0 8px;border-radius:3px;box-shadow:2px 2px 0 var(--shadow,#121212)}
 .cp-hist{background:var(--cyan,#19D3DA);color:var(--oncyan)}
 .cp-mod{background:#F0352B}
+.cp-felt{background:#F5B800}
 .cpill:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow,#121212)}
 .tags>.tag{box-sizing:border-box;height:26px;display:inline-flex;align-items:center;margin:0}
 .hrow{padding:12px 0;border-top:1px solid var(--line)}
@@ -1044,6 +1046,7 @@ html[data-ts=l] body{zoom:1.12}
 html[data-ts=xl] body{zoom:1.25}
 html[data-contrast=more]{--mut:color-mix(in srgb,var(--ink) 82%,var(--bg));--line:color-mix(in srgb,var(--ink) 55%,var(--bg));--rule:color-mix(in srgb,var(--ink) 40%,var(--bg))}
 html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+html[data-motion=less] #top *{transition-duration:0s!important}   /* fitTitle measures the title right after it changes its size: even .01ms gives the old size back */
 .msec .secbody>p.mrow{border-top:0;margin:0;padding:6px 0 2px}
 /* muscle priority ranking */
 .obrank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;position:relative}
@@ -2610,8 +2613,10 @@ html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
 /* Train card (Kyle 22 Dec, TC3 C): name, plan line, tags, one coach box with last week and warm-up, load, sets; the tools are under the sets */
 .tc .ch>div{flex:1;min-width:0}
 .tc .meta{margin:6px 0 0;gap:2px 12px;font-size:14px}.tc .meta b{font-size:18px}.tc .meta span{white-space:nowrap}.tc .meta .modenote{white-space:normal}
+.tc .meta .tpo{border:0;background:none;padding:24px 0 16px;margin:-24px 0 -16px;color:inherit;font:inherit;white-space:nowrap}.tpo i{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:50%;font:600 11px/1 Inter,sans-serif;vertical-align:2px}.tpobox{margin:6px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.45}.tpobox b{display:block}html.dsk .tc .h2btn{position:relative}
+html:not(.dsk) .tc .tpobox+.pr{margin-top:16px}
 .tc .meta.long{gap:2px 8px;font-size:13px}.tc .meta.long b{font-size:17px}
-.tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}
+.tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}.tc .pr{row-gap:2px}
 .tc .cpill{padding:0 6px;letter-spacing:.04em}
 .tc .coach{margin-top:8px;padding:6px 9px;gap:2px 8px}.tc .coach .cv{margin-right:auto}.tc .coach .evchip{margin:0}.tc .coach .why{flex:1 1 auto}.tc .coach .ntbtn{margin-left:0}
 /* the coach line can hold a target per set ("15, 14, 12"): the reason wraps, so Not today stays on its line */
@@ -2803,6 +2808,8 @@ html.dsk .deck>.card{box-shadow:none}html:not(.dsk) .deck>.addcard{max-width:non
 html:not(.dsk) .tli .card::after{display:none}
 html:not(.dsk) .tc .meta{gap:2px 5px}html:not(.dsk) .tc .meta>span:not(:last-child)::after{content:" ·"}
 html:not(.dsk) .tc .cpill{height:27px;padding:0 9px;border:2px solid var(--line)}html:not(.dsk) .tc .cp-mod{background:var(--red);color:var(--onred)}
+@media (max-width:360px){html:not(.dsk) .tc .cpill{padding:0 5px}}   /* "Felt · High" stays on the line of History and Modifiers */
+html:not(.dsk) .tc .pr:has(.cp-note){row-gap:9px}   /* "Last note" goes to a second line: its tap area must not reach the line above */
 html:not(.dsk) .tc .coach{display:block;padding:7px 10px 7px 11px;border-left:5px solid var(--red);border-radius:0;font-size:14px;line-height:24px}
 html:not(.dsk) .tc .coach .cv{margin:0;font-size:17px;line-height:24px;text-decoration:none}html:not(.dsk) .tc .coach .why{margin-right:4px;font-size:14px;color:inherit}html:not(.dsk) .tc .coach .wg{display:inline-block;max-width:100%}html:not(.dsk) .tc .wg:has(.ntline){display:contents}html:not(.dsk) .tc .coach .ntbtn{margin:0}
 html:not(.dsk) .tc:not(.more) .xt,html:not(.dsk) .tc:not(.more) [data-plates],html:not(.dsk) .tc:not(.more) .wupl{display:none}

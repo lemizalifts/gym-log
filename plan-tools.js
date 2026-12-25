@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.344.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -38,6 +38,12 @@ window.GN_PT = G => {
 .ptlight summary::-webkit-details-marker{display:none}.ptlight summary b{font-weight:500}.ptlight summary span{color:var(--mut);font-size:14px}.ptlight summary span::after{content:" ›"}.ptlight[open] summary span::after{content:" ⌄"}
 .ptlr{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}.ptlr b{flex:1 0 76px;font-size:15px;font-weight:600;white-space:nowrap}
 .ptlr button{flex:0 0 44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 15px/1 inherit;font-family:inherit}.ptlr button:disabled{background:var(--ink);color:var(--card);opacity:1;transition:none}
+.ptblk ol{list-style:none;margin:12px 0 8px;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 clamp(2px,1.2vw,8px)}
+@media (max-width:480px){.ptblk ol{grid-template-columns:repeat(var(--m),minmax(0,1fr));row-gap:10px}}
+.ptblk li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:12px;line-height:1.5;white-space:nowrap}
+.ptblk li b{font-size:13px;font-variant-numeric:tabular-nums}.ptblk li i{width:100%;background:var(--ink);border-radius:3px 3px 0 0}
+.ptblk li>span{width:100%;border-top:1.5px solid var(--ink);font-weight:600}.ptblk li em{font-style:normal;color:var(--mut)}
+.ptblk .now i,.ptblk i.now{background:var(--red)}.ptblk .dl i,.ptblk i.dl{background:var(--grn)}.ptblk p span{white-space:nowrap}.ptblk p i{display:inline-block;width:.8em;height:.8em;border-radius:2px}.ptblk .now.dl i{background:linear-gradient(var(--grn) 50%,var(--red) 50%)}.ptblk .now>span{box-shadow:inset 0 -2px var(--ink)}
 .ptend{text-align:left;margin:16px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
 .ptend h3{font-size:16px;margin:0 0 4px}.pttime{font-size:30px;font-weight:700;line-height:1.1;margin:8px 0 2px;font-variant-numeric:tabular-nums}
 `; document.head.append(st); }
@@ -54,6 +60,20 @@ window.GN_PT = G => {
     return `<section class="card" id="pttpl"><h2>Ready plans</h2><p class="sub">Our own plans, made by the builder on this page for your equipment, training age and priority muscles. Pick one and it opens on this page. Change any answer and build again to make it yours.</p>
       <div class="ptt">${TPL.map(([k, n, d]) => `<button type="button" data-pt="tpl" data-k="${k}" class="${on === k ? "on" : ""}" aria-pressed="${on === k}"><b>${n}</b><span>${d}</span></button>`).join("")}</div>
       ${o.tpl === "str" ? `<p class="hint">Strength ranges are on: main lifts at 5–8 reps with 2.5–3 min rest. <button type="button" class="linkbtn ptlk" data-pt="tploff">Use muscle-building ranges</button></p>` : ""}</section>`;
+  }
+  function block(bare) {   // bare: inside the phone's "Whole block" line, which has the title
+    const W = G.maxWeek(), now = (G.planFor(today0()) || {}).week, adj = G.rirAdj(), wks = [];
+    if (W < 2) return "";
+    for (let w = 1; w <= W; w++) {
+      const own = (settings.deloadW || []).includes(w), rir = {}; let n = 0;
+      for (const x of G.rows) { if (x.week !== w || G.skipped(w, x.day)) continue; const b = x.setsBase ?? x.sets ?? 0, g = G.grpDl(x), cut = own || g, k = cut && b ? G.dlSets(x, b, g) : b; n += k;
+        const r = cut ? "3–4" : G.shiftRir(String(x.rirBase ?? x.rir ?? "").split(",")[0].replace(/-/g, "–"), adj, adj < 0 && G.heavySBD(x.plain) ? 1 : 0); rir[r] = (rir[r] || 0) + k; }
+      wks.push({ w, n, dl: G.isDl(w), rir: Object.keys(rir).sort((a, b) => rir[b] - rir[a])[0] || "" });
+    }
+    const top = Math.max(...wks.map(v => v.n)); if (!top) return "";
+    const dl = wks.some(v => v.dl);
+    return `<section class="${bare ? "" : "card "}ptblk">${bare ? "" : "<h2>Whole block</h2>"}<ol style="--n:${W};--m:${W > 9 ? Math.ceil(W / 2) : W}">${wks.map(v => `<li class="${v.w === now ? "now" : ""}${v.dl ? " dl" : ""}"><b>${v.n}<span class="vh"> hard sets</span></b><i style="height:${Math.round(110 * v.n / top)}px"></i><span${v.w === now ? ` aria-current="true"` : ""}><span class="vh">Week ${v.w}${v.dl ? ", deload" : ""}</span><span aria-hidden="true">W${v.w}</span></span><em>${v.rir ? `<span class="vh">Reps in reserve </span>${esc(v.rir)}` : "–"}</em></li>`).join("")}</ol>
+      <p class="sub">Bar = hard sets that week.${now >= 1 && now <= W ? ` <span><i class="now"></i> This week.</span>` : ""}${dl ? ` <span><i class="dl"></i> Deload.</span>` : ""} Bottom line = the most common reps in reserve (RIR).</p></section>`;
   }
   // builder questions: AF31 specialisation (Hypertrophy 7.3, 1.1: ADV 25-35 sets for 1-3 muscles in a specialisation block,
   // others at a maintenance dose; NOV not a specialisation case) and AF30 fresh accessories (Hypertrophy 2.4; Attendance 3.10)
@@ -395,5 +415,5 @@ window.GN_PT = G => {
   }
   document.addEventListener("input", ev => { if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, light, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
+  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
 };

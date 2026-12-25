@@ -269,7 +269,13 @@ async function getRanges(ranges, ms) {
 const CV = () => ls.get("gl.cview", null);
 const cvMsg = m => { $("banner").dataset.kind = "cv"; $("banner").innerHTML = `<div class="msg warn">${esc(m)}</div>`; setTimeout(() => { if ($("banner").dataset.kind === "cv") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 6000); };
 const cvSid = () => (CV() && CV().id) || settings.sheetId;
-const cvRow = () => `<div class="f" data-k="coach view lifter client sheet shared read only open"><label>Coach view<span class="u">Open a sheet a lifter shared with your Google account. You can read it but not change it.</span></label>${CV() ? `<button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button>` : `<button type="button" class="btn alt" data-act="cvopen">Open a lifter's sheet</button>`}</div>`;
+/* me.js (app split plan): loaded on first use. meApi is null until then. A press on the way to Me starts the load, so the page is there at the tap. */
+document.addEventListener("pointerdown", ev => { if (ev.target.closest('[data-act=me],a[href^="#me"]')) meApiLoad(); });
+let meApi = null;
+const meApiLoad = () => meApi ? Promise.resolve(true) : meApiLoad.p || (meApiLoad.p = new Promise(res => {
+  const s = document.createElement("script"); s.src = "me.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
+  s.onerror = () => { meApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const cvBar = () => { const c = CV(); return c ? `<div class="cvbar" role="status"><span>Coach view · ${esc(c.who ? c.who + "'s sheet" : c.name || "a lifter's sheet")}</span><button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button></div>` : ""; };
 async function cvOpen() {
   let id = ""; try { id = await pickSheet([], "Pick the lifter's sheet", { shared: true }); } catch (e) { cvMsg(e.message || "Could not open that sheet."); return; }
@@ -285,6 +291,7 @@ async function cvReload() {
   if (CV() && !cvKeep) cvKeep = D;
   try { await loadAll(false); }
   catch (e) {
+    if (signedOut()) { cvKeep = null; return; }
     if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
     if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
   }
@@ -411,14 +418,11 @@ async function machPlace(q) {
 /* A change Google refused is parked, not deleted (Kyle, 22 Dec). "Skip this one change" moves it to gl.parked; Me > App lists it
    with "Send again" and "Delete". The change leaves the queue only when the phone has kept the parked copy. */
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
-const parkedHere = () => parked().filter(it => it.sid === settings.sheetId);   // a change parked for another sheet is kept, and shown only when that sheet is open
+
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
 const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
-function parkBody() {
-  const p = parkedHere(); if (!p.length || CV() || PRACTICE) return "";   // enqueue() keeps nothing in coach view or practice, so the list is not offered there
-  return `<div class="f wide" data-k="parked changes refused skipped not saved google"><label>Parked changes<span class="u">${p.length === 1 ? "This change is" : `These ${p.length} changes are`} on this phone only, not in your sheet. Nothing is deleted until you ${tapWord()} Delete.</span></label>${p.map(it => `<div class="msg warn" style="margin-top:8px"><b>Made on ${esc(new Date(it.t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}.</b> Cells: ${esc(parkCells(it))}.${it.why ? ` ${it.own ? "" : "Google's answer: "}${esc(it.why)}` : ""}<br><button type="button" data-act="parksend" data-i="${esc(it.id)}">Send again</button> <button type="button" data-act="parkdel" data-i="${esc(it.id)}">Delete</button></div>`).join("")}</div>`;
-}
+
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
    behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
    have a session on that row, so this one goes to the first free row. */
@@ -479,8 +483,10 @@ const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flushRead(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
+// #537: a change that cannot go now (coach view, refused by Google) does not stop the first read
+const flushRead = () => flush().then(() => { if (noRead && !retryT) refresh(false); });
 function flush() {
   if (CV() || PRACTICE) return Promise.resolve(PRACTICE && !queue.length);   // SC19: the coach's own waiting writes wait until "Back to my sheet"; in practice api() sends nothing, so real changes wait until it ends
   if (upHold && !upPass) return Promise.resolve(false);
@@ -596,12 +602,13 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.own ? esc(err.msg) : err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
-addEventListener("online", () => { flush(); if (fbWaiting()) fbFlush(); });
+addEventListener("online", () => { flushRead(); if (fbWaiting()) fbFlush(); });
 /* T33/T39 (network hunt 22 Dec): a feedback note saved with no signal says "It sends when you are online". It is sent when
    the signal is back or the login page is passed (the retry above), not only at the next app open. The owner's form copy
    follows the sheet row, as at app start. */
 const fbWaiting = () => (ls.get("gl.fbq", []) || []).length > 0;
-const fbLost = () => !!ls.get("gl.fbTry");   // set before a send, kept only when it got no answer (a refusal clears it)
+let fbAgain = false;   // the last send got no answer, or Google was busy: try again by itself (a refused note waits for the next app open)
+const fbLost = () => fbAgain;
 const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok && fbLost()) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
@@ -699,7 +706,7 @@ const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0
    weight trend (Calorie advice). Activity factors exclude the gym; training is added as 2.5 MET above rest x session time, 75% of it [EXTRAPOLATION]. */
 const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["some", "On my feet some", "Some walking or standing", 1.4], ["most", "On my feet most of the day", "Shop, ward, waiting tables", 1.55], ["hard", "Hard physical work", "Building, farming, labouring", 1.75]];
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
-const todayWeight = () => { const i = D ? dailyIndexFor(today0()) : -1; return i >= 0 ? (D.daily[i] || [])[8] || "" : ""; };
+
 function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
   settings.weight = w; saveSettings(); if (!D) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
@@ -820,6 +827,9 @@ const hasCardioPlan = () => !!cardioGoal();
 const hasMeet = () => !!(settings.pl && settings.pl.date);
 const isIll = () => !!illState();
 const hasInjury = () => (settings.issues || []).length > 0;
+/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). An older saved
+   index.html has no gates.js: then tagged parts stay as they are drawn and can() says no, until the next open. */
+const { can } = window.GN_GATES ? window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }) : { can: () => false };
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
@@ -847,8 +857,7 @@ function hIn(t) {
 }
 const hCm = () => { const c = num(settings.height); return c > 0 && c < 3 ? c * 100 : c; };   // a height kept in metres before 22 Dec
 const hShow = () => { const c = hCm(); return !c ? "" : settings.units?.h === "ftin" ? (([f, i]) => `${f}' ${i}"`)(cmToFtIn(c)) : String(Math.round(c)); };
-// Me › Weight today box: shown and typed in the person's unit ("12 st 4" for st), returned in kg
-const bwIn = kg => { const k = num(kg); return k == null ? "" : wUnit() === "kg" ? String(kg) : wUnit() === "lb" ? String(Math.round(k / LB * 10) / 10) : (([a, b]) => `${a} st ${b}`)(kgToStLb(k)); };
+
 // a unit typed after the number wins over the person's unit: "176 lb" in a kg box is 79.8 kg, "80 kg" in a lb box is 80 kg
 const bwFromIn = t => { t = String(t || "").trim(); const g = /^(\d+)\s*(?:st|stones?)\s*(\d+(?:[.,]\d+)?)\s*(?:lbs?)?$/i.exec(t) || (wUnit() === "st" ? /^(\d+)\s+(\d+(?:[.,]\d+)?)$/.exec(t) : null);
   if (g) return Math.round((+g[1] * 14 + +g[2].replace(",", ".")) * LB * 100) / 100;
@@ -1144,6 +1153,7 @@ function logShift(hd) {
   const h = (hd || []).map(v => String(v ?? "").trim().toLowerCase()), want = LOG_HEAD.map(v => v.toLowerCase());
   return [-3, -2, -1, 1, 2, 3].some(o => want.filter((v, c) => h[c + o] === v).length >= 3);
 }
+const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped while a read was open: nothing of it may be drawn or kept
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -1163,6 +1173,7 @@ async function loadAll(maySkip) {
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
+  if (signedOut()) throw { code: "out" };
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
@@ -1181,6 +1192,7 @@ async function loadAll(maySkip) {
   migCred();   // before digest, so this load already counts the new credits
   digest();
   try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); rvSets(); } } catch (_) {}   // next load tries again
+  if (signedOut()) throw { code: "out" };
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1409,6 +1421,7 @@ function go() {
   const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); tabPill(); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
+  if (signedOut()) return;   // a late answer never draws over the sign-in page
   recMemo = null;
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
@@ -1442,8 +1455,13 @@ function render() {
 /* Kyle 21 Dec: a guide for each sub-tab (Plan, Progress) and the Me menu, not only each tab. The key is "plan/build" and so on. */
 const GUIDE_KEYS = ["today", "train", "plan/week", "plan/program", "plan/machines", "plan/cardio", "plan/build", "progress/overview", "progress/strength", "progress/pl", "progress/body", "progress/review", "me"];
 let GUIDES = null, guideSub = "";
-const guideKey = () => route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
-const guideLoad = () => guideLoad.p || (guideLoad.p = fetch("guides.json").then(r => r.json()).then(g => (GUIDES = g), () => { guideLoad.p = null; }));
+// Train: the Cardio type is the Plan > Cardio screen, so it has that guide; Hybrid, Conditioning and a type the plan has none of show no exercise list, so no guide
+const guideKey = () => route === "train" ? trCardio() ? "plan/cardio" : !trInPlan() || /iron|grind/.test(settings.trMode) ? "" : route : route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && !meApi ? "" : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
+let gdApi = null;   // guide.js
+const guideJs = () => gdApi ? Promise.resolve() : new Promise((res, no) => { const s = document.createElement("script"); s.src = "guide.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_GUIDE_V)) { s.remove(); return no(); } gdApi = window.GN_GUIDE({ get on() { return guideOn; }, set on(v) { guideOn = v; }, get guides() { return GUIDES; }, get DSK() { return DSK; }, $, ls, u18, calmMode, hasWearable, tapWord, guideUp }); res(); };
+  s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
+const guideLoad = () => guideLoad.p || (guideLoad.p = Promise.all([fetch("guides.json").then(r => r.json()), guideJs()]).then(([g]) => (GUIDES = g), () => { guideLoad.p = null; }));
 let guideOn = null;
 // the guides already seen also go to the sheet's App settings ("guides"), so a second device does not show them all again
 const guideSeen = () => Object.assign({}, setKind(settings.guides) === "object" ? settings.guides : null, ls.get("gl.guides", {}) || {});
@@ -1452,57 +1470,13 @@ let guideWait = 0, guideT = 0;
 function guideAuto() {
   if (settings.sheetId && token() && !CV() && featOn("settingsSync") && setTab === undefined && !setTabFail && Date.now() - (guideWait = guideWait || Date.now()) < 15000) { clearTimeout(guideT); guideT = setTimeout(guideAuto, 1000); return; }   // the sheet's list of seen guides is not read yet: wait for it, 15 s at most
   if (setTab === true) guideUp();
-  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
+  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !ls.get("gl.guideNew") || !D) return;   // gl.guideNew: a new person who did the setup on this phone (setup.js); everyone else has the ? button
   const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide, [hidden])');
   setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
-const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
-// a part inside a closed fold (Today's Morning, an exercise group) still counts: guideShow opens the fold when its step comes.
-// A part in a side-scrolling row (the Train deck) counts only on the card on screen; a step with none there is left out.
-const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])")) || null;
-function guideStart(r, byHand) {
-  if (!GUIDES) { guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); return; }
-  const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(u18() ? String(Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t).replace(/ Compete puts[^.]*\./, "") : Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
-  steps[steps.length - 1][1] += ` ${tapWord(1)} ? to see this guide again.`;   // on the last step shown, whichever steps this screen has
-  const all = ls.get("gl.guides", {}) || {}; all[r] = 1; ls.set("gl.guides", all); guideUp();   // seen once it opens, so it never traps anyone
-  const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
-  g.innerHTML = `<div class="gspot"></div><div class="gtip"><div class="gnum"></div><p></p><div class="grow"><button type="button" class="btn alt" data-g="skip">Skip</button><button type="button" class="btn" data-g="next">Next</button></div></div>`;
-  document.body.append(g); guideOn = { g, steps, k: 0, r };
-  g.addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "skip" || guideOn.k >= guideOn.steps.length - 1) guideEnd(); else { guideOn.k++; guideShow(); } });
-  guideShow();
-}
-function guideShow() {
-  const { g, steps, k } = guideOn, q = steps[k][2], vis = el => el && el.getClientRects().length;
-  if (q && !(steps[k][0] && steps[k][0].isConnected)) steps[k][0] = guidePick(q);   // a redraw replaced it
-  if (q && !steps[k][0]) { guideEnd(); return; }
-  if (q) for (let d = steps[k][0].closest("details:not([open])"); d; d = d.parentElement.closest("details:not([open])")) d.open = true;   // an earlier step may have closed its fold
-  const sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
-  g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
-  g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
-  g.classList.toggle("nospot", !q); const th = tip.offsetHeight || 150;
-  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); return; }
-  const el0 = steps[k][0], el = el0.matches("details") && el0.querySelector("summary") || el0, tb = $("top");
-  // Kyle 21 Dec (Feedback row 2): a tall part (an exercise card) was centred, so its top went under the sticky header and
-  // the light covered the whole screen. Now the part's top sits just under the header, the light stops where the tip starts.
-  const hdr = () => tb && !tb.contains(el) && /sticky|fixed/.test(getComputedStyle(tb).position) ? Math.max(0, tb.getBoundingClientRect().bottom) : 0;
-  el.scrollIntoView({ block: "center", behavior: "instant" });
-  let b = el.getBoundingClientRect();
-  if (b.top < hdr() + 8 || b.height > (innerHeight - hdr()) * .5) { scrollBy({ top: b.top - hdr() - 12, behavior: "instant" }); b = el.getBoundingClientRect(); }
-  if ((b.top < 0 || !vis(el)) && tb && tb.contains(el)) { scrollTo({ top: 0, behavior: "instant" }); b = el.getBoundingClientRect(); }   // a part of the header that scrolled away
-  if (!vis(el) && tb && tb.contains(el) && guideOn.wait !== k) { guideOn.wait = k; setTimeout(() => guideOn && guideOn.k === k && guideShow(), 120); return; }   // the header opens again after its scroll event
-  if (!vis(el)) { if (k < steps.length - 1) { guideOn.k++; guideShow(); } else guideEnd(); return; }   // the compact header hid it: next step
-  // the whole part with the tip under it, else the whole part with the tip over it, else (a tall part on a small phone with
-  // a long tip) the top of the part lit and the tip under it, so the two never overlap
-  const pad = 6, roomB = innerHeight - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
-  if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
-  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
-  tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
-  g.querySelector("[data-g=next]").focus({ preventScroll: true });
-}
-function guideEnd() { if (!guideOn) return; guideOn.g.remove(); guideOn = null; }
-addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
-addEventListener("hashchange", guideEnd);
-addEventListener("resize", () => { if (guideOn) guideShow(); });
+function guideStart(r, byHand) { if (gdApi && GUIDES) return gdApi.start(r, byHand); guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); }
+const guideEnd = () => gdApi && gdApi.end();
+addEventListener("hashchange", guideEnd);   // here, not in guide.js: it must run before the page change
 
 /* Narrow screens (a phone at 150-200% zoom is 195-260 px wide; Larger text makes 320 px act like 256): a page title
    never breaks inside a word, so its size steps down until every word fits on its line (to 18 px, then the buttons
@@ -1720,16 +1694,16 @@ async function sendFeedback(row) {
   if (row) ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).concat([row]));
   if (fbBusy) return fbBusy;
   if (CV() || PRACTICE) return false;   // coach view and practice send nothing, so the notes stay queued
-  fbBusy = (async () => { let q;
+  fbBusy = (async () => { let q; fbAgain = false;
     while ((q = arrOf("gl.fbq", Array.isArray)).length) {
       try {
-        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (_) { ls.del("gl.fbTry"); }   // no read: send anyway (a note twice is better than a note stuck)
+        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"], 15000); } catch (e) { if (e?.status !== 400) throw e; ls.del("gl.fbTry"); }   // no read: the note waits, because a send now could add it twice. 400 = no such tab, so it is not there
         if (have) { const n0 = q.length, seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(fbCut(r))));
           ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) continue; }
         if (PRACTICE) return false; ls.set("gl.fbTry", 1);
         await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q.map(fbCut) }, 15000);   // a hung send ends, so later notes are not stuck behind it
         ls.del("gl.fbTry");
-      } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
+      } catch (e) { fbAgain = !!e && (e.code === "offline" || e.status === 429 || e.status >= 500); return false; }   // gl.fbTry stays, also after a refusal: an earlier try can have landed
       ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).slice(q.length));   // re-read: a note added during the send stays queued
     }
     return true; })().finally(() => { fbBusy = null; });
@@ -1807,7 +1781,12 @@ const F = {
     ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0 = none, 10 = worst","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
-const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and wearable data"],["day","Food and day","Food, steps, strain, check-out"]];
+const SECS = [["morning","Morning"],["training","Training"],["day","Food and day"]];
+// the line under each part names only what this person sees there
+const SEC_SUB = { morning: [["Weight", "I"], ["Recovery", "T U V W X Y"], ["Sleep", "Z AA AB AC AD AF AG AH AI AJ AK AM"], ["How you feel", ""]],
+  training: [["How the session went", "H BA"], ["Wearable data", "AP AQ AR AS AT AU AV"], ["From your log", "BG BH"]], day: [["Food", "K L M N O P Q R S"], ["Strain", "AO AW AY"], ["Check-out", "BE BF BK"]] };
+const secSub = (k, cols) => { const known = SEC_SUB[k].flatMap(x => x[1].split(" ")), seen = SEC_SUB[k].filter(([, c]) => cols.some(x => c ? c.split(" ").includes(x) : !known.includes(x)));
+  return seen.filter((x, n) => !n || x[0] !== "From your log").map(([w], n) => { if (w === "Food" && cols.includes("L") && !["K", "M", "N"].some(x => cols.includes(x))) w = "Protein"; return n ? w.toLowerCase() : w; }).join(", "); };
 let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null, pendDay = null;   // pendDay = the Daily index the waiting answers were typed for
@@ -2016,7 +1995,7 @@ function viewToday() {
   const skp = !!(pcode && skipped(p.week, pcode)), noTrain = (!pcode || skp) && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
   document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash); DR6 and DR8 dropped (Kyle 20 Dec)
   const hr = new Date().getHours(), openKey = !isToday || hr < 4 ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
-  const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
+  const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = allIn(parts);
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
@@ -2038,12 +2017,12 @@ function viewToday() {
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
   if (isToday && wk) planH += rvFocusLine(+wk);
   if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
-  for (const [key, title, sub0] of SECS) {
+  for (const [key, title] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? (hasWearable() ? "Protein, steps, check-out" : "Protein, check-out") : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, check-out" : sub0;   // nothing to train before the first session or on a rest day
+    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable())) continue;   // every box is off: no empty part
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
-    h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
+    h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2>${cols.length ? `<div class="sub">${secSub(key, cols)}</div>` : ""}</div><span class="tick ${tot && n === tot ? "ok" : ""}">${tot ? n + "/" + tot : ""}</span>${noteRows(key)}</summary><div class="secbody">`;
     // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
     if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
     let buf = [];
@@ -2177,11 +2156,12 @@ document.addEventListener("click", ev => {
 document.addEventListener("change", ev => { const s = ev.target.closest("[data-pastecol]"); if (!s || !pasteRows) return; pasteRows[+s.dataset.pastecol].col = s.value; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; });
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
+const allIn = ps => ps.length > 0 && ps.every(q => q[1]);   // nothing to log is not a finished day
 function dayParts(i) {
   const p = planFor(dateForIndex(i)), out = [];
   const on = p && p.code && !skipped(p.week, p.code); if (on) out.push(["Session", sessFinished(p.week, p.code)]);
-  if (settings.dayCore) { const fs = CORE_F.filter(c => !hiddenF(c)); out.push(["Core check-in", fs.every(c => dval(i, c) !== "" || skippedF(i, c))]); return out; }
-  for (const [k, title] of SECS) { if (k === "training" && !on) continue; const [n, t] = secCount(i, k); out.push([title, n === t]); }
+  if (settings.dayCore) { const fs = CORE_F.filter(c => !hiddenF(c)); fs.length && out.push(["Core check-in", fs.every(c => dval(i, c) !== "" || skippedF(i, c))]); return out; }
+  for (const [k, title] of SECS) { if (k === "training" && !on) continue; const [n, t] = secCount(i, k); if (t) out.push([title, n === t]); }
   return out;
 }
 /* confetti burst from an element; shapes come from the theme (--cf) */
@@ -2461,7 +2441,7 @@ async function saveCells() {
   for (const c of cols) { const el = document.querySelector(`.f[data-col="${c}"]`); if (el) { el.classList.remove("saving"); el.classList.add(ok ? "saved" : "bad"); } }
   if (ok) refreshDailyRow(i);
   updateSecTicks();
-  if (route === "today" && dayParts(i).every(q => q[1]) && !document.querySelector(".plancard.alldone")) render();
+  if (route === "today" && allIn(dayParts(i)) && !document.querySelector(".plancard.alldone")) render();
 }
 async function refreshDailyRow(i) {
   try {
@@ -2479,7 +2459,7 @@ async function refreshDailyRow(i) {
 function updateSecTicks() {
   if (route !== "today") return; document.querySelector("#view .nwt")?.classList.toggle("has", dval(tDay, "I") !== "");   // a check-in answer can save after the person has gone to another page (the Me page also has details.sec)
   document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
-  document.querySelectorAll("details.sec[data-sec]").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
+  document.querySelectorAll("details.sec[data-sec]").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = t ? n + "/" + t : ""; tk.classList.toggle("ok", t > 0 && n === t); if (!was && n === t && t > 0) secFold(d); });
 }
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
    rest of the day moves up. It stays shut on this day until the person opens it again. */
@@ -3700,64 +3680,9 @@ const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pt
 const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || ""), nt: (n => ({ ...n, ...n.s != null && { s: Math.max(0, Math.min(5, Math.round(num(n.s)) || 0)) }, ...n.n != null && { n: String(n.n).slice(0, 500) } }))(gymJ(r[7], {})) });
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain, ...g.nt && (g.nt.s || g.nt.n) ? [g.nt] : []]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
-/* BS90 sheet health check (Kyle 17 Dec 22:11 ✅). People edit their own sheets; one moved column makes the coach read the
-   wrong numbers with no error. The check compares the header rows the app reads with template.json plus the columns the
-   app adds later. It reads 6 header rows in ONE request. The fix only writes header labels into EMPTY header cells and
-   asks the app to add missing app columns again; it never moves, clears or deletes anything the person typed. */
-const HC_TABS = [["Log", 4, "AV"], ["Daily", 5, "BN"], ["Library", 4, "AL"], ["Machines", 1, "N"], ["Program", 4, "Q"], ["Weekly Review", 6, "BU"]];
-const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)", BO: "Session ended (app)", BP: "Session minutes (app)" },
-  Library: { I: "Calves - gastrocnemius", AH: "Lower back", AI: "Neck", AJ: "Hip flexors", AK: "Shins", AL: "Calves - soleus" }, "Weekly Review": { AF: "Sets: Calves - gastrocnemius", BQ: "Sets: Lower back", BR: "Sets: Neck", BS: "Sets: Hip flexors", BT: "Sets: Shins", BU: "Sets: Calves - soleus" } };
+
 let hcRes = null, hcBusy = false;
-const hcNorm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-async function hcExpect() {
-  const tpl = await (await fetch("template.json?v=" + encodeURIComponent(CFG.version || ""))).json(), out = {};
-  for (const [t, row] of HC_TABS) { const sh = tpl.sheets.find(z => z.properties.title === t), e = [];
-    for (const d of sh ? sh.data || [] : []) (d.rowData || []).forEach((r, ri) => { if ((d.startRow || 0) + ri !== row - 1) return;
-      (r.values || []).forEach((c, ci) => { const u = c && c.userEnteredValue; if (u && typeof u.stringValue === "string") e[(d.startColumn || 0) + ci] = u.stringValue; }); });
-    for (const [c, v] of Object.entries(HC_ADD[t] || {})) e[colIdx(c)] = v;
-    if (t === "Weekly Review") for (let i = colIdx("AR"); i <= colIdx("AX"); i++) delete e[i];   // anchor lift names change with each plan
-    out[t] = e; }
-  return out;
-}
-function hcCompare(exp, got) {   // got: {tab: [header row values] | null}; returns plain-words problems
-  const bad = [];
-  for (const [t, row] of HC_TABS) { const e = exp[t] || [], g = got[t];
-    if (g === null) { bad.push({ t, msg: `The tab "${t}" is missing or renamed. The app needs it with this exact name.` }); continue; }
-    e.forEach((want, i) => { if (!want) return; const have = (g || [])[i], c = colName(i);
-      if (hcNorm(have) === hcNorm(want)) return;
-      if (!hcNorm(have)) { bad.push({ t, c, row, want, fix: true, msg: `${t} ${c}${row} is empty. It should say "${want}".` }); return; }
-      const at = (g || []).findIndex(v => hcNorm(v) === hcNorm(want));
-      bad.push({ t, c, row, want, off: at >= 0 ? at - i : null, msg: at >= 0 ? `${t}: "${want}" is in column ${colName(at)}, but the app reads it from column ${c}. Move the column back, or undo the change in File > Version history.` : `${t} ${c}${row} says "${have}". The app expects "${want}" there. If you renamed it, change it back. If you added or moved a column, undo that change.` }); }); }
-  // one added or deleted column shifts every header after it: say that once per tab, not once per column
-  const out = [], shift = {};
-  for (const b of bad) { if (b.off == null) { out.push(b); continue; } const k = b.t + "|" + b.off;
-    if (shift[k]) { shift[k].n++; continue; } shift[k] = b; b.n = 1; out.push(b); }
-  for (const b of out) if (b.n > 1) b.msg = `${b.t}: from column ${b.c} on, ${b.n} headers sit ${Math.abs(b.off)} column${Math.abs(b.off) > 1 ? "s" : ""} to the ${b.off > 0 ? "right" : "left"} of where the app reads them. A column was probably ${b.off > 0 ? "added" : "deleted"} near ${b.c}. Undo that change in File > Version history.`;
-  return { bad: out, at: Date.now() };
-}
-async function sheetCheck() {
-  if (hcBusy) return; hcBusy = true; render();
-  try { const exp = await hcExpect(), got = {};
-    let lay; try { lay = await layoutRead(); } catch (e) { layoutP = null; lay = await layoutRead(); }
-    const titles = new Set((lay.sheets || []).map(z => z.properties.title)), ask = HC_TABS.filter(([t]) => titles.has(t));
-    const vals = ask.length ? await getRanges(ask.map(([t, row, last]) => `'${t}'!A${row}:${last}${row}`)) : [];
-    HC_TABS.forEach(([t]) => { const k = ask.findIndex(a => a[0] === t); got[t] = k < 0 ? null : ((vals[k] || [])[0] || []); });
-    hcRes = hcCompare(exp, got);
-  } catch (e) { hcRes = { err: e && e.code === "auth" ? "Sign in first, then check again." : "The check could not reach your sheet. Try again with signal.", bad: [] }; }
-  hcBusy = false; render();
-}
-async function sheetFix() {
-  const fx = (hcRes && hcRes.bad || []).filter(b => b.fix); if (!fx.length) return;
-  enqueue(fx.map(b => ({ range: `'${b.t}'!${b.c}${b.row}`, values: [[b.want]] })));
-  for (const k of ["gl.grid48", "gl.grid65", "gl.grid66", "gl.grid68", "gl.eq5cols"]) { const g = ls.get(k, {}); delete g[settings.sheetId]; ls.set(k, g); }   // missing app columns are added again on the next load
-  await flush(); hcRes = null; await sheetCheck();
-}
-function hcBody() {
-  const r = hcRes, nf = r ? r.bad.filter(b => b.fix).length : 0;
-  return `<div class="f wide" data-k="sheet check health columns moved renamed broken"><label>Check my sheet<span class="u">Compares the header rows the app reads with the layout it expects. It changes nothing unless you ${tapWord()} Fix.</span></label><button class="btn alt" type="button" data-act="sheetchk"${hcBusy ? " disabled" : ""}>${hcBusy ? "Checking…" : "Check now"}</button></div>
-    ${r && r.err ? `<p class="sub">${esc(r.err)}</p>` : ""}
-    ${r && !r.err ? (r.bad.length ? `<ul class="hclist">${r.bad.map(b => `<li>${esc(b.msg)}</li>`).join("")}</ul>${nf ? `<button class="btn" type="button" data-act="sheetfix">Fix ${nf} empty header${nf > 1 ? "s" : ""}</button><p class="sub">Fix only fills empty header cells. It does not move or clear anything you typed.</p>` : ""}` : `<p class="sub">Every column the app reads is where it should be.</p>`) : ""}`;
-}
+
 /* BS3 (Kyle 17 Dec 22:11 ✅): settings also live in the person's own sheet, tab "App settings" (key, value as JSON,
    changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
@@ -3807,8 +3732,8 @@ function setMerge(v) {
   const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = false;
   const seen = new Set(), read = setSeen; setSeen = true;
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0, was = k in setSeenT ? setSeenT[k] : read ? 0 : undefined; setSeenT[k] = at;
-    if (k === "att") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
-      if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings.att || null)) { settings.att = m; ch = true; }
+    if (k === "att" || k === "felt") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+      if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings[k] || null)) { settings[k] = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
       const b = missBase(), my = settings.rvMiss || {}; missBase(r[1]);
@@ -3899,16 +3824,7 @@ async function gymSync() {
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
 let geoSt = "", gymMsg = "";
 async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && geoOn() ? "on" : "ask"; } catch (_) { st = geoOn() ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
-function gymRows() {
-  if (!geoSt) geoRead();
-  const mapUrl = p => "https://www.google.com/maps/search/?api=1&query=" + p.lat + "," + p.lon;
-  const loc = geoSt === "on" ? ["On", "The app reads it only while it is open.", ""] : geoSt === "blocked" ? ["Blocked", meOS === "iphone" ? "Your browser blocks it. Open Settings › Apps › Safari › Location, choose Ask or Allow, then tap Try again." : `Your browser blocks it. ${tapWord(1)} the icon left of the address, open Permissions, allow Location, then ${tapWord()} Try again.`, "Try again"] : geoSt === "none" ? ["Not available", "This browser has no location.", ""] : ["Off", "Turn it on and the app notices when you train somewhere new.", "Turn on"];
-  const msg = gymMsg; gymMsg = "";
-  return (msg ? `<p class="sub gymmsg" role="status">${esc(msg)}</p>` : "") + `<div class="f wide" data-k="location gps find gym allow deny permission"><label>Location<span class="u">${loc[1]}</span></label><div class="row2"><div class="ro">${loc[0]}</div>${loc[2] ? `<button class="btn alt" type="button" data-act="gymloc">${loc[2]}</button>` : ""}</div></div>` +
-    (gyms().length ? gyms().map(g => `<div class="f wide gymrow" data-k="gym ${esc(g.name.toLowerCase())}"><label>${esc(g.name)}${g.id === settings.gymMain ? ` <em class="rk">Main</em>` : ""}<span class="u">${(g.pts || []).length ? `Place saved · <a href="${mapUrl(g.pts[g.pts.length - 1])}" target="_blank" rel="noopener">Show on map</a>` : "No place saved: the app cannot notice when you are here"}${g.nt && (g.nt.s || g.nt.n) ? `<br>${"★".repeat(g.nt.s || 0)} ${esc((g.nt.n || "").slice(0, 60))}` : ""}</span></label><div class="row2">${geoSt === "on" || geoSt === "ask" ? `<button class="btn alt" type="button" data-act="gymhere" data-id="${g.id}">I am here now</button>` : ""}${g.id === settings.gymMain ? "" : `<button class="linkbtn" type="button" data-act="gymmain" data-id="${g.id}">Make main</button>`}</div></div>`).join("")
-      : `<p class="sub">No gym yet. The app asks at the start of your next session.</p>`) +
-    `<div class="f wide" data-k="gym notes stars pass qr home kit plates retest"><label>Gym and coach tools<span class="u">Notes and stars, entry pass, home gym, plates for 12 weeks, retest day</span></label><button class="btn alt" type="button" data-cg="me">Open</button></div><div class="f wide" data-k="gym add new name"><label for="meGym">Add a gym<span class="u">The name you use for it</span></label><div class="row2"><input id="meGym" type="text" class="txt" maxlength="40" placeholder="Gym name"><button class="btn alt" type="button" data-act="gymaddme">Add</button></div></div>`;
-}
+
 let gymQ = null, gymChecked = "";
 const gymDone = () => { ls.set("gl.gymAsk", isoDay(today0())); gymQ = null; };
 // is the Train view on today's planned session with nothing logged yet?
@@ -4125,8 +4041,8 @@ function card(x, i) {
   const ph = !isDsk();
   let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : skipped(x.week, x.day) ? "–" : loggedSets(x) + "/" + x.sets}</span></div>
-  <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
-  <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
+  <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span>${tempoOf(p.cue) ? `<button type="button" class="tpo" data-tpo aria-expanded="false">Tempo <b>${tempoTxt(tempoOf(p.cue))}</b> <i aria-hidden="true">i</i></button>` : ""}</div>${tempoBox(p.cue)}
+  <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${feltPill(x)}${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
   ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${sessApi ? sessApi.card(x) : ""}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. ${swW ? "Your working weight is" : "Your plan file says"} ${esc(fmtKg(sw0))} kg` : ""} ${ph ? "" : evChip(co, x)}` : `<b>Coach</b> <button type="button" class="cv" data-cg="why">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</button>${ph ? ` <span class="wg">${whyLine(co.why)}${ntLine(x)}</span>${topLine(x, co)}` : `${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}`}<div class="cprev">${ph ? `<div class="cl2">` : ""}<div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${ph ? " " + evChip(co, x) + "</div>" : ""}${wuLine(x, num(loadVal))}${ph ? moreBtn(x) : ""}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
@@ -4177,7 +4093,7 @@ function card(x, i) {
       <div class="pq">How bad? 1 = barely there, 10 = had to stop</div><div class="chips sm nums">${[1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}" class="${String(v) === pv ? "on" : ""}">${v}</button>`).join("")}</div>
       ${pv ? `<button type="button" class="linkbtn" data-a="pv" data-v="0">Remove pain flag</button>` : ""}</div>`;
   const notes = `<div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
-  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>`, state = `
+  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).sort((a, b) => feltUp(b) - feltUp(a)).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>`, state = `
   ${x._fwdDone ? `<div class="fwdbar done">Swapped in ${x._fwdDone} later session${x._fwdDone > 1 ? "s" : ""} too.</div>` : ""}${x._fwd ? `<div class="fwdbar"><span>Use ${esc(nice(x._fwd))} in the later weeks too?</span><button type="button" class="btn sm" data-a="fwdyes">Every week</button><button type="button" class="btn alt sm" data-a="fwdno">Just today</button></div>` : ""}
   <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : ""}${rowWaiting(x.r) && failK(x) < 0 ? "" : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   ${ph ? "" : `<div class="fb">${feedback(x)}</div>`}`, clear = `
@@ -4477,14 +4393,14 @@ const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|com
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
 const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); return v.replace(/\d+(\.\d+)?(\s*[-–]\s*\d+(\.\d+)?)+/g, r => { const p = r.split(/\s*[-–]\s*/); return p.length === 2 && p[0] === p[1] ? p[0] : r; }); };   // "0-0, last set F" reads "0, last set F"; "1-0-0" (one per set) stays
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
+const dlSets = (x, b, g) => { const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null; return Math.max(1, k ? Math.min(b, k) : Math.round(b * 0.6)); };
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; x.upSkip = 0; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
   { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
     // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
-    const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null;
-    x.sets = Math.max(1, k ? Math.min(x.setsBase, k) : Math.round(x.setsBase * 0.6));
+    x.sets = dlSets(x, x.setsBase, g);
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
   if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
@@ -4836,6 +4752,24 @@ const restLive = () => tRow && sessApi && sessApi.restAlert(tRow) || null;
 const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 // The rest time belongs to the plan row of this day (a lift on two days can rest 2 min on one and 90 s on the other; a swapped lift keeps
 // the row's rest). The cue belongs to the lift: a cue for another lift must not show. Intro week rows are read by name, as before.
+const tempoOf = cue => { const c = String(cue || ""), m = c.match(/\btempo:? +([1-9])-(\d)-([\dx])(?:-(\d))?(?![\d-])/i); if (m) return m.slice(1).map(v => v == null ? null : v.toUpperCase());
+  const l = c.split(/[.;](?!\d)/).find(v => /\b(?:down|lower)/i.test(v) && !/\b(?:not|don['’]?t|last)\b/i.test(v)) || "", n = (t, w) => (t.match(new RegExp("(?<![\\d.,–-]|\\d )([1-9]) ?s(?:ec\\w*)? " + w, "i")) || [])[1] || null;
+  const dn = n(l, "(?:down|lower(?:ing)?)\\b(?!\\s+(?:back|body))"); return dn ? [dn, n(c, "(?:pause|hold)\\b(?:[^.,]*(?:bottom|stretch)|\\s*(?:[.,;]|$))"), n(l, "up\\b"), null] : null; };
+const tempoTxt = t => t[1] != null && t[2] != null ? t.filter(v => v != null).join("-") : t[0] + " s down" + (t[1] ? `, ${t[1]} s pause` : "") + (t[2] ? `, ${t[2]} s up` : "");
+const tempoBox = cue => { const t = tempoOf(cue); if (!t) return ""; const s = n => n + (n === "1" ? " second" : " seconds"), o = [`lower the weight for ${s(t[0])}`];
+  if (t[1] != null) o.push(t[1] === "0" ? "do not pause at the bottom" : `pause for ${s(t[1])} at the bottom`); if (t[2] != null) o.push(/[X0]/.test(t[2]) ? "lift it fast, with control" : "lift it in " + s(t[2])); if (+t[3]) o.push(`wait ${s(t[3])} at the top`);
+  const e = o.pop(), x = o.length ? o.join(", ") + ", then " + e : e; return `<div class="tpobox" hidden><b>Tempo ${tempoTxt(t)}</b> ${x[0].toUpperCase() + x.slice(1)}. Count it in your head. There is no timer and no sound.</div>`; };
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-tpo]"); if (!b) return; ev.stopImmediatePropagation(); const o = b.parentElement.nextElementSibling; o.hidden = !o.hidden; b.setAttribute("aria-expanded", String(!o.hidden)); }, true);
+// settings.felt = { lift and machine (mk): [0 none, 1 low, 2 mid, 3 high, time of the tap] }. It orders the swap lists only, never a load or a set count.
+const FELT = ["", "Low", "Mid", "High"], feltMap = f => Object.fromEntries(Object.entries(f && typeof f === "object" && !Array.isArray(f) ? f : {}).filter(([, v]) => Array.isArray(v) && [0, 1, 2, 3].includes(v[0]) && v[1] > 0));
+const feltMerge = (a, b) => { const x = feltMap(a), y = feltMap(b), o = {}; for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) o[k] = !y[k] || (x[k] && x[k][1] >= y[k][1]) ? x[k] : y[k]; return Object.keys(o).length ? o : null; };
+const feltAt = k => (feltMap(settings.felt)[k] || [0])[0], feltOf = n => CV() ? 0 : Math.max(0, ...Object.entries(feltMap(settings.felt)).filter(([k]) => k === n || k.startsWith(n + VSEP)).map(e => e[1][0]));
+const feltUp = n => [0, -.1, .05, .1][feltOf(n)];
+const feltIn = v => v ? "Felt · " + FELT[v] : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Felt`, feltSay = (n, v) => `Felt${v ? " · " + FELT[v] : ""}: how well you feel the muscle on ${nice(n)}${v ? "" : ", no answer"}. ${tapWord(1)} to change`;
+const feltPill = x => CV() ? "" : `<button type="button" class="cpill cp-felt" data-felt="${esc(mk(x))}" data-n="${esc(x.plain)}" aria-label="${esc(feltSay(x.plain, feltAt(mk(x))))}">${feltIn(feltAt(mk(x)))}</button>`;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-felt]"); if (!b) return; ev.stopImmediatePropagation();
+  const k = b.dataset.felt, f = feltMap(settings.felt), v = (feltAt(k) + 1) % 4; settings.felt = { ...f, [k]: [v, Math.max(Date.now(), ((f[k] || [])[1] || 0) + 1)] }; saveSettings(); haptic("tap");
+  b.innerHTML = feltIn(v); b.setAttribute("aria-label", feltSay(b.dataset.n, v)); }, true);
 const planOf = x => { const p = prog[x.plain] || {}; if (!(x.week >= 1)) return p;
   const v = (D.prog || []).find(v => v && v[0] === x.day && v[16] === x.orig), o = x.orig !== x.plain && prog[x.orig], rest = v ? v[13] || "90 s" : o ? o.rest : p.rest;
   return rest === p.rest ? p : { ...p, rest }; };
@@ -5229,7 +5163,9 @@ function rvMission(f) {
     "Weigh in every morning": ["Scale Scout", "Weigh yourself on 4 mornings or more this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
 const rvCounts = f => !/^mf:/.test(f) || ["fibre", "cardio", "hiit", "edge", "volume", "levelup"].includes(f.slice(3));   // #454: the picker says which missions the app cannot count
-const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(f === "Weigh in every morning" && calmMode());   // calm mode hides a weigh-in mission picked before it was on
+const rvNeed = f => /^Protein(:| every)/.test(f) ? ["L"] : ({ "Weigh in every morning": ["I"], "Sleep 7 hours or more": ["AC"], "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] })[f] || [];   // the boxes a mission reads
+const rvOff = f => rvNeed(f).some(hiddenF) && !(/^Sleep/.test(f) && !hiddenF("Z") && !hiddenF("AA"));   // bedtime and wake time also give the hours
+const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(f === "Weigh in every morning" && calmMode()) && !rvOff(f);   // a mission picked before calm mode, or before its box was turned off, is not shown
 const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!rvShow(f)) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
 // #314: how far the week's mission is, from the data the app has; the week after, done or missed
 function rvMissionNow(f, wk) {
@@ -5260,8 +5196,7 @@ document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
   else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else { o[k] = f.dataset.v;
-      const need = { "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] }[f.dataset.v];   // NX4 C: a mission turns on the boxes it reads
-      if (need) settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); }
+      if (rvOff(f.dataset.v)) { const need = rvNeed(f.dataset.v); settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); } }   // NX4 C: a mission turns on the boxes it reads
     saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
@@ -5775,7 +5710,7 @@ function viewPlan() {
     }
     h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}</div>` + holdCard() : `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
   } else if (sub === "program" && !DSK && codes.length) {
-    h = plApi.dayDeck(w, codes) + `<div class="dkedit"><button type="button" class="btn full" data-act="pled">Edit plan: days and exercises</button></div>`;
+    h = plApi.dayDeck(w, codes) + plApi.pbLine("block", "Whole block", `${maxWeek()} weeks`, pt("block", 1)) + `<div class="dkedit"><button type="button" class="btn full" data-act="pled">Edit plan: days and exercises</button></div>`;
   } else if (sub === "program") {
     /* D22 = DP1 (Kyle 16 Dec, phone and PC): every day folds, today starts open, no trend line. Each exercise is 2 short lines on the
        phone (sets x reps and RIR; last time and next target) so an 8-exercise day fits one screen. The PC table adds muscles, rest and best e1RM. */
@@ -5793,7 +5728,7 @@ function viewPlan() {
           return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(rirTxt(x.rir))}</span></td><td class="w">${esc(rirTxt(x.rir))}</td><td class="w">${esc(planOf(x).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? fmtKg(Math.round(best * 2) / 2) + " kg" : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
     }
     h += `<p class="hint" style="text-align:center">${tapWord(1)} Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
-    h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
+    h = pt("block") + `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
   } else if (sub === "ex") {
     h += exPageHTML(exPage);
   } else if (sub === "cardio") {
@@ -6222,83 +6157,18 @@ function regionPlan(w) {
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
 const ME_SECS = [["profile", "Profile and goals"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import, export, delete"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ["share", "Friends and sharing"], ["extra", "Extra tools"], ["logq", "Your log"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
-/* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
-function meCard() {
-  if (!D || !rows.length) return "";
-  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, bests = records().filter(r => r.kind === "best").length;
-  const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
-  const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) run++;
-  const nm = settings.name || "You", since = dateForIndex(0).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  return `<section class="card mecard" id="mecard"><div class="mct"><i class="mca" aria-hidden="true">${esc(nm[0].toUpperCase())}</i><div><h2>${esc(nm)}</h2><div class="sub">Training with Gym Nut since ${esc(since)}</div></div></div>
-    <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
-    ${cur >= 1 && mw >= 1 ? `<div class="mcb"><span>This block</span><i><b style="width:${Math.round(Math.min(1, cur / mw) * 100)}%"></b></i><span>${cur > mw ? "Finished" : `Week ${cur} of ${mw}`}</span></div>` : ""}</section>`;
-}
-/* NX5 A (Kyle 21 Dec 13:02: "settings way too cluttered ... long scrolls"). On the phone, Me opens as a short list in four
-   groups; each row opens its own page (#me/<id>) with a back arrow. Search still looks through every setting. The PC keeps
-   its side bar, which already shows one group at a time. */
-const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms", "logq"]], ["App", ["look", "access", "wear", "quick", "extra"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["share", "import", "sheetchk", "app"]]];
-let meSubs = {}; const ME_THEME = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]];
+
 const meTitle = id => (ME_SECS.find(x => x[0] === id) || [, id])[1];
-const meSec = (id, sub, body) => (meSubs[id] = sub, "") + `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
-const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
-const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
-/* GC16 coach patch notes (Kyle 17 Dec 22:11 ✅): a plain list of coach rule changes in Me > Coach changes, with a dot
-   until opened. Kyle's condition: a person sees a note only when the change touches their goals or something they track.
-   Tags: a goal code (muscle, strength, fatloss, fitness, cardio, health, sport, mobility), "all", or a tracked thing:
-   "nutri" (calories worked out by the app), "ready" (Readiness logged in the last 28 days), "cplan" (a cardio plan runs). */
-const COACH_NOTES = [   // [version, date, tags, note]: newest first; plain complete sentences (Kyle's text rule)
-  ["1.143.0", "2026-12-17", ["all"], "The \"Not up to it today?\" row at the bottom of the Today card has three choices. A blocked nose keeps training with 2 or more reps in reserve. Fever or aches stop training, then 3 easier sessions follow. Just run down turns on the low-priority day."],
-  ["1.138.0", "2026-12-17", ["cardio", "fitness", "sport", "cplan"], "Heavy leg training in the 48 hours before a long run, a test or an event now shows a note on the cardio plan."],
-  ["1.137.0", "2026-12-17", ["muscle"], "Five more muscles are counted: lower back, neck, hip flexors, shins and the soleus calf muscle."],
-  ["1.134.0", "2026-12-17", ["muscle"], "Muscle credits per exercise now follow growth and muscle activity research. Hard-set counts for some muscles changed, for example upper back and lats went up and adductors went down."],
-  ["1.125.0", "2026-12-16", ["all"], "The first exercise for each muscle group now gets a full warm-up ramp. Later exercises for the same muscles get a short one."],
-  ["1.116.0", "2026-12-16", ["cardio", "fitness", "health", "cplan"], "Cardio goals now start a weekly plan that builds the minutes week by week, with a test every few weeks."],
-  ["1.115.0", "2026-12-16", ["all"], "On assisted machines, less help now counts as progress. The coach suggests less help when you are stronger."],
-  ["1.107.0", "2026-12-16", ["muscle", "strength"], "A strength set (1 to 3 heavy reps) now counts as part of a hard set: 0.15 for each rep, at most half a set."]
-];
-const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x) || 0), 0);
+
 /* BS89 "Patch Notes" (Kyle 18 Dec, decisions page A with a change: 'Call it "Patch Notes". Make it easy to understand
    and read. Only the important updates for the user; small fixes and backend need not be mentioned').
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 // Patch notes live in patch-notes.json (newest first; tools/stamp.js adds rows there) and load when Me opens, so the start files stay small (21 Dec)
 let PATCH_NOTES = [];
-const patchLoad = () => PATCH_NOTES.length || patchLoad.p || (patchLoad.p = fetch("patch-notes.json").then(r => r.json()).then(a => { PATCH_NOTES = a; if (route === "me") render(); }, () => { patchLoad.p = null; }));
-// Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
-const PATCH_SUM = [
-  "Today: your day as a timeline with a count in each box, a short guide on each page that the ? button shows again, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, pick your training type, such as Muscle, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
-  "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
-  "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
-  "Setup: pick your training style and whether to add cardio; it asks your birth date, so your age stays right; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
-  "Feedback: speak a note instead of typing it.",
-  "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
-];
-let pnShort = false;
-// the line under the title says what is shown: the summary's own count while it is open (Kyle 19 Dec 15:01)
-const patchSub = () => (patchLoad(), 0) || pnShort ? `${patchSum().length} summary notes` : (nw => nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app")(patchNew());
-// Kyle 19 Dec 14:56: the summary should feel built on the tap: the notes fold away, a short placeholder pulses, then the lines come in one by one
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pnshort]"), el = b && b.closest(".pnotes"); if (!el) return; pnShort = !pnShort; const sub = document.querySelector("[data-ms=patch] > summary .sub"); if (sub) sub.innerHTML = patchSub();
-  if (!pnShort || reduceMotion || !el.animate) { el.outerHTML = patchBody(); return; }
-  b.disabled = true; el.querySelectorAll(".pnday").forEach((d, k) => d.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px) scaleY(.5)" }], { duration: 240, delay: Math.min(k, 6) * 25, easing: "ease-in", fill: "forwards" }));
-  setTimeout(() => { el.innerHTML = `<div class="pnwait" aria-label="Summary">${"<i></i>".repeat(3)}</div>`;
-    setTimeout(() => { el.outerHTML = patchBody(); document.querySelectorAll(".pnsum li").forEach((li, k) => li.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 130, easing: "ease-out", fill: "backwards" })); }, 520); }, 300);
-});
-/* SG6 (Kyle 20 Dec): notes about wearable features show only to people who picked a wearable (Me › Wearable) */
-const WEAR_NOTE = /Paste stats|Whoop|\bHRV\b|\bstrain\b/i;
-const patchList = () => hasWearable() ? PATCH_NOTES : PATCH_NOTES.filter(n => !WEAR_NOTE.test(n[2]));
-const patchSum = () => hasWearable() ? PATCH_SUM : PATCH_SUM.map(t => WEAR_NOTE.test(t) ? t.replace(/,? and Paste stats[^.]*\./, ".").replace(/, your day/, " and your day") : t).filter(t => !WEAR_NOTE.test(t));
-const patchNew = () => patchList().filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
-function patchBody() {
-  const days = []; for (const n of patchList()) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
-  const seen = verNum(ls.get("gl.patchSeen", "0"));
-  return `<div class="pnotes" data-k="patch notes updates new changes what's new version"><button type="button" class="linkbtn pnsw" data-act="pnshort">${pnShort ? `Show all ${patchList().length} notes` : "Summary"}</button>${pnShort ? `<ul class="pnsum">${patchSum().map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
-}
-function myCoachNotes() {
-  const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && nutriAuto()) || (t === "cplan" && !!settings.cplan)
-    || (t === "ready" && (() => { const i = dailyIndexFor(today0()); for (let k = i; k > i - 28 && k >= 0; k--) if (dval(k, "AZ") !== "") return true; return false; })());
-  return COACH_NOTES.filter(n => n[2].some(has));
-}
+
+document.addEventListener("click", ev => meApi?.pnClick(ev));
+
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
 const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${tapWord(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
@@ -6383,123 +6253,24 @@ const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAs
 const mePhone = () => !document.documentElement.classList.contains("dsk");
 const mePage = () => mePhone() && ME_SECS.some(x => x[0] === subRoute) ? subRoute : "";   // NX5 A: one group on its own page
 function viewMe() {
-  meSubs = {};
-  // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
-  if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
-  const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><div class="tbtns">${gdBtn()}<button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>
+  // a redraw of the same page while the search box is in use (me.js, notes or feedback arrived) keeps the header, so the box keeps its focus and the keyboard stays
+  const email = ls.get("gl.email", ""), held = viewMe.on === subRoute && document.activeElement?.id === "meQ"; viewMe.on = subRoute;
+  if (!held) $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><div class="tbtns">${gdBtn()}<button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>
     <div class="msearch"><input id="meQ" type="search" maxlength="100" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
-  const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
-  let h = meSec("profile", [calmMode() || u18() || !bwNow() ? "" : bwTxt(bwNow()), (GOALS.find(g => g[0] === (settings.goals || [])[0]) || [])[1]].filter(Boolean).join(" · ") || "Name, body, goals", `
-    <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
-    <div class="f" data-k="height tall"><label for="pH">Height<span class="u">${settings.units?.h === "ftin" ? "ft and in" : "cm"}</span></label><input id="pH" inputmode="${settings.units?.h === "ftin" ? "text" : "numeric"}" data-set="height" value="${esc(hShow())}"></div>
-    <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
-    ${calmMode() && !wtOpen() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
-    ${calmMode() && !wtOpen() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
-    <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">${wUnit() === "st" ? "st and lb" : bwU()}</span></label><div class="ro">${esc(wUnit() === "kg" ? (bwNow() || tgt("Current bodyweight") || "–") : (k => k == null ? "–" : bwTxt(k))(num(bwNow() || tgt("Current bodyweight"))))}</div></div>`}
-    ${profileRows()}
-    <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer, but ${u18() ? "every lift stays" : "heavy squat, bench and deadlift stay"} at 1 or more. The research shows Push adds at most a little muscle, no strength, and more tiredness. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>
-    <div class="f wide" data-k="day ends midnight late night session after midnight"><label>Your training day ends at<span class="u">A set logged before this hour counts for the day before. Use it if you train late at night.</span></label>${chipsRow("dayEnd", [["", "Midnight"], ["1", "1 AM"], ["2", "2 AM"], ["3", "3 AM"], ["4", "4 AM"]], settings.dayEnd || "")}</div>`);
-  const auto = nutriAuto(), np = auto ? nutriApply() : null;
-  h += meSec("targets", calmMode() || u18() ? "Protein, block start" : num(tgt("Calorie target, now")) ? num(tgt("Calorie target, now")).toLocaleString("en-GB") + " kcal" + (num(tgt("Protein target")) ? " · " + esc(tgt("Protein target")) + " g" : "") : "Calories, macros", `
-    ${calmRow()}
-    ${calmMode() ? `<div class="f" data-k="protein"><label>Protein<span class="u">g a day, from food.${u18() ? " " + TEEN_FOOD : ""}</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>` : `<div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your body weight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
-    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">${noAdvice() ? "kcal a day" : "kcal a day · change when the advice says"}</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(calAdvice())}</div></div>
-    ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the app's lowest setting. No study has shown a training gain from going lower.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
-    <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([...(np.kit ? ["Your calories come from Gym Nut Kitchen. " + (np.mw || np.hp ? "They stay at maintenance for now, so − and + do nothing." : "− and + change them in both apps.")] : [`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""}${np.seed14 ? ", raised to 1.4 × resting burn, the lowest start the research gives for people who train" : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.hp ? ngoalTxt(np) : np.race ? "Maintenance until your race on " + fmtDate(new Date(np.race + "T00:00:00")) + ": no deficit in the taper and race week, then back to your goal" : np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : ngoalTxt(np)}${np.off && !np.mw ? `, ${np.off > 0 ? "+" : ""}${np.off} kcal ${settings.adjV ? "from your own changes" : "to keep the target you set with − and +"}` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.${LOWFAT(np)}`]), `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.heavy ? " (worked out from the weight for BMI 27.5 at your height)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, ...np.kit ? [] : ["This is a start point. From week 3 the advice above checks it against your weight trend."]], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
-    <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>`}
-    <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
-  h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
-    <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", ME_THEME, settings.theme || "auto")}</div>
-    ${themeRow()}${dskCan() ? `
-    <div class="f wide" data-k="desktop website layout phone layout computer pc"><label>Layout on this computer<span class="u">Website uses the side bar and wide pages. Phone shows the app as it looks on a phone. This only changes this computer.</span></label><div class="chips eq" style="--n:2">${[["0", "Website"], ["1", "Phone"]].map(([v, l]) => `<button type="button" data-act="phonelay" data-v="${v}" class="${String(+!!ls.get("gl.phonelay", false)) === v ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}`);
-  h += meSec("access", accSub(), accRows()) + (exApi ? exApi.me(meSec) : meSec("extra", "", "…") + meSec("logq", "", "…"));
-  h += meSec("gyms", gyms().length ? gyms().length + (gyms().length === 1 ? " gym" : " gyms") + " · kept in your sheet" : "None yet", gymRows());
-  h += meSec("wear", esc(src === "Other" && settings.sourceName ? settings.sourceName : src || "Not set"), `
-    <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
-    ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
-      <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
-    : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
-      <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="sub mrow">Pick yours to see how to import its data.</p>` : ""}
-    ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
-  h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows() + cvRow());
-  h += meSec("import", "Bring data in, take it out", histRow() + `
-    <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
-    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
-    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);   // NX5 A: export and delete moved here from Wearable
-  h += meSec("share", isPriv() ? "Private profile on" : "Private profile off", `<div class="f wide" data-k="private profile privacy hide friends name share"><label>Private profile<span class="u">${u18() ? "Under 18, this stays on." : "On by default."} When it is on, your name is left off the Gym Nut links and pictures you share. A Google Sheet you share can still show your Google account name. Gym Nut has no friend lists, feeds or search, so nobody can find you in the app.</span></label>${u18() ? "" : chipsRow("priv", [["on", "On"], ["off", "Off"]], isPriv() ? "on" : "off")}</div>
-    <div class="f" data-k="invite friend link starter plan"><label>Invite a friend<span class="u">A link to Gym Nut with your plan as their starter plan. It holds the plan only, with no name, loads or history.</span></label><button type="button" class="btn alt" data-act="frinvite">Invite</button></div>
-    <div class="f" data-k="shout-out shoutout huge lift friend card congratulate"><label>Send a shout-out<span class="u">A "Huge lift" picture for a friend, sent with your phone's share menu.</span></label><button type="button" class="btn alt" data-act="frshout">Make one</button></div>`);
-  h += friendFeedbackSec();
-  h += meSec("quick", "Log a set from your home screen", quickRows());
-  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0])) && (hasWearable() || !WEAR_ONLY.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
-  h += meSec("patch", patchSub(), patchBody());
-  { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
-    if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rules for your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
-  h += meSec("practice", "Nothing is saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
-  if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
-  h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}${parkedHere().length ? " · " + parkedHere().length + " parked" : ""}`, `
-    ${parkBody()}
-    ${!ls.get("gl.preview") ? `<div class="f" data-k="backup copy weekly drive restore version undo"><label>Weekly backup copy<span class="u">Once a week the app copies your sheet into the folder "Gym Nut backups" in your Google Drive. It keeps the newest 4 copies and the first copy of each of the last 12 months. <span id="bakLine">${bakLine()}</span></span></label><button type="button" class="btn alt" data-act="backupnow">Back up now</button></div>` : ""}
-    <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
-    <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${D?.chk > D?.at ? " · checked " + new Date(D.chk).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ", no change" : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
-    ${u18() && !rirBias().n ? "" : `<div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>`}
-    <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
-    ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
-    <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
-    <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
-    <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
-  const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>${k === "look" && !mePage() ? `<div class="melook">${chipsRow("theme", ME_THEME, settings.theme || "auto")}<div class="chips">${Object.entries(SKINS).map(([k, [n]]) => `<button type="button" data-skinv="${k}" class="${(settings.skin || "nut") === k ? "on" : ""}" aria-label="${n} theme">${n}</button>`).join("")}</div></div>` : ""}`).join("")}</div>` : ""; }).join("")}</nav>`;
-  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + (mePage() ? "" : meCard()) + menu + h;
-  if (mePage() && !(mePage() in meSubs)) { location.replace("#me"); return; }   // a link to a group this person does not have
-  meFilter();
-  if (mePage() === "patch" && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
-  if (mePage() === "coachlog") { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
+  if (meApi) return meApi.meBody();
+  document.documentElement.classList.toggle("mepg", !meQ && !!mePage()); lazyPage(meApiLoad);
 }
+
 /* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
    tritan (blue-yellow), safe (one set for all three, the mode of 1.18.0), grey (no colour vision). Each type mode changes
    the status colours, the modifier badge colours, the 6 rank colours and the 10 competition level colours. The colours were
    chosen with a simulation of each type (Machado 2009): tools/test/cases/colour-vision-types.js holds the numbers. */
 const CV_MODES = [["", "Standard"], ["protan", "Red-weak"], ["deutan", "Green-weak"], ["tritan", "Blue-yellow"], ["safe", "All-round safe"], ["grey", "Greyscale"]];
 const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings.cv : "";
-const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
-function accRows() {
-  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches && getComputedStyle(document.documentElement).getPropertyValue("--below") !== "1px" ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
-    <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
-    <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
-    <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
-    <div class="f wide" data-k="rest timer beep audio sound hearing"><label>Rest timer sound<span class="u">A beep when rest is over.</span></label>${chipsRow("sound", [[true, "On"], [false, "Off"]], settings.sound)}</div>
-    <div class="f wide" data-k="haptics vibrate vibration buzz tap"><label>Haptics<span class="u">A small tap when you save a set.</span></label>${chipsRow("haptics", [[true, "On"], [false, "Off"]], settings.haptics !== false)}</div>
-    ${IOS_HOME ? "" : `<div class="f wide" data-k="dictation diction speak voice talk typing microphone mic"><label>Speak instead of typing<span class="u">Tap the mic on your keyboard in any text box.</span></label></div>`}
-    <div class="f wide" data-k="screen reader voiceover talkback blind read aloud"><label>Screen readers<span class="u">VoiceOver (iPhone) and TalkBack (Android) read the app aloud. Turn them on in your phone's Accessibility settings.</span></label></div>`;
-}
-/* Me hunt (Kyle 22 Dec): a question typed as a sentence ("how do I change my weight unit") found nothing, because every word had
-   to match. Small question words are left out when other words remain. */
-const ME_STOP = /^(how|do|does|did|i|i'm|im|my|me|the|a|an|to|can|could|where|what|which|is|it|its|in|of|for|on|at|please|change|set|find|want|wanna|need|make|get|go|be|are|you|your|this|that|with|and|all|from|edit|see|show|use|turn|put|there|here|way|should|would|will|like|just|some)$/;
-function meFilter() {
-  const all = meQ.toLowerCase().replace(/[?!.,;:]+/g, " ").split(/\s+/).filter(Boolean), keep = all.filter(w => !ME_STOP.test(w)), words = keep.length ? keep : all; let any = false;
-  document.querySelectorAll("details.msec").forEach(sec => {
-    const title = sec.querySelector("summary h2").textContent.toLowerCase(), units = [...sec.querySelector(".secbody").children];
-    let hit = 0;
-    units.forEach(u => { const t = title + " " + u.textContent.toLowerCase() + " " + (u.dataset.k || ""); const ok = !words.length || words.every(w => t.includes(w)); u.classList.toggle("mhide", !ok); if (ok) hit++; });
-    sec.hidden = words.length > 0 && !hit; sec.open = words.length ? hit > 0 : meOpen.has(sec.dataset.ms); if (hit) any = true;
-    if (!words.length && mePhone()) { const pg = mePage(); sec.hidden = sec.dataset.ms !== pg; if (pg === sec.dataset.ms) sec.open = true; }   // NX5 A
-  });
-  const mm = $("memenu"); if (mm) mm.hidden = !!words.length || !!mePage() || !mePhone();
-  document.documentElement.classList.toggle("mepg", !words.length && !!mePage());
-  const mc = $("mecard"); if (mc) mc.hidden = !!words.length;
-  const n = $("meNone"); if (n) { n.hidden = !words.length || any; n.querySelector("b").textContent = meQ; }
-}
-document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; meQ = ev.target.value; meFilter(); scrollTo(0, 0); });
-document.addEventListener("toggle", ev => {
-  const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
-  s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
-  if (s.dataset.ms === "patch" && s.open && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
-  if (s.dataset.ms === "coachlog" && s.open) { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
-}, true);
+
+document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; meQ = ev.target.value; meApi?.meFilter(); scrollTo(0, 0); });
+
+document.addEventListener("toggle", ev => meApi?.meToggle(ev), true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
 // Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
@@ -6889,10 +6660,11 @@ document.addEventListener("click", async ev => {
     if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Remove the changes anyway?")) return; }
     qClear(); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
-  if (act === "sheetchk") { sheetCheck(); return; }
-  if (act === "sheetfix") { sheetFix(); return; }
+  if (act === "sheetchk") { meApi.sheetCheck(); return; }
+  if (act === "sheetfix") { meApi.sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
+    const prac = PRACTICE; if (prac) { PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
+    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); if (prac) location.reload(); return; }   // the settings of the practice are still in memory: a new start drops them, as in endPractice
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -7773,7 +7545,7 @@ function plistHTML() {
   const q = pick.q;
   let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
   // Kyle 17 Dec 18:25: the muscle order stays while typing; only names that contain the typed text show
-  if (pick.mode === "swap") { const me = libList().find(e => e.name === pick.x.plain), inDay = new Set(dayRows(week, day).map(y => y.plain)); if (me) { list = list.filter(e => e.name !== me.name && !inDay.has(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + (list.length ? "" : `<div class="empty" style="padding:16px">No match.</div>`) + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join("") + (q ? `<button type="button" data-act="pnew"><b>＋ New exercise: ${esc(q)}</b><span>Name it and pick the muscles it trains</span></button>` : ""); } }
+  if (pick.mode === "swap") { const me = libList().find(e => e.name === pick.x.plain), inDay = new Set(dayRows(week, day).map(y => y.plain)); if (me) { list = list.filter(e => e.name !== me.name && !inDay.has(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim + feltUp(b.name) - a.sim - feltUp(a.name)); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + (list.length ? "" : `<div class="empty" style="padding:16px">No match.</div>`) + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}${feltOf(e.name) ? " · Felt " + FELT[feltOf(e.name)].toLowerCase() : ""}</span></button>`).join("") + (q ? `<button type="button" data-act="pnew"><b>＋ New exercise: ${esc(q)}</b><span>Name it and pick the muscles it trains</span></button>` : ""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
 }
@@ -8213,7 +7985,7 @@ function splitRecs(exp, days, mins, prio) {
   if (days >= 4 && days <= 6 && !out.some(o => o[0] === SPLIT_BY_DAYS[days - 1])) out.push([SPLIT_BY_DAYS[days - 1], "This plan uses one day fewer each week."]);
   return out.slice(0, 3);
 }
-const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
+
 /* setup asks about a wearable (Kyle 19 Dec 18:53): the answer sets Me › Wearable, so wearable boxes show only to people who have one.
    The tip under the pick says what the app does with it. Phone page "wear" and the PC page "Start and gym" use both. */
 // 7 training days with their own plan: the app places up to 6 sessions a week and keeps 1 rest day (Kyle 19 Dec 19:29)
@@ -8258,24 +8030,7 @@ function genderSet(g) {
 let prioDraft = null;
 // no ranking saved yet: the list starts with the 3 groups the Sunday review uses now, so Save with the same top 3 changes nothing in the sheet
 const prioCur = () => { const base = ((settings.priority || []).length ? settings.priority : D && D.rvHead ? reviewMuscles() : []).filter(m => OB_MUSCLES.includes(m)); return base.concat(OB_MUSCLES.filter(m => !base.includes(m))); };
-function prioRow() {
-  const cur = prioCur(), list = prioDraft || cur, dirty = !!prioDraft && (prioDraft.join() !== cur.join() || !(settings.priority || []).length), saved = (settings.priority || []).length > 0;
-  return `<div class="f wide" data-k="muscle ranking priority priorities focus top three order review"><label>Muscle ranking<span class="u">${saved ? "Your top 3 lead your Sunday review and new blocks." : "Not set. Your Sunday review uses the plan's own 3 groups."} Move a muscle with the arrows.</span></label>
-    <ol class="prk" id="prioList">${list.map((m, n) => `<li class="${n < 3 ? "top" : ""}"><em>${n + 1}</em><b>${m}</b><button type="button" data-act="prioup" data-v="${m}" aria-label="Move ${m} up"${n === 0 ? " disabled" : ""}>↑</button><button type="button" data-act="priodn" data-v="${m}" aria-label="Move ${m} down"${n === list.length - 1 ? " disabled" : ""}>↓</button></li>`).join("")}</ol>
-    ${dirty ? `<p class="sub">Saving changes the 3 review groups in your sheet's Weekly Review tab to ${list.slice(0, 3).join(", ")}, with 2 anchor lifts each from your own plan.</p><div class="chips eq" style="--n:2"><button type="button" data-act="priosave" class="on">Save ranking</button><button type="button" data-act="priocancel">Cancel</button></div>` : ""}</div>`;
-}
-/* Me › Calories, macros, block start: the teen-protection switch (calmMode). Under 18 it starts on. */
-const calmRow = () => `<div class="f wide" data-k="hide weight calories ed safe eating disorder teen under 18 body image"><label>Hide weight and calories<span class="u">Hides body weight, calories, carbs, fat, hunger, caffeine and creatine everywhere in the app. Protein and your training stay. ${u18() ? "On by default under 18." : planHold === "bmi" ? "On by default, set from your height, weight and goals." : "Off by default."} If food or body weight worries you, Beat can help: <a href="https://www.beateatingdisorders.org.uk" target="_blank" rel="noopener">beateatingdisorders.org.uk</a>.</span></label>${chipsRow("calm", [["on", "On"], ["off", "Off"]], calmMode() ? "on" : "off")}</div>`;
-function profileRows() {
-  const gs = settings.goals || [];
-  return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide" data-k="activity steps job active outside calories"><label>Activity outside the gym<span class="u">${calmMode() ? "It sets your food targets." : "It sets your calorie target."}</span></label><div class="chips">${OB_ACT.map(([v, l]) => `<button type="button" data-act="actset" data-v="${v}" class="${settings.activity === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the kind of issue, then where. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
-    <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.filter(g => !(u18() && g[0] === "fatloss")).map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
-    ${prioRow()}
-    <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
-}
+
 /* wearable-only fields on Today: hidden when the wearable is None (they can be turned back on in Check-in fields) */
 /* optional extras: fields that failed the Recovery research as inputs to a decision (Recovery Encyclopedia 24.1, 24.10).
    No rule reads them. Imports still store them. A new person starts with them off and can switch any of them on
@@ -8322,55 +8077,10 @@ function previewBar() {
   const b = document.createElement("div"); b.id = "pvbar"; b.innerHTML = `<span>New-user preview</span><button type="button" data-act="pvexit">Exit</button>`; document.body.append(b);
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pvstart],[data-act=pvexit]"); if (!b) return; ev.stopImmediatePropagation(); b.dataset.act === "pvstart" ? previewStart() : previewExit(); }, true);
-/* ================= Friends' feedback inbox (owner only) =================
-   Friends' in-app feedback is posted to the owner's Google Form; the form's responses are linked to the owner's own
-   training sheet (a "Form responses" tab). This reads that tab and lists the notes, newest first. */
-let fbIn = null;   // { rows, err } once loaded
-async function loadFriendFeedback() {
-  try {
-    const m = await api("GET", "?fields=sheets.properties.title"), tab = (m.sheets || []).map(s => s.properties.title).find(t => /^form responses/i.test(t));
-    if (!tab) { fbIn = { rows: [], err: "No form responses tab yet. In the form: Responses, Link to Sheets, Select existing spreadsheet, pick this training sheet." }; return; }
-    const [v] = await getRanges([`'${tab.replace(/'/g, "''")}'!A1:H1000`]), H = (v[0] || []).map(h => String(h).toLowerCase()), c = k => H.findIndex(h => h.startsWith(k));
-    const ix = { t: c("timestamp"), screen: c("screen"), kind: c("kind"), note: c("note"), name: c("name"), ver: c("version") };
-    fbIn = { rows: v.slice(1).filter(r => r[ix.note] && r[ix.name] !== "Owner").map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
-  } catch (e) { fbIn = { rows: [], err: errSay(e, "Could not read friends' feedback.") }; }
-}
-function friendFeedbackSec() {
-  if (isOwnSheet()) return "";
-  if (!fbIn) { fbIn = { loading: true, rows: [] }; loadFriendFeedback().then(() => { if (route === "me") render(); }); }
-  const seen = ls.get("gl.fbseen", 0), n = fbIn.rows.length, fresh = Math.max(0, n - seen);
-  return meSec("friends", (fresh ? `<span class="fbbadge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") : "None yet"), `
-    ${fbIn.err ? `<p class="sub mrow">${esc(fbIn.err)}</p>` : ""}
-    ${fbIn.rows.slice(0, 60).map((r, k) => `<div class="mrow fbitem${k < fresh ? " new" : ""}"><div class="fbmeta"><b>${esc(r.name)}</b><span>${esc(r.kind)} · ${esc(r.t)}</span></div><p>${esc(r.note)}</p><div class="fbwhere">${esc(r.screen)}${r.ver ? " · v" + esc(r.ver) : ""}</div></div>`).join("")}
-    <button type="button" class="btn alt full" data-act="fbinload" style="margin-top:8px">Refresh</button>`);
-}
-document.addEventListener("toggle", ev => { if (ev.target.dataset && ev.target.dataset.ms === "friends" && ev.target.open && fbIn && fbIn.rows) ls.set("gl.fbseen", fbIn.rows.length); }, true);
-document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=fbinload]"); if (!b) return; ev.stopImmediatePropagation(); b.textContent = "Loading…"; await loadFriendFeedback(); ls.set("gl.fbseen", fbIn.rows.length); render(); }, true);
-/* RW116 look B (Kyle 20 Dec 19:39): "<Name> added you". A pill slides out of the right screen edge just above the tab bar,
-   round on the left and flat and flush on the right, with the friend's initial in a circle at the round end and a line-drawn
-   hand that waves once. After 3.6 s it goes back into the edge. A tap opens Me (the Friends section where the phone has one).
-   Reduce motion: it shows and hides with no slide and no wave. On a PC it sits at the bottom right of the window.
-   Not called anywhere yet: the app has no way for a friend to add you (no friends list, no follow or invite), so nothing
-   knows when it happens. Call friendPill(name) from that event once it exists. */
-const FP_HAND = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 10.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3.3 15.6a1.5 1.5 0 0 1 2.3-1.9L8 16"/></svg>`;
-const FP_OUT = "translateX(calc(100% + 4px))";
-function friendPill(name) {
-  name = String(name || "").trim() || "A friend";
-  $("fpill")?.remove();
-  const el = document.createElement("button"); el.type = "button"; el.id = "fpill"; el.className = "fpill";
-  el.innerHTML = `<i class="av" aria-hidden="true">${esc((Array.from(name)[0] || "?").toUpperCase())}</i><b><span class="nm">${esc(name)}</span>&nbsp;added you</b><span class="hd">${FP_HAND}</span>`;
-  el.setAttribute("aria-label", name + " added you as a friend. Tap to see your friends on Me.");
-  el.setAttribute("aria-live", "polite");
-  let tm = 0;
-  const hide = () => { clearTimeout(tm); if (!el.isConnected || el.dataset.out) return; el.dataset.out = "1";
-    if (reduceMotion) return el.remove();
-    el.animate([{ transform: "none" }, { transform: FP_OUT }], { duration: 420, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }).finished.catch(() => {}).then(() => el.remove()); };
-  el.addEventListener("click", () => { hide(); location.hash = ME_SECS.some(s => s[0] === "friends") ? "#me/friends" : "#me"; });
-  document.body.append(el); haptic("ok");
-  if (!reduceMotion) { el.animate([{ transform: FP_OUT }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.3,1)" });
-    el.querySelector(".hd").animate([{ transform: "rotate(0)" }, { transform: "rotate(-16deg)" }, { transform: "rotate(14deg)" }, { transform: "rotate(-10deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(0)" }], { duration: 1000, delay: 480, easing: "ease-in-out" }); }
-  tm = setTimeout(hide, 3600);
-}
+
+document.addEventListener("toggle", ev => meApi?.fbInToggle(ev), true);
+
+document.addEventListener("click", ev => meApi?.fbInClick(ev), true);
 
 const LB = 0.45359237, MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
@@ -8394,21 +8104,6 @@ let histMsg = "";
 
 const colName = c => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : "") + String.fromCharCode(65 + c % 26);
 
-function histRow() {   // Me › Import; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
-  const own = isOwnSheet(), n = histLast ? new Set(histLast.rows.map(r => r[0])).size : 0;
-  return `<p class="sub mrow" data-k="import another app switch strong hevy fitbod">Bring your workouts here. The app turns your last 4 weeks into a plan.</p>
-    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, an Excel file or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,.ods,application/vnd.oasis.opendocument.spreadsheet" hidden></label>
-    <div class="fx hrow"><div class="chips mini" data-act="histunit" aria-label="Weight unit in the file">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how([
-      "<b>Strong</b>: Profile → Settings → Export data. Save the CSV to Files.",
-      "<b>Hevy</b>: Profile → Settings → Export &amp; import data → Export workouts.",
-      "<b>Fitbod</b>: Log → Settings → Export workout data. It comes by email.",
-      "<b>A spreadsheet</b>: pick the Excel file (.xlsx) or a CSV. Each tab you trained in needs a header row with Date, Exercise, Weight and Reps columns.",
-      `Pick kg or lb to match the file. Then ${tapWord()} Choose file.`,
-      "No export in your app? Make the plan in Plan → Build."], "How to export")}</div>
-    <div class="fx" id="histStatus">${esc(histMsg)}</div>
-    ${histLast ? `<button type="button" class="btn full" data-act="histplan" style="grid-column:1/-1;margin-top:6px">Make it my plan</button><div class="fx">From your last 4 weeks of ${esc(histLast.source)} workouts (${n} day${n === 1 ? "" : "s"} in the file). You see the plan before it is saved.</div>` : ""}</div>
-    ${own ? `<div class="f wide" data-k="own sheet tabs plan read import"><label>Your own sheet<span class="u">Read sets and a plan from your own tabs.</span></label><div class="b2"><button type="button" class="btn alt" data-act="histtabs">Read my tabs</button><a class="btn alt" href="#plan/import">Use my plan</a></div></div>` : ""}`;
-}
 /* Plan from imported history: apps export workouts, not routines, so the routine is rebuilt from the last 4 weeks.
    Sessions = workout names (or weekdays when there is none), exercises in their usual order, sets = median per session,
    reps = the middle half of the reps done, RIR from RPE when the file has it. */
@@ -8921,15 +8616,7 @@ const COMP_LV = [["Novice", "#5E6B7A"], ["Club", "#B87333"], ["Local", "#E58A1F"
    blue-yellow and no-colour sight. Level 10 loses its rainbow there: a rainbow has no order without colour. */
 const cvOn = () => !!cvMode();
 const COMP_TRI = ["#1B0626", "#3D0F47", "#63195A", "#882460", "#AD325C", "#CE4A52", "#E66B50", "#F3915F", "#F9B786", "#FDE0C0"];
-const hexLum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-/* the row under the Colour vision choice: the colours of the chosen mode, as the app uses them */
-function cvPreview() {
-  const sw = (bg, t, ink) => `<i style="background:${bg};color:${ink || (hexLum(bg) > 0.18 ? "#0D0D0F" : "#fff")}">${t}</i>`;
-  return `<div class="cvprev" aria-label="The colours of this mode"><div><span>Good · watch · accent</span><b>${["var(--grn)", "var(--amb)", "var(--red)"].map((c, i) => `<i style="background:${c}">${["Aa", "Aa", "Aa"][i]}</i>`).join("")}</b></div>
-    <div><span>Modifier badges</span><b class="cvmb">${["ss", "lp", "sh", "ds", "rp", "bfr"].map(k => `<i class="mb-${k}"></i>`).join("")}</b></div>
-    <div><span>Ranks, Beginner to World Class</span><b class="cvrk">${TIERS.map((t, i) => sw(t[2], i + 1).replace("<i ", `<i class="${rarityPat(i) ? "rp" : ""}" `)).join("")}</b></div>
-    <div><span>Competition levels 1 to 10</span><b>${COMP_LV.map((l, k) => sw(compBg(k), k + 1, compInk(k))).join("")}</b></div></div>`;
-}
+
 const COMP_CVD = ["#00224E", "#123570", "#3B496C", "#575D6D", "#707173", "#8A8678", "#A59C74", "#C3B369", "#E1CC55", "#FEE838"];
 /* B13 rework: the rank colours stay the app's own; red-weak / green-weak swap only Mythic red (seen as dark olive) to charcoal.
    The second rank of each hue the type can see gets stripes (rarityPat). safe and grey keep the one shared set. */
@@ -8937,7 +8624,7 @@ const RAR_PAT = { protan: [3, 4, 5], deutan: [3, 4, 5], tritan: [2, 3, 4] };
 const rarityCol = r => ["protan", "deutan"].includes(cvMode()) ? (r === 5 ? "#2B2B2B" : RARITY[r]) : cvMode() === "tritan" ? RARITY[r] : cvOn() ? TIER_CVD[r] : RARITY[r];
 const rarityPat = r => (RAR_PAT[cvMode()] || []).includes(r);
 const compBg = k => cvMode() === "tritan" ? COMP_TRI[k] : cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
-const compInk = k => cvOn() ? (hexLum(compBg(k)) > 0.18 ? "#0D0D0F" : "#fff") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
+
 const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;
 const COMP_BP_X = /incline|decline|close|smith|\bdb\b|dumbbell|machine|floor|board|\bpin\b|spoto|larsen|feet[- ]?up|reverse|swiss|football|cambered|1[- ]?arm|single|tempo/i;
 const COMP_DL_X = /romanian|\brdl\b|stiff|trap|hex|smith|single|deficit|block|rack|axle|snatch|\bdb\b|dumbbell|kettlebell|jefferson|suitcase|elevated|pause|band|partial|silver|elephant|hummer|\bcar\b|frame|tempo/i;
@@ -9675,9 +9362,8 @@ function applyAccent() {
   r.removeProperty("--onred"); r.setProperty("--orange", a[1]); r.setProperty("--red", a[1]); r.setProperty("--cyan", a[2]); r.setProperty("--pink", a[3]);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
-const themeRow = () => `<div class="f wide" data-k="theme skin style look font colour color"><label>Theme<span class="u">Each has a light and a dark version.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
+
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); themeFx(b, () => { applyTheme(); render(); }); celebrate(document.querySelector(".thtile.on") || b, 18); });
-const accentRow = () => `<div class="f wide" data-k="colours colors accent share cards"><label>Colours<span class="u">Nut theme accents. Also on share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 const PE_REPS = /^([1-9]\d?)(\s*[-–]\s*([1-9]\d?))?$/, PE_RIR = /^([0-5])(\s*[-–]\s*([0-5]))?$/, PE_REST = /^\d{1,3}(\.\d)?\s*(s|secs?|seconds?|mins?|minutes?)$/;
 
@@ -9717,9 +9403,7 @@ document.addEventListener("click", ev => plApi?.pedClick(ev));
    A Shortcut opens …/gym-log/#quick. That logs the next set of today's current exercise with the same load,
    reps and RIR as your last set (or the coach's target for set 1), then shows Train so you can fix it. */
 const BASE_URL = CFG.redirectUri || location.origin + location.pathname, QUICK_URL = BASE_URL + "#quick";
-// "80x10@2", "80 x 10 @ 2", "80*10", "80,10,2": weight, reps, and reps in reserve (optional). Values stay on the phone.
-// the key in this account's own #log/ links (synced with the other settings, so Safari and the installed app share it)
-const qKey = () => settings.qkey || (settings.qkey = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(""), saveSettings(), settings.qkey);
+
 function parseQuick(t) {
   const m = String(t || "").trim().replace(/,/g, " ").match(/^(\d+(?:[.]\d+)?)\s*(?:[x×*]|\s)\s*(\d{1,3})(?:\s*(?:@|\s)\s*(\d{1,2}))?$/i);
   if (!m) return null; const w = +m[1], r = +m[2], q = m[3] != null ? +m[3] : null;
@@ -9747,22 +9431,7 @@ function quickLog() {
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quickok]")) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } });
-function quickRows() {   // +1 set: iPhone uses a Shortcut; Android uses the installed app's long-press shortcut (manifest "shortcuts")
-  const inst = matchMedia("(display-mode: standalone)").matches;
-  const steps = meOS === "android" ? [
-    inst ? "The app is installed." : `Install the app: Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>.${obInstall ? ` <button type="button" class="linkbtn" data-act="meinstall">Install now</button>` : ""}`,
-    "Press and hold the app icon. Tap <b>+1 set</b>.", "To make it one tap: drag <b>+1 set</b> from that menu to your home screen."]
-    : ["Copy the link.", "Shortcuts app → + → <b>Open URLs</b> → paste the link. Name it “+1 set”.", "Add it to the Home Screen, or to Settings → Accessibility → Touch → <b>Back Tap</b>.", "It opens Safari, so sign in there once."];
-  return `<div class="f wide" data-k="shortcut quick log +1 set one tap iphone android back tap home screen"><label>+1 set button<span class="u">One tap logs your next set with the same weight and reps as the last one, so you do not open the app between sets. To change a set, edit it on the card.</span></label>
-    <div class="chips eq mini" style="--n:2" data-act="meos">${[["iphone", "iPhone"], ["android", "Android"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${meOS === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <ol class="steps">${steps.map(t => `<li>${t}</li>`).join("")}</ol>
-    ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>
-    <div class="f wide" data-k="shortcut voice siri google assistant start today log set weight reps"><label>More shortcut links<span class="u">Put these in a Shortcut the same way. Then you can say "Hey Siri" and the Shortcut's name.</span></label>
-    <ol class="steps"><li><b>Start today's session:</b> opens Train on the next set you have not logged.<div class="row"><input readonly value="${esc(BASE_URL + "#start")}" class="txt" aria-label="Start link"></div></li>
-    <li><b>Log a set with your numbers:</b> the link ends with weight x reps, and @ reps in reserve if you want, for example <b>80x10@2</b>.<div class="row"><input readonly value="${esc(BASE_URL + "#log/" + qKey() + "/80x10@2")}" class="txt" aria-label="Log link"></div></li>
-    <li>For voice: in Shortcuts add <b>Ask for Input</b> (Number) for the weight and again for the reps, then <b>Open URLs</b> with the link and the two answers in place of 80 and 10.</li></ol>
-    <p class="sub">The numbers stay on your phone. Do not share these links: they can log sets to your account.</p></div>`;
-}
+
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=meos] button,[data-act=meinstall]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "meinstall") { if (obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; render(); }); } return; }
@@ -9774,13 +9443,14 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 /* the owner (admin): the phone that uses the owner's linked sheet, not in new-user preview. Friends have sheetMode "own". */
 const isAdmin = () => !isOwnSheet() && !ls.get("gl.preview");
 const DEMO_MAX = 300e6;   // a 30 s phone clip in 1080p is about 60 MB, in 4K about 350 MB
+const demoUp = new Map();   // exercise -> { busy, say }: the words on its "Film a demo" box, kept here because a page redraw makes a new box
 function demoBtn(x) {
   const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
   const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
   if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
   if (d && /^https?:\/\//i.test(d)) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
   if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
-  return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
+  return libB + (settings.drive ? ` <label class="demo add">${esc(demoUp.get(x.plain)?.say || "＋ Film a demo")}<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
 /* ================= DEMO LIBRARY: one central sheet (CFG.demoLib) lists every shared clip =================
    Roles: admin = the owner's phone (owner code "gymnut", the default for everyone); coach = settings.coachOwn is set AND Google
@@ -9903,18 +9573,20 @@ document.addEventListener("click", async ev => {
     render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
   }
 });
-const demoRows = () => {
-  const role = myRole(), n = new Set((demoLib.rows || []).filter(v => v.owner === myOwner()).map(v => v.row)).size;
-  return `<div class="f" data-k="coach code client demo clips library"><label for="pCoach">Coach code<span class="u">${coachCode(settings.coach) ? "You see your coach's demo clips first" : "From your coach. You then see their demo clips first"}</span></label><input id="pCoach" type="text" class="txt" data-set="coach" value="${esc(settings.coach || "")}" autocapitalize="none" autocomplete="off" placeholder="None"></div>
-    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : u18() ? "" : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
-};
+
+let CLIP_WAIT = 90000;   // a clip can take many minutes, so this counts from the last sign of life, not from the start
 async function uploadClip(file, name) {
+  let t, end; const run = {}, dead = new Promise((_, no) => { end = no; }), live = () => { clearTimeout(t); t = setTimeout(() => { run.over = 1; run.q?.abort(); end({ code: "slow" }); }, CLIP_WAIT); };
+  live(); try { return await Promise.race([uploadClip0(file, name, run, live), dead]); } finally { clearTimeout(t); }
+}
+async function uploadClip0(file, name, run, live) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
     body: JSON.stringify({ name: `GN demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
   const loc = r.headers.get("Location"); if (!loc) throw { code: "http", msg: "Drive gave no upload link." };
-  const r2 = await fetch(loc, { method: "PUT", headers: { "Content-Type": type }, body: file }); if (!r2.ok) throw { code: "http", status: r2.status };
-  return (await r2.json()).id;
+  if (run.over) return; live();
+  return new Promise((ok, no) => { const q = run.q = new XMLHttpRequest(); q.open("PUT", loc); q.setRequestHeader("Content-Type", type); q.upload.onprogress = live; q.onerror = () => no({ code: "offline" });
+    q.onload = () => { try { q.status >= 200 && q.status < 300 ? ok(JSON.parse(q.responseText).id) : no({ code: "http", status: q.status }); } catch (e) { no(e); } }; q.send(file); });   // not fetch: only this one tells how far the upload is
 }
 // a demo clip must start like a video file (MP4/MOV/3GP "ftyp" box, WebM/MKV, AVI); the bytes decide, not the name or the picker
 async function isVideo(file) {
@@ -9923,15 +9595,15 @@ async function isVideo(file) {
 }
 document.addEventListener("change", async ev => {
   const inp = ev.target; if (!inp.dataset || !inp.dataset.demofile || !inp.files[0]) return;
-  const lab = inp.closest("label"), n = inp.dataset.demofile, f = inp.files[0]; inp.value = "";
+  const n = inp.dataset.demofile, f = inp.files[0]; inp.value = "";
+  const say = (t, busy) => { demoUp.set(n, { say: t + " ", busy }); document.querySelectorAll("[data-demofile]").forEach(e => { if (e.dataset.demofile === n) e.closest("label").firstChild.textContent = t + " "; }); };
   // 22 Dec: any file was sent to Drive (a photo, a 2 GB raw clip over mobile data), and each tap started another upload
-  if (lab.dataset.busy) return; lab.dataset.busy = 1;
-  if (!f.size || !(await isVideo(f))) { delete lab.dataset.busy; lab.firstChild.textContent = "That file is not a video. Pick a clip from your camera. "; return; }
-  if (f.size > DEMO_MAX) { delete lab.dataset.busy; lab.firstChild.textContent = `That clip is ${Math.round(f.size / 1e6)} MB. Trim it to a few reps (under ${DEMO_MAX / 1e6} MB) and pick it again `; return; }
-  lab.firstChild.textContent = "Uploading… ";
-  try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); render(); }
-  catch (e) { lab.firstChild.textContent = (e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : errSay(e, "The clip did not upload.")) + " "; }
-  finally { delete lab.dataset.busy; }
+  if (demoUp.get(n)?.busy) return; demoUp.set(n, { busy: true });
+  if (!f.size || !(await isVideo(f).catch(() => false))) return say("That file is not a video. Pick a clip from your camera.");
+  if (f.size > DEMO_MAX) return say(`That clip is ${Math.round(f.size / 1e6)} MB. Trim it to a few reps (under ${DEMO_MAX / 1e6} MB) and pick it again`);
+  say("Uploading…", true);
+  try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); demoUp.delete(n); render(); }
+  catch (e) { say(e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : e.code === "slow" ? "The upload stopped, because nothing was sent for a while. Try again on a better signal." : errSay(e, "The clip did not upload.")); }
 });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
@@ -10146,17 +9818,20 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
   moSay(b, "Google said no"); setTimeout(() => b.isConnected && moSay(b, "Sign in with Google"), 4000);
 }
 async function refresh(full, maySkip) {
+  const first = !D;
   try {
     await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-    if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
+    if (!first && document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
+    if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
+    if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
     else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
-    else if (e.code === "offline") { noRead = !D; if (noRead) retryLater(e); if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
+    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
@@ -10389,7 +10064,7 @@ async function mySheets() {
   return list;
 }
 function showSheetFound(list) {
-  const many = list.length > 1;
+  const many = list.length > 1; ls.set("gl.guideNew", 0);   // they used the app before: no guides by themselves, also after "Start a new sheet"
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>You already have a sheet</h1>
     <p>${many ? `Your Google Drive has ${list.length} Gym Nut sheets. Open the one you use` : "Your Google Drive has a Gym Nut sheet. Open it"} to see the same plan and sets on this device.</p>
@@ -10816,7 +10491,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; cdBad = false; queueOnto(D); } catch (e) { cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
@@ -10939,7 +10614,7 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 /* Batch 6 (AF6, AF11, AF17, AF52, AF57, AF106, AF108, AF154, AF160, AF165, AF172, AF177, AF184, AF185, AF189) lives in
    extras.js, loaded the first time Train or Me opens (or at once when one of its switches is on). */
 function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "extras.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
+  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { s.remove(); setTimeout(() => exLoad.p = null, 1e4); res(); }; document.head.append(s); })); }
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
@@ -10952,7 +10627,7 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
 let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
-    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm });
+    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1] });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }
@@ -10975,7 +10650,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
 let cmApi = null;
 const cmLoad = () => cmApi ? Promise.resolve() : cmLoad.p || (cmLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardmaker.js?v=" + (CFG.version || "");
   s.onload = () => { if (cmLoad.k === "done" ? verGt(window.GN_CM_V, CFG.version) : lazyStale(window.GN_CM_V)) { cmLoad.p = null; s.remove(); return res(); }   /* a newer app is live: no reload on the done screen, the marked session waits for the next open */ try { cmApi = window.GN_CM({ ls, num, settings, api, getRanges, layoutLocked, readOnly: () => PRACTICE || !!CV(), loggedSets, hardLocal, mk, sLoad, trueLoad, isoDay, today0, dateForIndex, dIndexOf, tkey, isAssist, bwLift, restSec, prog: () => prog,
-    dayShift: () => Math.max(dayEndH(), lateShiftH()), dayRows, sessFinished, sessMins, rowsAll: () => hrows.concat(rows), weekCodes, maxWeek, planFor, expLevel, gymNow, geoOn, u18, runOff, streaks, strength, tierOf, isPR, eqOf, modsOf, ssOf, ssLive, shortName,
+    dayShift: () => Math.max(dayEndH(), lateShiftH()), dayRows, sessFinished, sessMins, rowsAll: () => hrows.concat(rows), weekCodes, maxWeek, planFor, expLevel, isDlRow, setBad, repsTyped, gymNow, geoOn, u18, runOff, streaks, strength, tierOf, isPR, eqOf, modsOf, ssOf, ssLive, shortName,
     sessName: (w, d) => (w === 0 ? (INTRO[d] || [])[1] : sessNames[d]) || d, block: () => ((settings.lastBlock || {}).n || 0) + 1 }); } catch (e) { console.error(e); cmLoad.p = null; } res(); };
   s.onerror = () => { cmLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function cardsRun(k) { if (PRACTICE || CV() || !settings.sheetId || ls.get("gl.preview") || !featOn("cards") || !(arrOf("gl.cardWait").length || Object.keys(ls.get("gl.cardFin", {}) || {}).length)) return; cmLoad.k = k; cmLoad().then(() => { if (cmApi) cmApi[k](); }).catch(() => {}); }
