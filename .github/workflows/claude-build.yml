@@ -6,7 +6,7 @@
 # No job here opens or merges a pull request, sets a label "verified" or pushes to main. A thread opens the pull request
 # in its queue slot (tests do not start on one that GitHub's own token opens), and a checker grades it.
 # Brakes: one build at a time, nothing new while 4 builds wait for a merge, $8 a run, $16 a day,
-# $58 in all.
+# $43 in all.
 # An issue line "Port-branch: claude/<name>" puts that branch's change on today's main first; Claude repairs the clashes.
 name: Claude build
 on:
@@ -75,7 +75,7 @@ jobs:
           model: claude-opus-5-5
           budget_usd: "8"
           day_cap_usd: "16"
-          month_cap_usd: "58"
+          month_cap_usd: "43"
           max_turns: "200"
           minutes: "95"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(ls:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)"
