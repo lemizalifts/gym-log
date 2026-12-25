@@ -514,3 +514,4 @@ date,job,model,usd,run
 2026-12-25,review-haiku,claude-haiku-5-5,0.0266,51862275356
 2026-12-25,review-haiku,claude-haiku-5-5,0.0086,51862507756
 2026-12-25,fuzz,claude-sonnet-5-5,0.4896,51862546604
+2026-12-25,qa,claude-sonnet-5-5,0.4979,51862535671
