@@ -89,7 +89,10 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   // log every planned set of today's session over about 50 minutes, on the app's own clock
   const train = async h => { const rs = await J(h, 'dayRows(week, day).map(x => [rows.indexOf(x), x.sets, x.r])'), n = rs.reduce((a, r) => a + r[1], 0);
     for (const [i, sets] of rs) for (let k = 0; k < sets; k++) { await h.ev(`{ const x = rows[${i}]; x.load = x.load || "50"; x.s[${k}] = { ...x.s[${k}], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }`); await h.page.clock.runFor(Math.round(50 * 60000 / n)); } return n; };
-  const settle = async (h, ms) => { for (let i = 0; i < 6; i++) { await h.page.clock.runFor(ms / 6); await h.page.waitForTimeout(80); } };
+  // the clock is a fake one, but reads and writes take real time: each step waits until the page has been quiet for 150 ms (5 s at most), so a loaded machine gets the time it needs
+  const quiet = async h => { if (!h.net) { const n = h.net = { open: new Set(), t: 0 }; h.page.on('request', r => { n.open.add(r); n.t = Date.now(); }); for (const e of ['requestfinished', 'requestfailed']) h.page.on(e, r => { n.open.delete(r); n.t = Date.now(); }); }
+    const t = Date.now(); do await h.page.waitForTimeout(80); while (Date.now() - t < 5000 && (h.net.open.size || Date.now() - h.net.t < 150)); };
+  const settle = async (h, ms) => { for (let i = 0; i < 6; i++) { await h.page.clock.runFor(ms / 6); await quiet(h); } };
   const now = '2026-12-22T17:00:00'; let h = await start(now), pl = await J(h, '[week, day, dayRows(week, day).map(x => [x.sets, loggedSets(x)]), planFor(today0())]');
   await h.ev('dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })');
   check('cardmaker.js is not loaded at start', !(await h.page.evaluate(() => !!window.GN_CM)), pl);
