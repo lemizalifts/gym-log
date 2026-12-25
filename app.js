@@ -10881,7 +10881,7 @@ const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = st
    A tap on Missed always counts: from the load that was done, and never from more than was planned. */
 function strCap(x, kg, reps) {
   const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
-  if (top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);
+  if (x.mx && top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);   // no Max kg in the row: the app planned nothing that day (typed in the sheet, or moved from Muscle)
   if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
@@ -10892,6 +10892,7 @@ function strCap(x, kg, reps) {
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
+  if (!x.mx && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // an unplanned day with fewer reps does not end an older miss
   const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])); return s.deep && top < kg ? { deep: true, up: Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
