@@ -1,1 +1,0 @@
-Train shows the lifts of a superset joined by a line, and asks one time for each gym if they are close together.

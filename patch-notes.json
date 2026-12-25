@@ -1,4 +1,6 @@
 [
+  ["1.374.0", "2026-12-25", "Me, Gyms has one line for each gym. Tap a gym to say that you are there, make it your main gym or delete it, with Undo."],
+  ["1.374.0", "2026-12-25", "Train shows the lifts of a superset joined by a line, and asks one time for each gym if they are close together."],
   ["1.372.0", "2026-12-25", "Pull-ups and assisted machines with more than one load no longer change the targets of other exercises."],
   ["1.372.0", "2026-12-25", "The coach no longer loses its targets after pull-ups or push-ups with no added weight."],
   ["1.371.0", "2026-12-25", "On a phone, your saved sets on Train fill a small bar in orange, between two thin black lines."],

@@ -1,1 +1,0 @@
-Me, Gyms has one line for each gym. Tap a gym to say that you are there, make it your main gym or delete it, with Undo.
