@@ -77,14 +77,14 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     // H5 body weight and tape
     h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut: D => { base(D);
       D.daily.forEach((r, i) => { while (r.length < 12) r.push(""); if (i < 24) { r[8] = ["9999", "0", "-5", "80.2", "around 80"][i % 5]; r[9] = ["9999", "80.1", "0", "80.2", "-5"][i % 5]; } });
-      D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Chest") { if (+t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; t[4] = "101"; } if (+t[0] === 2) { t[1] = "2026-12-28"; t[3] = "9999"; t[4] = "102"; t[5] = "-3"; } } }); } });
+      D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Waist at navel") { if (+t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; t[4] = "101"; } if (+t[0] === 2) { t[1] = "2026-12-28"; t[3] = "9999"; t[4] = "102"; t[5] = "-3"; } } }); } });
     await go(h, "body");
     const wt = await h.ev("JSON.stringify([...document.querySelectorAll('#view svg.chart circle')].length)");
     t = await txt(h);
     const chart = await h.page.evaluate(() => { const s = document.querySelector("#view svg.chart"); return s ? [...s.querySelectorAll("text")].map(e => e.textContent).join(" ") : ""; });
     check(`${tag} H5 the weight chart axis is not stretched by 9999, 0 or -5`, !/9999|^0\.0|−5|-5\.0/.test(chart) && !/\b(9[0-9]{3}|[1-9]\d{3,})\.\d\b/.test(chart), chart);
-    const chest = await h.page.evaluate(() => { const tr = [...document.querySelectorAll("#view table.t tr")].find(r => r.cells[0] && r.cells[0].textContent.trim() === "Chest"); return tr ? [...tr.cells].map(c => c.textContent.trim()) : null; });
-    check(`${tag} H5 a 9999 cm or negative tape reading is not used: Chest goes 100.5 to 102`, chest && chest[1] === "100.5" && chest[2] === "102", chest);
+    const chest = await h.page.evaluate(() => { const tr = [...document.querySelectorAll("#view table.t tr")].find(r => r.cells[0] && r.cells[0].textContent.trim() === "Waist at navel"); return tr ? [...tr.cells].map(c => c.textContent.trim()) : null; });
+    check(`${tag} H5 a 9999 cm or negative tape reading is not used: the waist goes 100.5 to 102`, chest && chest[1] === "100.5" && chest[2] === "102", chest);
     check(`${tag} H5 no page errors`, !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close();
 
@@ -110,19 +110,19 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     await h.browser.close();
 
     // H7 Measure sheet: what reaches the phone copy and the sheet, and what a reload shows
-    h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut: D => { base(D); D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Chest" && +t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; } }); } });
+    h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut: D => { base(D); D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Calf R" && +t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; } }); } });
     await go(h, "body"); await h.ev("tapeWeek = 0; openTape()"); await h.page.waitForTimeout(500);
     const putTape = async (site, vals) => h.page.evaluate(([site, vals]) => { const row = [...document.querySelectorAll("#tapesheet .tape")].find(r => r.querySelector("b").textContent === site); row.querySelectorAll("input").forEach((i, k) => { i.value = vals[k] ?? ""; i.dispatchEvent(new Event("input", { bubbles: true })); }); }, [site, vals]);
-    await putTape("Chest", ["around 101", "101 cm", "l01"]); await putTape("Waist at navel", ["80,5", "", ""]);
+    await putTape("Calf R", ["around 101", "101 cm", "l01"]); await putTape("Waist at navel", ["80,5", "", ""]);
     let w0 = h.writes.length; await h.page.evaluate(() => document.querySelector("#tapesheet [data-act=tapesave]").click()); await h.page.waitForTimeout(500);
-    const st7 = JSON.parse(await h.ev(`JSON.stringify({ open: $("tapesheet").classList.contains("on"), msg: [...document.querySelectorAll("#tapesheet .err")].map(e => e.textContent).join(" "), chest: D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 6), waist: D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0).slice(3, 6), lsChest: ls.get("gl.cache").tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 6) })`));
+    const st7 = JSON.parse(await h.ev(`JSON.stringify({ open: $("tapesheet").classList.contains("on"), msg: [...document.querySelectorAll("#tapesheet .err")].map(e => e.textContent).join(" "), chest: D.tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 6), waist: D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0).slice(3, 6), lsChest: ls.get("gl.cache").tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 6) })`));
     const sent = h.writes.slice(w0).join(" ");
     check(`${tag} H7 "around 101" and "l01" are not readings: the sheet stays open and says so`, st7.open && /is not a reading/.test(st7.msg), st7);
     check(`${tag} H7 "101 cm" is read as 101 and "80,5" as 80.5, on the phone and in the sheet write`, st7.chest[1] === "101" && st7.lsChest[1] === "101" && st7.waist[0] === "80.5" && /"80\.5"/.test(sent) && /"101"/.test(sent), [st7, sent.slice(0, 300)]);
     check(`${tag} H7 the saved 100 stays where "around 101" was typed`, st7.chest[0] === "100" && st7.lsChest[0] === "100", st7.chest);
     check(`${tag} H7 no sheet write holds the bad text`, !/around|l01/.test(sent), sent.slice(0, 200));
     await h.page.reload(); await h.page.waitForTimeout(900);
-    check(`${tag} H7 after a reload the phone copy still has 100, 101 and 80.5`, JSON.stringify(await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`)) === '[["100","101"],"80.5"]', await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`));
+    check(`${tag} H7 after a reload the phone copy still has 100, 101 and 80.5`, JSON.stringify(await h.ev(`[D.tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`)) === '[["100","101"],"80.5"]', await h.ev(`[D.tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`));
     check(`${tag} H7 no page errors`, !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close();
 

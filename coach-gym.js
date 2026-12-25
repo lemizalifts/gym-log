@@ -15,7 +15,7 @@
    AF99  Plate check for 12 weeks: home plates against every barbell load from now to 12 weeks ahead.
    AF103 Entry pass: the gym's entry QR image kept on this phone only (IndexedDB "gymnut", deleted with the rest at sign-out),
          never sent anywhere. One tap shows it full screen on white. */
-window.GN_CG_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CG_V = "1.355.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CG = A => {
   const { esc, num, settings, ls } = A;
   const S = () => settings, save = () => A.saveSettings();
@@ -86,13 +86,13 @@ window.GN_CG = A => {
     // co.tr: the coach's own numbers. It is there only when the answer came from this path; every other answer carries its whole reason in co.why
     const tr = co.tr; if (tr) {
       const { hist, cap, off } = tr, K = A.assistK(x), b = A.rirBias();
-      steps.push(["Your strength from each session", `<p>For every set the coach works out one strength number: weight × (1 + (reps + reps left) ÷ 30). Later sets count about 2.5% more each, because you were already tired. The best set is that session's number. It is close to the most you could lift once.${K ? " On an assisted machine more help means less work, so the coach uses your bodyweight minus the help." : ""}</p><div class="cg-sets">${hist.map(h => `<span>${esc(wk(h.y))}: ${A.fmtKg(h.cap)}${K ? "" : " kg"}</span>`).join("")}</div>${b.n && Math.abs(b.bias) >= 0.1 ? `<p>Your sets to failure show you tend to have about ${A.fmtKg(Math.abs(b.bias))} ${b.bias > 0 ? "more" : "fewer"} reps left than you log when you log 3 or more, so the coach corrects for that.</p>` : ""}`]);
+      steps.push(["Your strength from each session", `<p>For every set the coach works out one strength number: weight × (1 + (reps + reps left) ÷ 30). Later sets count about 2.5% more each, because you were already tired. The best set is that session's number. It is close to the most you could lift once.${K ? " On an assisted machine more help means less work, so the coach uses your bodyweight minus the help." : ""}</p><div class="cg-sets">${hist.map(h => `<span>${esc(wk(h.y))}: ${K ? A.fmtKg(h.cap) : A.lbv(u) ? L(h.cap) : A.fmtKg(h.cap) + " kg"}</span>`).join("")}</div>${b.n && Math.abs(b.bias) >= 0.1 ? `<p>Your sets to failure show you tend to have about ${A.fmtKg(Math.abs(b.bias))} ${b.bias > 0 ? "more" : "fewer"} reps left than you log when you log 3 or more, so the coach corrects for that.</p>` : ""}`]);
       const twoLow = hist[2] && hist[0].cap < hist[1].cap * 0.97 && hist[1].cap < hist[2].cap * 0.97;
       steps.push(["Comparing your last sessions", off ? `Your last session was more than 3% under the one before. One low session is usually an off day, so the coach uses the session before it, minus 1.5%.`
         : twoLow ? `Your last two sessions were each more than 3% under the one before, so the coach takes the lower number as your level now.`
         : hist.length > 1 ? `Your last session was not an off day, so its number is your level now.` : `This is your only earlier session, so its number is your level now.`]);
       const st = A.stepFor(x, A.num(p.load)), top = A.topOf(x);
-      steps.push(["Finding today's weight", `<p>The coach adds 1% for normal progress (${A.fmtKg(cap)} to ${A.fmtKg(cap * 1.01)}). Then it tries weights in steps of ${L(st)}, the smallest jump on this ${A.machOf(u).bar != null ? "bar" : "machine or weight"}, until the reps you could do with ${A.fmtRir(t)} left land in your range of ${lo} to ${hi}.${A.lbStack(x) ? " This stack is marked in pounds, so the weight lands on a real kilogram label of the stack." : ""}${top != null ? ` Your heaviest setting is ${L(top)}.` : ""} ${tr.cut ? `In one session the weight goes up by at most 10%, or by one step where the step is bigger, so today it stops at ${L(co.load)}.` : `At ${L(co.load)} you should get about ${co.reps} reps with ${A.fmtRir(co.t)} left.`}</p>`]);
+      steps.push(["Finding today's weight", `<p>The coach adds 1% for normal progress (${A.lbv(u) ? L(cap) + " to " + L(cap * 1.01) : A.fmtKg(cap) + " to " + A.fmtKg(cap * 1.01)}). Then it tries weights in steps of ${L(st)}, the smallest jump on this ${A.machOf(u).bar != null ? "bar" : "machine or weight"}, until the reps you could do with ${A.fmtRir(t)} left land in your range of ${lo} to ${hi}.${A.lbStack(x) ? " This stack is marked in pounds, so the weight lands on a real kilogram label of the stack." : ""}${top != null ? ` Your heaviest setting is ${L(top)}.` : ""} ${tr.cut ? `In one session the weight goes up by at most 10%, or by one step where the step is bigger, so today it stops at ${L(co.load)}.` : `At ${L(co.load)} you should get about ${co.reps} reps with ${A.fmtRir(co.t)} left.`}</p>`]);
     }
     const sr = A.setReps(x, fin).slice(0, x.sets || 1);
     if (new Set(sr).size > 1) steps.push(["Later sets", `Your targets are ${sr.join(", ")} reps. The first set is ${sr[0]}. Later sets get fewer reps at the same weight, because you are already tired.`]);
@@ -103,7 +103,7 @@ window.GN_CG = A => {
   }
   const li = ([h, p]) => `<li><h3>${esc(h)}</h3>${/^</.test(p) ? p : `<p>${p}</p>`}</li>`;
   function ruleTxt(co, x) {
-    const w = String(co.why || ""), m = w.match(/[+−-]([\d.]+)/), own = esc(w.replace(/ · Stalled .*$/, "")) + ".";   // own: the coach's line as it stands, for a rule with no longer text here
+    const w = String(co.why || ""), m = w.match(/[+−-]([\d.]+)/), by = () => esc(A.lbv(A.mk(x)) ? m[1] + " lb" : A.fmtL(A.mk(x), +m[1])), own = esc(w.replace(/ · Stalled .*$/, "")) + ".";   // own: the coach's line as it stands, for a rule with no longer text here
     const st = co.stalled ? " Your number has not moved for 3 weeks, so the coach also suggests a swap to a similar exercise or a new rep range." : "";
     if (/^Deload · same/.test(w)) return "Deload week: an easier week so your body can recover. The coach keeps your heaviest weight from last time and asks you to stop 3 to 4 reps before failure, with no extra sets.";
     if (/^Pain last time · hold/.test(w)) return "You logged pain of 4 or more out of 10 last time, so the coach keeps the same weight. You can also use the first alternative exercise.";
@@ -113,8 +113,8 @@ window.GN_CG = A => {
     if (co.top) return "The machine is at its heaviest setting, so the coach adds reps instead of weight, up to 30. After that it slows the reps, then moves to one side at a time, then to a harder version.";
     if (/ help · /.test(w)) return (/^↑/.test(w) ? "You had more reps left than the plan asked for, so you get less help" : "Last time was harder than planned, so you get more help") + (m ? ` (${esc(m[1])})` : "") + "." + st;
     if (/^↑ \+[\d.]+ reps? · same load/.test(w)) return "Last time fit the plan but a heavier weight would not fit your rep range yet, so you keep the weight and aim for more reps." + st;
-    if (/^↑.*in the tank$/.test(w.replace(/ · Stalled .*$/, ""))) return `You had more reps left than the plan asked for, so the weight goes up${m ? " by " + esc(A.fmtL(A.mk(x), +m[1])) : ""}.` + st;
-    if (/^↓.*too heavy/.test(w)) return `Last time was harder than the plan asked for, so the weight comes down${m ? " by " + esc(A.fmtL(A.mk(x), +m[1])) : ""}.` + st;
+    if (/^↑.*in the tank$/.test(w.replace(/ · Stalled .*$/, ""))) return `You had more reps left than the plan asked for, so the weight goes up${m ? " by " + by() : ""}.` + st;
+    if (/^↓.*too heavy/.test(w)) return `Last time was harder than the plan asked for, so the weight comes down${m ? " by " + by() : ""}.` + st;
     if (!/^Hold · match/.test(w)) return own + st;
     return "Last time matched the plan, so the coach asks you to match it again." + st;
   }

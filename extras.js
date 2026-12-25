@@ -9,9 +9,9 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.355.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
-  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
+  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
   const setX = (k, v) => { const o = Object.assign({}, settings.ex); if (v == null || v === false) delete o[k]; else o[k] = v; if (Object.keys(o).length) settings.ex = o; else delete settings.ex; saveSettings(); };
   const KG_LB = 0.45359237;
@@ -95,7 +95,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (u18() || appleM()) return "";
     const why = !("Notification" in window) || !("serviceWorker" in navigator) ? "This browser cannot show alerts." : !standalone() ? "Works only in the installed app (Add to Home Screen). Phones do not allow it in a browser tab." : Notification.permission === "denied" ? "Alerts are blocked for this app in your phone's settings. Allow them there, then turn this on." : "";
     const on = !why && restOn();
-    return `<div class="f wide" data-k="rest alert notification closed background another app timer done"><label>Rest alert when the app is closed<span class="u">${why || "When the rest timer ends while you are in another app, your phone shows the next set, for example “Rest over: 70 kg × 8 to 10”. Only on this phone."}</span></label>${why ? "" : `<div class="chips eq" style="--n:2"><button type="button" data-xa="rest" data-v="0" class="${on ? "" : "on"}">Off</button><button type="button" data-xa="rest" data-v="1" class="${on ? "on" : ""}">On</button></div>`}</div>`;
+    return `<div class="f wide" data-k="rest alert notification closed background another app timer done"><label>Rest alert when the app is closed<span class="u">${why || `When the rest timer ends while you are in another app, your phone shows the next set, for example “Rest over: ${wUnit() === "lb" ? "155 lb" : "70 kg"} × 8 to 10”. Only on this phone.`}</span></label>${why ? "" : `<div class="chips eq" style="--n:2"><button type="button" data-xa="rest" data-v="0" class="${on ? "" : "on"}">Off</button><button type="button" data-xa="rest" data-v="1" class="${on ? "on" : ""}">On</button></div>`}</div>`;
   };
   const restCard = () => canRest() && Notification.permission === "default" && !ls.get("gl.exRestAsk", 0) && dayRows(G().week, G().day).some(loggedSets)
     ? `<section class="card exrestask"><h2>Rest alerts in other apps?</h2><p class="sub">When the rest timer ends while you are in another app, your phone can tell you. You can turn this off in Me › Extra tools.</p><div class="row2" style="display:flex;gap:10px;margin-top:10px"><button type="button" class="btn" data-xa="restask" data-v="1">Turn on</button><button type="button" class="btn alt" data-xa="restask" data-v="0">No thanks</button></div></section>` : "";
@@ -169,12 +169,12 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
 
   /* ===== AF185 odd number check, second test: far above your usual load on this lift (the median top set of your last 8
      sessions). A kg/lb mix-up (x 2.2) or a missed or extra digit (x 10) is offered as the likely fix. */
-  const odd = (x, v, U) => { if (x.s.some(z => z.reps !== "" && sLoad(x, z) === v)) return null;   // you already said yes to this load on this lift today
+  const odd = (x, v, U) => { const f = w => lbv(mk(x)) ? fmtL(mk(x), w) : fmtKg(w) + U; if (x.s.some(z => z.reps !== "" && sLoad(x, z) === v)) return null;   // you already said yes to this load on this lift today
     const k = histKey(x.plain), tops = done().filter(y => keyOf(y) === k && (y.vr || "") === (x.vr || "") && !(y.week === x.week && y.day === x.day)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8).map(y => Math.max(0, ...good(y).map(o => o.w || 0))).filter(w => w > 0);
     if (tops.length < 2) return null; const s = tops.slice().sort((a, b) => a - b), u = s[s.length >> 1];
     if (!(v > u * 1.8 && v - u >= 15)) return null;   // only too heavy: a light day (practice, technique, a deload) is normal and is not asked about
     const cands = [v / 10, v * 10, v * KG_LB, v / KG_LB].map(c => Math.round(c * 2) / 2).filter(c => Math.abs(c - u) <= u * 0.25).sort((a, b) => Math.abs(a - u) - Math.abs(b - u)), fix = cands[0];
-    return { msg: `Are you sure? Your usual top set on this lift is about ${fmtKg(u)}${U}.` + (fix ? ` Did you mean ${fmtKg(fix)}${U}?` : ""), fix: fix ? fmtKg(fix) : null, fixL: fix ? fmtKg(fix) + U : "" }; };
+    return { msg: `Are you sure? Your usual top set on this lift is about ${f(u)}.` + (fix ? ` Did you mean ${f(fix)}?` : ""), fix: fix ? boxTxt(mk(x), kgTxt(mk(x), fix)) : null, fixL: fix ? f(fix) : "" }; };
   // the same test over the whole log: rows that look like typos, with Keep (remembered) or open the history to check
   const oddRows = () => { const by = new Map(); for (const y of done()) { const k = keyOf(y) + "|" + (y.vr || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(y); }
     const keep = new Set(X().oddok || []), out = [];
@@ -374,7 +374,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       // the rest alert question goes under the deck, so the sets keep their place
       if (!v.querySelector(".exrestask") && dk) dk.insertAdjacentHTML("afterend", restCard()); if (X().tagsOn && !v.querySelector(".extags")) put(tagsRow()); } };
   const card = (x, i, h) => {
-    if (["kg", "lb"].includes(unitOf(mk(x)))) { const u = unitOf(mk(x)), ld = (h.match(/value="([^"]*)" data-a="load"/) || [])[1] || "";
+    if (["kg", "lb"].includes(unitOf(mk(x)))) { const u = lbv(mk(x)) ? "lb" : unitOf(mk(x)), ld = (h.match(/value="([^"]*)" data-a="load"/) || [])[1] || "";
       if (u === "lb") h = h.replace(/(<label for="ld\d+"[^>]*>)(Load kg|Kg|Added kg)/, (m, a, b) => a + ({ "Load kg": "Load lb", Kg: "Lb", "Added kg": "Added lb" })[b]);
       if (u !== myU()) h = h.replace(/(data-a="ld\+"[^>]*>\+<\/button><\/div>)/, `$1<p class="exconv" data-exconv="${u}" aria-live="polite">${conv(ld, u)}</p>`);
       if (unitOK(x)) { const used = done().some(y => mk(y) === mk(x));   // a unit change would re-read every logged set, so it is offered only before the first one
@@ -413,7 +413,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (a === "rest") { if (v === "1") { await restAsk(true); } else { ls.set("gl.exRest", false); render(); } return; }
     if (a === "restask") { await restAsk(v === "1"); return; }
     if (a === "star" && x) { const st = Object.assign({}, X().st), n = mk(x); st[n] = st[n] === +v ? 0 : +v; if (!st[n]) delete st[n]; setX("st", Object.keys(st).length ? st : null); haptic("tap"); render(); return; }
-    if (a === "unit" && x && !done().some(y => mk(y) === mk(x))) { saveMach(mk(x), { 9: v === "kg" ? "" : v }); haptic("tap"); render(); return; }
+    if (a === "unit" && x && !done().some(y => mk(y) === mk(x))) { saveMach(mk(x), { 9: wUnit() === "lb" ? (v === "lb" ? "" : v) : v === "kg" ? "" : v }); haptic("tap"); render(); return; }
     if (a === "vnote" && x) { const k = x.s.map((z, j) => z.reps !== "" ? j : -1).filter(j => j >= 0).pop(); vnOpen(x, k); return; }
     if (a === "vnset" && vn) { vn.k = +v; b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
     if (a === "vnmic") { if (rec) { rec.stop(); return; } const ta = $("exvtext"); rec = new SR(); rec.lang = "en-GB"; rec.interimResults = false;

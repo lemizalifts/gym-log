@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Usy4rhFXKIhowz9VSGUXh9g5ucvPOpQtM0FQ+b3KaLk='; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-cy89cnDECWavZrpeYIcnK1R+Tb83BHNyu2Y8BOWxHJc='; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shared workout · GN Training</title>
-<meta name="description" content="A workout shared from GN Training Log.">
+<title>Shared workout · Gym Nut Training</title>
+<meta name="description" content="A workout shared from Gym Nut Training.">
 <meta property="og:title" content="Shared workout">
-<meta property="og:description" content="A workout shared from GN Training Log. Open it to add the exercises to your session.">
+<meta property="og:description" content="A workout shared from Gym Nut Training. Open it to add the exercises to your session.">
 <meta property="og:image" content="icons/icon-512.png">
 <meta name="theme-color" content="#0E0E0E">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -37,7 +37,7 @@ h1{font:400 30px/1.1 "Dela Gothic One",sans-serif;margin:22px 0 4px}
 </style>
 </head><body>
 <div class="wrap">
-  <div class="brand"><img src="icons/mark.svg" alt="">GN TRAINING LOG</div>
+  <div class="brand"><img src="icons/mark.svg" alt="">GYM NUT TRAINING</div>
   <div id="out"></div>
 </div>
 <script>
@@ -51,8 +51,8 @@ h1{font:400 30px/1.1 "Dela Gothic One",sans-serif;margin:22px 0 4px}
   const sets = w.ex.reduce((a, e) => a + (+e[1] || 0), 0);
   out.innerHTML = `<h1>Add these exercises to your session</h1><div class="sub">${esc(w.n || "Workout")}${w.by ? " · shared by " + esc(w.by) : ""} · ${w.ex.length} exercises · ${sets} sets</div>
     <div class="card">${w.ex.map(e => `<div class="row"><div><b>${esc(String(e[0]).replace(/ deg\)/g, "°)").replace(/ - /g, " – "))}</b>${e[4] ? `<small>Rest ${esc(e[4])}</small>` : ""}</div><span>${esc(e[1])} × ${esc(e[2])} · RIR ${esc(e[3])}</span></div>`).join("")}</div>
-    <a class="btn" href="./#steal=${encodeURIComponent(raw)}">Open in GN Training</a>
-    <p class="how"><b>No app yet?</b> The app runs in your browser and is free. Use Open in GN Training above, sign in with Google, then on iPhone use Share › Add to Home Screen. RIR = reps in reserve: how many more reps you could do at the end of a set.</p>`;
+    <a class="btn" href="./#steal=${encodeURIComponent(raw)}">Open in Gym Nut Training</a>
+    <p class="how"><b>No app yet?</b> The app runs in your browser and is free. Use Open in Gym Nut Training above, sign in with Google, then on iPhone use Share › Add to Home Screen. RIR = reps in reserve: how many more reps you could do at the end of a set.</p>`;
 })();
 </script>
 </body></html>

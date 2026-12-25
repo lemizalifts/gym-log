@@ -5,7 +5,7 @@
      no:  put it in FREE under the reason. */
 exports.GATED = {
   wearable: "source sourceName wearSince sheetMode",
-  body: "calm weight height fatPct nutri kcalAdj advOff adjV activity kitchenPlan kitchenLink",
+  body: "calm weight height fatPct nutri kcalAdj calChg rateW adjV activity kitchenPlan kitchenLink",
   adult: "age dob ageOk",
   cardio: "cardioPlan cplan ctB ctWalk goals styles stepGoal",
   meet: "pl",
@@ -16,7 +16,7 @@ exports.GATED = {
 };
 exports.FREE = {
   "changes how the app looks, sounds or moves, not what it shows": "accent contrast cv motion skin theme topgap ts sound haptics histUnit units",
-  "changes a value or a plan, its part shows for everyone": "avoid dayCore dayEnd days exp felt focus figure gender mins name planDays planSched planTabs plateMix plates priority split sport startW std strict smartRest wdays wdaysNext revSets region mtop",
+  "changes a value or a plan, its part shows for everyone": "avoid dayCore dayEnd days exp felt focus figure gender mins name planDays planSched planTabs plateMix plateMixLb plates platesLb priority split sport startW std strict smartRest wdays wdaysNext revSets region mtop",
   "picks which training pages show (progSubs, planSubs)": "trMode",
   "a tool that a person switches on, its card holds the switch": "att attCope attKeep attPlan boff cgRT errReports ex leaveBy mstart privOff ptFin ptLearnOff ptMob ptTape ptWW ss ttBody ttGrind ttIron yrGoals",
   "a state of the block or of this week, with its own check": "deloadAt deloadBase deloadSkip deloadW hold holdLog ill illLog maintSkip maintSkipN maintWk rvAutoW rvFocus rvMiss startDate",
@@ -33,7 +33,7 @@ exports.OFF = {
   injury: [`(settings.issues = [], delete settings.issueType)`, /Knee Active pain/i],
   gym: [`(settings.gyms = [], settings.gymGeo = false, ["gymMain", "gymAt"].forEach(k => delete settings[k]), 1)`, /home gym|town gym/i],
   coach: [`settings.coach = ""`, /ABC123/],
-  box: [`settings.hideF = F_ALL().filter(f => f.length > 1).map(f => f[0])`, /^(hours of sleep|session rpe|worst joint pain)/i]
+  box: [`settings.hideF = F_ALL().filter(f => f.length > 1).map(f => f[0])`, /^(session rpe|worst joint pain)/i]
 };
 // every page that the off-one-by-one run opens (cases/settings-off.js)
 exports.PAGES = ["today", "train", "plan/week", "plan/program", "plan/machines", "plan/cardio", "plan/build", "plan/import", "progress/overview", "progress/strength", "progress/pl", "progress/body", "progress/review", "progress/cardio", "progress/tt", "me", "me/logq"];

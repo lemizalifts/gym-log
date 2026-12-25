@@ -41,5 +41,7 @@ const look = async (gap, done = [], o = {}) => {
   const LB = `{ const m0 = machOf; machOf = k => ({ ...m0(k), unit: "kg", step: 6.8 }); }`, lab = [27, 34, 41, 48, 54, 61];
   for (const [d, want] of [[[27], 34], [[27, 34], 41]]) { a = await look(100, d, { last: 61, before: LB }); check(`a lb stack, ${d.length} week(s) back: a real label, one step up`, lab.includes(a.back ? a.val : 0) && a.val <= want && a.val >= d[d.length - 1], a); }
   a = await look(100, [], { settings: { dob: "2011-06-01", ageOk: { band: "teen", guardian: true } } }); check("age 15: the plan stays as it was", !a.back && /about 25% today/.test(a.card), a);
+  a = await look(100, [50], { settings: { units: { w: "lb" } }, last: 100 }); check("pounds: the way back is in pounds, on a real step", a.back && a.val >= 110 && a.val <= 125 && a.val % 5 === 0 && /\d lb/.test(a.card) && !/\d ?kg/.test(a.card), a);
+  a = await look(100, [], { settings: { units: { w: "lb" } } }); check("pounds: half of the last load", a.back && a.val === 110 && /half of your last 220 lb/.test(a.card), a);
   check("training words only", !/detrain|atrophy|injur|medical/i.test(T.map(t => t.card).join()));
 })();
