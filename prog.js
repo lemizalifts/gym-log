@@ -4,10 +4,13 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.376.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.376.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { can, CV, noMax, minReps, plTop, BENCH_TNG, STR_WAVE, lbv, lbNum, plNext, strDay, strOfWeek, strSets, strShown, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit } = G;
+const { can, CV, noMax, minReps, plTop, BENCH_TNG, STR_WAVE, lbv, lbNum, plNext, strDay, strOfWeek, strSets, strShown, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit } = G;
+const plOdds = (w, e) => Math.max(2, Math.min(99, Math.round(100 / (1 + Math.exp((w / e * 100 - 100.8) / 2.1)))));
+const PL_WU = [[0, 8, 24], [0.38, 5, 20], [0.55, 3, 16], [0.7, 2, 12], [0.82, 1, 8], [0.91, 1, 4]];
+function plWuLadder(op) { return PL_WU.map(([f, r, at], i) => ({ w: i ? Math.max(25, plN25(op * f)) : 20, r, at })).filter((x, i, a) => !i || x.w < op && x.w > a[i - 1].w).concat([{ w: op, r: 1, at: 0, op: 1 }]); }
 /* points */
 const PL_DOTS = { m: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.0000010930], f: [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706] };
 const PL_WILKS = { m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-06, -1.291e-08], f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-05, -9.054e-08] };
@@ -330,7 +333,8 @@ function plView() {
   // on Strength with no meet date the lift runs in 4-week waves (strWave in app.js), so the week moves on
   const thisWk = plThisWk(o, n), P = plPeak(o, n), wave = thisWk.b === "wave", isNew = thisWk.b === "new";
   if (wave || isNew) { P.W = isNew ? [Object.assign({ i: 0 }, thisWk)] : STR_WAVE.map(([pc, reps], i) => ({ i, b: i === 3 ? "lite" : "wave", reps, sets: 1, kg: i === thisWk.wi ? thisWk.kg : plN25(o.e1 * pc / 100), of: pc })); P.blocks = []; }
-  else if (strShown()) P.W = P.W.map(x => { const kg = Math.min(x.kg, Math.floor(o.e1 / 2.5) * 2.5); return Object.assign({}, x, { kg, of: kg / o.e1 * 100 }); }), P.W[0] = Object.assign({}, P.W[0], { kg: thisWk.kg, of: thisWk.kg / o.e1 * 100 });
+  else P.W = P.W.map((x, i) => { const kg = !i ? thisWk.kg : strShown() ? Math.min(x.kg, Math.floor(o.e1 / 2.5) * 2.5) : x.kg; return Object.assign({}, x, { kg, sets: i ? x.sets : thisWk.sets, of: kg / o.e1 * 100 }); });
+  const perWk = (P.goal / o.e1 - 1) * 100 / n, okWk = perWk <= 0.35 ? 0 : perWk <= 0.7 ? 1 : 2;
   const wkR = strShown() ? strOfWeek(o.key) : [], wkMax = num((wkR[0] || [])[3]) || o.e1, wkP = strDay(thisWk, wkMax, (wkR[0] || [])[4]), [s1, s2] = wkP.sets;   // the same sets as Train › Strength
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : null, goalTot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + plGoal(D0[k]), 0) : null;
   const liftChips = plChips("lift", have.map(k => [k, PL_NAME[k]]), G.plLift);
@@ -356,11 +360,11 @@ function plView() {
     ${o.tng ? `<p class="hint">Bench numbers come from touch-and-go sets, lowered 4% for a paused lift.</p>` : ""}</section>`;
   // peaking blocks
   const sel = P.W[Math.min(G.plWk == null ? (wave ? thisWk.wi : 0) : G.plWk, P.W.length - 1)];
-  if (!teen) h += `<section class="card plx plroad"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[G.plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg" : "at your goal"} in ${n} week${n === 1 ? "" : "s"}${meet ? "" : " (no meet date)"}</span><span class="plchip ${["ok", "warn", "bad"][P.ok]}">${["Realistic", "A stretch", "Too much"][P.ok]}</span></div>
+  if (!teen) h += `<section class="card plx plroad"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[G.plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg" : "at your goal"} in ${n} week${n === 1 ? "" : "s"}${meet ? "" : " (no meet date)"}</span><span class="plchip ${["ok", "warn", "bad"][okWk]}">${["Realistic", "A stretch", "Too much"][okWk]}</span></div>
     <div class="plbar">${P.W.map(x => `<button type="button" data-pl="wk" data-v="${x.i}" aria-label="Week ${x.i + 1}, ${PL_BLK[x.b][0]}" aria-pressed="${x.i === sel.i}" class="${x.i === sel.i ? "on" : ""}" style="background:${PL_BLK[x.b][1]}">${x.i + 1}</button>`).join("")}</div>
     <div class="plkey">${P.blocks.map(([b, c]) => `<span><i style="background:${PL_BLK[b][1]}"></i>${PL_BLK[b][0]} ${c} wk</span>`).join("")}</div>
     <div class="plbox"><div class="nutlabel">Week ${sel.i + 1} · ${wave ? `${STR_WAVE[sel.i][2]}${sel.i === thisWk.wi ? " · this week" : ""}` : PL_BLK[sel.b][0] + (isNew ? "" : ` · ${n - sel.i - 1} week${n - sel.i - 1 === 1 ? "" : "s"} out`)}</div><div class="plrow"><span><b class="num plmid">${plKg(sel.kg)} kg × ${sel.reps}</b>${sel.sets > 1 ? ` <span class="sub">${sel.sets} sets</span>` : ""}</span><span class="sub">${sel.of.toFixed(0)}% of today's max</span></div>${sel.b === "tap" ? `<div class="sub">One single at your opener early in the week, then rest.</div>` : ""}</div>
-    ${!P.blocks.length ? `<p class="hint">${isNew ? "Sets of 6 to 8 build the lift first. Heavy singles come later." : "Four weeks, then again from your max of that day. A few heavy sets a week above 80% keep a max going up. The max goes up when a logged set beats it. The order of the weeks is our choice, not research."}</p></section>` : `<p class="hint">Taper 1 week, peaking up to 3, then strength and volume share the rest. The split and the "realistic" mark are our estimate, not research.</p></section>`}`;
+    ${!P.blocks.length ? `<p class="hint">${isNew ? "Sets of 6 to 8 build the lift first. Heavy singles come later." : "Four weeks, then again from your max of that day. A few heavy sets a week above 80% keep a max going up. The max goes up when a logged set beats it. The order of the weeks is our choice, not research."}</p></section>` : `<p class="hint">Counted back from the end: taper 1 week, peaking 3, strength 4, and volume before that. The split and the "realistic" mark are our estimate, not research.</p></section>`}`;
   // trend and forecast
   const meetWk = nowWk + n, F = plForecast(o, meetWk, nowWk);
   h += `<section class="card plx plfore"><h2>Forecast</h2>${plTrend(o, teen ? null : goal, nowWk, meetWk, F)}
@@ -624,5 +628,5 @@ function rePhone(V, w) {
   V.replaceChildren(sheet, two, sun, ...L);
 }
 const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
-return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK };
+return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder };
 };
