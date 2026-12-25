@@ -14,7 +14,9 @@ const inSheet = S => JSON.parse(String((S.tabs["App settings"].rows.find(r => r 
 // the first write with rows of the Log reaches the sheet, its answer and everything after it are lost
 const lose = async (h, S, ans = true) => { const o = { cut: true, n: 0 }; await h.page.route(/values:batchUpdate/, async r => { if (!o.cut) return r.fallback(); if (!o.n && /Log!A/.test(r.request().postData() || "")) { o.n = 1; if (!ans) return r.fallback(); await S.handler({ request: () => r.request(), fulfill: async () => {} }, new URL(r.request().url())); } return r.abort(); }); return o; };
 const until = async (h, f) => { for (let i = 0; i < 150 && !f(); i++) await h.page.waitForTimeout(100); return f(); }, end = async (n, ...L) => { for (const h of L) { check(n + ": no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); } };
-const ONLY = process.argv[2], part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
+// GitHub stops a test file after 300 s, so the parts run in three files: this one, holiday-pause-two-phones-2.js and -3.js
+const FILE = { twice: 2, tap2: 2, added: 2, weeks: 2, open: 2, hang: 2, days: 2, second: 3, front: 3, race: 3, marks: 3, newest: 3, late: 3 };
+const ONLY = process.argv[2], part = async (n, f) => { if (ONLY ? ONLY === n : (FILE[n] || 1) === +(process.env.HP_PART || 1)) await f(); };
 (async () => {
   for (const ans of [true, false]) await part("remove", async () => {   // phone 1 removes the pause and then loses its signal; phone 2 removes it too
     const S = F.make(seed([...W1, ...W2])), t0 = table(S), a = await phone(S, NOW); await pause(a, "2026-12-24", "2027-01-20"); await save(a); await wait(a, "!queue.length"); check("a pause and its rows are in the sheet together", inSheet(S).length === 1 && table(S) !== t0);
@@ -153,11 +155,5 @@ const ONLY = process.argv[2], part = async (n, f) => { if (!ONLY || ONLY === n) 
     await h.page.route(/values:batchUpdate/, async r => { if (hit || !/Log!A/.test(r.request().postData() || "")) return r.fallback(); hit = 1; if (when === "before") set(); else setTimeout(set, 1500); if (!lost) return r.fallback(); await S.handler({ request: () => r.request(), fulfill: async () => {} }, new URL(r.request().url())); return r.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"message":"Internal error"}}' }); });
     await unpause(h); await wait(h, "!(settings.away || []).length && !queue.length"); const ok = await until(h, () => cells() === was); await wait(h, "!queue.length"); const L = S.tabs.Log.rows.filter((r, k) => r && +r[27] && k + S.tabs.Log.r0 > i && String(r[2] || "")).length;
     check(`${n}: the row has its lift, week and day again, with the set`, hit && ok && String(S.get("Log", i)[8]) === "8", [was, cells()]); check(`${n}: the other rows of the Return week stay empty`, L === 0 && !inSheet(S).length, L); await end("late", h);
-  });
-  for (const [d, n] of [[0, 7], [0, 21], [2, 21], [2, 7]]) await part("second", async () => {   // a second pause in the week that holds copies from the first one: Remove brings every session back. d = days of that week that are logged first
-    const S = F.make(seed([...W1, ...W2])), at = (w, k) => new Date(Date.parse("2026-12-14T00:00:00Z") + ((w - 1) * 7 + k) * 864e5).toISOString().slice(0, 10), a = await phone(S, NOW); await pause(a, "2026-12-24", "2027-01-20"); await save(a); await wait(a, "!queue.length"); const p = inSheet(S)[0]; await end("second", a);
-    S.tabs.Log.rows.forEach((r, i) => { const k = r ? +String(r[1])[1] - 1 : 0; if (r && (+r[0] === p.ret || +r[0] === p.f && k < d)) [[7, "40"], [8, "8"], [9, "2"], [47, at(+r[0], k) + "T10:00:00"]].forEach(([c, v]) => S.set("Log", i + S.tabs.Log.r0, c, v)); });
-    const t1 = table(S), h = await phone(S, at(p.f, d - 1) + "T20:00:00"), q = await pause(h, at(p.f, d), at(p.f, d + n - 1)); check(`${n} days after ${d} sessions: the case is right`, !q.off && p.w === 2 && p.f === p.ret + 1, q.t); await tap(h, "[data-pt=awgo]"); await wait(h, "settings.away.length === 2 && !queue.length && !document.querySelector('#ptsheet.on')"); check("the second pause moved rows", table(S) !== t1);
-    await unpause(h); await wait(h, "settings.away.length === 1 && !queue.length"); await until(h, () => table(S) === t1); const now = table(S), gone = JSON.parse(t1).filter(r => !now.includes(JSON.stringify(r))); check("Remove brings every session back, the copies of the first pause too", now === t1 && inSheet(S).length === 1, gone.map(r => r.slice(0, 3).join("|"))); await end("second", h);
   });
 })();
