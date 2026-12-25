@@ -33,7 +33,7 @@ exports.OFF = {
   injury: [`(settings.issues = [], delete settings.issueType)`, /Knee Active pain/i],
   gym: [`(settings.gyms = [], settings.gymGeo = false, ["gymMain", "gymAt"].forEach(k => delete settings[k]), 1)`, /home gym|town gym/i],
   coach: [`settings.coach = ""`, /ABC123/],
-  box: [`settings.hideF = F_ALL().filter(f => f.length > 1).map(f => f[0])`, /^(hours of sleep|session rpe|worst joint pain)/i]
+  box: [`settings.hideF = F_ALL().filter(f => f.length > 1).map(f => f[0])`, /^(session rpe|worst joint pain)/i]
 };
 // every page that the off-one-by-one run opens (cases/settings-off.js)
 exports.PAGES = ["today", "train", "plan/week", "plan/program", "plan/machines", "plan/cardio", "plan/build", "plan/import", "progress/overview", "progress/strength", "progress/pl", "progress/body", "progress/review", "progress/cardio", "progress/tt", "me", "me/logq"];

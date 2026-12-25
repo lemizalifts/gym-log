@@ -57,7 +57,7 @@ const TOGGLES2 = [
   ["activity", "activity hard / desk", `settings.activity = "hard"`, `settings.activity = "desk"`],
   ["priority", "priority glutes first / chest first", `settings.priority = ["Glutes", "Quads", "Hamstrings"]`, `settings.priority = ["Chest", "Back", "Shoulders"]`],
   ["wdays", "week Mon Wed Fri / Mon-Sat", `settings.wdays = [0, 2, 4]`, `settings.wdays = [0, 1, 2, 3, 4, 5]`],
-  ["hideF", "fields hidden (Steps AX, Water) / none", `settings.hideF = [...new Set([...(settings.hideF || []), "AX", "L"])]`, `settings.hideF = (settings.hideF || []).filter(c => c !== "AX" && c !== "L")`],
+  ["hideF", "fields hidden (Steps AX, Water P) / none", `settings.hideF = [...new Set([...(settings.hideF || []), "AX", "P"])]`, `settings.hideF = (settings.hideF || []).filter(c => c !== "AX" && c !== "P")`],
   ["mins", "session length 45 / 90", `settings.mins = 45`, `settings.mins = 90`],
 ];
 const snapText = `(() => { document.querySelectorAll("details").forEach(d => d.open = true);
