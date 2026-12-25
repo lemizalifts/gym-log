@@ -10,7 +10,7 @@ const add = async (h, n) => { await h.ev(`(addGym(${JSON.stringify(n)}, null), 0
     const b = await open({ now: NOW, hash: "#me/gyms", token: true, sheet: a.sheet, settings: { gymSkip: "2099-01-01" } }); await b.page.waitForTimeout(3500); return [a, b]; };
   const both = async (a, b) => { for (let i = 0; i < 2; i++) for (const p of [b, a]) { await p.ev("(refresh(true, false), 0)"); await p.page.waitForTimeout(3000); } };
   let [a, b] = await pair();
-  await a.page.evaluate(() => { window.confirm = () => true; document.querySelector("[data-act=gymdel][data-id=g2]").click(); }); await a.page.waitForTimeout(3500); await add(a, "New D");
+  await a.page.evaluate(() => ["[data-act=gymopen][data-id=g2]", "[data-act=gymdel]", "[data-act=gymdelgo]"].forEach(q => document.querySelector(q).click())); await a.ev("(gymDropGo(), 0)"); await a.page.waitForTimeout(3500); await add(a, "New D");
   await b.ev(`(gymBy("g3").nt = { s: 2 }, saveSettings(), 0)`); await b.page.waitForTimeout(4000);
   for (let i = 0; i < 2; i++) { await b.ev("(refresh(true, false), 0)"); await b.page.waitForTimeout(3000); }   // the other phone takes the deleted row out itself, so the first phone sees no other change
   await both(a, b);

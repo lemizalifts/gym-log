@@ -1,1 +1,1 @@
-Train asks if the two machines of a superset are close together. It no longer says that they are not.
+Train shows the lifts of a superset joined by a line, and asks one time for each gym if they are close together.

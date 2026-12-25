@@ -401,7 +401,7 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}.gymrow .row2{flex-wrap:wrap;justify-content:flex-start}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:var(--onred);font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
 
 .seg{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
@@ -818,11 +818,9 @@ html[data-skin] .pm{border-radius:inherit}
 .warnc{border-color:var(--amb,#F5A524)!important}.warnc p{margin:4px 0;font-size:14px}
 .seg a{padding-left:6px;padding-right:6px}
 /* superset: both exercises on one slide */
-.ssgroup{display:flex;flex-direction:column}
+.ssgroup{display:flex;flex-direction:column}.ssgroup>*{flex:none}
 .ssgroup>.card{max-width:none;margin:0;border-radius:0;border-left-width:0;border-right-width:0;box-shadow:none}
 .ssgroup>.card+.card{border-top:3px solid var(--ink)}
-.ssgroup>.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
-.ssgroup>.ssh b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px}
 .ldlbl{font-weight:600;font-size:14px;width:62px;text-align:left;background:none;border:0;padding:0;color:inherit;white-space:nowrap}
 .msetup{margin:4px 0 10px;padding:10px;border-radius:6px;border:1.5px dashed var(--line)}
 .msetup .mq{font-size:14px;font-weight:600;margin:2px 0 6px}
@@ -1253,7 +1251,6 @@ html[data-cv] .proj{stroke:var(--ink)}
 @keyframes mbInT{0%{max-width:120px;padding-left:5px;opacity:1}30%,100%{max-width:0;padding-left:0;opacity:0}}
 @keyframes mbOut{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:none}}
 @keyframes mbOutT{0%{max-width:0;opacity:0}100%{max-width:220px;opacity:1}}
-.ssgroup>.ssh b .mb{height:28px;font-size:11px}
 .fin>div+div{margin-top:6px}.fin b{font-weight:600}
 /* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
 .ssgroup>.card{padding-top:12px;padding-bottom:12px}
@@ -1262,7 +1259,6 @@ html[data-cv] .proj{stroke:var(--ink)}
 .ssgroup>.card .last,.ssgroup>.card .coach,.ssgroup>.card .wu,.ssgroup>.card .mach{margin-top:6px}
 .ssgroup>.card .coach{padding:8px 10px}
 .ssgroup>.card .set{padding:4px 0}
-.ssgroup>.ssh{padding:8px 14px;font-size:13px}
 .chips.modpick{flex-wrap:wrap;gap:8px}
 .chips.modpick button,.chips.modpick button.on{background:transparent;border:0;padding:0;height:auto;min-height:0;box-shadow:none}
 .chips.modpick .mb{height:32px;font-size:11px;padding:0 10px 0 7px}
@@ -1291,7 +1287,6 @@ html[data-cv] .proj{stroke:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
 .gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
-.ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}.sssplit .linkbtn+.linkbtn{margin-left:6px}
 
 .prk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .prk li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--card)}
@@ -2130,7 +2125,7 @@ html.wksl{overflow-x:clip}
 .mcb i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
 .mcb b{display:block;height:100%;background:var(--ink)}
 /* SS3 superset banner (Kyle 19 Dec) */
-.ssgroup>.ssh{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:13px;background:none;border-bottom:0}.ssgroup>.ssh b{display:inline;margin:0;flex:none}.ssgroup>.ssh>span{flex:1;min-width:0}.ssgroup>.ssh .linkbtn{flex:none}
+
 /* 19 Dec gym note 13:10: a long "Instead of ..." tag wrapped to 2 lines and was cut off by the fixed 26px height */
 .tags>.tag{height:auto;min-height:26px;padding-top:4px;padding-bottom:4px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
 /* evidence grade key: one compact row (19 Dec) */
@@ -2638,7 +2633,7 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 .tc .sh{padding-top:0}
 .tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
 .tc .tl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:13px}.tc .tl>*{margin:0}.tc .tl summary{min-height:0;padding:6px 0;font-size:13px}.tc .tl details[open]{flex-basis:100%}.tc .tl .mach{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.tc .tl .mach>*{margin:0}.tc .tl .msetup{flex-basis:100%;margin:6px 0}
-.tc .sssplit{margin:6px 0 0}.tc .tools>.msetup{margin:8px 0 4px}
+.tc .tools>.msetup{margin:8px 0 4px}
 @media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
 /* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
 html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
@@ -2805,7 +2800,7 @@ html:not(.dsk) .tli .tc .tick{margin-block:-5px -6px}
 .tln{flex:none;display:grid;place-items:center;width:24px;height:24px;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut)}.tlx{flex:1;min-width:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}.tlv{flex:none;max-width:48%;font:700 17px/1.1 "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}.tlv>span{display:block}.tlv>span+span{margin-top:3px}
 .tlr.done{background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}.tlr.done .tlv{color:var(--ink)}.tlr.done .tln{border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/1 Inter,sans-serif}
 .tli:not(.on)>:not(.tll),.tli.on>.tll{display:none}.tli.on{position:relative;border-bottom:3px solid var(--line)}.tli.on::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red);z-index:1;pointer-events:none}
-.tli .card{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding-left:17px}.tli .ssh{padding-left:17px}.tli .ssgroup>.card+.card{border-top:3px solid var(--line)}
+.tli .card{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding-left:17px}.tli .ssgroup>.card+.card{border-top:3px solid var(--line)}
 html.dsk .deck>.card{box-shadow:none}html:not(.dsk) .deck>.addcard{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:none;padding:14px max(4vw,14px) 18px}
 @media (min-width:700px){html:not(.dsk):not(.extab) .deck{max-width:640px;margin-inline:auto}}
 /* Kyle 24 Dec: the open lift looks like the drawing (US11). What the drawing does not have opens with More. Phone only. */
@@ -2903,3 +2898,16 @@ html.dsk[data-r=train] #view>.stw{grid-column:1/-1}.st-pc .card{max-width:none;m
 @container (max-width:330px){.st-se{grid-template-columns:minmax(58px,1fr) 66px 42px 62px;gap:5px}}
 @container (max-width:300px){.st-fe{grid-auto-flow:row;grid-template-columns:1fr 1fr}.stw .st-wk{flex-direction:column;align-items:start}}
 @container (max-width:250px){.st-se{grid-template-columns:minmax(38px,1fr) 54px 32px 50px;gap:4px}.st-pt{font-size:22px}.stw .st-v{font-size:20px}.st-b{font-size:16px;letter-spacing:0}.st-max{grid-template-columns:1fr}}
+/* SQ2 (Kyle 25 Dec): the lifts of a superset, joined by a line: broken = the app asks, solid = a pair */
+.ssj{--ssb:light-dark(#1D4FD7,#8FB1FF);display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;align-items:center;padding:8px 14px 9px;border-bottom:2px solid var(--line);background:var(--card);color:var(--ink)}.tli .ssj{padding-left:17px}.tc>.ssj{margin:0 0 12px;padding:0 0 10px}
+.ssjn{grid-column:1;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:var(--card);font:700 15px/1 "Barlow Condensed",sans-serif}.ssjw{font:700 18px/1.15 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}.ssj.on .ssjn{border-color:var(--ssb);background:color-mix(in srgb,var(--ssb) 20%,var(--card))}
+.ssjq{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:2px 0 2px 38px;font:600 14px/1.25 Inter,sans-serif}.ssj.on .ssjq{min-height:40px}.ssjq>span{flex:1;min-width:0}.ssjq::before{content:"";position:absolute;left:13px;top:0;bottom:0;border-left:3px dashed var(--ink)}.ssj.on .ssjq::before{border-left:4px solid var(--ssb);left:12px}.ssj .ssjq>.linkbtn.linkbtn.linkbtn{flex:none;min-width:54px;min-height:34px;font-size:12px}.ssjq .linkbtn::after{content:"";position:absolute;inset:-7px -3px}.ssj .ssjq>.linkbtn.linkbtn.go{background:var(--red);color:var(--onred)}
+.linkbtn.sspair{margin:0}.tli>.sspair{margin:0 14px 9px max(calc(4vw + 34px),48px);min-height:30px}.tli>.sspair::after{content:"";position:absolute;inset:-4px -8px -9px}.tli.on>.sspair{display:none}.tli:not(.on)>.sspair{display:inline-flex!important}.tli:has(>.sspair):not(.on) .tll{border-bottom:0}.tli:has(>.sspair):not(.on){border-bottom:2px solid var(--line)}
+/* DG2 (Kyle 25 Dec): Me, Gyms: one line for each gym, one open at a time */
+.secbody h3.gmhd{margin:14px 0 8px;font:400 17px/1.1 "Dela Gothic One",sans-serif;color:var(--ink);letter-spacing:0;text-transform:none}html.mepg #ms-gyms .secbody{padding-inline:0}.gmh{background:var(--cyan,#19D3DA);color:var(--oncyan)}
+.f.wide:is(.gmloc,.gmadd){display:flex;align-items:center;gap:12px}.gmloc>label{flex:1;min-width:0}.gmloc>.rk{margin:0}.gmloc>.btn{flex:none}.gmadd>input{flex:1;min-width:0}.gmadd>.btn{flex:none;min-width:72px}
+.f.wide.gymrow{display:block;position:relative;margin:0 -16px;padding:0;border:0;border-bottom:2px solid var(--line)}.secbody h3.gmhd+.gymrow{border-top:2px solid var(--line)}
+.gmb{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:46px;padding:6px 16px;cursor:pointer}.gmb b{flex:1;min-width:0;font:700 18px/1.15 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}.gmb .rk{flex:none;margin:0}.gmb:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.gymrow.on{background:var(--card)}.gymrow.on::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red)}.gymrow.on .gmb b{font:400 19px/1.15 "Dela Gothic One",sans-serif}.gmd{padding:0 16px 14px}.gmd .u{display:block;font-size:13px;line-height:1.4;color:var(--mut)}
+.gmts{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px;margin-top:10px;max-width:420px}.gmt{appearance:none;box-sizing:border-box;min-width:0;min-height:58px;display:grid;place-items:center;align-content:center;gap:5px;padding:4px 2px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow);font:700 11px/1.05 "Space Mono",monospace;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}.gmt svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.gmt:is(button,a):active{transform:translate(2px,2px);box-shadow:none}.gmt.here{background:var(--cyan,#19D3DA);color:var(--oncyan)}.gmt.main{background:var(--red);color:var(--onred);box-shadow:none;cursor:default}.gmt:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.gmq{margin-top:10px;padding:10px 12px 14px;border:2px solid #C8102E;border-radius:6px;background:var(--card);max-width:420px}.gmq p{margin:0 0 10px;font-size:14px;line-height:1.4}.gmq>div{display:flex;gap:12px}.gmq .btn{flex:1;min-width:0;padding:0 4px;font-size:18px;white-space:nowrap}.gmq .gmx{background:#C8102E;color:#fff}

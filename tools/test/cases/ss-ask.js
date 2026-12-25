@@ -1,24 +1,30 @@
-// A planned superset on two kinds of kit: the app asks if the two are close together, because it cannot know (Kyle 24 Dec)
+// SQ2 (Kyle 25 Dec): a planned superset on two kinds of kit: the app asks if the two are close together, because it cannot know
 const { open, check } = require('../lib.js');
 const GO = '(week = 1, day = "D4", curEx = dayRows(1, "D4").findIndex(x => /SS-B/.test(x.name)), render())';
 const G = { id: 'g1', name: 'Iron Works', pts: [], has: {}, swaps: {} }, H = { id: 'g2', name: 'Holiday gym', pts: [], has: {}, swaps: {} };
-const lines = h => h.page.evaluate(() => [...document.querySelectorAll('#view .sssplit')].map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-const tap = async (h, how) => { await h.page.evaluate(how => document.querySelector(`#view .sssplit [data-ssx=${how}]`).click(), how); await h.page.waitForTimeout(300); };
+const head = h => h.page.evaluate(() => [...document.querySelectorAll('#deck .ssj')].filter(e => e.offsetHeight).map(e => (e.classList.contains('on') ? 'ON ' : 'ASK ') + e.innerText.replace(/\s+/g, ' ').trim()));
+const pairTags = h => h.page.evaluate(() => [...document.querySelectorAll('#deck .sspair')].filter(e => e.offsetHeight).map(e => e.textContent));
+const tap = async (h, q) => { await h.page.evaluate(q => [...document.querySelectorAll(q)].find(e => e.offsetHeight).click(), q); await h.page.waitForTimeout(400); };
 const joined = h => h.ev('slides(dayRows(1, "D4")).some(g => g.length > 1)');
+const ASK = /^ASK 6 Preacher curl Close together here\? Then do them as a superset\. Yes No 7 Single-arm cross-body cable extension$/i, ON = /^ON 6a Preacher curl Superset( B)?: one set of each, then rest Unpair 6b Single-arm cross-body cable extension$/i;
 (async () => {
-  for (const vp of [[390, 844], [320, 568], [1366, 768]]) {
-    const h = await open({ hash: '#train', vp, settings: { gyms: [G, H], gymMain: 'g1', gymSkip: '2099-01-01' } }), at = vp[0] + ' px: ';
-    await h.ev(GO); await h.page.waitForTimeout(500); let t = await lines(h);
-    check(at + 'both cards ask, and nothing says how the kit stands', t.length === 2 && t.every(s => /^Superset with .+\. Are the two close together at Iron Works\? Yes, pair them No$/.test(s)), t);
-    check(at + 'nothing goes over the side', await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    await tap(h, 'split'); t = await lines(h);
-    check(at + 'No: the question is gone, the pair stays apart', t.length === 2 && t.every(s => /^You keep the superset with .+ apart at Iron Works\. Pair them$/.test(s)) && !await joined(h), t);
-    await tap(h, 'keep'); check(at + 'Pair them joins the two', await joined(h) && !(await lines(h)).length);
-    await h.ev('settings.gymAt = { id: "g2", day: isoDay(today0()), until: null }; render()'); await h.page.waitForTimeout(300); t = await lines(h);
-    check(at + 'another gym gets its own question', t.length === 2 && /at Holiday gym\?/.test(t[0]), t);
-    await tap(h, 'keep'); check(at + 'Yes joins the two', await joined(h));
+  for (const vp of [[390, 844], [320, 568], [1366, 900]]) {
+    const h = await open({ hash: '#train', vp, settings: { gyms: [G, H], gymMain: 'g1', gymSkip: '2099-01-01' } }), at = vp[0] + ' px: ', pc = vp[0] > 1000;
+    await h.ev(GO); await h.page.waitForTimeout(500); let t = await head(h);
+    check(at + 'the app asks above the open lift, and both lifts are named', t.length === 1 && ASK.test(t[0]), t);
+    const m = await h.page.evaluate(() => { const b = [...document.querySelectorAll('#deck .ssj .linkbtn')].filter(e => e.offsetHeight).map(e => { const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after'); return r.height - 4 - parseFloat(a.top) - parseFloat(a.bottom); }), j = [...document.querySelectorAll('#deck .ssj')].find(e => e.offsetHeight), h2 = j.closest('.tli,.card').querySelector('h2'); return { tap: b, wide: document.documentElement.scrollWidth - innerWidth, above: j.getBoundingClientRect().bottom <= h2.getBoundingClientRect().top + 1 }; });
+    check(at + 'it is above the title, fits, and the buttons are 44 px to tap', m.above && m.wide <= 1 && m.tap.length === 2 && m.tap.every(x => x >= 44), m);
+    await tap(h, '#deck .ssj [data-ssx=split]');
+    check(at + 'No: the question goes, the lifts stay apart', !(await head(h)).length && !await joined(h));
+    if (pc) { await h.ev('(goEx(6), 0)'); await h.page.waitForTimeout(500); }
+    t = await pairTags(h); check(at + 'the second lift offers the pair again', t.length === 1 && t[0] === 'Pair with 6', t);
+    if (!pc) { await tap(h, '#deck .tll[data-ex="6"]'); t = await pairTags(h); check(at + 'also when that lift is open, one time', t.length === 1, t); }
+    await tap(h, '#deck .sspair'); t = await head(h); check(at + 'Pair with 6 joins the two, and the pair is the open slide', await joined(h) && t.length === 1 && ON.test(t[0]) && await h.ev('curEx') === 5, t);
+    if (pc) check(at + 'no card of the pair is cut', await h.page.evaluate(() => [...document.querySelectorAll('.ssgroup>.card')].every(c => c.offsetHeight >= c.scrollHeight - 2)));
+    await tap(h, '#deck .ssj [data-ssx=split]'); check(at + 'Unpair takes them apart, the first lift stays open', !await joined(h) && await h.ev('curEx') === 5);
+    await h.ev('settings.gymAt = { id: "g2", day: isoDay(today0()), until: null }; render()'); await h.page.waitForTimeout(300); t = await head(h);
+    check(at + 'another gym gets its own question', t.length === 1 && ASK.test(t[0]), t);
+    await tap(h, '#deck .ssj [data-ssx=keep]'); check(at + 'Yes joins the two, only at that gym', await joined(h) && await h.ev('gymBy("g1").ss[Object.keys(gymBy("g1").ss)[0]]') === 'split');
     check(at + 'no errors', !h.errs.length, h.errs); await h.browser.close();
   }
-  const h = await open({ hash: '#train', settings: { gymSkip: '2099-01-01' } }); await h.ev(GO); await h.page.waitForTimeout(400);
-  check('with no gym saved the question names none', /close together\?/.test((await lines(h))[0]), await lines(h)); await h.browser.close();
 })();

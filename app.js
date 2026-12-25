@@ -274,7 +274,7 @@ document.addEventListener("pointerdown", ev => { if (ev.target.closest('[data-ac
 let meApi = null;
 const meApiLoad = () => meApi ? Promise.resolve(true) : meApiLoad.p || (meApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "me.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, gymUi, gymNow, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
   s.onerror = () => { meApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const cvBar = () => { const c = CV(); return c ? `<div class="cvbar" role="status"><span>Coach view · ${esc(c.who ? c.who + "'s sheet" : c.name || "a lifter's sheet")}</span><button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button></div>` : ""; };
 async function cvOpen() {
@@ -2671,11 +2671,16 @@ const ssKitOK = (a, b) => { const x = ssKitOf(a), y = ssKitOf(b); return x === "
 const ssStore = () => { const g = gymNow(); if (g) return (g.ss = g.ss || {}); return (settings.ss = settings.ss || {}); };
 const ssKey = (a, b) => [a, b].sort().join(" + ");
 function ssJoined(a, b) { const v = ssStore()[ssKey(a.plain, b.plain)]; return v === "keep" ? true : v === "split" ? false : ssKitOK(mk(a), mk(b)); }
-/* The app does not know where the kit stands (Kyle 24 Dec), so it asks instead of saying that the two are not side by side. */
-function ssAsk(x, y) {
-  const at = gymNow() ? " at " + esc(gymNow().name) : "", nm = esc(shortName(y)), b = (how, t) => `<button type="button" class="linkbtn" data-ssx="${how}" data-a1="${esc(x.plain)}" data-a2="${esc(y.plain)}">${t}</button>`;
-  return `<div class="sssplit">${ssStore()[ssKey(x.plain, y.plain)] === "split" ? `You keep the superset with ${nm} apart${at}. ${b("keep", "Pair them")}` : `Superset with ${nm}. Are the two close together${at}? ${b("keep", "Yes, pair them")} ${b("split", "No")}`}</div>`;
+/* SQ2 (Kyle 25 Dec): the lifts of a superset stand above the card, joined by a line. The line is broken while the app asks if the two
+   are close together, because it does not know where the kit stands (Kyle 24 Dec), and solid when they are a pair. */
+const ssBtn = (how, a, b, t, cls = "") => `<button type="button" class="linkbtn${cls}" data-ssx="${how}" data-a1="${esc(a.plain)}" data-a2="${esc(b.plain)}">${t}</button>`;
+function ssHead(g, on) {
+  const rs = dayRows(week, day), row = (y, k) => `<b class="ssjn">${slideIx(rs, y) + 1}${on ? "abcdef"[k] || "" : ""}</b><b class="ssjw">${esc(shortName(y, 9))}</b>`;
+  return `<div class="ssj${on ? " on" : ""}">${row(g[0], 0)}<div class="ssjq"><span>${on ? `${esc(ssLabel(rs, ssOf(g[0])))}: one set of each, then rest` : "Close together here? Then do them as a superset."}</span>${!on ? ssBtn("keep", g[0], g[1], "Yes", " go") + ssBtn("split", g[0], g[1], "No") : g.length > 2 ? "" : ssBtn("split", g[0], g[1], "Unpair")}</div>${g.slice(1).map((y, k) => row(y, k + 1)).join("")}</div>`;
 }
+const ssMate = x => { const s = ssOf(x), rs = dayRows(x.week, x.day), y = s && !slides(rs).some(g => g.length > 1 && g.includes(x)) && rs.find(y => y !== x && ssOf(y) === s); return y ? { g: rs.indexOf(x) < rs.indexOf(y) ? [x, y] : [y, x], off: ssStore()[ssKey(x.plain, y.plain)] === "split" } : null; };
+const ssAsk = x => { const m = ssMate(x); return m && !m.off ? ssHead(m.g) : ""; };
+const ssBack = x => { const m = ssMate(x); return m && m.off && m.g[1] === x ? ssBtn("keep", ...m.g, `Pair with ${slideIx(dayRows(x.week, x.day), m.g[0]) + 1}`, " sspair") : ""; };   // kept apart: the second lift offers the pair again
 function slides(rs) {
   const out = [], at = {};
   for (const x of rs) { const s = ssOf(x); if (s && at[s] != null && out[at[s]].every(y => ssJoined(y, x))) out[at[s]].push(x); else { if (s && at[s] == null) at[s] = out.length; out.push([x]); } }
@@ -2683,7 +2688,9 @@ function slides(rs) {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-ssx]"); if (!b) return; const [how, a, c] = [b.dataset.ssx, b.dataset.a1, b.dataset.a2];
-  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap"); render();
+  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap");
+  const rs = dayRows(week, day), x = rs.find(x => x.plain === a); if (x) curEx = slideIx(rs, x);   // the slides behind a pair move up or down
+  render(); document.querySelector(isDsk() ? "#deck [data-ssx]" : "#deck>.tli.on [data-ssx]")?.focus({ preventScroll: true });
 });
 const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
 /* Supersets and giant sets (1.65.0, roadmap item 8): a group is 2 or more lifts with the same letter that stand side by
@@ -3954,6 +3961,15 @@ async function gymSync(read) {   // read: the number of rows just read, when loa
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
 let geoSt = "", gymMsg = "";
+/* DG2 (Kyle 25 Dec): one line for each gym, one open at a time. open: undefined = the gym you are at; ask: the open gym shows the delete question;
+   drop: a deleted gym that Undo can still bring back. It is deleted for real after 9 seconds, or when the page is left. */
+const gymUi = { ask: false };
+function gymDropGo() {
+  const g = gymUi.drop; if (!g) return; clearTimeout(gymUi.t); gymUi.drop = null; document.querySelector("#swtoast [data-act=gymback]")?.parentElement.remove();
+  if (!gymBy(g)) return; settings.gymDel = [...gymGone(), g]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g) settings.gymMain = ""; saveSettings(); if (route === "me") render();
+}
+addEventListener("hashchange", gymDropGo); addEventListener("pagehide", gymDropGo); document.addEventListener("visibilitychange", () => { if (document.hidden) gymDropGo(); });
+const gymFocus = q => { render(); document.querySelector("#ms-gyms " + q)?.focus({ preventScroll: true }); };
 async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && geoOn() ? "on" : "ask"; } catch (_) { st = geoOn() ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
 
 let gymQ = null, gymChecked = "";
@@ -4152,7 +4168,6 @@ function card(x, i) {
   machSet(x);
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsNow(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = planOf(x), rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
-  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // 3 or more modifier badges show as icon tiles; morph = the fold or unfold animation after a drawer change crossed 3
   const nb = mods.length + (ss && !inSS ? 1 : 0), morph = modMorph && modMorph.r === x.r ? modMorph.dir : "";
   const si = isUni(x) ? sideInfo(x) : null, xtra = si && si.extra && x.sets > 0 && x.sets < REPS.length ? 1 : 0;   // weaker side: one extra set row
@@ -4173,7 +4188,7 @@ function card(x, i) {
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
   const boxes = `${needsSetup(x) && (!(machOf(mk(x)).unit || lbv(mk(x)) && machOf(mk(x)).step) || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}`, boxTop = x._setup === "load";
   const ph = !isDsk();
-  let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">
+  let h = `<section class="card tc ${done ? "done" : ""}${ph && trMore.has(x.r) ? " more" : ""}" data-i="${i}" data-r="${x.r}">${ph ? "" : ssAsk(x)}
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : skipped(x.week, x.day) ? "–" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span>${tempoOf(p.cue) ? `<button type="button" class="tpo" data-tpo aria-expanded="false">Tempo <b>${tempoTxt(tempoOf(p.cue))}</b> <i aria-hidden="true">i</i></button>` : ""}</div>${tempoBox(p.cue)}
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${feltPill(x)}${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
@@ -4209,7 +4224,7 @@ function card(x, i) {
   if (co.none) h += pt("ww", x);
   if (co.big && (needsSetup(x) || (machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith")))) h += `<div class="wu bigstep">Smaller plates or pin steps make each jump smaller. <button type="button" class="linkbtn" data-a="msetup">Machine setup</button></div>`;
   const why = co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`, cue = p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : "";
-  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ss && !inSS && partner ? ssAsk(x, partner) : ""}${boxTop ? "" : boxes}</div>`;
+  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ssBack(x)}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   const chips = `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
@@ -4587,7 +4602,7 @@ function viewTrain() {
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full${isDsk() ? "" : " lastfin"}" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map((g, k) => (h => isDsk() ? h : `<div class="tli${k === curEx ? " on" : ""}"><button type="button" class="tll" data-ex="${k}" aria-expanded="false"></button>${h}</div>`)(g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`)).join("")}${fk && !isDsk() ? "" : addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
+  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map((g, k) => (h => isDsk() ? h : `<div class="tli${k === curEx ? " on" : ""}"><button type="button" class="tll" data-ex="${k}" aria-expanded="false"></button>${g.length === 1 ? ssBack(g[0]) + ssAsk(g[0]) : ""}${h}</div>`)(g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup">${ssHead(g, true)}${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`)).join("")}${fk && !isDsk() ? "" : addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
   gymSlot(); if (fk) fkSlide();
   const deck = $("deck"); if (!deck) return;
   trLines();
@@ -6981,10 +6996,16 @@ document.addEventListener("click", async ev => {
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
   if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); geoOn(pos); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
-  if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
-  if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
-  if (act === "gymdel") { const g = gymBy(b.dataset.id); if (!g || !confirm(`Delete ${g.name}? Its place, kit, swaps and notes go too. The sets you logged there stay.`)) return;
-    settings.gymDel = [...gymGone(), g.id]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g.id) settings.gymMain = ""; saveSettings(); render(); return; }
+  if (act === "gymhere") { const g = gymBy(b.dataset.id); if (!g) return; if (gymNow() !== g || !settings.gymAt) setGymToday(g); gymQ = null; gymDone(); gymMsg = `You are at ${g.name} today.`;
+    if (geoSt === "on" || geoSt === "ask") { b.querySelector("span").textContent = "Finding…"; const pos = await getPos(); if (pos && gymBy(g.id)) { const g2 = gymBy(g.id); g2.pts = [...(g2.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg += " Its place is saved."; } else gymMsg += " The app could not find its place. Check Location above."; geoSt = ""; await geoRead(); }
+    render(); return; }
+  if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); gymFocus(".gymrow.on .gmb"); return; }
+  if (act === "gymopen") { const on = b.getAttribute("aria-expanded") === "true"; gymUi.open = on ? "" : b.dataset.id; gymUi.ask = false; gymFocus(`.gmb[data-id="${b.dataset.id}"]`); return; }
+  if (act === "gymdel") { gymUi.ask = true; gymFocus("[data-act=gymkeep]"); return; }
+  if (act === "gymkeep") { gymUi.ask = false; gymFocus("[data-act=gymdel]"); return; }
+  if (act === "gymdelgo") { gymDropGo(); const g = gymBy(b.dataset.id); if (!g) return; Object.assign(gymUi, { drop: g.id, open: "", ask: false, t: setTimeout(gymDropGo, 9000) }); render(); $("swtoast")?.remove();
+    document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); return; }
+  if (act === "gymback") { clearTimeout(gymUi.t); gymUi.open = gymUi.drop; gymUi.drop = null; $("swtoast")?.remove(); haptic("ok"); gymFocus(".gymrow.on .gmb"); return; }
   if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
