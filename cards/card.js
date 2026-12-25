@@ -6,8 +6,8 @@
    card is locked with (CARD DATA rule: a card never changes after it is made) and returns HTML, scoped under .gcard.p-<look>.
    data: { name, session, date, serial, level 1-6, block, week, weeks, mods: ["RP", ...], art: "PW98",
            moves: [{ name, value } x3], nums: [{ label, value } x5] }
-   opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6 }
-   Pieces with fixedText keep the lab's sample text: Pied type (CL145) scrambles its letters, Raindrops (CL208) is a picture. */
+   opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6, width: 300 (px it is drawn at) }
+   Pieces with fixedText keep the lab's sample text: Pied type (CL145) scrambles its letters. */
 (function () {
   "use strict";
   const MODN = { BFR: "Blood flow restriction", RP: "Rest-pause", DS: "Drop set", SS: "Superset", LP: "Lengthened partials", SH: "Stretch hold" };
@@ -67,7 +67,7 @@
       + `</linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300"><rect width="200" height="300" fill="url(#${id}g)"/><rect width="200" height="300" fill="url(#${id}k)"/></mask><filter id="${id}f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${between(r, 0.4, 0.8)} ${between(r, 0.03, 0.07)}" numOctaves="2" seed="${Math.floor(r() * 900) + 1}"/><feColorMatrix values="0 0 0 0 .937 0 0 0 0 .914 0 0 0 0 .863 6 0 0 0 -1.6"/></filter></defs>`
       + `<g mask="url(#${id}m)"><rect x="-100" y="-50" width="400" height="400" transform="rotate(${Math.round(r() * 180)} 100 150)" filter="url(#${id}f)"/></g></svg>`;
   }
-  function bled(r, id) {   // [the layer with the ink spots and runs, the filter for the parts of the card]
+  function bled(r, id, size) {   // [the layer with the ink spots and runs, the filter for the parts of the card]
     const n = (a, b) => between(r, a, b), long = n(5, 11), thin = n(1.5, 3.5), flat = r() < 0.5, way = Math.floor(r() * 4) * 90 + n(-14, 14), seed = () => Math.floor(r() * 900) + 1;
     const edge = () => { const k = r() * 1000; return k < 200 ? [k, 0] : k < 500 ? [200, k - 200] : k < 700 ? [k - 500, 300] : [0, k - 700]; };
     const ink = () => ' style="fill:var(--' + ["ac", "ac", "ac", "fb", "nm"][Math.floor(r() * 5)] + ',var(--ac))"';
@@ -75,8 +75,22 @@
     const runs = Array.from({ length: 4 + Math.floor(r() * 10) }, () => { const w = n(2, 11), l = n(50, 250); return `<rect${ink()} x="${n(-60, 250)}" y="-60" width="${w}" height="${(60 + l).toFixed(1)}" rx="${(w / 2).toFixed(1)}" opacity="${n(0.5, 0.95)}"/>`; }).join("");
     const css = 'style="position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;border-radius:18px;';   // ink on the pale panel is transparent, so the numbers stay; on the picture it covers
     return [`<svg ${LAYER} ${css}clip-path:polygon(0 0,82% 0,82% 10%,100% 10%,100% 100%,0 100%);mix-blend-mode:multiply"><defs><filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="${n(0.02, 0.06)}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${n(16, 34)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="${n(0.8, 2.2)}"/></filter>`
-      + `<filter id="${id}b" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="2.6" result="s"/><feGaussianBlur in="s" stdDeviation="${flat ? long : thin} ${flat ? thin : long}" result="b"/><feTurbulence type="fractalNoise" baseFrequency="${n(0.012, 0.04)}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="b" in2="n" scale="${n(14, 42)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feBlend in="SourceGraphic" in2="d" mode="multiply" result="m"/><feComposite in="m" in2="SourceGraphic" operator="arithmetic" k1="0" k2="${n(0.55, 0.85)}" k3="${n(0.2, 0.35)}" k4="0"/></filter></defs>`
+      + `<filter id="${id}b" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="2.6" result="s"/><feGaussianBlur in="s" stdDeviation="${(flat ? long : thin) * size} ${(flat ? thin : long) * size}" result="b"/><feTurbulence type="fractalNoise" baseFrequency="${n(0.012, 0.04) / size}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="b" in2="n" scale="${n(14, 42) * size}" xChannelSelector="R" yChannelSelector="G" result="d"/><feBlend in="SourceGraphic" in2="d" mode="multiply" result="m"/><feComposite in="m" in2="SourceGraphic" operator="arithmetic" k1="0" k2="${n(0.55, 0.85)}" k3="${n(0.2, 0.35)}" k4="0"/></filter></defs>`
       + `<g id="${id}i" filter="url(#${id}s)">${spots}<g transform="rotate(${way.toFixed(0)} 100 150) translate(0 ${way % 180 > 45 && way % 180 < 135 ? 50 : 0})">${runs}</g></g></svg><svg ${LAYER} ${css}clip-path:inset(11.5% 4.5% 40% 4.5%);opacity:${n(0.55, 0.85)}"><use href="#${id}i"/></svg>`, `style="filter:url(#${id}b)"`];
+  }
+  /* Raindrops (CL208 B): water makes the card wavy, washes its colours and leaves drops with a thin brown ring. It lies on the person's own
+     card, with other drops and waves on each. The outline of the card stays straight. k = drawn width / 300, so a small card has the same waves. */
+  function wet(r, id, k) {   // [the filter for the card, the layer with the drops]
+    const n = (a, b) => between(r, a, b), seed = Math.floor(n(1, 900)), f = v => +(v / k).toFixed(4), s = v => +(v * k).toFixed(2), mid = (a, b) => ((a[0] + b[0]) / 2).toFixed(1) + " " + ((a[1] + b[1]) / 2).toFixed(1);
+    const drops = Array.from({ length: Math.floor(n(10, 16)) }, () => {
+      const x = n(24, 276), y = n(28, 415), q = n(7, 21), m = 9 + Math.floor(r() * 5), p = Array.from({ length: m }, (_, i) => { const a = i / m * 6.283, z = q * n(0.82, 1.14); return [x + z * Math.cos(a), y + z * 0.95 * Math.sin(a)]; });
+      const d = "M" + mid(p[m - 1], p[0]) + p.map((c, i) => "Q" + c[0].toFixed(1) + " " + c[1].toFixed(1) + " " + mid(c, p[(i + 1) % m])).join("") + "Z";
+      return `<path d="M${(x - q * 0.7).toFixed(1)} ${y}h${(q * 1.4).toFixed(1)}l${(-q * 0.35).toFixed(1)} ${(q * n(2, 4)).toFixed(1)}h${(-q * 0.7).toFixed(1)}Z" fill="#fff" fill-opacity=".09" filter="url(#${id}t)"/><path d="${d}" fill="#fff" fill-opacity="${n(0.14, 0.24)}"/><path d="${d}" fill="none" stroke="#6b4f2e" stroke-opacity="${n(0.4, 0.7)}" stroke-width="${n(0.6, 1.1)}"/>`;
+    }).join("");
+    return [`filter:url(#${id}w);`, `<svg aria-hidden="true" class="wet208d" viewBox="0 0 300 450"><defs><filter id="${id}t" x="-60%" y="-20%" width="220%" height="140%"><feGaussianBlur stdDeviation="3"/></filter><filter id="${id}w" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">`
+      + `<feTurbulence type="fractalNoise" baseFrequency="${f(0.015)} ${f(0.018)}" numOctaves="1" seed="${seed}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${s(12)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feMerge result="all"><feMergeNode in="SourceGraphic"/><feMergeNode in="d"/></feMerge>`
+      + `<feGaussianBlur in="all" stdDeviation="${s(0.4)} ${s(5)}" result="run"/><feComposite in="all" in2="run" operator="arithmetic" k1="0" k2=".84" k3=".16" k4="0" result="soft"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" result="h0"/><feGaussianBlur in="h0" stdDeviation="${s(2.5)}" result="h"/><feDiffuseLighting in="h" surfaceScale="${s(14)}" diffuseConstant="1.05" lighting-color="#fff" result="lit"><feDistantLight azimuth="235" elevation="52"/></feDiffuseLighting>`
+      + `<feComposite in="soft" in2="lit" operator="arithmetic" k1=".9" k2=".26" k3="0" k4=".012" result="out"/><feComposite in="out" in2="SourceGraphic" operator="in"/></filter></defs>${drops}</svg>`];
   }
   /* Splice: the rip of each card finds its own way between that card's words (Kyle, 25 Dec), so no word is cut and each half can be read.
      The words are measured on a hidden copy of the first half, 300 px wide. The path with the least bends that touches no word wins
@@ -157,12 +171,13 @@
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
     if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
-    const key = String(d.serial) + d.art, id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-";   // names of this card's own filters
+    const key = String(d.serial) + d.art, id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-", size = (opts.width || 300) / 300;   // names of this card's own filters
     if (code === "CL140" || code === "CL196") {
       const r = chance(code + key);
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
-      else { const [layer, flt] = bled(r, id); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
+      else { const [layer, flt] = bled(r, id, size); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
     }
+    if (code === "CL208") { const [flt, drops] = wet(chance(code + key), id, size); h = h.replace(/(<div class="wet208"><div [^>]*style=")/, "$1" + flt).replace('<svg class="wet208d"></svg>', drops); }
     if (code === "CL149") {
       const [half, edge, tape] = rip(chance(code + key), words(h.match(/<div class="mp137sa">([\s\S]*?)<\/div><div class="mp137sb">/)[1]), id);
       h = h.replace('<div class="mp137sb">', '<div class="mp137sb" style="clip-path:' + half + '">').replace('<svg class="mp137fibo"></svg>', edge).replace(/(class="mp137tape"[^>]*style=")[^"]*/, "$1" + tape);
@@ -194,7 +209,7 @@
   // whole words that fit in the row, so a long name never pushes out the date or the load
   const cut = (s, max) => { const w = String(s || "").split(/\s+/); while (w.length > 1 && w.join(" ").length > max) w.pop(); return w.join(" ").replace(/\s+(and|or|with|to|the|of|&|\+)$/i, "").slice(0, max); };
   function face(c) {
-    const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), doodle = String(c.misprint || "").split("-")[1]; let mis = String(c.misprint || "").split("-")[0], wear = c.wear;
+    const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), doodle = String(c.misprint || "").split("-")[1]; let mis = String(c.misprint || "").split("-")[0];
     const kg = L.filter(l => l.load > 0 && !l.unit && !l.as && !l.bw), lb = L.filter(l => l.load > 0 && l.unit === "lb"), top = kg.length ? kg : lb, bw = L.filter(l => l.bw && !l.sec), add = bw.filter(l => l.load > 0), mr = merit(c);
     const v = (label, value) => ({ label, value }), mv = (name, value) => ({ name, value });
     const data = { name: (session.replace(/\s+[A-Z0-9]$/, "") || session).toUpperCase(), session, date: +d + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y, serial: c.serial, art: c.art, mods: c.mods, role: ROLE[c.type],
@@ -204,8 +219,8 @@
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
       nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", t.rest ? t.rest + " h" : NONE), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
-    if (mis === "pencil") mis = ""; if (wear === "rain") wear = "";   // these two still have the words and chalk marks of a sample card in their pictures: a plain card until they are repaired
-    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
+    if (mis === "pencil") mis = "";   // its pictures still hold the words and chalk marks of a sample card: a plain card until they are repaired
+    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }
   (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };
 })();
