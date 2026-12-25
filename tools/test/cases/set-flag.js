@@ -41,7 +41,7 @@ const sheetHalf = f => SHEETRX.reduce((n, rx) => n + rx.test(f), 0) * 0.5;
   // 3 the flag tapped before the first set is saved
   const c = await row('Standing calf raise'), cr = await h.ev(`rows[${c}].r`);
   await grip(h, c); check('tapped before set 1 is saved: it waits on set 1 as a half', S.get('Log', cr)[18] === 'G#1', S.get('Log', cr)[18]);
-  await logSet(h, c, 0, 12, 1, 60); await idle(h); check('set 1 then reaches its reps: full set, written with the set', S.get('Log', cr)[18] === 'ok-G#1', S.get('Log', cr)[18]);
+  await logSet(h, c, 0, 12, 1, 60); await idle(h); await until(() => S.get('Log', cr)[18] === 'ok-G#1'); check('set 1 then reaches its reps: full set, written with the set', S.get('Log', cr)[18] === 'ok-G#1', S.get('Log', cr)[18]);
   await tap(h, c, '[data-a=fS]'); await tap(h, c, '[data-a=fT][data-v=FM]'); await idle(h); v = await look(h, c); f = S.get('Log', cr)[18];
   check('balance and form go on the same set; form still reads as a form flag for the coach', f === 'ok-G#1 ok-S#1 FM#1' && v.bal && v.form && await h.ev(`techOf(rows[${c}].flag).join()`) === 'FM', [f, v]);
   await tap(h, c, '[data-a=fF]'); await tap(h, c, '[data-a=fat][data-v=G]'); await idle(h); check('a second tap takes the grip flag off that set only', S.get('Log', cr)[18] === 'ok-S#1 FM#1', S.get('Log', cr)[18]);

@@ -152,7 +152,7 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
     if (known) { await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2; i++) await settle(h, 600); /* a loaded CI machine writes the row later */ } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
     const was = Math.max(0, T().length - 1); await h.page.clock.runFor(24 * 3600000); await h.ev('week = 2; day = "D1"; ' + FORGOT + '; finishSess()'); await settle(h, 24000);
     for (const [d, days] of [['D2', 1], ['D3', 2]]) { await h.page.clock.runFor(days * 24 * 3600000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
-      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); }
+      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2 + days + was - 1; i++) await settle(h, 600); }
     const all = T().slice(1).map(r => [r[2], r[3], r[15]].join(' ').trim()), errs = h.errs.slice(0, 3); await h.browser.close(); return { was, all, errs }; };
   const kn = await reopen(true), un = await reopen(false);
   check('a forgotten set the next day makes no second card, and the other two sessions of the week get theirs', kn.was === 1 && kn.all.join() === '2026-12-21 W2 D1,2026-12-23 W2 D2,2026-12-25 W2 D3' && !kn.errs.length, kn);
