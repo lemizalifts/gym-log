@@ -413,7 +413,7 @@ function factLines(f, L, nm, rnd, seen, key) {
   const take = (cands, best) => { cands = cands.filter(c => c && (!seen.texts || !seen.texts.has(c.t) || c.th.some(t => t.endsWith("|" + key))));
     for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
     return null; };
-  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
+  const T = f.ton / 1000, lb = settings.units && settings.units.w === "lb", kg = v => lb ? Math.round(v / 0.45359237) + " lb" : fmtKg(v) + " kg", tn = v => lb ? Math.round(v / 0.45359237).toLocaleString("en-GB") + " lb" : v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
   const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
   const coin = COINS[rg], pairs = seen.pairs || new Set();
   const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };

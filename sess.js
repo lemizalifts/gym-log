@@ -109,8 +109,8 @@ window.GN_SESS = A => {
     el.hidden = false; glanceDraw(); G.iv = setInterval(glanceDraw, 250); el.focus();
   }
   function glanceShut() { if (!G) return; clearInterval(G.iv); G = null; const el = $("sglance"); if (el) el.hidden = true; }
-  // the weight in the box of this lift's card: null = empty, undefined = the card is not on the screen
-  const boxLoad = x => { const card = document.querySelector(`.card[data-i="${A.rows.indexOf(x)}"]`); return card ? num((card.querySelector("[data-a=load]") || {}).value) : undefined; };
+  // the weight in the box of this lift's card, in kg: null = empty, undefined = the card is not on the screen
+  const boxLoad = x => { const card = document.querySelector(`.card[data-i="${A.rows.indexOf(x)}"]`), b = card && card.querySelector("[data-a=load]"); return card ? b ? num(A.boxKg(A.mk(x), b)) : null : undefined; };
   function glanceDraw() {
     const el = $("sglance"); if (!el || !G) return;
     let x = A.rows[G.i]; if (x && A.loggedSets(x) >= x.sets) { const y = nextOf(x); if (y) { x = y; G.i = A.rows.indexOf(y); } }
@@ -199,7 +199,7 @@ window.GN_SESS = A => {
       holdStop(); return; }
     if (a === "boon" || a === "booff") { S().boff = Object.assign({}, S().boff, { [b.dataset.p]: a === "boon" ? 1 : 0 }); A.saveSettings(); A.render(); return; }
     if (a === "bouse") { const c = b.closest(".card"), ld = c && c.querySelector("[data-a=load]"); if (!ld) return;
-      ld.value = A.fmtKg(+b.dataset.w); ld.dispatchEvent(new Event("input", { bubbles: true })); ld.dispatchEvent(new Event("change", { bubbles: true })); A.haptic("tap"); return; }
+      A.setBox(A.mk(A.rows[+c.dataset.i]), ld, +b.dataset.w); ld.dispatchEvent(new Event("input", { bubbles: true })); ld.dispatchEvent(new Event("change", { bubbles: true })); A.haptic("tap"); return; }
   });
   const full0 = () => { if (G) glanceShut(); else if (H) { clearInterval(H.iv); H = null; $("shold").hidden = true; } };
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") full0(); });
