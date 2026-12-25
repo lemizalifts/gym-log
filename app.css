@@ -1291,7 +1291,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
 .gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
-.ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}
+.ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}.sssplit .linkbtn+.linkbtn{margin-left:6px}
 
 .prk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .prk li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--card)}

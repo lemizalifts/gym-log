@@ -2655,8 +2655,8 @@ let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
 /* Supersets by kit (1.40.0, feedback item 16, agreed 13 Dec): a planned pair runs as one slide only when both lifts
    share kit: the same cable station, a dumbbell pair, one barbell, the same machine (calf raise on the hack squat), or one
-   of them is bodyweight. Across kit types the pair is split by default. "Too far apart" splits any pair and "Pair them
-   anyway" joins one; the answer is remembered for the gym you are at (or for everywhere when no gym is set). */
+   of them is bodyweight. Across kit types the pair is split by default. "Too far apart" splits any pair and "Pair
+   them" joins one; the answer is remembered for the gym you are at (or for everywhere when no gym is set). */
 function ssKitOf(n) {
   const T = tagsOf(n), nm = n.toLowerCase();
   if (T.includes("bw") && !T.some(t => ["pin", "plate", "cable", "smith", "bar", "free"].includes(t))) return "bw";
@@ -2671,6 +2671,11 @@ const ssKitOK = (a, b) => { const x = ssKitOf(a), y = ssKitOf(b); return x === "
 const ssStore = () => { const g = gymNow(); if (g) return (g.ss = g.ss || {}); return (settings.ss = settings.ss || {}); };
 const ssKey = (a, b) => [a, b].sort().join(" + ");
 function ssJoined(a, b) { const v = ssStore()[ssKey(a.plain, b.plain)]; return v === "keep" ? true : v === "split" ? false : ssKitOK(mk(a), mk(b)); }
+/* The app does not know where the kit stands (Kyle 24 Dec), so it asks instead of saying that the two are not side by side. */
+function ssAsk(x, y) {
+  const at = gymNow() ? " at " + esc(gymNow().name) : "", nm = esc(shortName(y)), b = (how, t) => `<button type="button" class="linkbtn" data-ssx="${how}" data-a1="${esc(x.plain)}" data-a2="${esc(y.plain)}">${t}</button>`;
+  return `<div class="sssplit">${ssStore()[ssKey(x.plain, y.plain)] === "split" ? `You keep the superset with ${nm} apart${at}. ${b("keep", "Pair them")}` : `Superset with ${nm}. Are the two close together${at}? ${b("keep", "Yes, pair them")} ${b("split", "No")}`}</div>`;
+}
 function slides(rs) {
   const out = [], at = {};
   for (const x of rs) { const s = ssOf(x); if (s && at[s] != null && out[at[s]].every(y => ssJoined(y, x))) out[at[s]].push(x); else { if (s && at[s] == null) at[s] = out.length; out.push([x]); } }
@@ -4204,7 +4209,7 @@ function card(x, i) {
   if (co.none) h += pt("ww", x);
   if (co.big && (needsSetup(x) || (machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith")))) h += `<div class="wu bigstep">Smaller plates or pin steps make each jump smaller. <button type="button" class="linkbtn" data-a="msetup">Machine setup</button></div>`;
   const why = co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`, cue = p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : "";
-  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
+  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ss && !inSS && partner ? ssAsk(x, partner) : ""}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   const chips = `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
