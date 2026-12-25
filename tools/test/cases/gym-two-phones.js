@@ -23,4 +23,9 @@ const add = async (h, n) => { await h.ev(`(addGym(${JSON.stringify(n)}, null), 0
   await both(a, b); const w = rows(a.sheet); await both(a, b);
   check("and then the tab stays the same", rows(a.sheet) === w, rows(a.sheet));
   check("no page errors on both", !a.errs.length && !b.errs.length, [a.errs, b.errs]); await a.browser.close(); await b.browser.close();
+  // the settings sync is turned off in switches.json: the phones do not share the list of deleted gyms, so the row must not go in and out for ever
+  [a, b] = await pair(); for (const p of [a, b]) await p.ev("(SW_ON = { settingsSync: false }, 0)");
+  await a.page.evaluate(() => ["[data-act=gymopen][data-id=g2]", "[data-act=gymdel]", "[data-act=gymdelgo]"].forEach(q => document.querySelector(q).click())); await a.ev("(gymDropGo(), 0)"); await a.page.waitForTimeout(3500);
+  const seen = []; for (const p of [b, a, b]) { await p.ev("(refresh(true, false), 0)"); await p.page.waitForTimeout(3000); seen.push(names(a.sheet)); }
+  check("without the settings sync a deleted gym stays out of the sheet", seen.every(x => x === "Garage,Iron Works"), seen); await a.browser.close(); await b.browser.close();
 })();

@@ -169,7 +169,7 @@ window.GN_CG = A => {
     catch (e) { A.quickMsg("That image could not be read. Try a screenshot of the pass (PNG or JPG)."); }
     me(); A.render();
   }
-  async function passDel(id, quiet) { if (pracPass()) return; try { await idb("readwrite", st => st.delete(passKey(id))); } catch (e) {} const m = ls.get("gl.cgpass", {}); delete m[id]; ls.set("gl.cgpass", m); if (!quiet) { me(); A.render(); } else if (!document.activeElement?.matches("input,textarea,select")) me(); }
+  async function passDel(id, quiet) { if (quiet ? A.PRACTICE : pracPass()) return; try { await idb("readwrite", st => st.delete(passKey(id))); } catch (e) {} const m = ls.get("gl.cgpass", {}); delete m[id]; ls.set("gl.cgpass", m); if (!quiet) { me(); A.render(); } else if (!document.activeElement?.matches("input,textarea,select")) me(); }
   let wake = null;
   async function passShow(id) {
     let b = null; try { b = await idb("readonly", st => st.get(passKey(id))); } catch (e) {}

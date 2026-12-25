@@ -3930,7 +3930,7 @@ async function loadGyms() {
     if (!me) { settings.gyms = [...(settings.gyms || []), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
     else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
   for (const id of gymGone()) if (inSheet.has(id) !== !!snap[id]) { ch = true; if (inSheet.has(id)) snap[id] = "x"; else delete snap[id]; }   // a deleted gym has a snap only while its row is in the sheet: gymSync takes that row out
-  for (const g of gyms()) if (snap[g.id] && !inSheet.has(g.id)) { delete snap[g.id]; ch = true; }   // the other phone wrote its list over this row: gymSync writes it again
+  if (featOn("settingsSync")) for (const g of gyms()) if (snap[g.id] && !inSheet.has(g.id)) { delete snap[g.id]; ch = true; }   // the other phone wrote its list over this row: gymSync writes it again. Without the settings sync this phone cannot know if the other one deleted it
   if ((settings.gyms || []).length > gyms().length) { settings.gyms = gyms(); ch = true; }   // deleted on another phone: its place and notes leave this phone too
   if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
   gymPassOut();
@@ -6403,7 +6403,7 @@ function startPractice() {
   gymDropGo(); ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); if ($("banner").dataset.kind === "sync") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } location.hash = "#train"; render(); pracBar();
 }
-function endPractice() { gymDropNo(); PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
+function endPractice() { gymDropNo(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }   // PRACTICE stays on until the reload: a waiting timer or read must not send the practice settings as real ones
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
   $("pracnote")?.remove();
@@ -7005,7 +7005,7 @@ document.addEventListener("click", async ev => {
     render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); gymFocus(".gymrow.on .gmb"); return; }
   if (act === "gymopen") { const on = b.getAttribute("aria-expanded") === "true"; gymUi.open = on ? "" : b.dataset.id; gymUi.ask = false; gymFocus(`.gmb[data-id="${b.dataset.id}"]`); return; }
-  if (act === "gymdel") { gymUi.ask = true; gymFocus("[data-act=gymkeep]"); return; }
+  if (act === "gymdel") { gymUi.ask = true; gymFocus("[data-act=gymkeep]"); document.querySelector(".gmq")?.scrollIntoView({ block: "nearest" }); return; }
   if (act === "gymkeep") { gymUi.ask = false; gymFocus("[data-act=gymdel]"); return; }
   if (act === "gymdelgo") { gymDropGo(); const g = gymBy(b.dataset.id); if (!g) return; Object.assign(gymUi, { drop: g.id, open: "", ask: false, t: setTimeout(gymDropGo, 9000) }); render(); $("swtoast")?.remove();
     document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); document.querySelector("#swtoast button").focus({ preventScroll: true }); return; }
@@ -8302,6 +8302,7 @@ function sourceSet(src) {
 const PV_KEEP = ["gl.auth", "gl.email", "gl.signedIn", "gl.authstate", "gl.authErr"], PV_BAK = "glpreview.backup";
 const glKeys = () => Object.keys(localStorage).filter(k => k.startsWith("gl.") && !PV_KEEP.includes(k));
 function previewStart() {
+  gymDropGo();
   if (queue.length) return alertMsg ? alertMsg("Wait until every change is saved, then try again.") : null;
   const bak = {}; for (const k of glKeys()) bak[k] = localStorage.getItem(k);
   localStorage.setItem(PV_BAK, JSON.stringify(bak));
@@ -8309,9 +8310,11 @@ function previewStart() {
   ls.set("gl.preview", true); location.hash = ""; location.reload();
 }
 function previewExit() {
+  gymDropNo();
   const bak = JSON.parse(localStorage.getItem(PV_BAK) || "null"); if (!bak) { ls.del("gl.preview"); return location.reload(); }
   for (const k of glKeys()) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(bak)) localStorage.setItem(k, v);
+  ls.off = true;   // the preview settings in memory must not go over the data that is back
   localStorage.removeItem(PV_BAK); location.hash = "#me"; location.reload();
 }
 function previewBar() {
