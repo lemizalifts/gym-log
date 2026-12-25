@@ -774,13 +774,13 @@ function pbLive(o, lab) {
     ${rows.map(([g, v]) => `<div class="pbmus"><span>${g}</span><i><u style="width:${Math.round(100 * v / top)}%"></u></i><b>${Math.round(v)}</b></div>`).join("")}</section>`;
 }
 function pbPhone(o, ch, res) {
-  const row = (t, h) => `<div class="pbrow"><span>${t}</span>${h}</div>`, bq = pt("bq"), [plates, extras] = pt("tools").split(/(?=<section class="card" id="ptextras")/).reduce((a, h) => { a[+h.includes('id="ptextras"')] = h; return a; }, ["", ""]), iss = (settings.issues || []).length;
+  const row = (t, h, needs) => `<div class="pbrow"${needs ? ` data-needs="${needs}"` : ""}><span>${t}</span>${h}</div>`, bq = pt("bq"), [plates, extras] = pt("tools").split(/(?=<section class="card" id="ptextras")/).reduce((a, h) => { a[+h.includes('id="ptextras"')] = h; return a; }, ["", ""]), iss = (settings.issues || []).length;
   return `${pbLive(o)}<section class="pbqs">
     ${row("Days a week", ch("days", [1, 2, 3, 4, 5, 6].map(n => [n, n])))}
     ${o.days === 5 ? row("Split", `<div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div>`) + `<p class="hint">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</p>` : ""}
     ${row("Minutes", ch("mins", [45, 60, 75, 90].map(n => [n, n])))}
     ${row("Weeks", ch("weeks", [6, 8, 9, 12].map(n => [n, n])))}
-    ${u18() ? `<p class="hint">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : row("Training age", ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]]))}</section>
+    ${u18() ? `<p class="hint" data-needs="!adult">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : row("Training age", ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]]), "adult")}</section>
     ${pbLine("kit", "Equipment", KITS[o.kit], ch("kit", Object.entries(KITS), false, 2))}
     ${pbLine("pri", "Priority muscles", o.pri.join(", ") || "none", `<p class="hint">Up to 3, in the order you pick them.</p>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}`)}
     ${pbLine("iss", "Existing issues", iss || "none", `<p class="hint">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</p>${issuesHTML()}`)}
@@ -811,7 +811,7 @@ function viewBuilder() {
   if (pbFirst()) return pbFirstView();
   const o = G_.pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from Plan › Exercises and the app's full exercise list, a ramp to the peak${pbDlEnd(o) ? " and a deload" : ""}.${G_.rows.length ? " Same rules as your current plan." : ""}</p>
-    <div class="pbq"><label>Training age</label>${u18() ? `<p class="hint">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
+    <div class="pbq"${u18() ? "" : ' data-needs="adult"'}><label>Training age</label>${u18() ? `<p class="hint" data-needs="!adult">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     ${o.days === 5 ? `<div class="pbq"><label>Split <span class="u">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</span></label><div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div></div>` : ""}
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>

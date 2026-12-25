@@ -3920,8 +3920,8 @@ function gymBar() {
   const ep = g && ls.get("gl.cgpass", {})[g.id] ? `<button type="button" class="linkbtn" data-cg="pass" data-id="${esc(g.id)}">Entry pass</button>` : "";
   // HG5 (Kyle 25 Dec): on a phone the gym is one thin band under the top bar, blue away from the usual gym; the whole band changes it
   if (g && !isDsk() && (gyms().length > 1 || away || ep)) { const n = away && settings.gymAt.until ? Math.round((new Date(settings.gymAt.until + "T00:00") - today0()) / 864e5) : -1, l = n < 0 ? "Change" : n ? `${n} day${n > 1 ? "s" : ""} left` : "Last day";
-    return `<div class="gymat hg${away ? " away" : ""}"><button type="button" data-gym="pick" aria-label="${esc(`At ${g.name}. ${n < 0 ? "" : l + ". "}Change gym`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/></svg><b>${esc(g.name)}</b><span>${l} ›</span></button>${ep}</div>`; }
-  return g && (gyms().length > 1 || away || ep) ? `<div class="gymat"><span>At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0")) : ""}</span><span class="gybt">${ep}<button type="button" class="linkbtn" data-gym="pick">Change</button></span></div>` : "";
+    return `<div class="gymat hg${away ? " away" : ""}" data-needs="gym"><button type="button" data-gym="pick" aria-label="${esc(`At ${g.name}. ${n < 0 ? "" : l + ". "}Change gym`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/></svg><b>${esc(g.name)}</b><span>${l} ›</span></button>${ep}</div>`; }
+  return g && (gyms().length > 1 || away || ep) ? `<div class="gymat" data-needs="gym"><span>At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0")) : ""}</span><span class="gybt">${ep}<button type="button" class="linkbtn" data-gym="pick">Change</button></span></div>` : "";
 }
 // after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
 document.addEventListener("input", ev => { if (ev.target.id === "gymUntil" && gymQ) gymQ.u = ev.target.value; });   // a redraw before Save keeps the picked date
@@ -4514,7 +4514,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader(); if (!sessApi) sessLoad();
-  const rc = isRestDay(today0()) && cardioToday(), rcH = rc ? `<section class="card rcardio"><h2>Cardio today</h2><p class="sub">Today has no lifting in your plan. Your cardio plan has ${esc(rc.hard ? "hard intervals" : rc.easy.toLowerCase())}, ${rc.min} min.</p><button type="button" class="btn full" data-trsw="cardio">Log cardio</button></section>` : "";   // SG2
+  const rc = isRestDay(today0()) && cardioToday(), rcH = rc ? `<section class="card rcardio" data-needs="cardio"><h2>Cardio today</h2><p class="sub">Today has no lifting in your plan. Your cardio plan has ${esc(rc.hard ? "hard intervals" : rc.easy.toLowerCase())}, ${rc.min} min.</p><button type="button" class="btn full" data-trsw="cardio">Log cardio</button></section>` : "";   // SG2
   const fk = rs.length && !sdOpen.has(sessKey()) && fkOn(week, day);
   if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey()) && !fk) { $("view").innerHTML = rcH + sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full${isDsk() ? "" : " lastfin"}" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
@@ -5826,7 +5826,7 @@ function viewPlan() {
     h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
     const days = w === 0 ? 4 : 7, cdP = {};
     try { const cp = cardioPlan(), t0 = today0(), m = addD(t0, -(((t0.getDay() + 6) % 7))); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(addD(m, d.k))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
-    const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
+    const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl" data-needs="cardio">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
       const dt = addD(base, k), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
@@ -10532,7 +10532,7 @@ function issueHint(n) {
   return [by("pain") && `Loads your ${by("pain")}. If it hurts, use Swap ${isDsk() ? "below" : "in More tools"}.`,
     by("past") && `Loads your ${by("past")} (past surgery or fracture). Warm it up well and add load in small steps. Stop if it hurts.`,
     by("asym") && `Loads your ${by("asym")} (asymmetry or limited mobility). Use the range you own without pain; a one-side version lets the weaker side set the reps.`,
-    by("other") && `Loads your ${by("other")}${issOther().type ? " (" + issOther().type + ")" : ""}. Use only the range and load this area takes without pain.`].filter(Boolean).map(t => `<div class="issuehint">${t}</div>`).join("");
+    by("other") && `Loads your ${by("other")}${issOther().type ? " (" + issOther().type + ")" : ""}. Use only the range and load this area takes without pain.`].filter(Boolean).map(t => `<div class="issuehint" data-needs="injury">${t}</div>`).join("");
 }
 let pb = null;
 const pbLen = exp => u18() ? 9 : ageNow() >= 60 ? 12 : ({ new: 12, int: 8 })[exp] || 6;   // Rulebook P5 (PZ5): the start length; a picked or saved length wins
@@ -10646,7 +10646,7 @@ const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10
 let cdLoading = false, cdBad = false;
 let ctApi = null;   // AF batch 3: Cardio tools (cardio-tools.js), loaded on the first tap of "Cardio tools" under the cardio quick log
 const ctLoad = () => ctLoad.p || (ctLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardio-tools.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_CT_V)) { ctLoad.p = null; s.remove(); return res(); } try { ctApi = window.GN_CT({ $, esc, num, settings, saveSettings, render, today0, isoDay, fmtDate, hhmm, textSafe, quickMsg, haptic, audioInit, hasWearable, tapWord, cdForm, D: () => D, tt: () => ttLoad().then(() => ttApi) }); render(); } catch (e) { console.error(e); ctLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_CT_V)) { ctLoad.p = null; s.remove(); return res(); } try { ctApi = window.GN_CT({ $, esc, num, settings, saveSettings, render, today0, isoDay, fmtDate, hhmm, textSafe, quickMsg, haptic, audioInit, hasWearable, can, tapWord, cdForm, D: () => D, tt: () => ttLoad().then(() => ttApi) }); render(); } catch (e) { console.error(e); ctLoad.p = null; } res(); };
   s.onerror = () => { ctLoad.p = null; s.remove(); quickMsg("Cardio tools could not load. Try again when you are online."); res(); }; document.head.append(s); }));
 document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) ctLoad(); });
 
