@@ -25,7 +25,7 @@
   function load(opts) {
     const code = codeOf(opts); if (!/^CL\d+$/.test(code)) return Promise.reject(new Error("cards: no such look")); if (LOOKS[code]) return Promise.resolve();
     return busy[code] || (busy[code] = Promise.all([fetch("cards/p/" + code + ".json").then(r => { if (!r.ok) throw new Error("cards: no file for " + code); return r.json(); }), style(code)])
-      .then(([d]) => use(code, d)).finally(() => { delete busy[code]; }));
+      .then(async ([d]) => { if (code === "CL149") await Promise.allSettled([...document.fonts].filter(f => /^"?Card /.test(f.family)).map(f => f.load())); use(code, d); }).finally(() => { delete busy[code]; }));
   }
   // block and week mark: B3, one tick per week of the block (done = inked, this week = raised), W4
   function bw(b, w, n) {
@@ -77,6 +77,44 @@
       + `<filter id="${id}b" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="2.6" result="s"/><feGaussianBlur in="s" stdDeviation="${flat ? long : thin} ${flat ? thin : long}" result="b"/><feTurbulence type="fractalNoise" baseFrequency="${n(0.012, 0.04)}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="b" in2="n" scale="${n(14, 42)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feBlend in="SourceGraphic" in2="d" mode="multiply" result="m"/><feComposite in="m" in2="SourceGraphic" operator="arithmetic" k1="0" k2="${n(0.55, 0.85)}" k3="${n(0.2, 0.35)}" k4="0"/></filter></defs>`
       + `<g id="${id}i" filter="url(#${id}s)">${spots}<g transform="rotate(${way.toFixed(0)} 100 150) translate(0 ${way % 180 > 45 && way % 180 < 135 ? 50 : 0})">${runs}</g></g></svg><svg ${LAYER} ${css}clip-path:inset(11.5% 4.5% 40% 4.5%);opacity:${n(0.55, 0.85)}"><use href="#${id}i"/></svg>`, `style="filter:url(#${id}b)"`];
   }
+  /* Splice: the rip of each card finds its own way between that card's words (Kyle, 25 Dec), so no word is cut and each half can be read.
+     The words are measured on a hidden copy of the first half, 300 px wide. The path with the least bends that touches no word wins
+     (row by row, from the top), around a line that comes from the card's own serial and picture. */
+  function words(half) {   // [left, top, right, bottom] of each word group, badge and mark, in units of 1/300 of the card's width
+    if (typeof document === "undefined") return [];
+    const e = document.createElement("div"), g = document.createRange(); e.style.cssText = "position:absolute;left:-9999px;top:0;width:300px;visibility:hidden";
+    e.innerHTML = '<div class="gcard p-CL149"><section class="it"><div class="wvc">' + half + "</div></section></div>"; document.body.append(e);
+    const c = e.querySelector(".wv"), o = c.getBoundingClientRect(), k = 300 / o.width, all = q => [...c.querySelectorAll(q)];
+    const box = all(".bn > b, .tyl > span, .mh > b, .mh > i, .sr > span, .fin150sn").flatMap(x => { const l = [], w = document.createTreeWalker(x, 4); while (w.nextNode()) { g.selectNodeContents(w.currentNode); l.push(g.getBoundingClientRect()); } return l; }).concat(all(".tb > b, .fin136lt, .mods img, .mc .dot").map(x => x.getBoundingClientRect()));
+    e.remove(); return box.filter(b => b.width).map(b => [(b.left - o.left) * k, (b.top - o.top) * k, (b.right - o.left) * k, (b.bottom - o.top) * k]);
+  }
+  function rip(r, box) {   // [the outline of the second half, the torn paper edge, the place of the tape]
+    const W = 300, H = 450, DY = 3, N = H / DY + 1, X0 = 45, X1 = 262, FAR = 14, SHUT = 1e4, n = (a, b) => between(r, a, b);
+    const top = n(110, 205), end = n(95, 205), w1 = n(6, 22), w2 = n(3, 9), p1 = n(0, 6), p2 = n(0, 6), f1 = n(5, 12), f2 = n(19, 38);
+    const want = i => { const y = i / (N - 1); return top + (end - top) * y + w1 * Math.sin(p1 + f1 * y) + w2 * Math.sin(p2 + f2 * y); };
+    const shut = Array.from({ length: N }, (_, i) => { const y = i * DY, a = new Int32Array(W + 2); for (let x = 0; x <= W; x++) a[x + 1] = a[x] + (box.some(b => y > b[1] - 2 && y < b[3] + 2 && x > b[0] - 4 && x < b[2] + 4) ? 1 : 0); return a; });   // running count of the closed points
+    let cost = new Float64Array(W + 1).fill(1e9); const from = [];
+    for (let x = X0; x <= X1; x++) cost[x] = Math.abs(x - want(0)) + SHUT * (shut[0][x + 1] - shut[0][x]);
+    for (let i = 1; i < N; i++) {
+      const next = new Float64Array(W + 1).fill(1e9), back = new Int16Array(W + 1), s = shut[i], t = want(i);
+      for (let x = X0; x <= X1; x++) {
+        for (let q = Math.max(X0, x - FAR); q <= Math.min(X1, x + FAR); q++) { const v = cost[q] + (x - q) ** 2 * 0.35 + SHUT * (s[Math.max(x, q) + 1] - s[Math.min(x, q)]); if (v < next[x]) { next[x] = v; back[x] = q; } }
+        next[x] += Math.abs(x - t) * 0.5;
+      }
+      from.push(back); cost = next;
+    }
+    let x = cost.indexOf(Math.min(...cost)); const way = [x]; for (let i = N - 2; i >= 0; i--) way.unshift(x = from[i][x]);
+    const edge = [], lip = []; let j = 0, w = 3;
+    for (let y = 0; y <= H; y += 1.5) {   // small teeth on the rip; the white core of the paper shows beside it, narrower next to a word
+      const i = Math.floor(y / DY), a = way[i], b = way[Math.min(N - 1, i + 1)]; j = j * 0.6 + n(-0.95, 0.95); w = Math.max(1, Math.min(8, w + n(-1.5, 1.5)));
+      const x = a + (b - a) * (y % DY) / DY + j, room = Math.min(8, ...box.filter(b => y > b[1] - 1 && y < b[3] + 1 && b[0] > x).map(b => b[0] - x - 1));
+      edge.push([+x.toFixed(1), y]); lip.push([+(x + Math.max(0.6, Math.min(w, room))).toFixed(1), y]);
+    }
+    const pts = l => l.map(p => p.join(" ")).join("L"), mid = way.reduce((a, b) => a + b, 0) / N, far = i => i * DY - H / 2, lean = way.reduce((a, v, i) => a + (v - mid) * far(i), 0) / way.reduce((a, _, i) => a + far(i) ** 2, 0);
+    return ["polygon(" + edge.map(([x, y]) => +(x / 3).toFixed(2) + "% " + +(y / 4.5).toFixed(2) + "%").join(",") + ",100% 100%,100% 0)",
+      `<svg aria-hidden="true" class="mp137fibo" preserveAspectRatio="none" viewBox="0 0 300 450"><path d="M${pts(edge)}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3.2"/><path d="M${pts(edge)}L${pts([...lip].reverse())}Z" fill="#efebe2"/><path d="M${pts(lip)}" fill="none" stroke="#8d877b" stroke-opacity=".55" stroke-width=".5"/><path d="M${pts(edge)}" fill="none" stroke="#fff" stroke-width=".9"/></svg>`,
+      `left:${(mid / 3 - 80.75).toFixed(1)}%;top:39.6%;width:161.5%;transform:rotate(${(90 - Math.atan(lean) * 57.3).toFixed(1)}deg)`];
+  }
   // Struck proof crosses out this wrong number; the right one is written above it
   const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
@@ -108,6 +146,10 @@
       const key = String(d.serial) + d.art, r = chance(code + key), id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-";
       if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
       else { const [layer, flt] = bled(r, id); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
+    }
+    if (code === "CL149") {
+      const [half, edge, tape] = rip(chance(code + d.serial + d.art), words(h.match(/<div class="mp137sa">([\s\S]*?)<\/div><div class="mp137sb">/)[1]));
+      h = h.replace('<div class="mp137sb">', '<div class="mp137sb" style="clip-path:' + half + '">').replace('<svg class="mp137fibo"></svg>', edge).replace(/(class="mp137tape"[^>]*style=")[^"]*/, "$1" + tape);
     }
     defs(LOOKS[code].defs || {});
     return '<div class="gcard t-' + type + ' p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
