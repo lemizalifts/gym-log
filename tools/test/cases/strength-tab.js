@@ -1,5 +1,5 @@
 /* Train › Strength is a section of its own (Kyle 22 Dec, page SL2 = A): only the lifts the person adds, planned as % of max, kept in the
-   sheet's "Strength" tab. Muscle numbers never see them; Progress › SBD does. Also: with no meet date the SBD plan stood on week 1 for ever. */
+   sheet's "Strength" tab. Muscle numbers never see them; Progress › SBD does. For someone who does not use Strength, that page stays as it was. */
 const { open, check } = require("../lib.js"), { make } = require("../fakesheet.js"), fs = require("fs"), path = require("path");
 const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01" }, NOW = "2026-12-22T16:00:00";
 const SET = x => Object.assign({ styles: ["power"], goals: ["muscle"], exp: "3plus", trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, x);
@@ -155,10 +155,11 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
       const v = await h.page.inputValue('[data-k="0"] [data-f=kg]'); await tap(h, 0); await wait(h, 900); await h.page.click("[data-st=off]"); await h.page.click("[data-st=off]").catch(() => {}); await wait(h, 900);
       check(`${n}: not read, not written, and the app says so`, v === "127.5" && JSON.stringify(s.tabs[TAB].rows) === was && /does not have the columns/.test(await ban(h)) && !/refused|Skip/.test(await ban(h)), [v, await ban(h), JSON.stringify(s.tabs[TAB].rows).slice(0, 200)]); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
   });
-  await part("others", async () => {   // Progress > SBD for someone without the Strength style
-    const see = async (x, mut) => { const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp: [1280, 900] }); await wait(h, 1300); const t = (await txt(h, ".plhome")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
-    const typed = await see({}), nw = await see({ exp: "lt1" });
-    check("only typed bests: the first volume week at about 70%, not 85% x 5", /volume/i.test(typed) && /Bench 105 × 5/.test(typed), typed.slice(0, 700)); check("a new lifter: sets of 8 at 70%", /Bench 105 × 8/.test(nw), nw.slice(0, 700));
+  await part("others", async () => {   // Progress > SBD for someone who does not use Strength stays as it was: the 12-week plan, no waves, no link to Strength
+    const see = async (x, vp, mut) => { const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp }); await wait(h, 1300); const t = (await txt(h, "#view")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
+    const old = t => /With no date it plans a 12-week run-in/.test(t) && /105 × 5/.test(t) && !/4-week|Heavy week|Train bench|Strength tab/i.test(t);
+    for (const [n, x] of [["muscle plan", {}], ["new lifter", { exp: "lt1" }], ["plan itself on Strength", { styles: ["power"], goals: ["strength"] }]]) { const pc = await see(x, [1280, 900]), ph = await see(x, [390, 844]); check(`${n}: SBD keeps its own 12-week plan`, old(pc) && old(ph), [pc.slice(0, 500), ph.slice(0, 500)]); }
+    const near = await see({ pl: { date: "2026-12-26", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, [1280, 900]); check("a meet in 4 days: the same set as before", /147\.5 × 1/.test(near), near.slice(0, 500));
   });
   await part("coach", async () => {   // a lifter's page in coach view never adds a lift to the coach's own settings
     const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET() }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
@@ -205,11 +206,6 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     const e = await both("2026-12-29T16:00:00", { exp: "lt1" }, [row("2026-12-22", "Squat", "", 170, "Easy", 120, 8)], "squat"); check("Easy adds 2.5 kg for a new lifter too", /^122\.5×8/.test(e.sets[0]) && /122\.5 × 8/.test(e.sbd), e.sets); check("a new lifter is not told about 4-week waves or a single to beat", !/4-week waves/.test(e.view.slice(0, 900)));
     const t = await both("2026-12-29T16:00:00", {}, [row("2026-12-28", "Bench press", "no", 150, "", 140, 3), row("2026-12-29", "Paused bench", "yes", 150, "", 155, 1, 157.5, 0)]); check("two bench days in a week: the paused one counts", /from 150 to 155/.test(t.card) && /155 × 1/.test(t.card) && !/not paused/.test(t.card), t.card);
     const m = await both("2027-01-05T16:00:00", {}, [row("2026-12-22", "Bench press", "yes", 150, "Missed", 145, 0, 120, 5), row("2026-12-29", "Bench press", "yes", 150, "Missed", 145, 0, 120, 5)]); check("two weeks of missed top sets show in the fatigue check", (m.fat.match(/Missed/g) || []).length === 2 && (m.fat.match(/Harder/gi) || []).length === 2, m.fat);
-  });
-  await part("log", async () => {   // someone who keeps the plan on Strength, or has no Strength: the wave counts the weeks in the Log
-    const h = await open({ now: "2027-01-12T16:00:00", hash: "#today", ls: LS, settings: SET({ goals: ["strength"], trMode: "lift" }) }); await wait(h, 900);
-    const v = JSON.parse(await h.ev(`JSON.stringify((() => { const wk = []; for (const d of ["2026-12-22", "2026-12-29", "2027-01-05"]) { const w = Math.floor((dailyIndexFor(parseDay(d)) - 4) / 7) + 1, y = rows.find(x => x.week === w); if (!y) continue; y.plain = "Squat"; y.name = "Squat"; y.load = "140"; y.s[0].reps = "5"; y.s[0].load = "140"; wk.push(w); } return [wk.length, plThisWk(plData().squat, 12).wi, strShown()]; })())`));
-    check("3 weeks of squats in the Log: SBD stands on week 4", v[0] === 3 && v[1] === 3 && v[2] === false, v); await h.browser.close();
   });
   await part("miss", async () => {   // Kyle, 22 Dec: 160 x 0, and the next week still asked for 160
     const at = "2026-12-29T16:00:00", b = (d, f, ...s) => row(d, "Bench press", "yes", 150, f, ...s), top = async (rows, x = {}, now = at) => { const o = await both(now, x, rows); return [o.sets[0], o.sbd, o.all, o.sets]; };
