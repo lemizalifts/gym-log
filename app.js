@@ -832,14 +832,16 @@ const isIll = () => !!illState();
 const hasInjury = () => (settings.issues || []).length > 0;
 /* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). hideOff(root)
    does it at once, for code that reads or moves the parts it has just drawn. An older saved index.html has no gates.js: then every
-   tagged part stays hidden and can() says no, until the file is here. It stays so without a connection.
+   tagged part stays hidden (two :not(#x), to win over desktop.css) and can() says no, until the file is here. It stays so without a connection.
    gates.js is a start file, not a lazy one: this only repairs a page that lacks it (hence no .src line for lazy-contract.js). */
 let gApi = null;
 const can = q => !!gApi && gApi.can(q), hideOff = el => { if (gApi && gApi.sweep) gApi.sweep(el); };
 const gStart = () => { gApi = window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }); };
 if (window.GN_GATES) gStart();
-else { const st = document.createElement("style"), s = document.createElement("script"); st.textContent = "[data-needs]{display:none!important}"; document.head.append(st);
-  s.setAttribute("src", "gates.js?v=" + (CFG.version || "")); s.onload = () => { if (!window.GN_GATES) return; gStart(); hideOff(document.body); st.remove(); if (D) render(); }; document.head.append(s); }
+else { const st = document.createElement("style"), s = document.createElement("script"); st.textContent = "[data-needs]:not(#x):not(#x){display:none!important}"; document.head.append(st);
+  s.setAttribute("src", "gates.js?v=" + (CFG.version || "")); s.onload = () => { if (!window.GN_GATES) return; gStart(); hideOff(document.body); st.remove(); draw(); };
+  // the new draw waits while a person types in a box of the page
+  const draw = () => { const a = document.activeElement; if (a && a.matches("#view input,#view select,#view textarea")) a.addEventListener("focusout", () => setTimeout(draw), { once: true }); else if (D) render(); }; document.head.append(s); }
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
