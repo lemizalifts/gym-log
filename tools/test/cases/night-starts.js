@@ -8,7 +8,7 @@ const yml = fs.readFileSync(path.join(ROOT, ".github/workflows/claude-nightly.ym
 const pick = (yml.match(/^ +case "\$S" in .*esac$/m) || ["exit 9"])[0];
 const crons = [...yml.matchAll(/^ +- cron: "([^"]+)" +# (\w+)/gm)].map(m => [m[1], m[2]]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "night-"));
-fs.writeFileSync(path.join(tmp, "date"), '#!/bin/sh\necho "$NOW"\n', { mode: 0o755 });
+fs.writeFileSync(path.join(tmp, "date"), '#!/bin/sh\n[ "$1" = +%H%M ] && echo "$NOW" || exec /bin/date "$@"\n', { mode: 0o755 });
 const known = {}, passes = min => { const t = ((min % 1440) + 1440) % 1440, NOW = String(Math.floor(t / 60)).padStart(2, "0") + String(t % 60).padStart(2, "0");
   return known[NOW] ??= spawnSync("bash", [path.join(ROOT, ".github/actions/claude/night.sh")], { env: { ...process.env, PATH: tmp + ":" + process.env.PATH, NOW, GITHUB_STEP_SUMMARY: "/dev/null" } }).status === 0 ? "go" : "stop"; };
 const hours = f => f.split(",").flatMap(p => { const [a, b = a] = p.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
@@ -21,4 +21,8 @@ for (const [cron, job] of crons) {
   for (let late = 240; late <= 420; late += 10) { const n = hours(h).filter(x => passes(x * 60 + +m + late) === "go").length; if (n < 2) few.push(`${late} min late: ${n}`); }
   check(`${job}: two starts or more in the night`, !few.length, few);
 }
+// a later start of the same night must end before it spends: a fake gh gives a ledger with one qa run, so many hours old
+fs.writeFileSync(path.join(tmp, "gh"), '#!/bin/sh\ncase "$2" in *spend.csv*) echo "2026-12-25,qa,m,0.5000,77" | base64 ;; *runs/77) echo "$AT" ;; esac\n', { mode: 0o755 });
+const again = h => spawnSync("bash", [path.join(ROOT, ".github/actions/claude/night.sh"), "qa"], { env: { ...process.env, PATH: tmp + ":" + process.env.PATH, NOW: "0100", R: "x/y", GITHUB_STEP_SUMMARY: "/dev/null", AT: new Date(Date.now() - h * 36e5).toISOString() } }).status;
+check("a second start stops when the job ran 1 or 5 hours ago, and goes after 18", again(1) === 1 && again(5) === 1 && again(18) === 0);
 fs.rmSync(tmp, { recursive: true, force: true });
