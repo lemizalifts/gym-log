@@ -10,7 +10,7 @@
    Rarity, misprint and art come only from the secret seed in the sheet and the card number.
    One row per card, added once, never rewritten. The tab is made hidden. */
 "use strict";
-window.GN_CM_V = "1.372.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CM_V = "1.373.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CM = G => {
   const RULES_V = 3, PIECES_V = 1, DAY = 864e5;
   const HEAD = ["Card", "Locked at", "Session date", "Plan day", "Type", "Art", "Rarity", "Modifiers", "Wear", "Misprint", "Signed", "Grade", "Edition", "Serial", "Card text (JSON)", "Flags", "Rules version", "Pieces version"];
