@@ -1,6 +1,7 @@
 # Job 8: check the live app after every deploy and every night (no Claude, no credits used).
 # Waits until the live files are the release's files (tools/test/live-wait.js), opens https://lemizalifts.github.io/gym-log/
 # as a new visitor on a phone and a PC (tools/test/live-check.js), then runs the test files that the release changed on the live app.js.
+# Rollback calls it too (undo): then only that exact version counts as live.
 # A failure turns the run red and opens one issue labelled "live-check" (or comments on the open one); the next pass closes it.
 name: Live check
 on:
@@ -10,6 +11,12 @@ on:
   schedule:
     - cron: "7 2 * * *"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      undo:
+        description: Commit that Rollback put live
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -30,19 +37,21 @@ jobs:
         # After a Deploy: that release, and the one before it (a Deploy that stopped never got its live check, so its tests run now).
         # At night or by hand: the last release that went out, because a newer merge may still wait for its version or its Deploy.
         name: Find the release to check and the one before it
+        if: ${{ !inputs.undo }}
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}", HEAD: "${{ github.event.workflow_run.head_sha }}" }
         run: |
           last=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" --jq "[.workflow_runs[] | select(.id < ${RUN:-9e18})][0].head_sha // empty" || true)
           echo "sha=$last" >> "$GITHUB_OUTPUT"; echo "release=${HEAD:-$last}" >> "$GITHUB_OUTPUT"
       - id: run
         name: Wait for the release, open the live app, run the release's tests on it
-        env: { RELEASE: "${{ steps.base.outputs.release }}", BASE: "${{ steps.base.outputs.sha }}", LIVE_APP: /tmp/live-app.js, JOBS: 4 }
+        env: { UNDO: "${{ inputs.undo }}", RELEASE: "${{ inputs.undo || steps.base.outputs.release }}", BASE: "${{ steps.base.outputs.sha }}", LIVE_APP: /tmp/live-app.js, JOBS: 4 }
         run: |
           set -o pipefail
           check() {
             node tools/test/live-wait.js || return 1
             sha=$(sed -n 's/^sha=//p' "$GITHUB_OUTPUT"); cases=$(sed -n 's/^cases=//p' "$GITHUB_OUTPUT")
-            git checkout -q "$sha" || return 1
+            # after an undo the older version may not hold these test files: keep them, take only its version
+            if [ -n "$UNDO" ]; then git show "$sha:config.js" > config.js; else git checkout -q "$sha"; fi || return 1
             node tools/test/live-check.js || { echo "Second try:"; node tools/test/live-check.js; } || return 1
             [ -n "$cases" ] || return 0
             node tools/test/all.js $cases | tee /tmp/cases.txt && return 0
