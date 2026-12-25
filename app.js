@@ -91,7 +91,7 @@ const ls = {
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 // T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
-const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "plates", "platesLb", "gyms"];
+const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms"];
 for (const k of SET_LISTS) if (k in settings && !Array.isArray(settings[k])) { if (SET_WORDS.includes(k) && typeof settings[k] === "string" && settings[k]) settings[k] = [settings[k]]; else delete settings[k]; }
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
@@ -274,7 +274,7 @@ document.addEventListener("pointerdown", ev => { if (ev.target.closest('[data-ac
 let meApi = null;
 const meApiLoad = () => meApi ? Promise.resolve(true) : meApiLoad.p || (meApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "me.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
   s.onerror = () => { meApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const cvBar = () => { const c = CV(); return c ? `<div class="cvbar" role="status"><span>Coach view · ${esc(c.who ? c.who + "'s sheet" : c.name || "a lifter's sheet")}</span><button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button></div>` : ""; };
 async function cvOpen() {
@@ -338,7 +338,9 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+// cp: a write to a copied row of a Return week (FR7): a row at the end of the Log that has a Prog idx, which a lift added by hand never has
+const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -363,6 +365,8 @@ function rowKeys(data) {
 }
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
+// a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
+const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.awPlace(q, skip); };
 async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -381,9 +385,14 @@ async function rowsCheck() {
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
+    const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
+    if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
+      throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
+    { const [w1, ...a1] = b.key.split("|"), [w2, ...a2] = now[b.id].split("|"); if (!hits.length && tab === "Log" && a1[0] && a1.join("|") === a2.join("|") && names().has(now[b.id]))   // only the week is another one, and it is a week of the plan: a pause moved the row (FR7)
+      throw { code: "moved", own: "moved", q: b.q, msg: `${nice(a1[1] || "")} is in week ${w2} of your sheet now, not in week ${w1}: the plan was paused, or its weeks were changed. Your sets are kept on this phone. Remove the pause or change the week back, then try again.` }; }
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     // the old name is nowhere and the row holds a name this phone has never seen on any row: the name was corrected in place on the PC (not a sort or a deleted row, which bring a known lift here), so the write goes to the same row
-    if (!hits.length && !(known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))))).has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
+    if (!hits.length && !names().has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
     if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
     if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
       const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
@@ -420,7 +429,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}) } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -496,7 +505,7 @@ function flush() {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); });
@@ -665,7 +674,7 @@ function finText(mods) {
 function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
-  return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: minReps(g(4)), rir: teenRir(g(5)), last: g(6),
+  return { added: i + 5 >= ADD0 && !g(27), orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: minReps(g(4)), rir: teenRir(g(5)), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
 let digD = null, digTeen = "";   // the sheet copy that rows and start were read from
@@ -1287,14 +1296,21 @@ const wdName = (c, w) => { if (wkDays(w)) return wkDayNames()[dayOff(c, w)] || "
 // week and no col B days, codes past their number of training days have no day and are left out too.
 const weekCodes = w => { if (wkDays(w)) return weekCodes().sort((a, b) => dayOff(a, w) - dayOff(b, w)); const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
   return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : to ? cs.filter(c => +c[1] <= to.length) : cs; };
+/* Holiday pause (FR7, Kyle: option B), built and removed in plan-tools.js: from = first day away, back = first training day,
+   ret = the Return week, n = days away, b = Week 1 start of its block. */
+const awayL = () => settings.away && start && !CV() ? settings.away.filter(p => p && p.b === isoDay(start)) : [];
+// the pause that still runs, or that has no logged session after it
+const awNow = () => awayL().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
+const retW = w => w ? awayL().find(p => p.ret === w) : null;
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
   const w = Math.floor(d / 7) + 1; if (w > 24) return null;
   const mw = maxWeek(); if (mw && w > mw) return { week: w, code: null, over: true };   // #346: the block's last week is over; nothing is planned until the next block
+  { const t = isoDay(dt); if (awayL().some(p => t >= p.from && t < p.back)) return { week: w, code: null, away: true }; }
   const k = (dt.getDay() - start.getDay() + 7) % 7, sw = wkDays(w);   // from the weekday, not d: a time after noon rounds d up
-  if (sw) return { week: w, code: sw[k] === "-" ? null : "D" + sw[k] };
-  return { week: w, code: planCode(k, map, to) };
+  const code = sw ? (sw[k] === "-" ? null : "D" + sw[k]) : planCode(k, map, to);
+  return { week: w, code: code && awayL().length && !rows.some(x => x.week === w && x.day === code) ? null : code };   // a week that a pause cuts has only a part of its sessions
 }
 // the plan's own session on day k (0-6) of a block week
 const planCode = (k, map = codeDays(), to = trainOrder()) => { const wd = ((start.getDay() + 6) % 7 + k) % 7;
@@ -2520,7 +2536,7 @@ function defaultPick(t0 = today0()) {
   if (!p) return t0 > start ? [maxWeek() || 24, weekCodes()[0] || "D1"] : [0, "I1"];   // the clock is past week 24: the block's last week, not Intro day 1
   if (p.code) return [p.week, p.code];
   if (p.over) return [maxWeek(), weekCodes()[0] || "D1"];   // #346: after the block, Train opens its last week
-  for (let k = 1; k < 8; k++) { const t = t0, q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
+  for (let k = 1; k < (p.away ? 170 : 8); k++) { const t = t0, q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
   return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
 }
 const dayRows = (w, d) => { const rs = rows.filter(x => x.week === w && x.day === d), ord = (ls.get("gl.order", {})[w + "|" + d]) || []; if (!ord.length) return rs; const pos = r => { const i = ord.indexOf(r); return i < 0 ? 999 : i; }; return rs.slice().sort((a, b) => pos(a.r) - pos(b.r)); };
@@ -2915,6 +2931,7 @@ function gapOf(x) {
       if (days >= 14 && on < 7) { if (last == null) out = days; else rw = true; }
       if (days >= 84) { away = { days, t }; break; }   // OL15: the way back takes up to 12 weeks
       if (dd(last = t, ref) >= 84) break; } }
+  { const p = !x.arch && retW(x.week); if (p) out = p.n; }
   x.gapRw = rw; x.away = away; gapMemo.set(x, out); return out;
 }
 /* Rulebook OL15: a muscle not trained for 84 days or more. The first session back on a lift is half the last load; each week after it is at most
@@ -2929,7 +2946,7 @@ function backCalc(x, a) {
   const all = hrows.concat(rows).filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && loggedSets(y)).map(y => ({ t: gapT(y), y: lbRow(saneRow(y, true)) })).filter(v => v.t != null && v.t < ref).sort((p, q) => p.t - q.t);
   const top = y => y.s.filter(z => repsOf(z) > 0 && cLoad(y, z) != null).map(z => ({ w: cLoad(y, z), r: repsOf(z) })).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
   const best = l => l.map(v => top(v.y)).filter(Boolean).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
-  const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x))) return null;
+  const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x) && !retW(x.week))) return null;
   const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => K || !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
   if (!(ew(L0) > 0) || !(L0 > 0) || (now && ew(now.w) >= ew(L0))) return null;
   const weeks = v => v ? Math.floor((new Date(ref).setHours(0, 0, 0, 0) - new Date(v.t).setHours(0, 0, 0, 0)) / dayMs / 7 + 0.01) : 0, up = w => { const st = stepFor(x, w), n = at(ew(w) * 1.1 - st / 2 + 1e-6, w); return ew(n) > ew(w) ? n : K ? w - st : snapFrom(w + st, w, st, x); };
@@ -3238,7 +3255,7 @@ function coach0(x) {
   const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss && miss.zero ? fmtL(mk(x), K ? K - miss.zero : miss.zero - B) : "";   // 0 reps at the lightest load there is
   if (stuck) return { load: Lw, reps: e1Min(), t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: " + (old70() ? "" : "try 1 rep, or ") + "swap to an easier version" };
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
-  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the deload week" : "Hold · no added load in the first session after a deload week" };
+  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
   if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
@@ -3754,7 +3771,7 @@ let hcRes = null, hcBusy = false;
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
-const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
+const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
   SET_OBJ = new Set(["deloadAt", "plateMix", "plateMixLb", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets", "sport"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
@@ -3779,7 +3796,7 @@ const tabOk = (k, x = {}) => { const a = ls.get("gl.tabsOk", {}) || {}, sid = se
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
-  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
+  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return setTabFail = 1; } setTabFail = 0;
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0; if (setTab) tabOk("set", { lv: sheetLayoutV });   // remembered for an open on an unchanged sheet
   if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LV() && setTab) runUpgrades().catch(() => {});
@@ -4099,7 +4116,7 @@ function card(x, i) {
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
-  else if (x.gap && !(co.back && !co.back.now) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago${holdBack() ? ". Pick the start load you want" : ""}` };
+  else if (x.gap && !(co.back && (!co.back.now || retW(x.week))) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${retW(x.week) ? "Return week after" : (exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle") + " last trained"} ${x.gap} days ${retW(x.week) ? "away" : "ago"}${holdBack() ? ". Pick the start load you want" : ""}` };
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null;   // ptWW: found with Find my working weight
   const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), sw0) : "")));
@@ -4398,18 +4415,19 @@ function planDl() {
   if (dlC && dlC.r === rows) return dlC.w;
   // Sets per lift, not the week's total: a last week with fewer days or fewer lifts at full sets is a short week, not a deload.
   const mw = maxWeek(), avg = w => { let s = 0, n = 0; for (const x of rows) { const v = x.week === w ? (x.setsPlan ?? x.setsBase ?? x.sets) : 0; if (v > 0) { s += v; n++; } } return n ? s / n : 0; }, last = mw > 1 ? avg(mw) : 0;
-  dlC = { r: rows, w: last > 0 && last <= avg(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
+  let q = mw - 1; while (q > 1 && (retW(q) || !avg(q))) q--;   // the week before, not a holiday week or a Return week
+  dlC = { r: rows, w: last > 0 && last <= avg(q) * 0.75 ? mw : 0 }; return dlC.w;
 }
 const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).includes(w);   // the plan's deload week, or a deload week the person accepted in the review (R7)
 /* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
 const grpDl = y => !y.arch && y.week > 1 && rv(y.week - 1, reviewGroups()[rvSlot(y)][2]) === "DELOAD";
-const isDlRow = y => isDl(y.week) || grpDl(y);
+const isDlRow = y => isDl(y.week) || grpDl(y) || !y.arch && !!retW(y.week);   // a Return week is as light as a deload, so it is no baseline either
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
-function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", null) || {}).fixed) rsLoad(); }
+function rvSets() { if (rsApi) rsApi.sets(); else if (D && ((ls.get("gl.setsfx", null) || {}).fixed || (settings.revSets || {}).aw)) rsLoad(); }
 function rvMark(app, fresh) {
   let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
   if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
@@ -4441,7 +4459,7 @@ function applyMode() {
     if (gs.some(g => sore.includes(g)) && rirT(x.rir) < 3) { x.rir = "3"; x.rirNote = "still sore"; x.capped = true; } }); }
   rs.forEach(x => { const d = gapOf(x); x.gap = d;   // R12; P12: the whole return week at 3+ reps in reserve, no failure set
     if (d || x.gapRw) { x.capped = true; if (rirT(x.rir) < 3 || /F/.test(x.rir)) { x.rir = "3"; x.rirNote = "back after a break"; } }
-    if (!d || x.lpd === "skip") return; const n = loggedSets(x);
+    if (!d || x.lpd === "skip" || retW(week)) return; const n = loggedSets(x);
     x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
@@ -4779,7 +4797,11 @@ async function skipChange() {
   const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
   if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
     const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
-  const q0 = head(); if (!q0) return; const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const q0 = head(); if (!q0) return; if (q0.aw) {   // a holiday pause can be in the sheet already, with its answer lost: the sheet is read first, and nothing is sent meanwhile
+    let bad; await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; }));
+    if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
+    hardErr = false; return flush(); }
+  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
   const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
@@ -5066,7 +5088,7 @@ function sugOf(w, k) {
   // the review of a deload week (the plan's own, an accepted R7 week, or a group set to DELOAD last review): the sheet writes "Deload week" (the week that ended, not advice), and that week's lower
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
-  if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
+  if (s && (isDl(w) || retW(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : `HOLD (back to your normal sets after the ${retW(w) ? "Return" : "deload"} week)`;
   if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = sc5(rv(w, "R")), so = sc5(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
@@ -5813,7 +5835,8 @@ function viewPlan() {
     what = byWk ? (w === 0 ? "Intro days" : "Week " + w) : sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines";
   $("top").innerHTML = isDsk() ? head("Plan", what, `${byWk ? `<div class="row2">${stepper("plw-", "plw+", wk)}</div>` : ""}${nav}`) : byWk ? weekTop("Plan", `<b class="num">${wk}</b>`, nav, "plw-", "plw+") : weekTop("Plan", what, nav);
   let h = "";
-  const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes(w);
+  const awT = (sub === "week" || sub === "program") && w && awayL().length ? pt("awTop", w) : "";
+  const gone = awT && !rows.some(x => x.week === w), codes = w === 0 ? ["I1", "I2", "I3"] : awT ? weekCodes(w).filter(c => rows.some(x => x.week === w && x.day === c)) : weekCodes(w);   // the days that moved are not listed as empty
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
   if (sub !== "week" && !(sub === "cardio" ? cdApi : plApi)) return lazyPage(sub === "cardio" ? cdApiLoad : plApiLoad);
   if (sub === "week") { plApiLoad(); cdApiLoad(); }   // the other Plan pages then open at once
@@ -5823,8 +5846,8 @@ function viewPlan() {
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
     const ph = !DSK;   // US47 (Kyle 24 Dec): on the phone each day is a block, and today is open with its exercises
-    h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
-    const days = w === 0 ? 4 : 7, cdP = {};
+    h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}${awT}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2>${awT}<div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
+    const days = w === 0 ? 4 : gone ? 0 : 7, cdP = {};
     try { const cp = cardioPlan(), t0 = today0(), m = addD(t0, -(((t0.getDay() + 6) % 7))); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(addD(m, d.k))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
     const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
@@ -5836,7 +5859,7 @@ function viewPlan() {
       else h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : ""}</span></a>`
               : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${ph ? "wkd " : ""}${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span>${ph ? '<span class="wkb">' : ""}<b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span>${ph ? "</span>" : ""}</${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
     }
-    h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}</div>` + holdCard() : `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
+    h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}${pt("aw", w)}</div>` + holdCard() : `</div>${w ? swBtn(w) + pt("aw", w) : ""}</section>` + holdCard();
   } else if (sub === "program" && !DSK && codes.length) {
     h = plApi.dayDeck(w, codes) + plApi.pbLine("block", "Whole block", `${maxWeek()} weeks`, pt("block", 1)) + `<div class="dkedit"><button type="button" class="btn full" data-act="pled">Edit plan: days and exercises</button></div>`;
   } else if (sub === "program") {
@@ -5875,7 +5898,7 @@ function viewPlan() {
     h += !isDsk() ? plApi.exPhone(names, used, n => credText(credOf(n)), grpOf, machQ) : `<section class="card"><h2>Exercises</h2><p class="sub">${names.length} exercises. The ones you use show their machine settings. ${tapWord(1)} any other one to set it up.</p><input id="machSearch" type="search" maxlength="100" class="search" placeholder="Search exercises" autocomplete="off" value="${esc(machQ)}">
       ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g), hits = machQ ? ns.filter(n => qHit(n, machQ)).length : ns.length; return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${(machQ ? hits : open[g]) ? "open" : ""}${hits ? "" : " hidden"}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(row).join("")}</details>` : ""; }).join("")}</section>`;
   }
-  $("view").innerHTML = h;
+  $("view").innerHTML = sub === "program" ? awT + h : h;
 }
 document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mlite") || !d.open || d.dataset.filled) return; d.dataset.filled = 1; d.insertAdjacentHTML("beforeend", plApi.exForm(d.dataset.lite)); }, true);
 /* plan.js (app split plan): loaded on first use. plApi is null until then. */
@@ -7270,7 +7293,7 @@ function swMove(w, s, c, k) {
   a[from] = "-"; open.forEach(i => { a[i] = "-"; }); line.forEach((z, i) => { a[days[i]] = z; }); return { s: a.join("") };
 }
 const swDiff = (a, b) => [...b].flatMap((z, k) => z !== "-" && a[k] !== z ? [["D" + z, a.indexOf(z), k]] : []);
-const swCan = w => !CV() && !PRACTICE && !!start && w >= 1 && w <= maxWeek() && swToday(w) <= 6;
+const swCan = w => !CV() && !PRACTICE && !!start && w >= 1 && w <= maxWeek() && swToday(w) <= 6 && !awayL().some(p => p.back > isoDay(addD(start, w * 7 - 7)) && p.from < isoDay(addD(start, w * 7)));   // shortcut: no day change or skip in a week that a holiday pause cuts; add it if people ask
 const swBtn = (w, t = "Change days this week", cl = "") => swCan(w) ? `<button type="button" class="linkbtn swbtn${cl}" data-act="swopen" data-w="${w}">${swToday(w) < 0 && !cl ? `Change days in week ${w}` : t}</button>` : "";
 const swFrom = (w, k) => { const s = wkDays(w); if (!s || s[k] === "-" || swToday(w) > 6) return ""; const o = planStr().indexOf(s[k]); return o === k ? "" : `<small class="hl">Moved from ${wkDayNames()[o]} this week</small>`; };
 // what happens to the other sessions, in words
@@ -7825,8 +7848,9 @@ document.addEventListener("change", async ev => {
     if (el.dataset.set === "dob" && u18() && (settings.goals || []).includes("fatloss")) { settings.goals = settings.goals.filter(g => g !== "fatloss"); if (!settings.goals.length) settings.goals = ["fitness"]; }   // under 18: no fat-loss goal (Fuel 24A.19)
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
-  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
-    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : "", false); saveSettings(); digest(); }   // the changed weeks move with the block
+  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se || awNow()) { flash(el.closest(".f") || el, se || "Your plan is paused. Remove the pause on Plan › Week first."); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
+    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : "", false); const by = Math.round((start - s0) / dayMs), mv = t => isoDay(addD(parseDay(t), by)); if (settings.away) settings.away = settings.away.map(p => p && p.b === isoDay(s0) ? { ...p, b: isoDay(start), from: mv(p.from), back: mv(p.back) } : p);
+      saveSettings(); digest(); }   // the changed weeks and an old pause move with the block
     if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; ls.set("gl.cache", D); enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
   // train
@@ -10788,7 +10812,7 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
 let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
-    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1] });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, awNow, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }

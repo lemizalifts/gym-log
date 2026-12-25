@@ -11,6 +11,8 @@
    CUT  = next week only (as in the template), the muscle goes to three quarters of its week's sets, to the nearest whole set.
           Each set comes off the lift that has lost the smallest share so far, never the last set of a lift. Part 6: cut 20-30%.
           Whole sets cannot give 25% when the muscle has few: 1 or 2 sets = no cut, 3 sets = 1 off (33%), 6 sets = 1 off (17%).
+   After a holiday pause (plan-tools.js) a template sheet has plain numbers in the weeks that moved: revSets.aw = { b: block start, w: the
+   first of those weeks }, and the app works out ADD and CUT for them.
    DELOAD = grpDl above. A week that is over keeps what was done: a decision changed later never makes a finished session
    look unfinished. A sheet that has the formulas is left alone: setsFixed() says which kind this sheet is.
    settings.revSets (synced) = { app: the plan came from the block builder, not from an import; from: the first week whose review
@@ -18,8 +20,9 @@
 "use strict";
 window.GN_RS_V = "1.358.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
-const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty } = G;
-const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
+const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty, retW } = G;
+const awFrom = () => { const a = (settings.revSets || {}).aw; return a && setsFxKey().endsWith("|" + a.b) ? +a.w || 0 : 0; };
+const rvOn = () => !CV() && (setsFixed() || awFrom() > 0) && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
 function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
 // which kind of sheet: one small read per session, after a full load (formulas do not show in the normal read). A skipped load
 // (sheet unchanged) reads nothing; saving a decision always does a full load, so the answer is there when it is needed.
@@ -36,12 +39,12 @@ const rvRaw = x => Math.min(REPS.length, parseInt((G.D.log[x.r - 5] || [])[3]) |
 function rvSetsOf(x, raw) { let v = Math.min(REPS.length, raw + (x.rvAdd || 0)); if (x.rvCut) v = Math.max(1, v - (x.rvOff || 0));
   return x.rvPast ? Math.min(v, Math.max(raw, loggedSets(x))) : v; }
 function rvSets() {
-  rvSlot.lib = null; const on = !!G.D && rvOn(), from = on ? Math.max(1, +settings.revSets.from || 1) : 1, byW = new Map();
+  rvSlot.lib = null; const on = !!G.D && rvOn(), from = on ? Math.max(1, +settings.revSets.from || 1) : 1, byW = new Map(), aw = setsFixed() ? 0 : awFrom();
   for (const x of G.rows) { if (x.setsPlan != null) { x.setsBase = x.sets = rvRaw(x); x.setsPlan = null; }
-    if (on && x.week > 1 && !x.added && rvRaw(x) > 0) (byW.get(x.week) || byW.set(x.week, []).get(x.week)).push(x); }
+    if (on && x.week > 1 && x.week >= aw && !x.added && rvRaw(x) > 0) (byW.get(x.week) || byW.set(x.week, []).get(x.week)).push(x); }
   if (!on) return;
   const decs = reviewGroups().map(g => g[2]), now = (planFor(today0()) || {}).week || 0;
-  for (const [W, rs] of byW) { if (isDl(W)) continue;
+  for (const [W, rs] of byW) { if (isDl(W) || retW(W)) continue;
     decs.forEach((dec, k) => { const g = rs.filter(x => rvSlot(x) === k); if (!g.length) return;
       let adds = 0; for (let w = from; w < W; w++) if (rv(w, dec) === "ADD") adds++;
       const cut = W - 1 >= from && rv(W - 1, dec) === "CUT"; if (!adds && !cut) return;

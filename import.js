@@ -554,6 +554,7 @@ async function parkTap(act, id) {
   if (act === "parksend") {
     parkBusy = true; let ask = "";
     try { ask = await parkAsk(it); } finally { parkBusy = false; }
+    if (ask === GONE) return alert("The Return week that this change belongs to is not on this row of your sheet now. Nothing was sent. The change stays here.");
     if (ask && !confirm(ask)) return;
   }
   const { p, i } = find(); if (i < 0) return;   // another window has sent or deleted it
@@ -562,13 +563,15 @@ async function parkTap(act, id) {
   if (act === "parksend") { syncBadge(); flush().then(ok => { if (ok) refresh(false); }); }
   render(); }
 // the question before "Send again": "" = the cells are empty or already hold these values, in the same block
+const GONE = {};   // a change to a Return week that was removed: its row, or its name in a later week, belongs to another session
 async function parkAsk(it) {
   const other = it.st && G_.start && it.st !== isoOf(G_.start), d = it.data.filter(w => w && w.range && Array.isArray(w.values)), say = v => v.map(c => String(c ?? "")).join(", ").replace(/(, )+$/, "") || "nothing";
   const ids = Object.entries((it.q || {}).k || {}).filter(([id]) => id !== "_n"), nameAt = id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; };
-  let now = null; if (!G_.queue.length) try {   // a waiting change can be for the same cells
+  let now = null, gone = false; if (!G_.queue.length) try {   // a waiting change can be for the same cells
     const got = await getRanges([...d.map(w => w.range), ...ids.map(([id]) => nameAt(id))], 20000);
-    if (ids.every(([, key], n) => keyJoin((got[d.length + n] || [])[0] || []) === key)) now = got;   // else the exercise moved: these cells are another one's
+    if (ids.every(([, key], n) => keyJoin((got[d.length + n] || [])[0] || []) === key)) now = got; else gone = !!(it.q && it.q.cp);   // else the exercise moved: these cells are another one's
   } catch (_) {}
+  if (gone) return GONE;
   const hit = []; if (now) d.forEach((w, k) => w.values.forEach((row, r) => { const has = ((now[k] || [])[r] || []); if ((row || []).some((c, n) => c != null && String(has[n] ?? "") !== "" && String(has[n]) !== String(c))) hit.push(`${w.range} holds ${say(has)}. The change writes ${say(row || [])}.`); }));
   if (now && !hit.length && !other) return "";
   return (other ? `This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. ` : "") + (now ? hit.slice(0, 3).join(" ") + (hit.length > 3 ? ` ${hit.length - 3} more rows change too.` : "") : `The app cannot check now what ${parkCells(it)} holds.`) + " Send the change and replace what these cells hold?";
