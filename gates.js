@@ -5,6 +5,7 @@
    nothing else in it. A card with an id, or with one in its body, stays: app code
    may look for it. Before a <section>, a <details> or a new card the heading stays: put the tag on their shared parent. Pages draw again when they open: a setting
    changed with no new draw leaves the page on screen as it was.
+   Code that measures or moves parts right after it draws them calls hideOff(root) first (app.js).
    Text in a sentence, a sum or a picture cannot carry a tag: it asks can("body").
    A new setting needs a line in tools/test/settings-map.js; tools/test/cases/settings-list.js fails without it.
    It loads before app.js, which hands over its checks. */
@@ -31,6 +32,6 @@ const sweep = (() => {
     for (const e of l) if (e.isConnected && !can(e.dataset.needs)) drop(e); };
 })();
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.isConnected) sweep(n); }).observe(document.documentElement, { childList: true, subtree: true });
-return { can };
+return { can, sweep };
 }
 window.GN_GATES = gatesOf;   // a start file like comp.js, not a lazy one: no version line. settings-list.js runs each need

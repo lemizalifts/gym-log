@@ -1,0 +1,33 @@
+/* Kyle 24 Dec, step 2 of the shared settings list: Today and Progress carry data-needs tags. The tag alone must hide a part, and
+   without gates.js (an older saved index.html, or a file that did not arrive) every tagged part stays hidden, also at 16. */
+const { open, check } = require("../lib.js"), fs = require("fs"), path = require("path"), P = require("../friends.js").PROFILES.find(p => p.name === "owner").opt;
+const wait = (h, ms) => h.page.waitForTimeout(ms), NOW = "2027-01-10T09:30:00";
+const TEEN = `(Object.assign(settings, { dob: dobFromAge(16), age: 16, ageOk: { band: "teen", guardian: true, at: "2026-12-18" }, goals: ["muscle"] }), delete settings.calm)`;
+const go = async (h, r) => { await h.page.evaluate(x => { location.hash = "#" + x; }, r); for (let i = 0; i < 14; i++) { await wait(h, 200); if (i && !/Loading…/.test(await h.ev(`document.getElementById("view").innerText`))) break; } };
+const seen = h => h.ev(`[...document.querySelectorAll("#view [data-needs]")].filter(e => e.getClientRects().length).map(e => e.dataset.needs + ": " + e.textContent.slice(0, 40))`);
+const set = (h, js) => h.ev(`(D.tape = [["1", "2026-12-14", "Waist", "84", "84", "84", "84"]], settings.goals = ["muscle"], settings.calm = false, settings.hideF = [], sourceSet("Whoop"), ${js}, saveSettings(), tDay = null, render(), 1)`);
+// the page as an older app saved it: no line for gates.js. late: the file comes, 2 seconds after the app asked for it
+const noGates = (n, late) => async page => { await page.route(u => u.hostname === "gn.test" && /^\/(index\.html)?$/.test(u.pathname), r => { const b = fs.readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8").replace(/<script src="gates\.js[^>]*><\/script>\s*/, "").replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"); n.cut = !/gates\.js/.test(b); return r.fulfill({ status: 200, contentType: "text/html", body: b }); });
+  await page.route("**/gates.js*", r => { n.asked = (n.asked || 0) + 1; return late ? new Promise(ok => setTimeout(ok, 2000)).then(() => r.fallback()) : r.abort(); });
+  await page.addInitScript(() => { window.__early = [0, 0]; new MutationObserver(() => { if (window.GN_GATES) return; const t = [...document.querySelectorAll("#view [data-needs]")]; window.__early[0] += t.length; window.__early[1] += t.filter(e => e.getClientRects().length).length; }).observe(document, { childList: true, subtree: true }); }); };
+const T = [
+  // the hand-made check is taken away: the tag must do it
+  async () => { const h = await open({ ...P, now: NOW }); await wait(h, 600); const tags = {};
+    await set(h, "1"); for (const r of ["today", "progress/body", "progress/review", "progress/strength"]) { await go(h, r); if (r === "progress/strength") { await h.ev(`(stTab = "compete", render(), 1)`); await wait(h, 200); } (await seen(h)).forEach(x => { const k = x.split(":")[0]; tags[k] = (tags[k] || 0) + 1; }); }
+    check("everything on: tagged parts show for wearable, body and adult", ["wearable", "body", "body adult", "adult"].every(k => tags[k]), tags);
+    await go(h, "today"); check("Today: Paste stats shows with a wearable", await h.ev(`!!document.querySelector("#view .pastetile")`));
+    await set(h, `sourceSet("None")`); check("Today: the tag alone takes Paste stats away", !await h.ev(`!!document.querySelector("#view .pastetile, #view .pastecard")`) && await h.ev(`pasteTile("morning").includes("pastetile")`));
+    const photo = js => h.ev(`(() => { ${js}; const v = document.getElementById("view"); v.innerHTML = photoCard(); hideOff(v); return v.textContent; })()`);   // this card has no check of its own
+    await set(h, "1"); check("the photo card draws with body on", /Progress photos/.test(await photo(""))); check("body off: the tag alone takes it away at once", await photo("settings.calm = true") === "");
+    check("no page errors", !h.errs.length, h.errs); await h.browser.close(); },
+  ...[["adult", "1"], ["age 16", TEEN]].map(([name, js]) => async () => { const n = {}, h = await open({ ...P, now: NOW, route: noGates(n) }); await wait(h, 600); await set(h, js);
+    check(`${name}, no gates.js: the page has no list, and the app asked for it`, n.cut && n.asked === 1 && await h.ev("gApi === null"), n);
+    const bad = []; let drawn = 0; for (const r of ["today", "progress/overview", "progress/body", "progress/review", "progress/strength", "progress/pl"]) { await go(h, r); bad.push(...(await seen(h)).map(x => r + ": " + x)); drawn += await h.ev(`document.querySelectorAll("#view [data-needs]").length`); if ((await h.ev(`document.getElementById("view").innerText.trim().length`)) < 100) bad.push(r + " did not draw"); }
+    check(`${name}, no gates.js: tagged parts are in the page and none can be seen`, drawn > 0 && !bad.length, [drawn, bad]); check(`${name}, no gates.js: no page errors`, !h.errs.length, h.errs); await h.browser.close(); }),
+  async () => { const n = {}, h = await open({ ...P, now: NOW, hash: "#today", settings: { ...P.settings, source: "Whoop" }, route: noGates(n, true) }); await wait(h, 300); const e = await h.page.evaluate(() => window.__early);
+    check("gates.js comes late: until then the tagged parts are in the page and none can be seen", n.cut && n.asked === 1 && e[0] > 0 && !e[1], [n, e]);
+    check("gates.js comes late: then they show, with no new open", await h.ev(`!!document.querySelector("#view .pastetile") && can("wearable")`) && (await seen(h)).length > 0, await seen(h));
+    await set(h, "1"); await go(h, "progress/body"); check("gates.js comes late: Body shows its parts", (await seen(h)).length > 1); await set(h, TEEN); check("gates.js comes late: at 16 they go", !(await seen(h)).some(x => /^body/.test(x)), await seen(h));
+    check("gates.js comes late: no page errors", !h.errs.length, h.errs); await h.browser.close(); }
+];
+(async () => { await Promise.all(T.map(async f => { try { await f(); } catch (e) { check("a part of the test ran", false, String(e).slice(0, 300)); } })); })();
