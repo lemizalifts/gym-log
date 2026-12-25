@@ -20,5 +20,7 @@ const { open, check } = require("../lib.js");
   r = await sim({ exp: "3plus" }, ...wk, [[8, 5], [8, 5], [8, 5]]); check("a trained lifter with 5 reps left still gets more load", r.load > 160, r);
   r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ exp: "3plus" }, [1, "D1"], [2, "D1"], [[15, 1], [14, 1], [13, 1]]); rows.forEach(y => { y.reps = "15-20"; y.rir = "1-2"; }); rows[0].load = "20"; rows[0].s.forEach(z => { if (z.load) z.load = "20"; }); biasCache = null; gapMemo = null; const c = coach(rows[1]); return { load: c.load, reps: c.reps, why: c.why }; })())`));
   check("a session that met the plan keeps its load", r.load === 20 && r.reps === 15, r);
+  r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ exp: "3plus" }, [1, "D1"], [2, "D1"], [[10, 2]]); rows.forEach(y => { y.reps = "8"; }); rows[0].load = "60"; rows[0].s[0].load = "60"; biasCache = null; gapMemo = null; const c = coach(rows[1]); return { load: c.load, reps: c.reps }; })())`));
+  check("a heavier load never comes with reps under the plan's range", r.load >= 60 && r.reps >= 8, r);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

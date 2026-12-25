@@ -3251,9 +3251,10 @@ function coach0(x) {
      add 2-10%). Not when every set had 4+ reps left (still finding the weight), or when today's rep range starts lower. A heavy day after a light one counts from the last heavy day. */
   let cut = false; const from = Math.max(...sets.filter(z => z.r > 0).map(z => ew(z.w)), wave ? ew(hist[1].Lw) : 0) || E0;
   if (sets.some(z => z.q < 4) && lo >= range(p.reps)[0]) while (E - from > st + 1e-6 && E - B > (from - B) * 1.1 + 1e-6) { E -= st; cut = true; }
-  // the slower growth asks for less, but it never lowers a load that the old 1% would have kept: 15 reps at the plan's lower RIR met the plan
+  // the slower growth asks for less, but it never lowers a load that the old 1% would have kept: 15 reps at the plan's lower RIR met the plan.
+  // A load above last time must fit the slower growth; after a failed set there is no such protection, so the load may go lower
   const keep = miss ? 1 : Math.max(1, 1.01 / grow), repsK = E => Math.floor(30 * (cap * keep / E - 1) - t + 1e-9);
-  while (repsK(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
+  while ((E > E0 + 1e-6 ? repsE : repsK)(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0.05)) E -= st;
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
   /* Coach audit 22 Dec. Big step: the top of the range is reached, but the next weight is too big a jump to land in the range
