@@ -26,7 +26,7 @@ html.cp:not(.dsk) body #view .wkgoal .wgl{font-size:12.5px;line-height:18px}
 html.cp:not(.dsk) body #view .card.tc{padding:12px 14px 10px 17px}
 html.cp:not(.dsk):not([data-skin]) body #view .tc .ch h2,html.cp:not(.dsk):not([data-skin]) body #view .tc .h2btn{font-size:18px}
 html.cp:not(.dsk) body #view .tc .ch h2,html.cp:not(.dsk) body #view .tc .h2btn{line-height:20px}
-html.cp:not(.dsk) body #view .tc .tick{margin:-2px 0 -5px}
+html.cp:not(.dsk) body #view .tc .tick{margin:-2px 0 -7px}
 html.cp:not(.dsk) body #view .plancard .plan>.btn{min-height:46px}
 html.cp:not(.dsk):not([data-skin]) body #view .ssbtns .btn{font-size:15px}
 html.cp:not(.dsk) body #view .tc .meta{margin:5px 0 0}
