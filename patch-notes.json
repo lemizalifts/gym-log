@@ -1,4 +1,6 @@
 [
+  ["1.372.0", "2026-12-25", "Pull-ups and assisted machines with more than one load no longer change the targets of other exercises."],
+  ["1.372.0", "2026-12-25", "The coach no longer loses its targets after pull-ups or push-ups with no added weight."],
   ["1.371.0", "2026-12-25", "On a phone, your saved sets on Train fill a small bar in orange, between two thin black lines."],
   ["1.370.0", "2026-12-25", "The coach now takes smaller steps: at most 2 more reps than last time, or a heavier weight with fewer reps."],
   ["1.368.0", "2026-12-25", "The coach now raises targets at the rate for your training years."],
