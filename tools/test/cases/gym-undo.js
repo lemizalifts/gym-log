@@ -30,8 +30,8 @@ const T = [async () => {
 }, async () => {   // the picture of an entry pass is on this phone only (IndexedDB), and practice has no copy of it
   const kv = (h, put) => h.page.evaluate(put => new Promise(ok => { const r = indexedDB.open("gymnut", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { const t = r.result.transaction("kv", "readwrite"), o = t.objectStore("kv"); if (put) o.put(new Blob(["x"]), "cgpass:g2"); const q = o.getAllKeys(); t.oncomplete = () => { r.result.close(); ok(q.result.join()); }; }; }), put);
   const h = await start(G3()); await h.page.evaluate(() => { localStorage["gl.cgpass"] = '{"g2":1}'; }); const was = await kv(h, true);
-  await h.ev("(startPractice(), 0)"); await go(h, "#me/gyms"); await del(h, "g2"); await go(h, "#today"); await h.ev("(endPractice(), 0)").catch(() => {}); await h.page.waitForTimeout(1500);
-  check("a gym deleted in practice keeps its real entry pass", /cgpass:g2/.test(was) && await kv(h) === was, [was, await kv(h)]);
+  await h.ev("(startPractice(), 0)"); await go(h, "#me/gyms"); await h.ev('cgLoad().then(c => c.passDel("g2")).then(() => 0)'); await del(h, "g2"); await go(h, "#today"); await h.ev("(endPractice(), 0)").catch(() => {}); await h.page.waitForTimeout(1500);
+  check("a pass removed or a gym deleted in practice keeps the real entry pass", /cgpass:g2/.test(was) && await kv(h) === was, [was, await kv(h)]);
   await go(h, "#me/gyms"); await del(h, "g2"); await h.page.click("#meGym"); await h.page.keyboard.type("My new gy"); await end(h); await h.page.waitForTimeout(900);
   check("a real deletion removes the pass, and the typed text stays", !/cgpass:g2/.test(await kv(h)) && await h.page.evaluate(() => document.activeElement.id + document.activeElement.value) === "meGymMy new gy");
   await h.page.evaluate(() => document.activeElement.blur()); await h.ev("(render(), 0)"); check("a redraw keeps a half typed name", await h.page.inputValue("#meGym") === "My new gy");

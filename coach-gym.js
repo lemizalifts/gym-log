@@ -162,12 +162,14 @@ window.GN_CG = A => {
         const g = c.getContext("2d"); g.imageSmoothingEnabled = s < 1; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(b => b ? ok(b) : no(new Error("png")), "image/png"); };
       im.onerror = () => { URL.revokeObjectURL(url); no(new Error("img")); }; im.src = url; });
   }
+  const pracPass = () => A.PRACTICE && (A.quickMsg("Practice is on: your real entry pass does not change."), true);   // the picture is outside the practice copy
   async function passSave(id, file) {
+    if (pracPass()) return;
     try { const b = await shrink(file); await idb("readwrite", st => st.put(b, passKey(id))); const m = ls.get("gl.cgpass", {}); m[id] = 1; ls.set("gl.cgpass", m); A.quickMsg("Entry pass saved on this phone.", true); }
     catch (e) { A.quickMsg("That image could not be read. Try a screenshot of the pass (PNG or JPG)."); }
     me(); A.render();
   }
-  async function passDel(id, quiet) { try { await idb("readwrite", st => st.delete(passKey(id))); } catch (e) {} const m = ls.get("gl.cgpass", {}); delete m[id]; ls.set("gl.cgpass", m); if (!quiet) { me(); A.render(); } }
+  async function passDel(id, quiet) { if (pracPass()) return; try { await idb("readwrite", st => st.delete(passKey(id))); } catch (e) {} const m = ls.get("gl.cgpass", {}); delete m[id]; ls.set("gl.cgpass", m); if (!quiet) { me(); A.render(); } else if (!document.activeElement?.matches("input,textarea,select")) me(); }
   let wake = null;
   async function passShow(id) {
     let b = null; try { b = await idb("readonly", st => st.get(passKey(id))); } catch (e) {}
