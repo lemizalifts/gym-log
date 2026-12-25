@@ -170,7 +170,7 @@ window.GN_CM = G => {
     const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old), old }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
-    if (!G.u18()) text.level = 1;   // each adult card has a level: one mark until the lifts say more (Kyle, 25 Dec)
+    text.level = 1;   // each card has a level, also under 18 (Kyle, 25 Dec 02:27; Progress shows them the same rank): one mark until the lifts say more
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
     // typed in after the session (no real time on the clock) or a lift that cannot be true: a base card with only what the app timed
     // under 20 minutes can also be a Finish tapped too soon, so it waits until the day is over
@@ -187,15 +187,16 @@ window.GN_CM = G => {
     const modsIn = l => ["RP", "DS", "LP", "SH", "BFR", "SS"].filter(k => l.some(x => has(x, k))), mods = modsIn(rs);
     // the plan as the coach left it: x.sets is already cut by the coach, "I feel ill" and a short day. A lift stopped for pain (3 or more out of 10) counts as done, an added lift does not count (CS2)
     const planned = G.dayRows(week, day).filter(x => x.sets > 0 && !x.added), want = planned.reduce((a, x) => a + x.sets, 0), did = planned.reduce((a, x) => a + (/(?:^|\s)P([3-9]|10)\b/.test(x.flag || "") ? x.sets : Math.min(x.sets, loggedSets(x))), 0);
+    const scores = rs.map(x => { const l = good.find(q => q.x === x); return l ? dayScore(x, l.old) : {}; });   // under 18 the card keeps the level only, not the scores behind it
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
-      lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), ...kindOf(x), own: slip ? null : own.own, ...(slip || f.teen ? {} : dayScore(x, own.old)), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
+      lifts: rs.map((x, i) => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), ...kindOf(x), own: slip ? null : own.own, ...(f.teen ? {} : scores[i]), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
-    text.rest = rest(lifts); if (!f.teen) { const ranks = q => level(good.filter(q).map(l => ({ score: text.lifts[rs.indexOf(l.x)].score, bar: G.eqOf(l.x.plain) === "bar" }))); text.level = ranks(l => l.was.length >= 3) || Math.min(4, ranks(() => true)) || 1; }   // only new lifts: Advanced at most, nothing to check them against
+    text.rest = rest(lifts); const ranks = q => level(good.filter(q).map(l => ({ score: scores[rs.indexOf(l.x)].score, bar: G.eqOf(l.x.plain) === "bar" }))); text.level = ranks(l => l.was.length >= 3) || Math.min(4, ranks(() => true)) || 1;   // only new lifts: Advanced at most, nothing to check them against
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });
   }
   /* 1 to 6, Beginner to World Class: the rank of the lifts of this session (Kyle, 25 Dec), from their score of the day. The best
      barbell lift sets it. With no barbell lift the middle lift sets it, Advanced at most, because the tables read machines too high.
-     Lifts with 3 or more past sessions come first. None under 18. */
+     Lifts with 3 or more past sessions come first. */
   function level(l) {
     const s = l.filter(o => o.score != null), bar = s.filter(o => o.bar).map(o => o.score); if (!s.length) return 0;
     return bar.length ? G.tierOf(Math.max(...bar)).k + 1 : Math.min(4, G.tierOf(med(s.map(o => o.score))).k + 1);

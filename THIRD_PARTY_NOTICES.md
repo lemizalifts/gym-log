@@ -36,7 +36,7 @@ SOFTWARE.
 - Font: fredoka (SIL Open Font License 1.1, via Fontsource)
 - Font: press-start-2p (SIL Open Font License 1.1, via Fontsource)
 
-The full SIL Open Font License 1.1 and the copyright line of each font are in fonts/OFL.txt.
+The full SIL Open Font License 1.1 and the copyright line of each OFL font are in fonts/OFL.txt. The Apache License 2.0 of Permanent Marker is in fonts/APACHE-2.0.txt.
 
 ## Training style badges (app.js STYLE_ICON)
 
@@ -65,4 +65,4 @@ The card art, misprints, wears and effects were made for this app in the Card La
 - Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A
 - Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B
 
-The full licence text and the copyright lines are in fonts/OFL.txt.
+The full licence text and the copyright line of each OFL font are in fonts/OFL.txt.

@@ -63,7 +63,8 @@
     const a = r() * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a), len = 100 * Math.abs(x) + 150 * Math.abs(y), kind = r(), e = between(r, 0.5, 0.85), p = v => +v.toFixed(1);
     const stops = kind < 0.7 ? [[0, 1], [e * 0.62, 0.4], [e, 0]] : kind < 0.85 ? [[0, 1], [e * 0.55, 0], [1 - e * 0.35, 0], [1, 0.9]] : [[0.5 - e * 0.45, 0], [0.5, 1], [0.5 + e * 0.45, 0]];
     return `<svg ${LAYER}><defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${p(100 - x * len)}" y1="${p(150 - y * len)}" x2="${p(100 + x * len)}" y2="${p(150 + y * len)}">` + stops.map(([o, v]) => `<stop offset="${o.toFixed(3)}" stop-color="#fff" stop-opacity="${v}"/>`).join("")
-      + `</linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300"><rect width="200" height="300" fill="url(#${id}g)"/></mask><filter id="${id}f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${between(r, 0.4, 0.8)} ${between(r, 0.03, 0.07)}" numOctaves="2" seed="${Math.floor(r() * 900) + 1}"/><feColorMatrix values="0 0 0 0 .937 0 0 0 0 .914 0 0 0 0 .863 6 0 0 0 -1.6"/></filter></defs>`
+      + `</linearGradient><linearGradient id="${id}k" x1="0" y1="0" x2="0" y2="1">` + [[0, 0.5], [0.065, 0.5], [0.1, 0], [0.6, 0], [0.65, 0.5], [1, 0.5]].map(([o, v]) => `<stop offset="${o}" stop-color="#000" stop-opacity="${v}"/>`).join("")   // over the type's name and the text panel the ink fades by half at most, so each word stays
+      + `</linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300"><rect width="200" height="300" fill="url(#${id}g)"/><rect width="200" height="300" fill="url(#${id}k)"/></mask><filter id="${id}f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${between(r, 0.4, 0.8)} ${between(r, 0.03, 0.07)}" numOctaves="2" seed="${Math.floor(r() * 900) + 1}"/><feColorMatrix values="0 0 0 0 .937 0 0 0 0 .914 0 0 0 0 .863 6 0 0 0 -1.6"/></filter></defs>`
       + `<g mask="url(#${id}m)"><rect x="-100" y="-50" width="400" height="400" transform="rotate(${Math.round(r() * 180)} 100 150)" filter="url(#${id}f)"/></g></svg>`;
   }
   function bled(r, id) {   // [the layer with the ink spots and runs, the filter for the parts of the card]
@@ -83,10 +84,12 @@
   function words(half) {   // [left, top, right, bottom] of each word group, badge and mark, in units of 1/300 of the card's width
     if (typeof document === "undefined") return [];
     const e = document.createElement("div"), g = document.createRange(); e.style.cssText = "position:absolute;left:-9999px;top:0;width:300px;visibility:hidden";
-    e.innerHTML = '<div class="gcard p-CL149"><section class="it"><div class="wvc">' + half + "</div></section></div>"; document.body.append(e);
-    const c = e.querySelector(".wv"), o = c.getBoundingClientRect(), k = 300 / o.width, all = q => [...c.querySelectorAll(q)];
-    const box = all(".bn > b, .tyl > span, .mh > b, .mh > i, .sr > span, .fin150sn").flatMap(x => { const l = [], w = document.createTreeWalker(x, 4); while (w.nextNode()) { g.selectNodeContents(w.currentNode); l.push(g.getBoundingClientRect()); } return l; }).concat(all(".tb > b, .fin136lt, .mods img, .mc .dot").map(x => x.getBoundingClientRect()));
-    e.remove(); return box.filter(b => b.width).map(b => [(b.left - o.left) * k, (b.top - o.top) * k, (b.right - o.left) * k, (b.bottom - o.top) * k]);
+    try {
+      e.innerHTML = '<div class="gcard p-CL149"><section class="it"><div class="wvc">' + half + "</div></section></div>"; document.body.append(e);
+      const c = e.querySelector(".wv"), o = c.getBoundingClientRect(), k = 300 / o.width, all = q => [...c.querySelectorAll(q)];
+      const box = all(".bn > b, .tyl > span, .mh > b, .mh > i, .sr > span, .fin150sn").flatMap(x => { const l = [], w = document.createTreeWalker(x, 4); while (w.nextNode()) { g.selectNodeContents(w.currentNode); l.push(g.getBoundingClientRect()); } return l; }).concat(all(".tb > b, .fin136lt, .mods img, .mc .dot").map(x => x.getBoundingClientRect()));
+      return box.filter(b => b.width).map(b => [(b.left - o.left) * k, (b.top - o.top) * k, (b.right - o.left) * k, (b.bottom - o.top) * k]);
+    } finally { e.remove(); }
   }
   function rip(r, box, id) {   // [the outline of the second half, the torn paper edge, the place of the tape]
     const W = 300, H = 450, DY = 3, N = H / DY + 1, X0 = 45, X1 = 262, FAR = 14, SHUT = 1e4, n = (a, b) => between(r, a, b);
@@ -149,7 +152,7 @@
     opts = opts || {}; const code = codeOf(opts); if (!LOOKS[code]) throw new Error("GymCards.load(opts) first");
     const p = piece(type, opts, d); if (!p) return "";
     // a mask picture kept in a style value (Burn) is looked up from the css file, not from the page: give it the full address
-    // the role sits after the type's name; a card with no level (under 18, or nothing to rank) has no chalk tab, also not in the second layer of a misprint
+    // the role sits after the type's name; a card with no level (an old row) has no chalk tab, also not in the second layer of a misprint
     const src = p.html.replace(/<\/b><span class="fin136lt">/, m => (d.role ? '<i class="role">' + esc(d.role) + "</i>" : "") + m).replace(/<span class="fin136lt">.*?<\/span>/g, tab => d.level === 0 ? "" : tab);
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
@@ -201,7 +204,7 @@
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
       nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", t.rest ? t.rest + " h" : NONE), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
-    if (!data.level) { if (mis === "pencil") mis = ""; if (wear === "rain") wear = ""; }   // these two still have chalk marks drawn into their pictures
+    if (mis === "pencil") mis = ""; if (wear === "rain") wear = "";   // these two still have the words and chalk marks of a sample card in their pictures: a plain card until they are repaired
     return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }
   (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };
