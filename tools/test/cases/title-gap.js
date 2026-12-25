@@ -8,13 +8,13 @@ const { open, check } = require("../lib.js");
     const gap = name => P.evaluate(name => {
       const C = document.querySelector(".tli.on .tc"), b = C.querySelector(".h2btn"), T = C.querySelector(".tick"); b.textContent = name;
       const box = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, n = C.querySelector(".ch").nextElementSibling, t = T.getBoundingClientRect(), l = box(n);
-      return { gap: Math.round(l.top - box(b).bottom), hit: l.right > t.left && l.top < t.bottom - 1, strip: Math.round(C.getBoundingClientRect().top - document.getElementById("gymslot").getBoundingClientRect().bottom), above: Math.round(t.top - C.getBoundingClientRect().top) };
+      return { gap: Math.round(l.top - box(b).bottom), hit: l.right > t.left && l.top < t.bottom - 1, strip: Math.round(C.getBoundingClientRect().top - document.querySelector("#gymslot .gln").getBoundingClientRect().bottom), above: Math.round(t.top - C.getBoundingClientRect().top) };
     }, name);
     for (const done of [false, true]) {
       if (done) { await h.ev(`(() => { slides(dayRows(week, day))[0][0].s.forEach(z => Object.assign(z, { reps: "8", rir: "1", load: "60" })); render(); goEx(0, false); return 1; })()`); await P.waitForTimeout(400); }
       const one = await gap("Squat"), two = await gap("Converging chest press machine");
       check(`${tag}${done ? ", all sets saved" : ""}: a short and a long name have the same space under them`, Math.abs(one.gap - two.gap) <= 1 && !one.hit && !two.hit && one.above >= 8, [one, two]);
-      check(`${tag}${done ? ", all sets saved" : ""}: no empty strip between the gym line and the lift`, one.strip === 0, one.strip);
+      check(`${tag}${done ? ", all sets saved" : ""}: no empty strip between the line under the gym band and the lift`, one.strip === 0, one.strip);
     }
     check(`${tag}: no page errors`, !h.errs.length, h.errs); await h.browser.close();
   }));
