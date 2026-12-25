@@ -8,7 +8,7 @@ const mut = top => D => { for (let w = 1; w <= 5; w++) { const rs = D.log.filter
   fill(rs[0], 'Squat', w > 1 && w < 5 ? String(top) : '', w > 1 && w < 5 ? [['3', '1'], ['5', '2'], ['5', '2']] : []); rs[0][4] = '3-5';
   if (w > 1 && w < 5) fill(rs[1], rs[1][26] || rs[1][2], '100', [['12', '2'], ['12', '2'], ['12', '2']]);
   const p = rs[rs.length - 1]; fill(p, 'Plank', '', w > 1 && w < 5 ? [['40', '2']] : []); p[4] = '30-45'; } };
-const NOW = '2027-01-11T18:00:00', POWER = { styles: ['power'], exp: '1to3', trMode: 'str' };
+const NOW = '2027-01-11T18:00:00', POWER = { goals: ['strength'], styles: ['power'], exp: '1to3', trMode: 'str' };
 const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-i="${i}"]`) || {}).innerText || '', i);
 (async () => {
   let h = await open({ now: NOW, hash: '#train', mut: mut(140), settings: POWER }); const P = h.page; await P.waitForTimeout(900);
