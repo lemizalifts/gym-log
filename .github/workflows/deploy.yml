@@ -122,6 +122,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.stamp.outputs.sha }}
+          fetch-depth: 0
+      - name: Stop when a merged pull request had no green Break-it (tools/release-gate.js; Rollback has no such gate)
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        timeout-minutes: 5
+        run: node tools/release-gate.js
       - name: Copy only the app files
         # cards/ (Kyle's accepted card pieces) stays out of the live site until the cards are revealed (Kyle 20 Dec 23:51)
         run: |
