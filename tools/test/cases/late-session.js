@@ -18,7 +18,7 @@ const wait = async (h, code, ms = 12000) => { const t = Date.now(); while (Date.
     check(`${tag}: it is not counted as finished`, !(await h.ev(`sessFinished(1, "D1")`)));
     check(`${tag}: the session clock runs`, await h.ev("!!moClk()"));
     check(`${tag}: Daily "Session done" of today holds D1`, (await G(di)) === "D1", await G(di));
-    await p.evaluate(() => { location.reload(); }); await p.waitForTimeout(900); await go(h, "D1");
+    await p.reload(); await p.waitForFunction(() => typeof window.__ev === "function"); await p.waitForTimeout(900); await go(h, "D1");
     check(`${tag}: after a reload it is still open`, await p.evaluate(() => !!document.getElementById("deck") && !document.querySelector(".sdone")));
     // the rest of the session, then every set is on its own row and no other row changed
     const n = await h.ev(`dayRows(1, "D1").length`); let sent = 0;
