@@ -840,8 +840,8 @@ const gStart = () => { gApi = window.GN_GATES({ settings, calmMode, u18, hasCard
 if (window.GN_GATES) gStart();
 else { const st = document.createElement("style"), s = document.createElement("script"); st.textContent = "[data-needs]:not(#x):not(#x){display:none!important}"; document.head.append(st);
   s.setAttribute("src", "gates.js?v=" + (CFG.version || "")); s.onload = () => { if (!window.GN_GATES) return; gStart(); hideOff(document.body); st.remove(); draw(); };
-  // the new draw waits while a person types in a box of the page
-  const draw = () => { const a = document.activeElement; if (a && a.matches("#view input,#view select,#view textarea")) a.addEventListener("focusout", () => setTimeout(draw), { once: true }); else if (D) render(); }; document.head.append(s); }
+  // the new draw waits while a person types in a box of the page. Train and the cardio log get none: their tagged parts are in the page already, and a draw loses typed minutes or a tap
+  const draw = () => { if (route === "train" || $("cdMin")) return; const a = document.activeElement; if (a && a.matches("#view input,#view select,#view textarea")) a.addEventListener("focusout", () => setTimeout(draw), { once: true }); else if (D) render(); }; document.head.append(s); }
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
