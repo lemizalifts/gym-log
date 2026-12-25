@@ -52,7 +52,7 @@ const inDays = n => `isoDay(addD(today0(), ${n}))`;
       squat: /^(Sumo squat \(DB\)|Landmine squat-deadlift|Overhead squat)$/,
       deadlift: /dead ?lift|(rack|block) pull/i };   // every deadlift counts as the deadlift (the lead's decision, 25 Dec)
     // names with no catalogue match and no Library row: read from the words
-    const OWN = { bench: ["Incline DB press", "Low-incline Smith press", "Pec deck (deep stretch)", "Pec deck (seat low)", "Floor press", "Larsen press [LP]", "Spoto press", "Reverse-grip bench press"],
+    const OWN = { bench: ["Incline DB press", "Low-incline Smith press", "Pec deck (deep stretch)", "Pec deck (seat low)", "Floor press", "Larsen press [LP]", "Spoto press", "Reverse-grip bench press", "Floor press (shoulder friendly)", "Shoulder-width floor press", "Larsen press, shoulder-width grip", "Pin press (shoulder friendly)"],
       squat: ["Standing plate-loaded squat machine", "Single-leg leg extension, reclined", "Assisted sissy squat", "Smith squat, heels raised"], deadlift: ["45 deg back extension (hamstring bias)", "Assisted Nordic curl", "Block pull", "Rack pull [LP]", "Paused deadlift"] };
     const G = { bench: ["cu", "cm"], squat: ["qv", "qr"], deadlift: ["hm"] }, FIRST = { bench: "Bench press", squat: "Squat", deadlift: "Deadlift" };
     const w = {}; new Function("window", require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "exercises.js"), "utf8"))(w);
