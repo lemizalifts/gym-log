@@ -6,7 +6,7 @@
    strength (Hickmott 2022, PMID 35038063). Olympic lifts have no plan: the books have no rule for them.
    settings.str: today { d, l: [lifts] }, every { weekday 0-6: [lifts] }, off { d, l } (a weekly lift taken off one day),
    max { lift: kg } (typed bests for lifts that are not squat, bench or deadlift), tng (bench reps are not paused). */
-window.GN_STR_V = "1.366.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_STR_V = "1.367.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_STR = A => {
   const { $, esc, num, plKg, plN25, settings, today0, isoDay, parseDay, fmtDate, STR_KEY, LB, lbv, lbNum, lbKg, boxTxt } = A;
   const POWER = ["Squat", "Bench press", "Deadlift", "Paused bench", "Paused squat", "Sumo deadlift"], OLY = ["Snatch", "Clean and jerk", "Power clean", "Hang snatch", "Overhead squat"], ALL = [...POWER, ...OLY];
