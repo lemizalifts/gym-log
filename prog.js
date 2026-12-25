@@ -7,7 +7,10 @@
 window.GN_PROG_V = "1.375.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { can, CV, noMax, minReps, plTop, BENCH_TNG, STR_WAVE, lbv, lbNum, plNext, strDay, strOfWeek, strSets, strShown, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit } = G;
+const { can, CV, noMax, minReps, plTop, BENCH_TNG, STR_WAVE, lbv, lbNum, plNext, strDay, strOfWeek, strSets, strShown, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit } = G;
+const plOdds = (w, e) => Math.max(2, Math.min(99, Math.round(100 / (1 + Math.exp((w / e * 100 - 100.8) / 2.1)))));
+const PL_WU = [[0, 8, 24], [0.38, 5, 20], [0.55, 3, 16], [0.7, 2, 12], [0.82, 1, 8], [0.91, 1, 4]];
+function plWuLadder(op) { return PL_WU.map(([f, r, at], i) => ({ w: i ? Math.max(25, plN25(op * f)) : 20, r, at })).filter((x, i, a) => !i || x.w < op && x.w > a[i - 1].w).concat([{ w: op, r: 1, at: 0, op: 1 }]); }
 /* points */
 const PL_DOTS = { m: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.0000010930], f: [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706] };
 const PL_WILKS = { m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-06, -1.291e-08], f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-05, -9.054e-08] };
@@ -625,5 +628,5 @@ function rePhone(V, w) {
   V.replaceChildren(sheet, two, sun, ...L);
 }
 const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
-return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK };
+return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder };
 };

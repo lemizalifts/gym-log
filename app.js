@@ -5448,7 +5448,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
-      BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
+      BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -9046,12 +9046,12 @@ const plGoal = o => !noMax() && num(plCfg().goal[o.key]) || plUp25(o.e1 * 1.03);
 const plNext = o => [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap)[0];
 /* Blocks, worked back from the meet by the weeks that are left and by nothing else, so a week keeps its place as the meet comes nearer: taper 1 week,
    peaking 3, strength 4, and before them volume in rounds of 4 weeks. PL_WK = [% of max, reps, sets] with 1, 2, 3 ... 12 weeks left.
-   This week is planned from the max of today. Only the weeks after it count on the gain to the goal, so a high goal never makes today's load heavier. */
+   With a meet date this week is planned from the max of today. Only the weeks after it count on the gain to the goal, so a high goal never makes today's load heavier. */
 const PL_WK = [[91, 1, 1], [95, 1, 2], [92, 1, 2], [88, 1, 2], [88, 2, 4], [85.3, 2, 4], [82.7, 3, 4], [80, 3, 4], [77.5, 5, 4], [75, 5, 4], [72.5, 5, 4], [70, 5, 4]];
 function plPeak(o, n) {
   n = Math.max(1, Math.min(24, n));
   const goal = plGoal(o), c = {}, W = Array.from({ length: n }, (_, i) => {
-    const k = n - i, b = k < 2 ? "tap" : k < 5 ? "peak" : k < 9 ? "str" : "vol", [pct, reps, sets] = PL_WK[k < 13 ? k - 1 : 8 + (k - 1) % 4], kg = plN25((o.e1 + (goal - o.e1) * i / Math.max(1, n - 1)) * pct / 100);
+    const k = n - i, b = k < 2 ? "tap" : k < 5 ? "peak" : k < 9 ? "str" : "vol", [pct, reps, sets] = PL_WK[k < 13 ? k - 1 : 8 + (k - 1) % 4], kg = plN25((o.e1 + (goal - o.e1) * Math.min(1, (i + !plMeet()) / Math.max(1, n - 1))) * pct / 100);
     c[b] = (c[b] || 0) + 1; return { i, b, reps, sets, kg }; });
   return { W, goal, blocks: Object.entries(c) };
 }
@@ -9086,17 +9086,18 @@ function strMeetWk(o, pk) {
 /* Rulebook P12 for the meet plan: how much of the load is back after 14 days or more without the muscle. 14 to 27 days: 90% for a week. 28 or more: 75%,
    84 or more: 50%, then 10% more each week. 1 = no break. */
 function plBack(key) {
+  const G = {}, is = n => G[n] ??= (compOf(n) || [])[0] === key || (/(floor|larsen|spoto|board|pin) press/i.test(n) ? "Chest" : /(block|rack) pull/i.test(n) ? "Hamstrings" : exInfo({ plain: n }).group || (/\brow|reverse.*(fly|pec)/i.test(n) ? "" : guessGroup(n))) === STR_MUS[key][0];
   const t = dailyIndexFor(today0()), at = y => { const g = gapT(y); return y.di ?? (g ? dailyIndexFor(new Date(g).setHours(0, 0, 0, 0)) : NaN); };
   let p = t, r = 0, f = 1; const now = d => { const v = f * 1.1 ** Math.floor((d - r) / 7); return v > 0.98 ? 1 : v; };
-  for (const d of [...hrows.concat(rows, strRows()).filter(y => loggedSets(y) && guessGroup(y.plain) === STR_MUS[key][0]).map(at).filter(d => d < t), t].sort((a, b) => a - b)) {
+  for (const d of [...hrows.concat(rows, strRows()).filter(y => loggedSets(y) && is(y.plain)).map(at).filter(d => d < t), t].sort((a, b) => a - b)) {
     if (d - p > 13) { f = Math.min(now(d), d - p > 83 ? 0.5 : d - p > 27 ? 0.75 : 0.9); r = d; } p = d; }
   return now(t);
 }
 function plThisWk(o, n) {
   const ez = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)), m = plMeet(), S = strShown(), mx = S && num((strWeekRow(o.key) || [])[3]); if (mx > 0) o = Object.assign({}, o, { e1: mx });   // a lift trained this week keeps the max it was planned from
   const wave = S && (!m || strNew()), pk = plPeak(o, n).W[0], w = wave ? strWave(o.key, o.e1) : S ? strMeetWk(o, pk) : pk;
-  // the meet plan only. After a break: lighter, with fewer sets. In a muscle deload or with Hold progress on: nothing over 80%
-  const plan = m && !wave, f = plan ? plBack(o.key) : 1, dl = plan && dlNow(), kg = Math.min(f * ez < 1 ? plN25(w.kg * f * ez) : w.kg, dl || plan && holdOn() ? plN25(o.e1 * 0.8) : w.kg);
+  // the meet plan only. After a break: lighter, with fewer sets (after a miss too: the lower of the two loads). In a muscle deload or with Hold progress on: nothing over 80%
+  const plan = m && !wave, f = plan ? plBack(o.key) : 1, dl = plan && dlNow(), kf = f < 1 ? Math.min(w.kg, plN25(pk.kg * f)) : w.kg, kg = Math.min(ez < 1 ? plN25(kf * ez) : kf, dl || plan && holdOn() ? plN25(o.e1 * 0.8) : w.kg);
   return ez < 1 || dl || kg < w.kg ? Object.assign({}, w, { kg, sets: dl || f < 0.85 ? Math.ceil(w.sets / 2) : f < 1 && w.sets > 1 ? w.sets - 1 : w.sets, eased: true, back: f < 1 }) : w; }
 
 /* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
@@ -9105,12 +9106,9 @@ function plThisWk(o, n) {
    The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
    Saved: settings.pl.style, settings.pl.att {d, res, w, take}, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
 const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
-const PL_WU = [[0, 8, 24], [0.38, 5, 20], [0.55, 3, 16], [0.7, 2, 12], [0.82, 1, 8], [0.91, 1, 4]];
 let plGoalTot = 0, plWuLift = "", plTotT = 0;
-const plOdds = (w, e) => Math.max(2, Math.min(99, Math.round(100 / (1 + Math.exp((w / e * 100 - 100.8) / 2.1)))));
 const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";
 const plAtt = o => PL_STYLE[plStyleK()][1].map(f => r25(o.e1 * f));
-function plWuLadder(op) { return PL_WU.map(([f, r, at], i) => ({ w: i ? Math.max(25, plN25(op * f)) : 20, r, at })).filter((x, i, a) => !i || x.w < op && x.w > a[i - 1].w).concat([{ w: op, r: 1, at: 0, op: 1 }]); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-pl]"); if (!b) return;
   const a = b.dataset.pl, v = b.dataset.v;

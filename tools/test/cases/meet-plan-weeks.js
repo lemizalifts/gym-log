@@ -41,6 +41,19 @@ const inDays = n => `isoDay(addD(today0(), ${n}))`;
   const fill = (D, w) => { const r = D.log.find(r => r[0] === w && r[1] === "D2"); while (r.length < 47) r.push(""); r[26] = "Competition bench press"; r[7] = "100"; r[8] = "5"; r[9] = "2"; r[29] = "100"; };
   for (const [w, kg, n] of [["2", 112.5, "chest trained last week in the muscle plan: no cut"], ["1", 102.5, "chest last trained 2 weeks ago in the muscle plan: 10% lighter"]]) { const h = await go({}, "2026-12-29T16:00:00", D => fill(D, w)), v = await h.ev(`${WK}("2027-01-09")`); check(n, v[1] === kg, v); await end(h); }
   // under 18: no meet plan on any screen
+  // which lifts count as training the muscle. Last bench 32 days ago, then another lift 4 days ago
+  { const h = await go(STR, "2027-02-02T16:00:00", D => { D.str = [row("2027-01-01", 150, 105, 5)]; }), v = await h.ev(`${WK}("2027-02-13")`); check("32 days after the last bench: 25% lighter", v[1] === 107.5, v);
+    // the lift itself 32 days ago, then one other lift each week
+    const f = (key, first, names) => h.ev(`(() => { const old = rows, t = dailyIndexFor(today0()), y = (plain, d) => ({ plain, di: t - d, load: "100", s: [{ load: "100", reps: "5", rir: "2", v: "" }], week: 1, day: "D1" }); D.str = []; const o = ${JSON.stringify(names)}.map(n => { rows = [y("${first}", 32), ...[25, 18, 11, 4].map(d => y(n, d))]; return plBack("${key}"); }); rows = old; return o; })()`);
+    const same = async (n, k, first, names, want) => { const r = await f(k, first, names); check(n, r.every(x => x === want), names.map((x, i) => x + " " + r[i])); };
+    await same("rear delt and back lifts do not hide a break from the bench", "bench", "Bench press", ["Reverse cable fly", "Reverse pec deck", "Chest-supported T-bar row (wide)", "Chest supported row", "Reverse fly machine"], 0.75);
+    await same("other presses for the chest are no break", "bench", "Bench press", ["Floor press", "Larsen press", "Spoto press", "Competition bench press", "Reverse-grip bench press", "Cable fly"], 1);
+    await same("pulls and the sumo deadlift are no break from the deadlift", "deadlift", "Deadlift", ["Block pull", "Rack pull", "Sumo deadlift", "Romanian deadlift"], 1);
+    await same("a row is a break from the deadlift", "deadlift", "Deadlift", ["Seated cable row", "Barbell row"], 0.75); await end(h); }
+  // a miss and a break together: the lower of the two loads, not both cuts
+  { const h = await go(STR, "2027-02-02T16:00:00", D => { D.str = [row("2027-01-19", 150, 127.5, 0)]; }), v = await h.ev(`${WK}("2027-02-13")`); check("a missed set, then 14 days off: one cut, not two", v[1] >= 120 && v[1] <= 127.5, v); await end(h); }
+  // no meet date and no Strength: the 12-week plan keeps the loads it had
+  { const h = await go({}), v = await h.ev(`[[187, 0], [250, 312]].map(([e1, g]) => { settings.pl.goal = g ? { bench: g } : {}; return plThisWk({ key: "bench", e1 }, 12).kg; })`); check("no meet date: the loads of the 12-week plan are as before", v.join() === "132.5,180", v); await end(h); }
   for (const x of [{}, STR]) { const h = await go(Object.assign({}, x, { age: 15, pl: Object.assign(SET().pl, { date: "2027-01-03" }) })), v = await h.ev(`(() => { const m = plMeet(), w = plThisWk(sbdNow().bench, 12); return [m, w.reps, w.kg]; })()`), t = await h.page.evaluate(() => document.querySelector("#view").innerText);
     check("age 15 with a saved date: no meet, no single, 70%", v[0] === null && v[1] >= 5 && v[2] === 105 && !/peaking|× 1\b/i.test(t), v); await end(h); }
 })();

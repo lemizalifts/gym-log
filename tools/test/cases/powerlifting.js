@@ -70,14 +70,14 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
   check('meet 10 days out: meet-day cards come before training', await Q.evaluate(() => { const h = [...document.querySelectorAll('#view .plx h2')].map(x => x.textContent); return h.indexOf('Attempt plan') < h.indexOf("Today's top set") && /Meet day · 10 days out/i.test(document.querySelector('.plhead').textContent); }));
   const ap = JSON.parse(await h.ev('JSON.stringify(PL_KEYS.map(k => { const o = plData()[k], a = plAtt(o); return { a, e: o.e1, ok: a.every(w => w % 2.5 === 0) && a[0] < a[1] && a[1] < a[2] && a[2] <= o.e1 }; }))'));
   check('standard plan: 91/96/100%, rounded down to 2.5 kg, 3rd never above the max', ap.every(x => x.ok), ap);
-  check('make chance falls as the weight rises', await h.ev('plOdds(90, 100) > 90 && plOdds(100, 100) > 50 && plOdds(100, 100) < 70 && plOdds(105, 100) < 20'));
+  check('make chance falls as the weight rises', await h.ev('progApi.plOdds(90, 100) > 90 && progApi.plOdds(100, 100) > 50 && progApi.plOdds(100, 100) < 70 && progApi.plOdds(105, 100) < 20'));
   await Q.evaluate(() => document.querySelector('[data-pl=style][data-v=send]').click()); await Q.waitForTimeout(150);
   check('Send it is saved and puts the 3rd above the max', await h.ev('settings.pl.style === "send" && plAtt(plData().squat)[2] > plData().squat.e1'));
   await Q.evaluate(() => document.querySelector('[data-pl=style][data-v=std]').click()); await Q.waitForTimeout(150);
   await Q.evaluate(() => { const i = document.querySelector('[data-plf=gtot]'); i.value = i.max; i.dispatchEvent(new Event('change', { bubbles: true })); }); await Q.waitForTimeout(150);
   check('a goal total far above the maxes says it is a training block', await Q.evaluate(new Function('return /training block, not a meet-day jump/.test(' + card('Goal total') + '.innerText)')));
   // warm-up rail
-  check('warm-up rail ends at the opener and climbs', await h.ev('(() => { const L = plWuLadder(plAtt(plData().squat)[0]); return L[L.length - 1].op === 1 && L.every((x, i) => !i || x.w > L[i - 1].w) && L[0].w === 20; })()'));
+  check('warm-up rail ends at the opener and climbs', await h.ev('(() => { const L = progApi.plWuLadder(plAtt(plData().squat)[0]); return L[L.length - 1].op === 1 && L.every((x, i) => !i || x.w > L[i - 1].w) && L[0].w === 20; })()'));
   for (let k = 0; k < 5; k++) { await Q.evaluate(() => document.querySelector('[data-pl=wu][data-v="-1"]').click()); await Q.waitForTimeout(60); }
   check('5 lifters done: count 19, the 20-out set is now', await Q.evaluate(() => /19/.test(document.querySelector('.plwu .plbig').textContent) && document.querySelector('.plrail .now .plat').textContent === '20') && await h.ev('JSON.parse(localStorage.getItem("gl.plwu")) === 19'));
   // on the platform: good lift moves to the plan, a no lift repeats
