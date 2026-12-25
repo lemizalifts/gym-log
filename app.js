@@ -1200,7 +1200,9 @@ function logShift(hd) {
 }
 const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped while a read was open: nothing of it may be drawn or kept
 // the settings first, then the week marks of the Daily tab: another phone can have moved a deload week, and this phone still has the old one
-const setLoad = () => setTimeout(async () => { const d = D; if (!await loadSettingsTab() && d === D && marksSync() && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
+// a week that the settings just took away or gave another day counts no more: the Daily tab was read before the other phone changed it
+const setLoad = () => setTimeout(async () => { const d = D, L = settings.deloadW || [], at = Object.assign({}, settings.deloadAt), mw = (settings.maintWk || {}).from, off = () => L.filter(w => !(settings.deloadW || []).includes(w) || (settings.deloadAt || {})[w] !== at[w]).map(w => "dl" + w).concat(mw && (settings.maintWk || {}).from !== mw ? "mw" : []);
+  if (!await loadSettingsTab() && d === D && marksSync(0, off()) && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -1485,7 +1487,8 @@ function render() {
   holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
-  document.documentElement.classList.toggle("cp", route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages
+  document.documentElement.classList.toggle("cp", isDsk() ? route === "today" : route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages; on a PC only Today (Kyle 25 Dec)
+  document.documentElement.classList.remove("gband");   // gymSlot() sets it again; the Strength section has no gym band, so its line stays in the top bar
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
@@ -2331,12 +2334,12 @@ function marksWrite(i) {
   enqueue([{ range: `Daily!BM${D0 + i}`, values: [[v]] }]);
 }
 // day = only the marks of a day. The week marks (dl, mw) count when the settings are read
-function marksSync(day) {
+function marksSync(day, off = []) {
   const sid = settings.sheetId; if (!sid || !D || !D.daily || !(ls.get("gl.grid65", {}) || {})[sid]) return;
   const all = ls.get("gl.marks", {}) || {}, dl = new Set(settings.deloadW || []), at = Object.assign({}, settings.deloadAt); let mw = settings.maintWk, ch = false, chS = false;
   D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
     c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1]; else if ((x = /^gym:(\S+)$/.exec(t))) m.gym = x[1];
-      else if (day) return; else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
+      else if (day || off.includes(t)) return; else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
       else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(addD(d, 6)) }; chS = true; } });
     const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
     if (JSON.stringify(m) !== JSON.stringify(keep)) { Object.keys(was).forEach(k => { if (LOCAL_MARK.has(k)) m[k] = was[k]; }); if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
@@ -2644,10 +2647,15 @@ function trLines() {
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
 function gymSlot() {
   const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : ""; let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
+  document.documentElement.classList.toggle("gband", h.includes('"gymat hg'));
   if (!h) { if (s) s.remove(); return; }
-  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
-  if (s.innerHTML !== h) s.innerHTML = h;
+  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
+  const ln = s.querySelector(".gln"), bar = ln.previousSibling;   // no bar: the gym setting is off and hideOff() took it out
+  if (!bar || bar.outerHTML !== h) { if (bar) bar.remove(); s.insertAdjacentHTML("afterbegin", h); }
+  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the line of saved sets goes under the band (Kyle 25 Dec) and stays under the top bar on a scroll
+  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
 }
+let topRO = null;
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
@@ -4577,7 +4585,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom) - (document.querySelector(".gln")?.offsetHeight || 0)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
@@ -10884,7 +10892,7 @@ const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = st
    A tap on Missed always counts: from the load that was done, and never from more than was planned. */
 function strCap(x, kg, reps) {
   const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
-  if (top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);
+  if (x.mx && top[0] >= kg * 0.9 && top[1] < reps && top[0] <= kg + 2.5) bad.push(top[0]);   // no Max kg in the row: the app planned nothing that day (typed in the sheet, or moved from Muscle)
   if (x.f === "Missed") bad.push(bad.length || !top[0] ? kg : Math.min(kg, top[0]));
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
@@ -10895,6 +10903,7 @@ function strCap(x, kg, reps) {
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c0 = strCap(x, k, reps), c = Math.min(c0, s.cap || s.up || c0); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
+  if ((!x.mx || s.cap) && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // a day with fewer reps does not end an older miss
   const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
   return s.deep && top < kg ? { deep: true, up: x.lb ? Math.floor(Math.max(lb * 1.075, lb + 5) / 5 + 1e-9) * 5 * LB : Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
