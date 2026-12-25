@@ -595,11 +595,12 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online. On a Wi-Fi network with a login page, sign in to it first.<br><button type="button" data-act="flush">Try now</button>${full}</div>`;
   } else if (err?.code === "noaccess") {   // the sheet is gone, not picked or read-only: to skip the change and enter it again cannot work
     lastRefuse = err.msg || "";
-    const again = `close the app and open it again, then ${tapWord()} Pick my sheet.`;
-    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status !== 403 ? "The app cannot open your sheet." : err.own ? esc(err.msg) : "This Google account cannot change your sheet. If someone else owns it, ask them for edit access, then try again."} ${n > 1 ? "The changes stay" : "The change stays"} on this phone.${err.status !== 403 ? " To save, " + again : err.own === "full" ? "" : " If the sheet is yours, " + again}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
+    const again = `close the app and open it again, then ${tapWord()} Pick my sheet.`, other = err.own !== "full" && !CV() ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : "";   // #462: the way out stays on screen
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status !== 403 ? "The app cannot open your sheet." : err.own ? esc(err.msg) : "This Google account cannot change your sheet. If someone else owns it, ask them for edit access, then try again."} ${n > 1 ? "The changes stay" : "The change stays"} on this phone.${err.status !== 403 ? " To save, " + again : err.own === "full" ? "" : " If the sheet is yours, " + again}<br><button type="button" data-act="flush">Try again</button>${other} <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   } else if (err) {
     lastRefuse = err.msg || "";
-    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.own ? esc(err.msg) : err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
+    const tab = !err.own && (/Unable to parse range: '?([^'!]+)'?!/.exec(err.msg || "") || [])[1];   // #462: a renamed tab is not fixed by Try again
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.` : err.own ? esc(err.msg) : err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button>${tab && !CV() ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""} <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
 addEventListener("online", () => { flushRead(); if (fbWaiting()) fbFlush(); });
@@ -6150,9 +6151,10 @@ document.addEventListener("click", ev => meApi?.pnClick(ev));
 
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
-const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${tapWord(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
+const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} Save.`], ["rest", `The rest timer starts by itself after a set. ${tapWord(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
 let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; Train shows the copy, every other page the real data
 function startPractice() {
+  if (PRACTICE) { location.hash = "#train"; return; }   // #461: a second start kept nothing of the first
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
   ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); if ($("banner").dataset.kind === "sync") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } location.hash = "#train"; render(); pracBar();
@@ -6160,7 +6162,10 @@ function startPractice() {
 function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
-  let el = $("pracbar"); if (!PRACTICE || route !== "train") { el?.remove(); return; }
+  $("pracnote")?.remove();
+  let el = $("pracbar"); if (!PRACTICE || route !== "train") { el?.remove();
+    if (PRACTICE) $("view").insertAdjacentHTML("afterbegin", `<section class="card" id="pracnote"><b>Practice is on</b><p class="sub">Nothing is saved, and changes in Me are not saved either.</p><div class="ssbtns"><button type="button" class="btn alt" data-act="pracgo">Back to practice</button><button type="button" class="btn alt" data-act="pracend">End practice</button></div></section>`);   // #461
+    return; }
   if (!el || el.parentNode !== $("view")) { el?.remove(); el = document.createElement("section"); el.id = "pracbar"; el.className = "card"; $("view").prepend(el); }
   const all = pracSteps().every(([k]) => pracDone.has(k));
   el.innerHTML = `<h2>Practice session</h2><p class="sub">Nothing is saved. Use light weights.</p><ol>${pracSteps().map(([k, t]) => `<li class="${pracDone.has(k) ? "ok" : ""}">${pracDone.has(k) ? "✓ " : ""}${esc(t)}</li>`).join("")}</ol><button type="button" class="btn alt full" data-act="pracend">${all ? "Done, start for real" : "End practice"}</button>`;
