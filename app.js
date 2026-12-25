@@ -366,7 +366,7 @@ function rowKeys(data) {
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
-const awPlace = async q => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.awPlace(q); };
+const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.awPlace(q, skip); };
 async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -4788,7 +4788,11 @@ async function skipChange() {
   const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
   if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
     const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
-  const q0 = head(); if (!q0) return; if (q0.aw && ptApi) return ptApi.awBack(q0); const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const q0 = head(); if (!q0) return; if (q0.aw) {   // a holiday pause can be in the sheet already, with its answer lost: the sheet is read first, and nothing is sent meanwhile
+    let bad; await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; }));
+    if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
+    hardErr = false; return flush(); }
+  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
   const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes

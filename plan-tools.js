@@ -395,9 +395,11 @@ window.GN_PT = G => {
     return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
   }
   // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
-  async function awPlace(q) {
+  // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
+  async function awPlace(q, skip) {
     const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300"; let v, sv;
-    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR]); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR]); }   // 400: no settings tab yet
+    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR]); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR]); sv = 0; }   // 400: no settings tab yet
+    if (!v || G.setOn() && sv === undefined) throw { code: "offline" };   // an answer with no ranges in it says nothing
     if (sv) {   // the rows and the pause itself go in one write, so another phone never sees one without the other
       const J = x => JSON.stringify(x || []), [, a, b] = st.find(x => x[0] === "away"), s = shSet(sv, "away");
       if (J(s) === J(b)) return awIn(q);   // it landed and its answer was lost, or another phone made the same change
@@ -405,7 +407,8 @@ window.GN_PT = G => {
     }
     const send = () => { if (sv) { const r = G.setRows(sv); q.data = q.data.filter(w => !/^'App settings'/.test(w.range)).concat(sv.length ? r.slice(1) : r); } return true; };
     const row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
-    if (ids.every(r => is(r, 1)) || ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) return send();
+    if (ids.every(r => is(r, 1))) return skip && !sv ? awIn(q) : send();
+    if (ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) { if (!skip) return send(); awBack(q, sv, true); return false; }
     // every row is in its new week: the write landed and its answer was lost, then a lift got another name. The settings are right, so only the wait ends
     if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
     awBack(q, sv); return false;
@@ -413,11 +416,11 @@ window.GN_PT = G => {
   const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
   const awIn = q => { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
   // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
-  function awBack(q, sv) {
+  function awBack(q, sv, skip) {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
     for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
     new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4)); save(); G.digest();
-    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}</div>`; }), 0);
+    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
   }
   // the Log's Sets cells as typed: a formula (template sheet) or a number
   const awFx = async () => (((await G.api("GET", "/values:batchGet?ranges=" + encodeURIComponent(`Log!D5:D${G.ADD0 - 1}`) + "&valueRenderOption=FORMULA")).valueRanges || [])[0] || {}).values || [];
@@ -425,6 +428,9 @@ window.GN_PT = G => {
   function awOff(p, fx, st) {
     if (done(G.rows.filter(x => x.week >= (p.ret || p.f)))) return "You already logged a session after the pause, so it stays.";
     const cp = G.rows.filter(x => isCopy(x) && (x.week === p.ret || x.week === p.f && !G.awayL().some(q => q !== p && q.ret === p.f)));
+    // the sessions that the pause moved away are back already, for example from another phone: a second move would double them
+    const own = G.rows.filter(x => !x.added && !cp.includes(x)), aft = own.filter(x => x.week >= p.f), here = own.filter(x => x.week >= p.w && x.week < p.f && !done(own.filter(y => y.week === x.week && y.day === x.day)));
+    if (!aft.length || here.some(x => x.week > p.w || aft.some(y => y.week === p.f && y.day === x.day))) return "The paused weeks already have their sessions in your sheet, so nothing was moved. Another device probably removed this pause.";
     const k = p.nf ? fx.findIndex(isFx) : -1, back = r => k >= 0 && r < G.ADD0 && !p.nf.includes(r) ? fx[k][0].replace(new RegExp(`(\\$A[BC]?)${k + 5}\\b`, "g"), "$1" + r) : "";
     if (p.nf && settings.revSets) { if (k >= 0) settings.revSets = { app: false, from: 1, sid: settings.sheetId }; else settings.revSets.aw = { b: p.b, w: p.w }; }
     const mv = G.rows.filter(x => x.week >= p.f && !cp.includes(x)).map(x => [x.r, x.week - p.f + p.w, raw(x)[3], back(x.r)]);
