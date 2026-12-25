@@ -148,6 +148,24 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
       check(`${n}: 3 sets of 8 at 70%, no goal`, /3 sets of 6 to 8/.test(t) && !/goal/i.test(t), t.slice(0, 200)); await h.page.click('.st-strip [data-v="Snatch"]'); await wait(h, 200);
       check(`${n}: the 1-rep max box`, !!(await h.page.$("#stMax")) === /72/.test(n)); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
   });
+  await part("lb", async () => {   // Kyle 24 Dec: a person who picked pounds sees and types pounds. The sheet stays in kg
+    const boxes = h => h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [r.querySelector(".st-pt").textContent, ...[...r.querySelectorAll("input")].map(i => i.value)].join(" ")).join());
+    const S = make(seed()), T = () => ((S.tabs["Strength log"] || {}).rows || [])[1] || [], LB = x => SET(Object.assign({ units: { w: "lb" } }, x)), h = await open({ now: NOW, hash: "#train", token: true, google: S.handler, ls: LS, settings: LB() }); await wait(h, 1200);
+    await add(h, "Bench press"); let v = await boxes(h), t = await txt(h, ".stw");
+    check("pounds: the plan is in loads that pound plates make", v === "85% 280 5,80% 265 5,80% 265 5", v); check("pounds: max, warm-up and SBD line in lb, no kg", /Max 331 lb/.test(t) && /Warm-up 125 lb × 5, 195 lb × 3, 240 lb × 2/.test(t) && /SBD: 331 lb now, goal \d+ lb/i.test(t) && !/kg/i.test(t), t.slice(0, 500));
+    await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 900); check("pounds: 280 lb goes to the sheet as 127.01 kg", String(T()[7]) === "127.01" && String(T()[8]) === "5", T().slice(0, 9));
+    await type(h, 1, "267.5 lb", "5"); await type(h, 2, "120 kg", "5"); check("pounds: a kg weight is refused, not saved as pounds", /Type the pounds/.test(await txt(h, "#stmsg")), await txt(h, "#stmsg")); await wait(h, 700);
+    check("pounds: 267.5 lb is saved as 121.34 kg", String(T()[9]) === "121.34" && !T()[11], T().slice(0, 13));
+    await h.ev("(location.hash = '#today', 1)"); await wait(h, 300); await h.ev("(location.hash = '#train', 1)"); await wait(h, 500); v = await boxes(h); check("pounds: saved sets read as typed", /^85% 280 5,81% 267\.5 5/.test(v), v);
+    await h.ev('(plLift = "bench", location.hash = "#progress/pl", 1)'); await wait(h, 1000); check("pounds: Progress shows the Strength sets in lb", /280 lb × 5/.test(await txt(h, ".plstr")) && !/kg/.test(await txt(h, ".plstr")), await txt(h, ".plstr")); check("no page errors", !h.errs.length, h.errs); await h.browser.close();
+    // a set saved in kg keeps its exact number when only its reps change; a lift the Machines tab has in kg stays in kg
+    const [S2, g] = await live([row("2026-12-22", "Bench press", "yes", 150, "", 127.5, 5)], { units: { w: "lb" }, str: { today: { d: "2026-12-22", l: ["Bench press", "Snatch"] } } });
+    v = await boxes(g); await g.page.fill('[data-k="0"] [data-f=rp]', "4"); await g.page.click('[data-k="0"] [data-st=save]'); await wait(g, 900); const r2 = S2.tabs["Strength log"].rows[1]; check("pounds: an old 127.5 kg set reads 281 and stays 127.5", /^85% 281 5/.test(v) && String(r2[7]) === "127.5" && String(r2[8]) === "4", [v, r2.slice(0, 9)]);
+    await g.page.click('.st-strip [data-v="Snatch"]'); await wait(g, 200); await g.page.fill("#stMax", "225"); await g.page.click("[data-st=max]"); await wait(g, 300); check("pounds: a typed best of 225 lb is kept as 102.06 kg", await g.ev("settings.str.max.Snatch") === 102.06 && /Max 225 lb/.test(await txt(g, ".st-c")), await txt(g, ".st-c"));
+    await g.ev('(D.mach = (D.mach || []).concat([["Snatch", "1", "0", "2.5", "20", "", "", "", "", "kg"]]), render(), 1)'); check("a lift set to kg stays in kg", /Max 102( |$|\n)/m.test(await txt(g, ".st-c")) && !/lb/.test(await txt(g, ".st-c")), await txt(g, ".st-c")); check("no page errors", !g.errs.length, g.errs); await g.browser.close();
+    // after a miss the next top set is at least 5% lighter, in pounds too
+    const m = await open({ now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: LB({ str: { today: { d: "2026-12-29", l: ["Bench press"] } } }), mut: D => { D.str = [row("2026-12-22", "Bench press", "yes", 150, "Missed", 127.01, 0)]; } }); await wait(m, 900); const mk = +(await m.page.inputValue('[data-k="0"] [data-f=kg]')); check("pounds: after a miss at 280 the next top set is 265 or less", mk > 200 && mk <= 266 && mk % 5 === 0, mk); await m.browser.close();
+  });
   const meet = d => ({ pl: { date: d, name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }), DL = { deloadW: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
   await part("meet", async () => {
     const a = await both(NOW, meet("2026-12-28"), []), b = await both(NOW, meet("2026-12-23"), []), c = await both(NOW, meet("2026-12-22"), []);

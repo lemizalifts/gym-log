@@ -8,13 +8,15 @@
    max { lift: kg } (typed bests for lifts that are not squat, bench or deadlift), tng (bench reps are not paused). */
 window.GN_STR_V = "1.355.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_STR = A => {
-  const { $, esc, num, plKg, plN25, settings, today0, isoDay, parseDay, fmtDate, STR_KEY } = A;
+  const { $, esc, num, plKg, plN25, settings, today0, isoDay, parseDay, fmtDate, STR_KEY, LB, lbv, lbNum, lbKg, boxTxt } = A;
   const POWER = ["Squat", "Bench press", "Deadlift", "Paused bench", "Paused squat", "Sumo deadlift"], OLY = ["Snatch", "Clean and jerk", "Power clean", "Hang snatch", "Overhead squat"], ALL = [...POWER, ...OLY];
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], FEEL = ["Easy", "As planned", "Hard", "Missed"], WU = [[0.45, 5], [0.7, 3], [0.85, 2]];
   let cur = "", pick = null, sending = null, retry = 0, armed = "", msg = "", day = "";   // day = the date the screen was drawn for
-  const draft = {}, extra = {}, dk = (l, k) => iso() + "|" + l + "|" + k;   // typed and not saved yet, per day; sets added past the plan
+  const draft = {}, extra = {}, dk = (l, k) => `${iso()}|${un(l)}|${l}|${k}`;   // typed and not saved yet, per day; sets added past the plan
   const shown = () => document.querySelector(".stw"), iso = () => day && shown() ? day : isoDay(today0()), dow = () => parseDay(iso()).getDay(),   // a tap just after midnight still belongs to the day on the screen
      lc = l => l.toLowerCase(), list = v => (Array.isArray(v) ? v : []).filter(l => ALL.includes(l));
+  // pounds as on Train: the rows, the sheet and the plan stay in kg; text and boxes convert, and a planned load is one that pound plates make
+  const un = l => lbv(l) ? "lb" : "kg", wt = (l, kg) => lbv(l) ? lbNum(kg) + " lb" : plKg(kg), lb5 = (kg, f = Math.round) => lbKg(f(+(kg / LB / 5).toFixed(3)) * 5);
   const cfg = () => settings.str && typeof settings.str === "object" ? settings.str : {}, edit = f => { const c = Object.assign({}, cfg()); f(c); settings.str = c; A.saveSettings(); };
   const onDay = o => o && o.d === iso() ? list(o.l) : [], weekly = () => list((cfg().every || {})[dow()]);
   const live = l => A.strLive().filter(r => r[1] === l), rowOf = (l, d = iso()) => ((A.D() || {}).str || []).find(r => r && r[1] === l && isoOf(r[0]) === d), isoOf = v => { const d = parseDay(v); return d ? isoDay(d) : ""; };
@@ -34,6 +36,7 @@ window.GN_STR = A => {
     const max = maxOf(l); if (!max || OLY.includes(l)) return { max, sets: [] };
     const k = STR_KEY[l], o = k && A.sbdNow()[k], m = A.plMeet(), w = o ? A.plThisWk(o, m ? Math.min(24, m.weeks) : 4) : A.strWave(l, max), P = A.strDay(w, max, (rowOf(l) || [])[4]);
     if (lowDay() && P.sets.length > 1) { P.sets = P.sets.slice(0, 1); P.why = "Short session today: the first set only."; }
+    if (lbv(l)) P.sets = P.sets.map(([t, kg, n]) => [t, lb5(kg, w.miss ? Math.floor : Math.round), n]);   // after a miss never rounded up: 5% lighter is a promise
     return Object.assign(P, { max, w });
   }
   const nSets = (l, P) => { const s = setsOf(l); let last = 0; s.forEach((z, k) => { if (z.reps !== "") last = k + 1; }); return Math.min(8, Math.max(P.sets.length || (A.CV() ? 0 : 3), last, extra[l] || 0)); };
@@ -80,7 +83,7 @@ window.GN_STR = A => {
   /* ---- the screen ---- */
   const chips = (act, a, on) => `<div class="st-ch">${a.map(([v, t]) => `<button type="button" data-st="${act}" data-v="${esc(v)}" class="${on === v ? "on" : ""}" aria-pressed="${on === v}">${esc(t)}</button>`).join("")}</div>`;
   const pct = (kg, max) => kg > 0 && max > 0 ? Math.round(kg / max * 100) + "%" : "–", best = r => A.strSets(r).filter(z => z.reps !== "").reduce((a, z) => !a || (+z.reps > 0) > (+a.reps > 0) || (+z.reps > 0) === (+a.reps > 0) && num(z.load) > num(a.load) ? z : a, null);
-  const lbl = l => l.replace(" press", ""), setTx = z => `${plKg(num(z.load))} × ${esc(z.reps)}`;
+  const lbl = l => l.replace(" press", ""), setTx = (l, z) => `${wt(l, num(z.load))} × ${esc(z.reps)}`;
   function weekLine(P, l) {
     const w = P.w; if (!w) return OLY.includes(l) ? `<p class="st-wk"><span>No set plan for Olympic lifts. Log what you do.</span></p>` : "";
     if (P.dl) return `<p class="st-wk"><span><b>Deload week</b> · one light set</span></p>`;
@@ -90,36 +93,35 @@ window.GN_STR = A => {
   }
   function maxForm(l, P) {
     if (A.u18() || P.max && !OLY.includes(l)) return ""; if (P.max && !(armed === "max")) return "";
-    return `<div class="st-max"><label>Your best ${esc(lc(l))} for 1 rep, kg. An estimate is fine.<input id="stMax" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="btn" data-st="max">Save best</button></div><p class="hint">${STR_KEY[l] ? "It also goes to Progress › SBD." : "The app needs it to show % of max."}</p>`;
+    return `<div class="st-max"><label>Your best ${esc(lc(l))} for 1 rep, ${un(l)}. An estimate is fine.<input id="stMax" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="btn" data-st="max">Save best</button></div><p class="hint">${STR_KEY[l] ? "It also goes to Progress › SBD." : "The app needs it to show % of max."}</p>`;
   }
   function setRow(l, P, k) {
-    const z = setsOf(l)[k] || { load: "", reps: "" }, d = draft[dk(l, k)], p = P.sets[k], saved = z.reps !== "", kg = d && d.kg != null ? d.kg : saved ? z.load : p ? p[1] : "", rp = d && d.rp != null ? d.rp : saved ? z.reps : p ? p[2] : "", ok = saved && !d;
+    const z = setsOf(l)[k] || { load: "", reps: "" }, d = draft[dk(l, k)], p = P.sets[k], saved = z.reps !== "", was = saved ? z.load : p ? p[1] : "", kg = d && d.kg != null ? d.kg : boxTxt(l, was), rp = d && d.rp != null ? d.rp : saved ? z.reps : p ? p[2] : "", ok = saved && !d;
     const nm = p ? p[0] : "Set " + (k + 1), ro = A.CV() ? " readonly" : "";
-    return `<div class="st-se" data-k="${k}"><div><b class="st-pt">${pct(num(kg), P.max)}</b><span class="sub">${nm}</span></div><input class="st-v" data-f="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="${nm}, kg" value="${esc(kg)}"${ro}><input class="st-v" data-f="rp" type="text" inputmode="numeric" autocomplete="off" aria-label="${nm}, reps" value="${esc(rp)}"${ro}>${A.CV() ? "<span></span>" : `<button type="button" class="st-b ${ok ? "g" : "r"}" data-st="save" aria-label="${ok ? "Saved" : "Save"}: ${nm}">${ok ? "✓" : "Save"}</button>`}</div>`;
+    return `<div class="st-se" data-k="${k}"><div><b class="st-pt">${pct(d && d.kg != null ? toKg(l, kg) : num(was), P.max)}</b><span class="sub">${nm}</span></div><input class="st-v" data-f="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="${nm}, ${un(l)}" data-kg="${esc(was)}" value="${esc(kg)}"${ro}><input class="st-v" data-f="rp" type="text" inputmode="numeric" autocomplete="off" aria-label="${nm}, reps" value="${esc(rp)}"${ro}>${A.CV() ? "<span></span>" : `<button type="button" class="st-b ${ok ? "g" : "r"}" data-st="save" aria-label="${ok ? "Saved" : "Save"}: ${nm}">${ok ? "✓" : "Save"}</button>`}</div>`;
   }
   function card(l) {
     const P = planOf(l), r = rowOf(l), n = nSets(l, P), sv = nSaved(l), last = live(l).filter(y => isoOf(y[0]) < iso()).sort((a, b) => parseDay(b[0]) - parseDay(a[0]))[0], top = P.sets[0], k = STR_KEY[l], wk = k ? A.strOfWeek(k).filter(y => isoOf(y[0]) < iso())[0] : null, felt = r && r[4];
-    const wu = top ? WU.map(([f, n]) => [plN25(top[1] * f), n]).filter(([w], i, a) => w >= 20 && (!i || w > a[i - 1][0])).map(([w, n]) => `${plKg(w)} × ${n}`).join(", ") : "", isB = l === "Bench press", paused = r && r[2] ? /^y/i.test(r[2]) : !cfg().tng;
+    const wu = top ? WU.map(([f, n]) => [lbv(l) ? lb5(top[1] * f) : plN25(top[1] * f), n]).filter(([w], i, a) => w >= 20 && (!i || w > a[i - 1][0])).map(([w, n]) => `${wt(l, w)} × ${n}`).join(", ") : "", isB = l === "Bench press", paused = r && r[2] ? /^y/i.test(r[2]) : !cfg().tng;
     const every = weekly().includes(l), ro = A.CV();
     return `${weekLine(P, l)}<section class="card st-c" data-l="${esc(l)}"><div class="st-hd"><h2>${esc(l)}</h2><span class="st-k num">${sv}/${n}</span></div>
-      <p class="sub">${P.max ? `Max ${plKg(P.max)}` : "No max yet"}${last ? ` · Last: ${esc(fmtDate(parseDay(last[0])))}, ${setTx(best(last))}` : ""}${P.max && !k && !ro && !A.u18() ? ` · <button type="button" class="linkbtn" data-st="maxopen">Change max</button>` : ""}</p>
+      <p class="sub">${P.max ? `Max ${wt(l, P.max)}` : "No max yet"}${last ? ` · Last: ${esc(fmtDate(parseDay(last[0])))}, ${setTx(l, best(last))}` : ""}${P.max && !k && !ro && !A.u18() ? ` · <button type="button" class="linkbtn" data-st="maxopen">Change max</button>` : ""}</p>
       ${ro ? "" : maxForm(l, P)}${wu ? `<p class="st-wu"><b>Warm-up</b> ${wu}</p>` : ""}${isB && !ro ? `<button type="button" class="st-pz${paused ? " on" : ""}" data-st="paused" aria-pressed="${paused}"><i aria-hidden="true">${paused ? "✓" : ""}</i><span><b>Paused reps</b> ${paused ? "These sets count on SBD." : "Off: these sets do not count on SBD."}</span></button>` : ""}
       ${P.why ? `<p class="sub st-why">${P.why}</p>` : ""}${wk && !sv ? `<p class="sub st-why">You did this week's heavy sets on ${esc(fmtDate(parseDay(wk[0])))}. More is your choice.</p>` : ""}
-      <div class="st-se st-hh" aria-hidden="true"><span>of max</span><span>kg</span><span>reps</span><span></span></div>
-      ${Array.from({ length: n }, (_, i) => setRow(l, P, i) + (i === 0 && P.sets.length && (setsOf(l)[0] || {}).reps !== "" && sv ? `<p class="st-q">How did it feel?</p><div class="st-fe" role="group" aria-label="How did it feel?">${FEEL.map(f => `<button type="button" data-st="feel" data-v="${f}" class="${felt === f ? "on" : ""}" aria-pressed="${felt === f}"${ro ? " disabled" : ""}>${f}</button>`).join("")}</div>${{ Easy: P.w.b === "tap" || P.dl ? "" : `<p class="sub">Next week's first set gets 2.5 kg more.</p>`, Hard: P.sets.length > 1 ? `<p class="sub">The next sets are 4% lighter now.</p>` : "", Missed: `<p class="sub">${P.sets.length > 1 ? "The next sets are 4% lighter now. " : ""}Your max stays the same${P.sets.length && A.strCap({ f: "Missed", S: setsOf(l).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }, P.sets[0][1], P.w.b === "new" ? 6 : P.sets[0][2]) ? ", and the next top set is at least 5% lighter" : ""}.</p>` }[felt] || ""}` : "")).join("")}
+      <div class="st-se st-hh" aria-hidden="true"><span>of max</span><span>${un(l)}</span><span>reps</span><span></span></div>
+      ${Array.from({ length: n }, (_, i) => setRow(l, P, i) + (i === 0 && P.sets.length && (setsOf(l)[0] || {}).reps !== "" && sv ? `<p class="st-q">How did it feel?</p><div class="st-fe" role="group" aria-label="How did it feel?">${FEEL.map(f => `<button type="button" data-st="feel" data-v="${f}" class="${felt === f ? "on" : ""}" aria-pressed="${felt === f}"${ro ? " disabled" : ""}>${f}</button>`).join("")}</div>${{ Easy: P.w.b === "tap" || P.dl ? "" : `<p class="sub">Next week's first set gets ${lbv(l) ? "about 5 lb" : "2.5 kg"} more.</p>`, Hard: P.sets.length > 1 ? `<p class="sub">The next sets are 4% lighter now.</p>` : "", Missed: `<p class="sub">${P.sets.length > 1 ? "The next sets are 4% lighter now. " : ""}Your max stays the same${P.sets.length && A.strCap({ f: "Missed", S: setsOf(l).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }, P.sets[0][1], P.w.b === "new" ? 6 : P.sets[0][2]) ? ", and the next top set is at least 5% lighter" : ""}.</p>` }[felt] || ""}` : "")).join("")}
       <p class="hint st-err" id="stmsg" role="status">${esc(msg)}</p><p class="hint" id="strwait"${A.strPend().length ? "" : " hidden"}>Saved on this phone. It goes to your sheet when there is a signal.</p>
-      ${ro ? "" : `<div class="st-ft">${n < 8 ? `<button type="button" class="linkbtn" data-st="more">＋ Add a set</button>` : ""}<button type="button" class="linkbtn" data-st="off">${armed === "off" ? `Delete ${sv} saved set${sv === 1 ? "" : "s"}?` : "Take off today"}</button>${every ? `<button type="button" class="linkbtn" data-st="never">Stop every ${DAYS[dow()]}</button>` : ""}</div>`}
-      ${A.wUnit() === "kg" ? "" : `<p class="hint">This page works in kg, as SBD does: 1 kg is 2.2 lb.</p>`}</section>`;
+      ${ro ? "" : `<div class="st-ft">${n < 8 ? `<button type="button" class="linkbtn" data-st="more">＋ Add a set</button>` : ""}<button type="button" class="linkbtn" data-st="off">${armed === "off" ? `Delete ${sv} saved set${sv === 1 ? "" : "s"}?` : "Take off today"}</button>${every ? `<button type="button" class="linkbtn" data-st="never">Stop every ${DAYS[dow()]}</button>` : ""}</div>`}</section>`;
   }
   const picker = () => `<section class="card st-c"><h2>Add a lift</h2><h3>Powerlifting</h3>${chips("pl", POWER.map(l => [l, l]), pick.l)}<h3>Olympic</h3>${chips("pl", OLY.map(l => [l, l]), pick.l)}<h3>When</h3>${chips("pw", [["once", "Only today"], ["every", "Every " + DAYS[dow()]]], pick.w)}
       <button type="button" class="st-b r st-w" data-st="add"${pick.l ? "" : " disabled"}>${pick.l ? "Add to Strength" : "Pick a lift first"}</button><button type="button" class="linkbtn st-w" data-st="close">Close</button></section>`;
   const empty = () => `<section class="card st-c st-empty"><h2>No strength lifts today</h2><p>${A.CV() ? "Nothing logged here today." : "Add one when you want it. Your muscle plan stays on the Muscle tab and does not change."}</p>${A.CV() ? "" : `<button type="button" class="st-b r st-w" data-st="open">＋ Add a lift</button>`}</section>`;
   function side(l) {
     const S = A.plData(), k = STR_KEY[l] || "bench", o = S[k], nm = A.PL_NAME[k], nx = o && !A.strNew() && A.plNext(o), m = A.plMeet(), li = (a, b) => `<div class="st-li"><span>${a}</span><b class="num">${b}</b></div>`;
-    return `<section class="card st-c"><h3>From your SBD page</h3>${A.PL_KEYS.map(x => li(A.PL_NAME[x] + " max", S[x] ? plKg(S[x].e1) : "–")).join("")}${o && !A.noMax() ? li(nm + " goal", plKg(A.plGoal(o))) : ""}${nx ? li(`Next ${nm.toLowerCase()} milestone`, `${plKg(nx.t)} × ${nx.r}`) : ""}${A.noMax() ? "" : li("Meet date", m ? esc(fmtDate(m.date)) : "Not set")}<a class="st-b st-w" href="#progress/pl" data-st="sbd" data-v="${k}">Open SBD ›</a></section>${past()}`;
+    return `<section class="card st-c"><h3>From your SBD page</h3>${A.PL_KEYS.map(x => li(A.PL_NAME[x] + " max", S[x] ? wt(A.PL_NAME[x], S[x].e1) : "–")).join("")}${o && !A.noMax() ? li(nm + " goal", wt(nm, A.plGoal(o))) : ""}${nx ? li(`Next ${nm.toLowerCase()} milestone`, `${wt(nm, lbv(nm) ? lb5(nx.t, Math.ceil) : nx.t)} × ${nx.r}`) : ""}${A.noMax() ? "" : li("Meet date", m ? esc(fmtDate(m.date)) : "Not set")}<a class="st-b st-w" href="#progress/pl" data-st="sbd" data-v="${k}">Open SBD ›</a></section>${past()}`;
   }
-  function past() { const L = A.strLive().filter(r => isoOf(r[0]) < iso()).sort((a, b) => parseDay(b[0]) - parseDay(a[0])).slice(0, 6); return L.length ? `<section class="card st-c"><h3>Last strength days</h3>${L.map(r => `<div class="st-li"><span>${esc(fmtDate(parseDay(r[0])))}</span><span>${esc(lbl(r[1]))} ${setTx(best(r))}</span></div>`).join("")}</section>` : ""; }
-  function sbdLink(l) { const k = STR_KEY[l], o = k && A.sbdNow()[k]; return `<a class="st-b st-w st-sbd" href="#progress/pl" data-st="sbd" data-v="${k || ""}"><span>${o ? `SBD: ${plKg(o.e1)} now${A.noMax() ? "" : `, goal ${plKg(A.plGoal(o))}`}` : "Open SBD"}</span><span aria-hidden="true">›</span></a>`; }
+  function past() { const L = A.strLive().filter(r => isoOf(r[0]) < iso()).sort((a, b) => parseDay(b[0]) - parseDay(a[0])).slice(0, 6); return L.length ? `<section class="card st-c"><h3>Last strength days</h3>${L.map(r => `<div class="st-li"><span>${esc(fmtDate(parseDay(r[0])))}</span><span>${esc(lbl(r[1]))} ${setTx(r[1], best(r))}</span></div>`).join("")}</section>` : ""; }
+  function sbdLink(l) { const k = STR_KEY[l], o = k && A.sbdNow()[k]; return `<a class="st-b st-w st-sbd" href="#progress/pl" data-st="sbd" data-v="${k || ""}"><span>${o ? `SBD: ${wt(l, o.e1)} now${A.noMax() ? "" : `, goal ${wt(l, A.plGoal(o))}`}` : "Open SBD"}</span><span aria-hidden="true">›</span></a>`; }
   function train() {
     day = isoDay(today0());
     if (A.D().str === undefined && !A.PRACTICE()) A.loadStr();
@@ -134,7 +136,9 @@ window.GN_STR = A => {
   }
 
   /* ---- taps ---- */
-  const plain = t => { const m = /^(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:kg)?$/i.exec(t); return m ? +m[1].replace(",", ".") : null; };   // num() finds a number inside any text; a set takes only a number
+  const plain = (t, u = "kg") => { const m = /^(\d{1,4}(?:[.,]\d{1,3})?)\s*([a-z]*)$/i.exec(t); return m && (!m[2] || (u === "lb" ? /^lbs?$/i : /^kg$/i).test(m[2])) ? +m[1].replace(",", ".") : null; };   // num() finds a number inside any text; a set takes only a number
+  // what a weight box holds, in kg. A box nobody changed gives back the exact kg it came from, so a second save moves nothing
+  function toKg(l, t, was) { if (was && boxTxt(l, was) === t) return num(was); const v = plain(t, un(l)); return v != null && lbv(l) ? lbKg(v) : v; }
   const say = t => { msg = t; const e = $("stmsg"); if (e) e.textContent = t; };
   const key = b => dk(cur, b.closest("[data-k]").dataset.k);
   function add(l, w) {   // l can be an SBD key from Progress › SBD
@@ -144,9 +148,9 @@ window.GN_STR = A => {
     cur = have; pick = null; msg = "";
   }
   function saveSet(b) {
-    const row = b.closest("[data-k]"), k = +row.dataset.k, kgT = row.querySelector("[data-f=kg]").value.trim(), rpT = row.querySelector("[data-f=rp]").value.trim(), kg = plain(kgT), rp = plain(rpT), was = setsOf(cur)[k] || {}, P = planOf(cur);
-    if (kgT === "" && rpT === "" || rpT === "" && was.reps !== undefined && was.reps !== "") { if (was.reps === undefined || was.reps === "") return say("Type the kg and the reps first."); delete draft[key(b)]; save(cur, Object.assign({ [7 + 2 * k]: "", [8 + 2 * k]: "" }, k === 0 ? { 4: "" } : {})); msg = "Set cleared."; return A.render(); }
-    if (!(kg > 0 && kg <= A.LOAD_MAX)) return say("Type the kg on the bar, for example 135."); if (!(rp != null && rp >= 0 && rp <= 50 && Number.isInteger(rp))) return say("Type whole reps, 0 for a missed lift.");
+    const row = b.closest("[data-k]"), k = +row.dataset.k, kgB = row.querySelector("[data-f=kg]"), kgT = kgB.value.trim(), rpT = row.querySelector("[data-f=rp]").value.trim(), kg = toKg(cur, kgT, kgB.dataset.kg), rp = plain(rpT), was = setsOf(cur)[k] || {}, P = planOf(cur);
+    if (kgT === "" && rpT === "" || rpT === "" && was.reps !== undefined && was.reps !== "") { if (was.reps === undefined || was.reps === "") return say(`Type the ${un(cur)} and the reps first.`); delete draft[key(b)]; save(cur, Object.assign({ [7 + 2 * k]: "", [8 + 2 * k]: "" }, k === 0 ? { 4: "" } : {})); msg = "Set cleared."; return A.render(); }
+    if (!(kg > 0 && kg <= A.LOAD_MAX)) return say(lbv(cur) ? "Type the pounds on the bar, for example 225." : "Type the kg on the bar, for example 135."); if (!(rp != null && rp >= 0 && rp <= 50 && Number.isInteger(rp))) return say("Type whole reps, 0 for a missed lift.");
     const n0 = nSaved(cur), c = { [7 + 2 * k]: Math.round(kg * 100) / 100, [8 + 2 * k]: rp, 6: (rowOf(cur) || [])[6] || iso() + "T" + A.hhmm(new Date()) };
     if (!(num((rowOf(cur) || [])[3]) > 0) && P.max) c[3] = Math.round(P.max * 10) / 10;
     if (cur === "Bench press" && !(rowOf(cur) || [])[2]) c[2] = cfg().tng ? "no" : "yes"; if (cur === "Paused bench") c[2] = "yes";
@@ -155,7 +159,7 @@ window.GN_STR = A => {
     const n = nSets(cur, planOf(cur)), s = nSaved(cur); if (s > n0 && s < n && !A.PRACTICE()) A.restFor(180, `Set ${s + 1} next · ${cur}`); A.render();
   }
   document.addEventListener("input", ev => { const i = ev.target.closest(".st-se [data-f]"); if (!i) return; const row = i.closest("[data-k]"), b = row.querySelector("[data-st=save]");
-    (draft[key(i)] || (draft[key(i)] = {}))[i.dataset.f] = i.value; if (b) { b.className = "st-b r"; b.textContent = "Save"; b.setAttribute("aria-label", b.getAttribute("aria-label").replace("Saved", "Save")); } if (i.dataset.f === "kg") row.querySelector(".st-pt").textContent = pct(num(i.value), maxOf(cur)); });
+    (draft[key(i)] || (draft[key(i)] = {}))[i.dataset.f] = i.value; if (b) { b.className = "st-b r"; b.textContent = "Save"; b.setAttribute("aria-label", b.getAttribute("aria-label").replace("Saved", "Save")); } if (i.dataset.f === "kg") row.querySelector(".st-pt").textContent = pct(toKg(cur, i.value.trim(), i.dataset.kg), maxOf(cur)); });
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-st]"); if (!b || b.disabled) return; const a = b.dataset.st, v = b.dataset.v;
     if (a === "sbd") { if (v) A.setPlLift(v); return; }
@@ -167,7 +171,7 @@ window.GN_STR = A => {
     else if (a === "paused") { const on = b.getAttribute("aria-pressed") === "true"; edit(c => { if (on) c.tng = true; else delete c.tng; }); if (rowOf(cur)) save(cur, { 2: on ? "no" : "yes" }); }
     else if (a === "more") extra[cur] = nSets(cur, planOf(cur)) + 1;
     else if (a === "maxopen") armed = armed === "max" ? "" : "max";
-    else if (a === "max") { const w = plain($("stMax").value.trim()), l = cur, k = STR_KEY[l]; if (!(w >= 20 && w <= 600)) return say("Type a weight from 20 to 600 kg."); if (k) { const p = A.plCfg(); p.start = Object.assign({}, p.start, { [k]: w }); A.saveSettings(); } else { edit(c => { c.max = Object.assign({}, c.max, { [l]: w }); }); if (rowOf(l)) save(l, { 3: w }); } armed = ""; msg = ""; }
+    else if (a === "max") { const w = toKg(cur, $("stMax").value.trim()), l = cur, k = STR_KEY[l]; if (!(w >= 20 && w <= 600)) return say(lbv(cur) ? "Type a weight from 45 to 1,300 lb." : "Type a weight from 20 to 600 kg."); if (k) { const p = A.plCfg(); p.start = Object.assign({}, p.start, { [k]: w }); A.saveSettings(); } else { edit(c => { c.max = Object.assign({}, c.max, { [l]: w }); }); if (rowOf(l)) save(l, { 3: w }); } armed = ""; msg = ""; }
     else if (a === "off") { const n = nSaved(cur); if (n && armed !== "off") armed = "off"; else { armed = ""; const l = cur; if (rowOf(l)) save(l, {}, true); delete extra[l]; Object.keys(draft).forEach(k => { if (k.startsWith(dk(l, ""))) delete draft[k]; }); edit(c => { const d = iso(); c.today = { d, l: onDay(c.today).filter(x => x !== l) }; c.off = { d, l: [...new Set([...onDay(c.off), l])] }; }); msg = ""; } }
     else if (a === "never") edit(c => { const e = Object.assign({}, c.every), d = iso(); e[dow()] = list(e[dow()]).filter(x => x !== cur); if (!e[dow()].length) delete e[dow()]; c.every = e; c.today = { d, l: [...new Set([...onDay(c.today), cur])] }; });
     else return;
