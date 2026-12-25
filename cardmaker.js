@@ -12,7 +12,7 @@
 "use strict";
 window.GN_CM_V = "1.351.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CM = G => {
-  const RULES_V = 1, PIECES_V = 1, DAY = 864e5;
+  const RULES_V = 2, PIECES_V = 1, DAY = 864e5;
   const HEAD = ["Card", "Locked at", "Session date", "Plan day", "Type", "Art", "Rarity", "Modifiers", "Wear", "Misprint", "Signed", "Grade", "Edition", "Serial", "Card text (JSON)", "Flags", "Rules version", "Pieces version"];
   // the decided base art of each type (Kyle's marks 22 Dec; tools/cards/assemble.py DECIDED). An art in use is never taken out (CS14).
   const ART = {
@@ -45,8 +45,9 @@ window.GN_CM = G => {
     while (CAP[k] && year.filter(c => c.rarity === k).length >= CAP[k]) k--;   // a pull over its cap drops one rarity
     return k;
   }
-  function misprint(seed, n, days) {
-    if (rnd(seed, n, "misprint") >= odds(days).mis) return ""; const m = MIS[Math.floor(rnd(seed, n, "which") * MIS.length)];
+  // only a base (Paper) card can be a misprint (Kyle, 25 Dec), so it asks for the card's rarity; its chance on a base card is higher, so the number in a year stays the same
+  function misprint(seed, n, days, rar) {
+    const o = odds(days); if (rar !== 1 || rnd(seed, n, "misprint") >= o.mis / (1 - o.prism - o.gold - o.holo - o.silver - o.tone)) return ""; const m = MIS[Math.floor(rnd(seed, n, "which") * MIS.length)];
     return m === "doodled" ? m + "-" + DOODLE[Math.floor(rnd(seed, n, "doodle") * DOODLE.length)] : m;
   }
   function art(seed, n, type, cards) {   // art this person has not seen comes first, then chance (CS16)
@@ -87,8 +88,9 @@ window.GN_CM = G => {
     const type = base ? "iron" : f.type, w = base ? "" : wear(f.causes, cards, f.date), signed = SIGNED.includes(w), mods = base ? [] : f.mods;
     // Overload: 4 or more modifiers, once in a block, never under 18 (CS9)
     if (mods.length >= 4 && !f.teen && !cards.some(c => c.edition === f.block && /\boverload\b/.test(c.flags))) flags.push("overload");
-    return { n, at: f.at, date: f.date, day: f.day, type, art: art(seed, n, type, cards), rarity: base ? 1 : rarity(seed, n, f.days, cards, f.date), mods,
-      wear: w, misprint: base ? "" : misprint(seed, n, f.days), signed, grade: base ? "" : Math.max(1, Math.round((f.grade - (w && !signed ? 1 : 0)) * 10) / 10),
+    const rar = base ? 1 : rarity(seed, n, f.days, cards, f.date);
+    return { n, at: f.at, date: f.date, day: f.day, type, art: art(seed, n, type, cards), rarity: rar, mods,
+      wear: w, misprint: base ? "" : misprint(seed, n, f.days, rar), signed, grade: base ? "" : Math.max(1, Math.round((f.grade - (w && !signed ? 1 : 0)) * 10) / 10),
       edition: f.block, serial: String(n).padStart(4, "0"), text: f.text, flags: flags.join(" ") };
   }
   const rowOf = c => [c.n, c.at, c.date, c.day, c.type, c.art, RAR[c.rarity], c.mods.join(" "), c.wear, c.misprint, c.signed ? 1 : "", c.grade, c.edition, c.serial, JSON.stringify(c.text), c.flags, RULES_V, PIECES_V];
@@ -168,6 +170,7 @@ window.GN_CM = G => {
     const lifts = rs.map(x => { const mx = mk(x), old = all.filter(y => mk(y) === mx && G.tkey(y) < G.tkey(x)).sort((a, b) => G.tkey(b) - G.tkey(a)), e = e1(x), was = e == null ? [] : old.slice(0, 30).map(e1).filter(v => v > 0); return { x, n: old.length, was, h: honest(e, was, G.expLevel()), own: ownBest(x, old), old }; });
     const text = { v: 1, name: G.sessName(week, day), block: G.block(), week, weeks: G.maxWeek(), start: clock(hm(m.start)), end: clock(hm(m.end)), nth: past.length + 1 };
     const g = over(today) ? null : G.gymNow(), moved = (G.planFor(new Date(today + "T00:00:00")) || {}).code !== day; if (g && G.geoOn()) text.gym = g.name;
+    if (!G.u18()) text.level = 1;   // each adult card has a level: one mark until the lifts say more (Kyle, 25 Dec)
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
     // typed in after the session (no real time on the clock) or a lift that cannot be true: a base card with only what the app timed
     // under 20 minutes can also be a Finish tapped too soon, so it waits until the day is over
@@ -187,12 +190,12 @@ window.GN_CM = G => {
     Object.assign(text, { sets, hard: rs.reduce((a, x) => a + (+G.hardLocal(x) || 0), 0), reps: rs.reduce((a, x) => a + done(x).reduce((b, z) => b + (+z.reps || 0), 0), 0), kg: Math.round(good.reduce((a, l) => a + done(l.x).reduce((b, z) => b + (trueLoad(l.x, sLoad(l.x, z)) || 0) * (+z.reps || 0), 0), 0)), pbs: pbs.map(l => G.shortName(l.x)),
       lifts: rs.map(x => { const t = done(x).slice().sort((a, b) => (sLoad(x, b) || 0) - (sLoad(x, a) || 0) || b.reps - a.reps)[0], own = good.find(l => l.x === x), slip = !own; return { name: G.shortName(x, 4), key: mk(x), sets: loggedSets(x), hard: G.hardLocal(x), mods: modsIn([x]).join(" "), reps: +t.reps || 0, load: slip ? null : sLoad(x, t), ...kindOf(x), own: slip ? null : own.own, ...(slip || f.teen ? {} : dayScore(x, own.old)), ...(G.isDlRow(x) ? { deload: 1 } : {}) }; }) });
     if (!G.runOff()) text.streak = G.streaks().weeks;
-    text.rest = rest(lifts); if (!f.teen) { const l = level(good.filter(l => l.was.length >= 3).map(l => ({ score: text.lifts[rs.indexOf(l.x)].score, bar: G.eqOf(l.x.plain) === "bar" }))); if (l) text.level = l; }
+    text.rest = rest(lifts); if (!f.teen) { const ranks = q => level(good.filter(q).map(l => ({ score: text.lifts[rs.indexOf(l.x)].score, bar: G.eqOf(l.x.plain) === "bar" }))); text.level = ranks(l => l.was.length >= 3) || Math.min(4, ranks(() => true)) || 1; }   // only new lifts: Advanced at most, nothing to check them against
     return Object.assign(f, { type: typeOf(s, last12), mods, causes: WEAR.filter(w => cause[w]), grade: want ? 10 * did / want : 10 });
   }
   /* 1 to 6, Beginner to World Class: the rank of the lifts of this session (Kyle, 25 Dec), from their score of the day. The best
      barbell lift sets it. With no barbell lift the middle lift sets it, Advanced at most, because the tables read machines too high.
-     Only lifts with 3 or more past sessions; none under 18 or without a score. */
+     Lifts with 3 or more past sessions come first. None under 18. */
   function level(l) {
     const s = l.filter(o => o.score != null), bar = s.filter(o => o.bar).map(o => o.score); if (!s.length) return 0;
     return bar.length ? G.tierOf(Math.max(...bar)).k + 1 : Math.min(4, G.tierOf(med(s.map(o => o.score))).k + 1);

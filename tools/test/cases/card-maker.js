@@ -12,7 +12,7 @@ const o3 = R.odds(3), o1 = R.odds(1), o6 = R.odds(6);
 check('3 days a week: holo 7.7%, gold 1.3%, prism 0.2%, silver 10%, tone 20%, misprint 1.5%', near(o3.holo, 1 / 13, 1e-9) && o3.gold === 0.013 && o3.prism === 0.002 && o3.silver === 0.1 && o3.tone === 0.2 && o3.mis === 0.015, o3);
 check('1 day a week is held at 11.5%, 6 days is 3.8%', near(o1.holo, 0.115, 0.001) && near(o6.holo, 0.0385, 0.0005), [o1.holo, o6.holo]);
 check('tone and silver do not change with plan days', o1.silver === o6.silver && o1.tone === o6.tone);
-const N = 60000, cnt = {}; let mis = 0; for (let i = 1; i <= N; i++) { const k = R.rarity('seed-a', i, 3, [], '2027-01-04'); cnt[k] = (cnt[k] || 0) + 1; if (R.misprint('seed-a', i, 3)) mis++; }
+const N = 60000, cnt = {}; let mis = 0; for (let i = 1; i <= N; i++) { const k = R.rarity('seed-a', i, 3, [], '2027-01-04'); cnt[k] = (cnt[k] || 0) + 1; if (R.misprint('seed-a', i, 3, k)) mis++; }
 const pc = k => 100 * (cnt[k] || 0) / N;
 check('60,000 pulls land on the odds', near(pc(1), 60.8, 0.8) && near(pc(2), 20, 0.7) && near(pc(3), 10, 0.5) && near(pc(4), 7.7, 0.45) && near(pc(5), 1.3, 0.2) && near(pc(6), 0.2, 0.1) && near(100 * mis / N, 1.5, 0.2), [1, 2, 3, 4, 5, 6].map(pc).concat(100 * mis / N).map(v => +v.toFixed(2)));
 
@@ -28,14 +28,15 @@ const y1 = year('abc', 3), y2 = year('abc', 3), y3 = year('abd', 3);
 check('the same seed gives the same year, another seed another year', JSON.stringify(y1) === JSON.stringify(y2) && JSON.stringify(y1.map(c => c.rarity)) !== JSON.stringify(y3.map(c => c.rarity)) && y1.length === 156, y1.length);
 const per = Array.from({ length: 300 }, (_, i) => year('u' + i, 3)), avg = f => per.reduce((a, y) => a + f(y), 0) / per.length;
 check('300 users, 3 days a week: about 12 holos and 2 misprints a year, never over a cap', near(avg(y => y.filter(c => c.rarity === 4).length), 12, 1) && near(avg(y => y.filter(c => c.misprint).length), 2.3, 0.5) && per.every(y => y.filter(c => c.rarity === 4).length <= 15 && y.filter(c => c.rarity === 5).length <= 4 && y.filter(c => c.rarity === 6).length <= 1), [avg(y => y.filter(c => c.rarity === 4).length), avg(y => y.filter(c => c.misprint).length)]);
+check('a misprint is always a base card, in 300 years of cards', per.every(y => y.every(c => !c.misprint || c.rarity === 1)) && per.some(y => y.some(c => c.misprint)));
 check('unseen art first: the first 9 Power cards are 9 different pictures', new Set(y1.filter(c => c.type === 'power').slice(0, 9).map(c => c.art)).size === 9);
 check('every art of every type is reached in a year', new Set(y1.map(c => c.art)).size === Object.values(R.ART).join(' ').split(' ').length);
 const pieces = JSON.parse(fs.readFileSync(path.join(ROOT, 'cards', 'pieces.json'), 'utf8'));
 check('the maker and cards/ hold the same art', JSON.stringify(Object.values(R.ART).join(' ').split(' ').sort()) === JSON.stringify([...pieces.arts].sort()));
 check('one misprint name for each accepted misprint', R.MIS.length === new Set(pieces.pieces.filter(p => p.kind === 'misprint').map(p => p.code)).size && new Set(R.MIS).size === R.MIS.length, R.MIS.length);
 
-const dood = [...Array(200000).keys()].map(i => R.misprint('d', i + 1, 1)).filter(m => m.startsWith('doodled')), dn = w => dood.filter(m => m === 'doodled-' + w).length / dood.length;
-check('Doodled is always one of the three, each about a third, and a card asked again gives the same one', [...Array(20000).keys()].every(i => R.misprint('d', i + 1, 1) === R.misprint('d', i + 1, 1)) && dood.length > 300 && ['pirate', 'alien', 'pencil'].every(w => near(dn(w), 1 / 3, 0.09)) && near(dn('pirate') + dn('alien') + dn('pencil'), 1, 1e-9) && R.DOODLE.every(w => pieces.arts.every(a => pieces.doodles[a][w].length)), ['pirate', 'alien', 'pencil'].map(dn));
+const dood = [...Array(200000).keys()].map(i => R.misprint('d', i + 1, 1, 1)).filter(m => m.startsWith('doodled')), dn = w => dood.filter(m => m === 'doodled-' + w).length / dood.length;
+check('Doodled is always one of the three, each about a third, and a card asked again gives the same one', [...Array(20000).keys()].every(i => R.misprint('d', i + 1, 1, 1) === R.misprint('d', i + 1, 1, 1)) && dood.length > 300 && ['pirate', 'alien', 'pencil'].every(w => near(dn(w), 1 / 3, 0.09)) && near(dn('pirate') + dn('alien') + dn('pencil'), 1, 1e-9) && R.DOODLE.every(w => pieces.arts.every(a => pieces.doodles[a][w].length)), ['pirate', 'alien', 'pencil'].map(dn));
 
 /* level: 1 to 6 from the scores of the session (Kyle, 25 Dec) */
 const LV = window.GN_CM({ ls: {}, settings: {}, tierOf: v => ({ k: [20, 40, 60, 80, 95].filter(t => v >= t).length }) }).rules.level, bar = score => ({ score, bar: true }), oth = score => ({ score, bar: false });
@@ -219,11 +220,16 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   check('one hard set of each lift: 48 h; a set to failure on a compound lift, or a new Romanian deadlift: 72 h; a full day follows its hard sets', r1[0] === 48 && rf[0] === 72 && rn[0] === 72 && ro === (most >= 8 ? 72 : 48), { r1, rf, rn, ro, most });
   await h.ev('settings.deloadW = [week]'); const dl = await fx('50, 8, 17, 47'); await h.ev('settings.deloadW = []'); check('a deload week is marked on each lift', dl.text.lifts.every(l => l.deload === 1), dl.text.lifts);
   // the strength score of the day (Kyle, 25 Dec)
+  check('each adult card has a level, also with only new lifts, no score, or no weights', [newLift, same, far, bwt].every(f => f.text.level === 1), [newLift, same, far, bwt].map(f => f.text.level));
   check('no body weight in the sheet: no score', same.text.lifts.every(l => l.score === undefined && l.own)); await h.ev('D.targets = [["Start bodyweight", "80"]]');
   const lift = async (name, kg, reps, more = '') => J(h, `(() => { __past(3, 0); __set(${kg}, ${reps}, 17, 47); const x = dayRows(week, day)[0], p = x.plain, w = x.variant; x.plain = ${JSON.stringify(name)}; x.variant = ""; vrMemo = null; ${more}; const f = cmApi.facts(week, day), l = f.text.lifts[0];
     const st = liftInfo(name).st; const want = st ? scoreFor(st, sessE1(x, st, bwAt(dIndexOf(x))).e1, bwAt(dIndexOf(x))) : null; x.plain = p; x.variant = w; x.s.forEach(z => { delete z.v; }); vrMemo = null; return { score: l.score, sig: l.sig, want }; })()`.replace('liftInfo(name)', `liftInfo(${JSON.stringify(name)})`));
   const b40 = await lift('Barbell bench press', 40, 5), b100 = await lift('Barbell bench press', 100, 5), b200 = await lift('Barbell bench press', 200, 5), mch = await lift('Leg press', 200, 10);
   check('each lift keeps the score of this session, on the same table as Progress: a novice bench low, a world class bench high', near(b40.score, b40.want, 0.051) && near(b100.score, b100.want, 0.051) && b40.score < 20 && b100.score > b40.score + 20 && b200.score >= 95, [b40, b100, b200]);
+  const lvOf = async (name, kg, n) => J(h, `(() => { __past(3, ${n}); const X = dayRows(week, day), x = X[0], p = x.plain, w = x.variant; hrows.filter(y => y.plain === p).forEach(y => { y.plain = ${JSON.stringify(name)}; y.variant = ""; y.load = "${kg}"; y.s.forEach(z => z.load = "${kg}"); }); __set(0, 5, 17, 47); X.slice(1).forEach(y => { y.load = ""; y.s.forEach(z => z.load = ""); }); x.plain = ${JSON.stringify(name)}; x.variant = ""; x.load = "${kg}"; x.s.forEach(z => { if (z.reps) z.load = "${kg}"; }); vrMemo = null;
+    const v = cmApi.facts(week, day).text.level; x.plain = p; x.variant = w; vrMemo = null; return v; })()`);
+  const lv = [await lvOf('Barbell bench press', 200, 5), await lvOf('Barbell bench press', 200, 0), await lvOf('Barbell bench press', 40, 5)];
+  check('a World Class bench is level 6 after 3 sessions, 4 the first time, and a light bench is level 1', lv.join() === '6,4,1', lv);
   check('a machine lift is marked as rough, a barbell lift is not', b100.sig <= 0.1 && mch.sig >= 0.2 && mch.score > 0, [b100.sig, mch]);
   const light = await J(h, '(() => { __past(3); hrows.forEach(x => { x.plain = "Barbell bench press"; x.variant = ""; x.load = "140"; x.s.forEach(z => z.load = "140"); }); __set(60, 8, 17, 47); const x = dayRows(week, day)[0], p = x.plain; x.plain = "Barbell bench press"; vrMemo = null; const l = cmApi.facts(week, day).text.lifts[0]; x.plain = p; vrMemo = null; return l; })()'); check('a light day scores as a light day, also after heavy weeks', light.own.best > 170 && light.score < 40, light);
   const pau = await lift('Barbell bench press', 100, 5, 'x.s[0].v = "paused"'); check('a lift with one paused set still has one score, the best of the two', pau.score >= b100.score - 0.1, [pau, b100]);

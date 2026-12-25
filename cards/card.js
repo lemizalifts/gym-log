@@ -75,7 +75,8 @@
     // the role sits after the type's name; a card with no level (under 18, or nothing to rank) has no chalk tab
     const src = p.html.replace(/<\/b>(<span class="fin136lt">.*?<\/span>)/, (_, tab) => (d.role ? '<i class="role">' + esc(d.role) + "</i>" : "") + "</b>" + (d.level === 0 ? "" : tab));
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
-    const r = RAR[opts.rarity]; if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
+    const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
+    if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
     defs(LOOKS[code].defs || {});
     return '<div class="gcard p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
   }

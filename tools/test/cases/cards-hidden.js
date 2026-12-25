@@ -149,6 +149,11 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("a card with no weights shows only what the app timed", fc.base.moves.map(m => m.value).join() === "17:00,17:53,\u2013" && fc.base.nums[4].value === "\u2013" && fc.base.nums[0].value === "12", fc.base);
   check("a long name is cut at a word, so the date and the load stay", fc.long.session === "Overhead press" && fc.long.moves[0].name === "Overhead cable triceps", fc.long);
   check("a misprint, its doodle and a wear find their look; a session name cannot add tags", fc.opts.misprint === "CL246" && fc.opts.doodle === "alien" && fc.opts.wear === "CL169" && /<IMG/i.test(fc.odd.t), [fc.opts, fc.odd.t.slice(0, 80)]);
+  const rar = await page.evaluate(([S, L]) => ["", "CL144"].flatMap(misprint => (misprint ? [1] : [1, 2, 3, 4, 5, 6]).map(rarity => { const out = document.getElementById("out"); out.innerHTML = GymCards.render("pump", Object.assign({}, S, { art: "PU02" }), { rarity, misprint });
+    const pic = (e, a) => { const c = getComputedStyle(e, a); return a && c.content === "none" ? "none" : c.backgroundImage + c.backgroundColor; }, all = [".fin136r", ".tb b", ".fin136lt"].map(q => out.querySelector(q)), one = a => new Set(all.map(e => pic(e, a).replace("nonergba(0, 0, 0, 0)", "none"))).size === 1;
+    return one() && one("::before") ? "" : misprint + " " + rarity; })), [SAMPLE]).then(l => l.filter(Boolean));
+  check("both corner tabs are the border's own material in all six borders, also on Hostile", !rar.length, rar);
+  check("a misprint keeps the Paper border, also when an old row has a rarity", await page.evaluate(S => { const h = GymCards.render("pump", Object.assign({}, S, { art: "PU02" }), { rarity: 5, misprint: "CL144" }); return /fin136rp/.test(h) && !/fin136rg/.test(h); }, SAMPLE));
   check("no style lost its value in the export", !/[\w-]+: ;/.test(fs.readFileSync(path.join(C, "cards.css"), "utf8")));
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);
