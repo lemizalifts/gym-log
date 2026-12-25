@@ -137,8 +137,8 @@
     opts = opts || {}; const code = codeOf(opts); if (!LOOKS[code]) throw new Error("GymCards.load(opts) first");
     const p = piece(type, opts, d); if (!p) return "";
     // a mask picture kept in a style value (Burn) is looked up from the css file, not from the page: give it the full address
-    // the role sits after the type's name; a card with no level (under 18, or nothing to rank) has no chalk tab
-    const src = p.html.replace(/<\/b>(<span class="fin136lt">.*?<\/span>)/, (_, tab) => (d.role ? '<i class="role">' + esc(d.role) + "</i>" : "") + "</b>" + (d.level === 0 ? "" : tab));
+    // the role sits after the type's name; a card with no level (under 18, or nothing to rank) has no chalk tab, also not in the second layer of a misprint
+    const src = p.html.replace(/<\/b><span class="fin136lt">/, m => (d.role ? '<i class="role">' + esc(d.role) + "</i>" : "") + m).replace(/<span class="fin136lt">.*?<\/span>/g, tab => d.level === 0 ? "" : tab);
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
     if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
@@ -178,7 +178,7 @@
   // whole words that fit in the row, so a long name never pushes out the date or the load
   const cut = (s, max) => { const w = String(s || "").split(/\s+/); while (w.length > 1 && w.join(" ").length > max) w.pop(); return w.join(" ").replace(/\s+(and|or|with|to|the|of|&|\+)$/i, "").slice(0, max); };
   function face(c) {
-    const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), [mis, doodle] = String(c.misprint || "").split("-");
+    const t = c.text || {}, L = t.lifts || [], nm = String(t.name || c.day || ""), session = cut(nm.split(" - ")[0].trim(), 18), [y, m, d] = String(c.date).split("-"), doodle = String(c.misprint || "").split("-")[1]; let mis = String(c.misprint || "").split("-")[0], wear = c.wear;
     const kg = L.filter(l => l.load > 0 && !l.unit && !l.as && !l.bw), lb = L.filter(l => l.load > 0 && l.unit === "lb"), top = kg.length ? kg : lb, bw = L.filter(l => l.bw && !l.sec), add = bw.filter(l => l.load > 0), mr = merit(c);
     const v = (label, value) => ({ label, value }), mv = (name, value) => ({ name, value });
     const data = { name: (session.replace(/\s+[A-Z0-9]$/, "") || session).toUpperCase(), session, date: +d + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y, serial: c.serial, art: c.art, mods: c.mods, role: ROLE[c.type],
@@ -186,9 +186,10 @@
     // a base card with no weights (typed in later, or a lift that cannot be true) shows only what the app timed itself
     if (!L.length) Object.assign(data, { moves: [mv("Started", t.start || NONE), mv("Finished", t.end || NONE), mv("Time", t.min ? t.min + " min" : NONE)], nums: [v("Session", String(t.nth || c.n)), v("Block", String(t.block || 1)), v("Week", String(t.week ?? NONE)), v("Recover", NONE), v("Merit", NONE)] });
     else Object.assign(data, { moves: L.slice(0, 3).map(l => mv(cut(l.name, 26), l.load === null && !l.bw && !l.as ? l.sets + (l.sets === 1 ? " set" : " sets") : setOf(l))),
-      nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", (t.rest || 48) + " h"), v("Merit", mr == null ? NONE : "+" + mr)] });
+      nums: [v("Top", top.length ? n1(Math.max(...top.map(l => l.load))) + (top === lb ? " lb" : " kg") : add.length ? "+" + n1(Math.max(...add.map(l => l.load))) + " " + (add[0].unit || "kg") : bw.length ? Math.max(...bw.map(l => l.reps)) + " reps" : NONE), v("Hard sets", n1(t.hard || 0)), v("Work", t.kg >= 1000 ? n1(t.kg / 1000) + " t" : t.kg ? t.kg + " kg" : NONE), v("Recover", t.rest ? t.rest + " h" : NONE), v("Merit", mr == null ? NONE : "+" + mr)] });
     const code = n => n ? "CL" + n : undefined;
-    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[c.wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
+    if (!data.level) { if (mis === "pencil") mis = ""; if (wear === "rain") wear = ""; }   // these two still have chalk marks drawn into their pictures
+    return { type: c.type, data, opts: { rarity: c.rarity, misprint: code(MIS[mis]), wear: code(WEAR[wear]), doodle, lettering: c.n % 2 ? "A" : "B" } };
   }
   (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, face, merit, back, effect, TYPES };
 })();
