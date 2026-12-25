@@ -23,15 +23,19 @@ async function files() {
   slow = 0; const c2 = await b.newContext(); r = await one(c2); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.reload(); await r.pg.waitForTimeout(1500);
   slow = 1200; await r.pg.close(); r = await one(c2);
   check("F later open: only index.html waits for the line (1.2 s), its files come from the phone's copy", r.ms >= 1150 && r.ms < 2300, r.ms);
-  // a release: the site gives the OLD gem.js once under the new ?v= address, and after that this address fails
-  slow = 0; const src = f => fs.readFileSync(path.join(REPO, f), "utf8"), gem = n => src("gem.js") + `\nwindow.__rel = ${n};`, c3 = await b.newContext(); let stale = true, cut = false;
-  const rel = n => (p, v) => p === "/" || p === "/index.html" ? src("index.html").replace(/\?v=[\d.]+/g, `?v=9.0.${n}`) : p === "/sw.js" ? src("sw.js").replace(/gymnut-v\d+/, "gymnut-v900" + n) : cut ? null : p === "/gem.js" ? (!v || n === 1 ? gem(n) : stale ? (stale = false, gem(1)) : null) : undefined;
-  const caches3 = () => r.pg.evaluate(async () => (await caches.keys()).filter(k => /^gymnut-v/.test(k)).join());
-  edit = rel(1); r = await one(c3); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.close(); r = await one(c3); await r.pg.waitForTimeout(800);
-  edit = rel(2); await r.pg.close(); r = await one(c3); for (let i = 0; i < 60 && await caches3().catch(() => "") !== "gymnut-v9002"; i++) await r.pg.waitForTimeout(250);
-  const has = await caches3(); await r.pg.waitForTimeout(500); cut = true; await r.pg.close(); r = await one(c3); await r.pg.waitForFunction(() => window.__rel, null, { timeout: 10000 }).catch(() => {});
-  const got = await r.pg.evaluate(() => [window.__rel, new URL(document.querySelector("script[src*='gem.js']").src).search]);
-  check("F after a release: an old file that the site gave under the new address is not kept", has === "gymnut-v9002" && got[0] === 2 && got[1] === "?v=9.0.2", [has, got]);
+  // a release: the site gives the OLD gem.js once, at the new ?v= address (which then fails) or at the plain address that the install reads
+  const src = f => fs.readFileSync(path.join(REPO, f), "utf8"), gem = n => src("gem.js") + `\nwindow.__rel = ${n}; t_ran(new URL(document.currentScript.src).search + " ran ${n}");`;
+  for (const plain of [false, true]) {
+    slow = 0; edit = null; let stale = true, cut = false; const ran = [], c3 = await b.newContext(); await c3.exposeFunction("t_ran", x => { ran.push(x); });
+    const rel = n => (p, v) => p === "/" || p === "/index.html" ? src("index.html").replace(/\?v=[\d.]+/g, `?v=9.0.${n}`) : p === "/sw.js" ? src("sw.js").replace(/gymnut-v\d+/, "gymnut-v900" + n) : cut ? null : p !== "/gem.js" ? undefined
+      : n === 2 && stale && v !== plain ? (stale = false, gem(1)) : n === 2 && v && !plain ? null : gem(n);
+    const caches3 = () => r.pg.evaluate(async () => (await caches.keys()).filter(k => /^gymnut-v/.test(k)).join());
+    edit = rel(1); r = await one(c3); await r.pg.evaluate(() => navigator.serviceWorker.ready); await r.pg.waitForTimeout(800); await r.pg.close(); r = await one(c3); await r.pg.waitForTimeout(800);
+    edit = rel(2); await r.pg.close(); r = await one(c3); for (let i = 0; i < 60 && await caches3().catch(() => "") !== "gymnut-v9002"; i++) await r.pg.waitForTimeout(250);
+    const has = await caches3(); await r.pg.waitForTimeout(500); cut = !plain; await r.pg.close(); r = await one(c3); await r.pg.waitForFunction(() => window.__rel, null, { timeout: 10000 }).catch(() => {});
+    const got = await r.pg.evaluate(() => [window.__rel, new URL(document.querySelector("script[src*='gem.js']").src).search]);
+    check(`F after a release: an old file that the site gave ${plain ? "at the plain address" : "under the new address"} is not used`, !stale && has === "gymnut-v9002" && got[0] === 2 && got[1] === "?v=9.0.2" && (!plain || !ran.includes("?v=9.0.2 ran 1")), [stale, has, got, ran]); await c3.close();
+  }
   await b.close(); srv.close();
 }
 

@@ -11,10 +11,11 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 // Only this app's own old copies go (every version named its copy gymnut-v<number>): another app on the same site
 // (lemizalifts.github.io/<other app>/) shares this cache storage and must keep its offline copy.
 // The addresses that the page already used for this version (?v= in the new index.html) move over first, so the next open does not wait for them.
-// The content comes from this install: the site can give an old file under a new ?v= for a moment after a release.
+// Only a file that is the same in this install: for a moment after a release, the site can give an old file at one of the two addresses.
 const moveOver = async old => {
   const c = await caches.open(CACHE), v = (/app\.js\?v=([\w.-]+)"/.exec(await (await c.match("./index.html")).text()) || [])[1], o = await caches.open(old);
-  if (v) await Promise.all((await o.keys()).filter(q => new URL(q.url).searchParams.get("v") === v).map(q => c.match(new URL(q.url).pathname).then(r => r && c.put(q, r))));
+  if (v) await Promise.all((await o.keys()).filter(q => new URL(q.url).searchParams.get("v") === v).map(async q => {
+    const [r, x] = await Promise.all([c.match(new URL(q.url).pathname), o.match(q)]); if (r && x && await r.clone().text() === await x.text()) await c.put(q, r); }));
 };
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && /^gymnut-v\d+$/.test(k)).map(k => moveOver(k).catch(() => {}).then(() => caches.delete(k))))).then(() => self.clients.claim())); });
 // SC1: on weak signal a request can hang for a long time before it fails. After 2.5 seconds the phone's copy is used;
