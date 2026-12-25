@@ -15,8 +15,9 @@ const lines = (...a) => run("git", a).split("\n").filter(Boolean), sleep = s => 
 const api = async (what, ok = () => true, none) => { let why, empty = 0; for (const s of [5, 10, 20, 40, 60, 0]) {
   try { const v = JSON.parse(run("gh", ["api", `repos/${R}/${what}`])); if (ok(v)) return v; why = "nothing found"; if (none && ++empty === 2) return none; } catch (e) { why = String(e.stderr || e.message).trim().split("\n")[0]; }
   if (s) await sleep(s); } throw new Error(`GitHub gave no usable answer for ${what}: ${why}`); };
-// the newest Break-it that decided something; "skipped" (no label) and "cancelled" decide nothing
-const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
+// the newest Break-it that decided something; "skipped" (no label) and "cancelled" decide nothing.
+// filter=all: with the default, a red one that was run again and then cancelled is not in the answer
+const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
   .filter(x => x.app.slug === "github-actions" && !["skipped", "cancelled"].includes(x.conclusion)).sort((a, b) => b.id - a.id)[0];
 (async () => {
   const sha = lines("rev-parse", process.env.SHA || "HEAD")[0];
@@ -25,7 +26,8 @@ const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=
   const own = lines("log", "--first-parent", "--format=%H%x09%ae%x09%ct%x09%s", `${base}..${sha}`).map(l => l.split("\t")).filter(([, mail, , s]) => !(/github-actions\[bot\]@/.test(mail) && s.startsWith("chore(version):")));
   const later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
   for (const [c, , secs, title] of own) {
-    const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), [])).find(p => p.merge_commit_sha === c && p.merged_at);
+    // GitHub can link a fresh merge late: a title that names its pull request gets every try
+    const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), /\(#\d+\)$/.test(title) ? undefined : [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
