@@ -121,3 +121,10 @@ exports.lines = async h => { await h.page.evaluate(() => document.querySelectorA
 exports.lift = (h, i) => h.page.evaluate(i => window.__ev(`(k => { if (k >= 0 && k !== curEx) goEx(k, false); return 1; })(slideIx(dayRows(week, day), rows[${i}]))`), i);   // h.page only: some tests pass { page }
 // opens More and More tools on every lift, so a test can read and tap what is folded there on a phone (nothing to open on a PC)
 exports.moreAll = async h => { await h.page.evaluate(() => window.__ev(`(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), route === "train" && render(), 1)`)); await h.page.waitForTimeout(60); };
+/* rested(h): waits until the app has sent all that it sends by itself after it opens, also the mark of the automatic week review: that one waits
+   for a script, an answer of the site and a 1.5 s timer, so an empty queue alone is no proof. Use it before a test cuts the signal. */
+const REST = `(() => { if (setTab === undefined || queue.length || flushing || rvAuto.busy || typeof ptApi === "undefined" || !ptApi) return false;
+  const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w > 0 && !(+settings.rvAutoW >= w) && !lsBlk("gl.rvauto")[w] && rows.some(x => x.week === w && loggedSets(x))) return false;
+  const t = ls.get("gl.setT", {}), s = ls.get("gl.setSnap", {}); return [...new Set([...Object.keys(settings), ...Object.keys(s)])].every(k => SET_SKIP.has(k) || (setSeenT[k] === t[k] && setVal(k) === s[k])); })()`;
+exports.rested = async (h, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev(REST)) return true; await h.page.waitForTimeout(100); }
+  console.log("NOTE rested: the app still had something to send after " + ms + " ms"); return false; };
