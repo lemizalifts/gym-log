@@ -9044,17 +9044,16 @@ const plTop = () => noMax() ? [Math.max(u18() ? 6 : 3, plReps), Math.min(9, plRp
 const plGoal = o => !noMax() && num(plCfg().goal[o.key]) || plUp25(o.e1 * 1.03);
 // the next milestone: the lightest load for 5, 3, 2 or 1 reps that beats the estimated max, closest to a logged best first
 const plNext = o => [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap)[0];
-/* blocks, worked back from the meet: taper 1 week, peaking 2 to 3, strength and volume share the rest */
+/* Blocks, worked back from the meet by the weeks that are left and by nothing else, so a week keeps its place as the meet comes nearer: taper 1 week,
+   peaking 3, strength 4, and before them volume in rounds of 4 weeks. PL_WK = [% of max, reps, sets] with 1, 2, 3 ... 12 weeks left.
+   This week is planned from the max of today. Only the weeks after it count on the gain to the goal, so a high goal never makes today's load heavier. */
+const PL_WK = [[91, 1, 1], [95, 1, 2], [92, 1, 2], [88, 1, 2], [88, 2, 4], [85.3, 2, 4], [82.7, 3, 4], [80, 3, 4], [77.5, 5, 4], [75, 5, 4], [72.5, 5, 4], [70, 5, 4]];
 function plPeak(o, n) {
-  n = Math.max(strShown() ? 1 : 2, Math.min(24, n));   // 1 = meet week: the taper only
-  const tap = 1, pk = Math.min(n - tap, n >= 10 ? 3 : n >= 5 ? 2 : 1), rest = n - tap - pk, str = Math.round(rest * 0.45), vol = rest - str, goal = plGoal(o), W = [];
-  for (let i = 0; i < n; i++) {
-    const b = i < vol ? "vol" : i < vol + str ? "str" : i < n - tap ? "peak" : "tap", j = b === "vol" ? i : b === "str" ? i - vol : b === "peak" ? i - vol - str : 0, len = { vol, str, peak: pk, tap }[b], f = len > 1 ? j / (len - 1) : 1;
-    const pct = b === "vol" ? 70 + 7.5 * f : b === "str" ? 80 + 8 * f : b === "peak" ? [88, 92, 95][Math.min(2, j + (3 - pk))] : 91, reps = b === "vol" ? 5 : b === "str" ? (f > 0.6 ? 2 : 3) : 1, sets = b === "vol" || b === "str" ? 4 : b === "peak" ? 2 : 1;
-    const base = o.e1 + (goal - o.e1) * Math.min(1, (i + 1) / Math.max(1, n - 1)), kg = plN25(base * pct / 100);
-    W.push({ i, b, reps, sets, kg, of: kg / o.e1 * 100 }); }
-  const perWk = (goal / o.e1 - 1) * 100 / n;
-  return { W, goal, ok: perWk <= 0.35 ? 0 : perWk <= 0.7 ? 1 : 2, blocks: [["vol", vol], ["str", str], ["peak", pk], ["tap", tap]].filter(b => b[1] > 0) };
+  n = Math.max(1, Math.min(24, n));
+  const goal = plGoal(o), c = {}, W = Array.from({ length: n }, (_, i) => {
+    const k = n - i, b = k < 2 ? "tap" : k < 5 ? "peak" : k < 9 ? "str" : "vol", [pct, reps, sets] = PL_WK[k < 13 ? k - 1 : 8 + (k - 1) % 4], kg = plN25((o.e1 + (goal - o.e1) * i / Math.max(1, n - 1)) * pct / 100);
+    c[b] = (c[b] || 0) + 1; return { i, b, reps, sets, kg }; });
+  return { W, goal, blocks: Object.entries(c) };
 }
 /* straight line through the last 8 weekly bests, read at the meet week */
 function plForecast(o, meetWk, nowWk) {
@@ -9084,11 +9083,21 @@ function strMeetWk(o, pk) {
   const end = +plMeet().date, now = +monOf(today0()), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) });
   return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((s, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(s, x, Math.min(was.kg, strTop(x.mx || o.e1)), was.reps); }, {}), o.e1);
 }
-function plThisWk(o0, n) { const ez = plEase(o0, Math.floor(dailyIndexFor(today0()) / 7)), eased = w => ez < 1 ? Object.assign({}, w, { kg: plN25(w.kg * ez), eased: true }) : w;
-  if (!strShown()) return eased(plPeak(o0, n).W[0]);   // without the Strength section this page works as before
-  const done = strWeekRow(o0.key), mx = done && num(done[3]), o = mx > 0 ? Object.assign({}, o0, { e1: mx }) : o0;   // a lift trained this week keeps the max it was planned from
-  const pk = plMeet() && !strNew() ? plPeak(o, n).W[0] : null;
-  return eased(pk ? strMeetWk(o, pk) : strWave(o.key, o.e1)); }
+/* Rulebook P12 for the meet plan: how much of the load is back after 14 days or more without the muscle. 14 to 27 days: 90% for a week. 28 or more: 75%,
+   84 or more: 50%, then 10% more each week. 1 = no break. */
+function plBack(key) {
+  const t = dailyIndexFor(today0()), at = y => { const g = gapT(y); return y.di ?? (g ? dailyIndexFor(new Date(g).setHours(0, 0, 0, 0)) : NaN); };
+  let p = t, r = 0, f = 1; const now = d => { const v = f * 1.1 ** Math.floor((d - r) / 7); return v > 0.98 ? 1 : v; };
+  for (const d of [...hrows.concat(rows, strRows()).filter(y => loggedSets(y) && guessGroup(y.plain) === STR_MUS[key][0]).map(at).filter(d => d < t), t].sort((a, b) => a - b)) {
+    if (d - p > 13) { f = Math.min(now(d), d - p > 83 ? 0.5 : d - p > 27 ? 0.75 : 0.9); r = d; } p = d; }
+  return now(t);
+}
+function plThisWk(o, n) {
+  const ez = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)), m = plMeet(), S = strShown(), mx = S && num((strWeekRow(o.key) || [])[3]); if (mx > 0) o = Object.assign({}, o, { e1: mx });   // a lift trained this week keeps the max it was planned from
+  const wave = S && (!m || strNew()), pk = plPeak(o, n).W[0], w = wave ? strWave(o.key, o.e1) : S ? strMeetWk(o, pk) : pk;
+  // the meet plan only. After a break: lighter, with fewer sets. In a muscle deload or with Hold progress on: nothing over 80%
+  const plan = m && !wave, f = plan ? plBack(o.key) : 1, dl = plan && dlNow(), kg = Math.min(f * ez < 1 ? plN25(w.kg * f * ez) : w.kg, dl || plan && holdOn() ? plN25(o.e1 * 0.8) : w.kg);
+  return ez < 1 || dl || kg < w.kg ? Object.assign({}, w, { kg, sets: dl || f < 0.85 ? Math.ceil(w.sets / 2) : f < 1 && w.sets > 1 ? w.sets - 1 : w.sets, eased: true, back: f < 1 }) : w; }
 
 /* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
@@ -10992,10 +11001,10 @@ function strWave(key, max) {
 }
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
+const dlNow = () => { try { const p = planFor(today0()); return !!p && isDl(p.week); } catch (e) { return false; } };
 function strDay(w, max, felt) {
-  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss && w.old ? "An earlier top set did not go up. The load stays lighter until you lift it for all the reps." : w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : w.climb ? "You missed more than once or used a much lighter load, so the load goes back up in small steps." : ""; let dl = false;
+  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss && w.old ? "An earlier top set did not go up. The load stays lighter until you lift it for all the reps." : w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : w.climb ? "You missed more than once or used a much lighter load, so the load goes back up in small steps." : w.back ? "This week is lighter after your break." : ""; const dl = dlNow();
   if (m && m.days < 3) return { rest: 1, sets: [], why: m.days ? "Your meet is close: rest now." : "Meet day: your attempts are on Progress › SBD." };
-  try { const p = planFor(today0()); dl = !!p && isDl(p.week); } catch (e) {}
   if (dl) return { dl, sets: [["Light set", Math.min(w.kg, plN25(max * 0.8)), w.reps]], why: "Deload week in your plan: one light set." };
   if (w.b === "wave") { const bo = Math.min(w.kg, plN25(max * 0.8 * back)), r = w.wi === 3 ? 3 : 5; return { sets: [["Top set", w.kg, w.reps], ["Back-off 1", bo, r], ["Back-off 2", bo, r]], why }; }
   return { sets: Array.from({ length: w.sets }, (_, i) => ["Set " + (i + 1), i ? plN25(w.kg * (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1)) : w.kg, w.reps]), why };
