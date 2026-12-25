@@ -2612,7 +2612,8 @@ html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
 /* Train card (Kyle 22 Dec, TC3 C): name, plan line, tags, one coach box with last week and warm-up, load, sets; the tools are under the sets */
 .tc .ch>div{flex:1;min-width:0}
 .tc .meta{margin:6px 0 0;gap:2px 12px;font-size:14px}.tc .meta b{font-size:18px}.tc .meta span{white-space:nowrap}.tc .meta .modenote{white-space:normal}
-.tc .meta .tpo{border:0;background:none;padding:24px 0 14px;margin:-24px 0 -14px;color:inherit;font:inherit;white-space:nowrap}.tpo i{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:50%;font:600 11px/1 Inter,sans-serif;vertical-align:2px}.tpobox{margin:6px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.45}.tpobox b{display:block}html.dsk .tc .h2btn{position:relative}
+.tc .meta .tpo{border:0;background:none;padding:24px 0 16px;margin:-24px 0 -16px;color:inherit;font:inherit;white-space:nowrap}.tpo i{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:50%;font:600 11px/1 Inter,sans-serif;vertical-align:2px}.tpobox{margin:6px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.45}.tpobox b{display:block}html.dsk .tc .h2btn{position:relative}
+html:not(.dsk) .tc .tpobox+.pr{margin-top:16px}
 .tc .meta.long{gap:2px 8px;font-size:13px}.tc .meta.long b{font-size:17px}
 .tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}
 .tc .cpill{padding:0 6px;letter-spacing:.04em}
