@@ -14,6 +14,8 @@ const ASK = /^ASK 6 Preacher curl Close together here\? Then do them as a supers
     check(at + 'the app asks above the open lift, and both lifts are named', t.length === 1 && ASK.test(t[0]), t);
     const m = await h.page.evaluate(() => { const b = [...document.querySelectorAll('#deck .ssj .linkbtn')].filter(e => e.offsetHeight).map(e => { const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after'); return r.height - 4 - parseFloat(a.top) - parseFloat(a.bottom); }), j = [...document.querySelectorAll('#deck .ssj')].find(e => e.offsetHeight), h2 = j.closest('.tli,.card').querySelector('h2'); return { tap: b, wide: document.documentElement.scrollWidth - innerWidth, above: j.getBoundingClientRect().bottom <= h2.getBoundingClientRect().top + 1 }; });
     check(at + 'it is above the title, fits, and the buttons are 44 px to tap', m.above && m.wide <= 1 && m.tap.length === 2 && m.tap.every(x => x >= 44), m);
+    if (!pc) { check(at + 'the closed second lift has no button while the question shows', !(await pairTags(h)).length); await tap(h, '#deck .tll[data-ex="6"]'); t = await pairTags(h);
+      check(at + 'the open second lift has "Pair with 6" and not the question above it', t.join() === 'Pair with 6' && !(await head(h)).length, t); await tap(h, '#deck .tll[data-ex="5"]'); }
     await tap(h, '#deck .ssj [data-ssx=split]');
     check(at + 'No: the question goes, the lifts stay apart', !(await head(h)).length && !await joined(h));
     if (pc) { await h.ev('(goEx(6), 0)'); await h.page.waitForTimeout(500); }
@@ -27,4 +29,10 @@ const ASK = /^ASK 6 Preacher curl Close together here\? Then do them as a supers
     await tap(h, '#deck .ssj [data-ssx=keep]'); check(at + 'Yes joins the two, only at that gym', await joined(h) && await h.ev('gymBy("g1").ss[Object.keys(gymBy("g1").ss)[0]]') === 'split');
     check(at + 'no errors', !h.errs.length, h.errs); await h.browser.close();
   }
+  // three lifts with one letter on three kinds of kit: the third one can join the pair
+  const h = await open({ hash: '#train', settings: { gyms: [G], gymMain: 'g1', gymSkip: '2099-01-01' } });
+  await h.ev(`(dayRows(1, "D4")[4].name = dayRows(1, "D4")[4].name + " (SS-B)", ${GO})`); await h.page.waitForTimeout(400);
+  const three = () => h.ev('slides(dayRows(1, "D4")).map(g => g.length).join()'), was = await three();
+  await tap(h, '#deck .ssj [data-ssx=keep]'); const two = await three(); await tap(h, '#deck .sspair'); const all = await three();
+  check('a third lift joins the pair with one tap', /^1(,1)*$/.test(was) && /2/.test(two) && /3/.test(all), [was, two, all]); await h.browser.close();
 })();

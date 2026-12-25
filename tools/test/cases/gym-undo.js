@@ -1,0 +1,31 @@
+// Me > Gyms: the 9 seconds between "Delete gym" and the real deletion, and "I am here"
+const { open, check } = require("../lib.js");
+const gym = (id, name) => ({ id, name, pts: [], has: {}, swaps: {} }), G3 = () => [gym("g1", "Iron Works"), gym("g2", "Holiday gym"), gym("g3", "Garage")], NOW = "2026-12-21T09:00:00";
+const start = async (gyms, o = {}) => { const h = await open({ now: NOW, hash: "#me/gyms", settings: { gymSkip: "2099-01-01", gymMain: "g1", gyms, ...o } }); await h.page.waitForTimeout(700); return h; };
+const click = async (h, q) => { await h.page.evaluate(q => document.querySelector(q).click(), q); await h.page.waitForTimeout(250); };
+const openRow = (h, id) => h.page.evaluate(id => { const b = document.querySelector(`.gmb[data-id="${id}"]`); if (b.getAttribute("aria-expanded") !== "true") b.click(); }, id);
+const del = async (h, id) => { await openRow(h, id); await click(h, "[data-act=gymdel]"); await click(h, "[data-act=gymdelgo]"); };
+const list = h => h.page.evaluate(() => [...document.querySelectorAll(".gmb b")].map(e => e.textContent).join()), end = h => h.ev("(gymDropGo(), 0)");
+const add = async (h, name) => { await h.page.fill("#meGym", name); await click(h, "[data-act=gymaddme]"); };
+const go = async (h, to) => { await h.ev(`(location.hash = "${to}", 0)`); await h.page.waitForTimeout(700); };
+const T = [async () => {
+  const h = await start(G3(), { name: "Real" }), saved = () => h.page.evaluate(() => { const s = JSON.parse(localStorage["gl.settings"]); return [s.name, s.gyms.length, (s.gymDel || []).length].join(); }), was = await saved();
+  await h.ev("(startPractice(), 0)"); await h.page.waitForTimeout(600); await go(h, "#me/gyms"); await h.ev('(settings.name = "Practice", saveSettings(), 0)');
+  await del(h, "g2"); await h.page.evaluate(() => document.querySelector("[data-act=pracend]").click()); await h.page.waitForTimeout(1500);
+  check("End practice in the 9 seconds leaves the real settings and gyms as they were", was === "Real,3,0" && await saved() === was, [was, await saved()]); await h.browser.close();
+}, async () => {
+  const h = await start(G3()); await del(h, "g2"); check("after Delete the focus is on Undo", await h.page.evaluate(() => document.activeElement.dataset.act === "gymback"));
+  await h.page.click("#meGym"); await h.page.keyboard.type("My new gy"); await end(h);
+  check("the end of the 9 seconds does not empty the box they type in", await h.page.evaluate(() => document.activeElement.id === "meGym" && document.activeElement.value === "My new gy") && await h.ev("gyms().length") === 2);
+  await h.page.fill("#meGym", ""); await del(h, "g3"); await add(h, "Garage"); await end(h); check("the same name added again in the 9 seconds stays", await list(h) === "Iron Works,Garage" && await h.ev("gyms().length") === 2, await list(h));
+  await openRow(h, await h.ev("gyms()[1].id")); await click(h, "[data-act=gymdel]"); await go(h, "#today"); await go(h, "#me/gyms"); check("an open delete question closes when they leave the page", await h.page.evaluate(() => !document.querySelector(".gmq"))); await h.browser.close();
+}, async () => {
+  const h = await start([gym("g1", "Iron Works")]); await del(h, "g1"); await add(h, "New place"); await end(h);
+  check("the only gym deleted, then a new one: the new one is the main gym", await h.ev("gyms().length === 1 && gymNow() && gymNow().name") === "New place"); await h.browser.close();
+}, async () => {
+  const h = await start(G3(), { gymAt: { id: "g3", day: "2026-12-10", until: null } }); await openRow(h, "g1"); await click(h, "[data-act=gymhere]"); await h.page.waitForTimeout(500);
+  check("I am here at the main gym sets it for today", await h.ev("settings.gymAt.id + settings.gymAt.day") === "g12026-12-21", await h.ev("settings.gymAt"));
+  await h.ev('(settings.gymAt = { id: "g2", day: "2026-12-20", until: "2027-01-03" }, render(), 0)'); await openRow(h, "g2"); await click(h, "[data-act=gymhere]"); await h.page.waitForTimeout(500);
+  check("I am here on a trip keeps the end of the trip", await h.ev("settings.gymAt.until") === "2027-01-03"); await h.browser.close();
+}];
+Promise.all(T.map(t => t())).catch(e => { console.log("FAIL " + e.message); process.exit(1); });

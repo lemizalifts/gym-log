@@ -2679,8 +2679,9 @@ function ssHead(g, on) {
   return `<div class="ssj${on ? " on" : ""}">${row(g[0], 0)}<div class="ssjq"><span>${on ? `${esc(ssLabel(rs, ssOf(g[0])))}: one set of each, then rest` : "Close together here? Then do them as a superset."}</span>${!on ? ssBtn("keep", g[0], g[1], "Yes", " go") + ssBtn("split", g[0], g[1], "No") : g.length > 2 ? "" : ssBtn("split", g[0], g[1], "Unpair")}</div>${g.slice(1).map((y, k) => row(y, k + 1)).join("")}</div>`;
 }
 const ssMate = x => { const s = ssOf(x), rs = dayRows(x.week, x.day), y = s && !slides(rs).some(g => g.length > 1 && g.includes(x)) && rs.find(y => y !== x && ssOf(y) === s); return y ? { g: rs.indexOf(x) < rs.indexOf(y) ? [x, y] : [y, x], off: ssStore()[ssKey(x.plain, y.plain)] === "split" } : null; };
-const ssAsk = x => { const m = ssMate(x); return m && !m.off ? ssHead(m.g) : ""; };
-const ssBack = x => { const m = ssMate(x); return m && m.off && m.g[1] === x ? ssBtn("keep", ...m.g, `Pair with ${slideIx(dayRows(x.week, x.day), m.g[0]) + 1}`, " sspair") : ""; };   // kept apart: the second lift offers the pair again
+const ssAsk = x => { const m = ssMate(x); return m && !m.off && m.g[0] === x ? ssHead(m.g) : ""; };   // once, on the first lift: above the second it pushed Save off the screen
+// The second lift offers the pair too. "asked" = the question already stands above the first lift, so a closed row on the phone hides the button.
+const ssBack = x => { const m = ssMate(x); return m && m.g[1] === x ? ssBtn("keep", ...m.g, `Pair with ${slideIx(dayRows(x.week, x.day), m.g[0]) + 1}`, ` sspair${ssAsk(m.g[0]) ? " asked" : ""}`) : ""; };
 function slides(rs) {
   const out = [], at = {};
   for (const x of rs) { const s = ssOf(x); if (s && at[s] != null && out[at[s]].every(y => ssJoined(y, x))) out[at[s]].push(x); else { if (s && at[s] == null) at[s] = out.length; out.push([x]); } }
@@ -2688,8 +2689,9 @@ function slides(rs) {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-ssx]"); if (!b) return; const [how, a, c] = [b.dataset.ssx, b.dataset.a1, b.dataset.a2];
-  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap");
-  const rs = dayRows(week, day), x = rs.find(x => x.plain === a); if (x) curEx = slideIx(rs, x);   // the slides behind a pair move up or down
+  const rs = dayRows(week, day), x = rs.find(x => x.plain === a), y = rs.find(y => y.plain === c), st = ssStore();
+  st[ssKey(a, c)] = how; if (how === "keep" && x && y) for (const p of ssGroup(x)) st[ssKey(p.plain, y.plain)] = how;   // a third lift joins each lift of the pair
+  saveSettings(); haptic("tap"); if (x) curEx = slideIx(rs, x);   // the slides behind a pair move up or down
   render(); document.querySelector(isDsk() ? "#deck [data-ssx]" : "#deck>.tli.on [data-ssx]")?.focus({ preventScroll: true });
 });
 const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
@@ -3966,9 +3968,11 @@ let geoSt = "", gymMsg = "";
 const gymUi = { ask: false };
 function gymDropGo() {
   const g = gymUi.drop; if (!g) return; clearTimeout(gymUi.t); gymUi.drop = null; document.querySelector("#swtoast [data-act=gymback]")?.parentElement.remove();
-  if (!gymBy(g)) return; settings.gymDel = [...gymGone(), g]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g) settings.gymMain = ""; saveSettings(); if (route === "me") render();
+  if (!gymBy(g)) return; settings.gymDel = [...gymGone(), g]; settings.gyms = gyms(); gymPassOut(); if (settings.gymMain === g) settings.gymMain = gyms()[0]?.id || ""; saveSettings();
+  if (route === "me" && !document.activeElement?.matches("input,textarea,select")) render();   // a redraw empties the box they type in
 }
-addEventListener("hashchange", gymDropGo); addEventListener("pagehide", gymDropGo); document.addEventListener("visibilitychange", () => { if (document.hidden) gymDropGo(); });
+const gymDropNo = () => { clearTimeout(gymUi.t); gymUi.drop = null; };   // the end of practice: nothing of it may reach the real settings
+addEventListener("hashchange", () => { gymUi.ask = false; gymDropGo(); }); addEventListener("pagehide", gymDropGo); document.addEventListener("visibilitychange", () => { if (document.hidden) gymDropGo(); });
 const gymFocus = q => { render(); document.querySelector("#ms-gyms " + q)?.focus({ preventScroll: true }); };
 async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && geoOn() ? "on" : "ask"; } catch (_) { st = geoOn() ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
 
@@ -6396,10 +6400,10 @@ let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; T
 function startPractice() {
   if (PRACTICE) { location.hash = "#train"; return; }   // #461: a second start kept nothing of the first
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
-  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
+  gymDropGo(); ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); if ($("banner").dataset.kind === "sync") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } location.hash = "#train"; render(); pracBar();
 }
-function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
+function endPractice() { gymDropNo(); PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
 function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
   $("pracnote")?.remove();
@@ -6887,7 +6891,7 @@ document.addEventListener("click", async ev => {
   if (act === "sheetchk") { meApi.sheetCheck(); return; }
   if (act === "sheetfix") { meApi.sheetFix(); return; }
   if (act === "signout") { const n = waitN(); if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    const prac = PRACTICE; if (prac) { PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
+    const prac = PRACTICE; if (prac) { gymDropNo(); PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
     revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); if (prac) location.reload(); return; }   // the settings of the practice are still in memory: a new start drops them, as in endPractice
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
@@ -6996,7 +7000,7 @@ document.addEventListener("click", async ev => {
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
   if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); geoOn(pos); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
-  if (act === "gymhere") { const g = gymBy(b.dataset.id); if (!g) return; if (gymNow() !== g || !settings.gymAt) setGymToday(g); gymQ = null; gymDone(); gymMsg = `You are at ${g.name} today.`;
+  if (act === "gymhere") { const g = gymBy(b.dataset.id); if (!g) return; const a = settings.gymAt, t = isoDay(today0()); if (a?.id !== g.id || (a.until || a.day) < t) setGymToday(g); gymQ = null; gymDone(); gymMsg = `You are at ${g.name} today.`;
     if (geoSt === "on" || geoSt === "ask") { b.querySelector("span").textContent = "Finding…"; const pos = await getPos(); if (pos && gymBy(g.id)) { const g2 = gymBy(g.id); g2.pts = [...(g2.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg += " Its place is saved."; } else gymMsg += " The app could not find its place. Check Location above."; geoSt = ""; await geoRead(); }
     render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); gymFocus(".gymrow.on .gmb"); return; }
@@ -7004,9 +7008,9 @@ document.addEventListener("click", async ev => {
   if (act === "gymdel") { gymUi.ask = true; gymFocus("[data-act=gymkeep]"); return; }
   if (act === "gymkeep") { gymUi.ask = false; gymFocus("[data-act=gymdel]"); return; }
   if (act === "gymdelgo") { gymDropGo(); const g = gymBy(b.dataset.id); if (!g) return; Object.assign(gymUi, { drop: g.id, open: "", ask: false, t: setTimeout(gymDropGo, 9000) }); render(); $("swtoast")?.remove();
-    document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); return; }
+    document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); document.querySelector("#swtoast button").focus({ preventScroll: true }); return; }
   if (act === "gymback") { clearTimeout(gymUi.t); gymUi.open = gymUi.drop; gymUi.drop = null; $("swtoast")?.remove(); haptic("ok"); gymFocus(".gymrow.on .gmb"); return; }
-  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
+  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } gymDropGo(); addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
