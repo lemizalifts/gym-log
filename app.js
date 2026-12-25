@@ -6171,7 +6171,7 @@ function attWd(sign, G) { G = G || attGuard(); if (!G.ok) return null;
    day, N3 short session first on the least reliable weekday, N6 habit line once in the first 12 weeks. N9: two prompts in a row with no
    session pause them for 7 days. After a session that follows an open day: "Back on the plan." once a week (3.2). N10 words: the
    session, one reason, a choice of how; never the miss, never guilt, loss, "should" or "must". */
-const ATT_SHORT = "Short on time? 25 minutes counts. And 25 minutes can turn into 60.", ATT_HABIT = "A gym habit usually takes a few months, and one day off does not undo it.";
+const ATT_SHORT = "Short on time? 25 minutes counts. And 25 minutes can turn into 60.", ATT_HABIT = "One day off does not break a habit.";
 function attNudge(i, p, sdone, low) {
   const a = settings.att; if (!a || !attOwn() || !p || !p.code || p.week < 1 || illDay(i)) return "";
   const key = isoDay(today0()), n = Math.round((today0() - attD0(a)) / dayMs), s = a.s.slice(0, n), last = s.lastIndexOf("1"), pi = s.search(/[01i]\.*$/), prevOpen = pi >= 0 && s[pi] === "0" && n - pi <= 3;
