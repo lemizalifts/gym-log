@@ -9,7 +9,7 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   check('the top bar is under 100 px', a.top < 100, a.top);
   await P.click('.tll[data-ex="2"]'); await W(h, 900); let b = await st(h);
   check('a tap opens that lift and closes the other', b.open.join() === '2' && b.cards === 1, b);
-  check('the open lift is under the top bar', Math.abs(b.y) <= 2, b.y);
+  check('the open lift is directly under the top bar', Math.abs(b.y) <= 2, b.y);
   await P.fill('.tli.on [data-k="0"] [data-a=reps]', '7'); await P.click('.tll[data-ex="0"]'); await W(h, 700); await P.click('.tll[data-ex="2"]'); await W(h, 700);
   check('typed reps stay when another lift is opened', await P.inputValue('.tli.on [data-k="0"] [data-a=reps]') === '7');
   await P.click('.tll[data-ex="3"]');
@@ -30,6 +30,8 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   await h.ev(`(ls.set("gl.mode", {}), render(), 1)`); await W(h, 700);
   for (const [w, ts] of [[320, ''], [320, 'l'], [320, 'xl'], [360, 'l'], [375, 'xl'], [390, 'xl'], [480, '']]) { await P.setViewportSize({ width: w, height: 740 }); await h.ev(`(settings.ts = "${ts}", applyTheme(), render(), 1)`); await W(h, 500);
     const o = await P.evaluate(() => { const r = [...document.querySelectorAll('#top .trrow :is(.trwk,.trchip,.trtools,.fbbtn,.gdbtn,.avatar,h1),#top .mo-clk')].filter(e => e.offsetWidth).map(e => [e.className || e.tagName, e.getBoundingClientRect()]), hit = []; r.forEach(([p, x], i) => r.slice(i + 1).forEach(([q, y]) => { if (!/trwk|H1/.test(p + q) || !/trwk/.test(p + q) || !/H1/.test(p + q)) if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 && !(/trwk/.test(q) && /H1/.test(p))) hit.push(p + '/' + q); })); const t = document.querySelector('#top h1'); return { hit, cut: t.scrollWidth > t.clientWidth, wide: document.documentElement.scrollWidth > innerWidth }; });
+    const ck = await P.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), c = document.querySelector('#top .mo-clk') && r('#top .mo-clk'), s = r('#top .trpl .sub'), l = r('#top .trpl'); return c ? [c.top + c.height / 2 - s.top - s.height / 2, l.right - c.right] : null; });
+    check(`${w} px${ts ? ' text ' + ts : ''}: the session clock is at the right end of the sets line`, !!ck && Math.abs(ck[0]) <= 2 && Math.abs(ck[1]) <= 1, ck);
     check(`${w} px${ts ? ' text ' + ts : ''}: nothing in the top bar overlaps or is cut`, !o.hit.length && !o.cut && !o.wide, o); }
   await h.browser.close();
   const c = await open({ hash: '#train', now: NOW, token: true, vp: [1440, 900] }); await W(c, 900);
