@@ -85,8 +85,8 @@ function gymRows() {
 function meCard() {
   if (!G_.D || !G_.rows.length) return "";
   const done = G_.rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, bests = records().filter(r => r.kind === "best").length;
-  const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
-  const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) run++;
+  const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)), any = w => G_.rows.some(x => x.week === w);
+  const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = any(cur) && fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) if (any(w)) run++;   // a holiday week has no rows: it neither counts nor ends the run
   const nm = settings.name || "You", since = dateForIndex(0).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   return `<section class="card mecard" id="mecard"><div class="mct"><i class="mca" aria-hidden="true">${esc(nm[0].toUpperCase())}</i><div><h2>${esc(nm)}</h2><div class="sub">Training with Gym Nut since ${esc(since)}</div></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
