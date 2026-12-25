@@ -455,3 +455,18 @@ Made by the app. Header row 1.
 | Q | Rules version | app |
 | R | Pieces version | app |
 | U | Seed (row 1): fixes the order of the cards, do not change | app |
+
+## Strength log
+
+Made by the app. Header row 1.
+
+| Column | Header | Kind |
+|---|---|---|
+| A | Date | app |
+| B | Lift | app |
+| C | Paused | app |
+| D | Max kg | app |
+| E | Felt | app |
+| F | Notes | app |
+| G | Done at | app |
+| H to W | S1 kg, S1 reps ... S8 kg, S8 reps | app |

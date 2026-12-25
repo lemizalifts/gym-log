@@ -27,7 +27,7 @@ const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/,
   await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900);
   check('age 15: Review has no card with a lift goal', await h.page.evaluate(() => !!document.querySelector('#view .rix[data-ri="9"]') && !document.querySelector('#view .rix[data-ri="8"]')));
   check('age 15: the saved meet is kept', await h.ev('settings.pl.date') === '2027-01-24' && await h.ev('settings.pl.goal.bench') === 70);
-  check('age 15: Train shows the same 6-rep set, no meet week', await h.ev('(() => { plReps = 3; settings.styles = ["power"]; settings.trMode = "str"; const s = trSbdHtml(); return /top set: [\\d.,]+ kg × 6/.test(s) && !/This week/.test(s); })()'), await h.ev('trSbdHtml().slice(-260)'));
+  check('age 15: Train shows the same 6-rep set, no meet week', await h.ev('(() => { plReps = 3; settings.goals = ["strength"]; settings.styles = ["power"]; settings.trMode = "str"; const s = trSbdHtml(); return /top set: [\\d.,]+ kg × 6/.test(s) && !/This week/.test(s); })()'), await h.ev('trSbdHtml().slice(-260)'));
   check('age 15: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await go({ mut: () => {}, settings: { ...TEEN, std: 'm' } }); t = await text(h);

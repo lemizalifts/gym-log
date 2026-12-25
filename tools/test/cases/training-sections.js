@@ -21,7 +21,7 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   check("no page errors (Muscle)", !a.errs.length, a.errs.slice(0, 3)); await a.browser.close();
 
   // ---- phone 320: Strength
-  const s = await open({ settings: { styles: ["power"], trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 140, bench: 100, deadlift: 180 } } }, ls: LS, hash: "#train", vp: [320, 640] }); await s.page.waitForTimeout(800);
+  const s = await open({ settings: { styles: ["power"], goals: ["strength"], trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 140, bench: 100, deadlift: 180 } } }, ls: LS, hash: "#train", vp: [320, 640] }); await s.page.waitForTimeout(800);
   const sb = await s.page.evaluate(() => { const e = document.querySelector(".sbdnow"); if (!e) return null; const n = [...e.querySelectorAll(".g b")].map(b => parseFloat(b.textContent.replace(/,/g, ""))), r = e.getBoundingClientRect(); return { n, href: e.getAttribute("href"), top: e.querySelector(".tst")?.textContent, fit: r.left >= 0 && r.right <= 320 }; });
   check("Strength: Train shows squat, bench, deadlift and their total, with today's top set", sb && sb.n.length === 4 && Math.abs(sb.n[0] + sb.n[1] + sb.n[2] - sb.n[3]) < 1.5 && /^Next \w+ top set: [\d.]+ kg × \d$/.test(sb.top) && sb.fit, sb);
   await s.ev("(trainHeader(), 1)");
@@ -31,7 +31,7 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   await s.ev('(location.hash = "#progress", 1)'); await s.page.waitForTimeout(600);
   check("Strength: Progress opens on SBD, and SBD comes first", await segs(s.page) === "SBD*,Overview,Strength,Body,Review", await segs(s.page));
   check("no page errors (Strength)", !s.errs.length, s.errs.slice(0, 3)); await s.browser.close();
-  const s0 = await open({ settings: { styles: ["power"], trMode: "str" }, ls: Object.assign({ "gl.cache": { log: [], daily: [] } }, LS), hash: "#train", vp: [320, 640] }); await s0.page.waitForTimeout(800);
+  const s0 = await open({ settings: { styles: ["power"], goals: ["strength"], trMode: "str" }, ls: Object.assign({ "gl.cache": { log: [], daily: [] } }, LS), hash: "#train", vp: [320, 640] }); await s0.page.waitForTimeout(800);
   const e0 = await s0.page.evaluate(() => { const e = document.querySelector(".sbdnow"); return e && { none: e.classList.contains("none"), t: e.textContent }; });
   check("Strength with no SBD numbers yet: Train says where to type them", !e0 || (e0.none && /Progress › SBD/.test(e0.t)), e0);
   check("no page errors (Strength, no numbers)", !s0.errs.length, s0.errs.slice(0, 3)); await s0.browser.close();
