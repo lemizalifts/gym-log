@@ -4751,7 +4751,7 @@ const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 // the row's rest). The cue belongs to the lift: a cue for another lift must not show. Intro week rows are read by name, as before.
 const tempoOf = cue => { const c = String(cue || ""), m = c.match(/\btempo:? +([1-9])-(\d)-([\dx])(?:-(\d))?(?![\d-])/i); if (m) return m.slice(1).map(v => v == null ? null : v.toUpperCase());
   const l = c.split(/[.;](?!\d)/).find(v => /\b(?:down|lower)/i.test(v) && !/\b(?:not|don['’]?t|last)\b/i.test(v)) || "", n = (t, w) => (t.match(new RegExp("(?<![\\d.,–-]|\\d )([1-9]) ?s(?:ec\\w*)? " + w, "i")) || [])[1] || null;
-  const dn = n(l, "(?:down|lower(?:ing)?)\\b(?!\\s+(?:back|body))"); return dn ? [dn, n(c, "(?:pause|hold)\\b(?![^.,]*\\btop\\b)"), n(l, "up\\b"), null] : null; };
+  const dn = n(l, "(?:down|lower(?:ing)?)\\b(?!\\s+(?:back|body))"); return dn ? [dn, n(c, "(?:pause|hold)\\b(?:[^.,]*(?:bottom|stretch)|\\s*(?:[.,;]|$))"), n(l, "up\\b"), null] : null; };
 const tempoTxt = t => t[1] != null && t[2] != null ? t.filter(v => v != null).join("-") : t[0] + " s down" + (t[1] ? `, ${t[1]} s pause` : "") + (t[2] ? `, ${t[2]} s up` : "");
 const tempoBox = cue => { const t = tempoOf(cue); if (!t) return ""; const s = n => n + (n === "1" ? " second" : " seconds"), o = [`lower the weight for ${s(t[0])}`];
   if (t[1] != null) o.push(t[1] === "0" ? "do not pause at the bottom" : `pause for ${s(t[1])} at the bottom`); if (t[2] != null) o.push(/[X0]/.test(t[2]) ? "lift it fast, with control" : "lift it in " + s(t[2])); if (+t[3]) o.push(`wait ${s(t[3])} at the top`);
