@@ -55,6 +55,28 @@
   // Splice: the other half is a card of another type (the same pairs as the frames in the pieces), with a picture that stays the same for this card
   const OTHER = { PW: "EN", PU: "IR", GR: "PU", EN: "PW", IR: "PU", BO: "PU" }, ARTS = { PW: "PW101 PW121 PW123 PW12a PW45 PW64 PW67 PW77 PW81 PW82 PW98", PU: "PU02 PU101 PU113 PU130 PU147 PU211 PU61 PU97", EN: "EN107 EN124 EN17 EN41 EN45 EN58 EN85 EN86 EN93", IR: "IR110 IR163 IR218 IR231 IR235 IR237 IR241 IR250 IR251 IR64" };
   const splice = d => { const l = (ARTS[OTHER[String(d.art).slice(0, 2)]] || ARTS.PU).split(" "); return l[[...(d.serial + d.art)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % l.length]; };
+  /* Ink starved and Colour bleed are different on each card (Kyle, 25 Dec): the numbers come from the card's own serial and
+     picture, so one card always looks the same. The filters stand in the card with a name of their own. */
+  const chance = s => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.charCodeAt(0), 16777619); return () => { a = a + 0x6d2b79f5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; };
+  const between = (r, a, b) => +(a + r() * (b - a)).toFixed(3), LAYER = 'aria-hidden="true" class="mp137is" preserveAspectRatio="none" viewBox="0 0 200 300"';
+  function starved(r, id) {   // the ink runs out from any side or corner, from two sides, or in a band; the streaks run any way
+    const a = r() * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a), len = 100 * Math.abs(x) + 150 * Math.abs(y), kind = r(), e = between(r, 0.5, 0.85), p = v => +v.toFixed(1);
+    const stops = kind < 0.7 ? [[0, 1], [e * 0.62, 0.4], [e, 0]] : kind < 0.85 ? [[0, 1], [e * 0.55, 0], [1 - e * 0.35, 0], [1, 0.9]] : [[0.5 - e * 0.45, 0], [0.5, 1], [0.5 + e * 0.45, 0]];
+    return `<svg ${LAYER}><defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${p(100 - x * len)}" y1="${p(150 - y * len)}" x2="${p(100 + x * len)}" y2="${p(150 + y * len)}">` + stops.map(([o, v]) => `<stop offset="${o.toFixed(3)}" stop-color="#fff" stop-opacity="${v}"/>`).join("")
+      + `</linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300"><rect width="200" height="300" fill="url(#${id}g)"/></mask><filter id="${id}f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${between(r, 0.4, 0.8)} ${between(r, 0.03, 0.07)}" numOctaves="2" seed="${Math.floor(r() * 900) + 1}"/><feColorMatrix values="0 0 0 0 .937 0 0 0 0 .914 0 0 0 0 .863 6 0 0 0 -1.6"/></filter></defs>`
+      + `<g mask="url(#${id}m)"><rect x="-100" y="-50" width="400" height="400" transform="rotate(${Math.round(r() * 180)} 100 150)" filter="url(#${id}f)"/></g></svg>`;
+  }
+  function bled(r, id) {   // [the layer with the ink spots and runs, the filter for the parts of the card]
+    const n = (a, b) => between(r, a, b), long = n(5, 11), thin = n(1.5, 3.5), flat = r() < 0.5, way = Math.floor(r() * 4) * 90 + n(-14, 14), seed = () => Math.floor(r() * 900) + 1;
+    const edge = () => { const k = r() * 1000; return k < 200 ? [k, 0] : k < 500 ? [200, k - 200] : k < 700 ? [k - 500, 300] : [0, k - 700]; };
+    const ink = () => ' style="fill:var(--' + ["ac", "ac", "ac", "fb", "nm"][Math.floor(r() * 5)] + ',var(--ac))"';
+    const spots = Array.from({ length: 5 + Math.floor(r() * 9) }, () => { const [x, y] = edge(); return `<ellipse${ink()} cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${n(8, 46)}" ry="${n(8, 46)}" opacity="${n(0.5, 0.95)}"/>`; }).join("");
+    const runs = Array.from({ length: 4 + Math.floor(r() * 10) }, () => { const w = n(2, 11), l = n(50, 250); return `<rect${ink()} x="${n(-60, 250)}" y="-60" width="${w}" height="${(60 + l).toFixed(1)}" rx="${(w / 2).toFixed(1)}" opacity="${n(0.5, 0.95)}"/>`; }).join("");
+    const css = 'style="position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;border-radius:18px;';   // ink on the pale panel is transparent, so the numbers stay; on the picture it covers
+    return [`<svg ${LAYER} ${css}clip-path:polygon(0 0,82% 0,82% 10%,100% 10%,100% 100%,0 100%);mix-blend-mode:multiply"><defs><filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="${n(0.02, 0.06)}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${n(16, 34)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="${n(0.8, 2.2)}"/></filter>`
+      + `<filter id="${id}b" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="2.6" result="s"/><feGaussianBlur in="s" stdDeviation="${flat ? long : thin} ${flat ? thin : long}" result="b"/><feTurbulence type="fractalNoise" baseFrequency="${n(0.012, 0.04)}" numOctaves="3" seed="${seed()}" result="n"/><feDisplacementMap in="b" in2="n" scale="${n(14, 42)}" xChannelSelector="R" yChannelSelector="G" result="d"/><feBlend in="SourceGraphic" in2="d" mode="multiply" result="m"/><feComposite in="m" in2="SourceGraphic" operator="arithmetic" k1="0" k2="${n(0.55, 0.85)}" k3="${n(0.2, 0.35)}" k4="0"/></filter></defs>`
+      + `<g id="${id}i" filter="url(#${id}s)">${spots}<g transform="rotate(${way.toFixed(0)} 100 150) translate(0 ${way % 180 > 45 && way % 180 < 135 ? 50 : 0})">${runs}</g></g></svg><svg ${LAYER} ${css}clip-path:inset(11.5% 4.5% 40% 4.5%);opacity:${n(0.55, 0.85)}"><use href="#${id}i"/></svg>`, `style="filter:url(#${id}b)"`];
+  }
   // Struck proof crosses out this wrong number; the right one is written above it
   const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
@@ -82,6 +104,11 @@
     let h = fill(src.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = opts.misprint ? null : RAR[opts.rarity];   // a misprint is always a base card, with the Paper border (Kyle, 25 Dec)
     if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
+    if (code === "CL140" || code === "CL196") {
+      const key = String(d.serial) + d.art, r = chance(code + key), id = "gc" + Math.floor(chance(key)() * 1e9).toString(36) + code.slice(2) + "-";
+      if (code === "CL140") h = h.replace(/<svg[^>]*class="mp137is"[\s\S]*?<\/svg>/, () => starved(r, id));
+      else { const [layer, flt] = bled(r, id); h = h.replace('<div class="mp137lb">', () => layer + '<div class="mp137lb">').replace(/(<div class="(?:win|tb|fin136bot)")|(<i aria-hidden="true" class="fin136r")/g, m => m + " " + flt); }
+    }
     defs(LOOKS[code].defs || {});
     return '<div class="gcard t-' + type + ' p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
   }

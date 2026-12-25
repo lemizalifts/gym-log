@@ -472,12 +472,6 @@
 .gcard .wr167burn .wr167m{mask: var(--mk) 0 0/100% 100% no-repeat;}
 .gcard .wr167m > .wr167o{left: 0px; top: 0px; width: 100%; height: 100%; border-radius: 21px;}
 .gcard .mp176mn{z-index: 9; color: rgb(193, 18, 31); white-space: nowrap; pointer-events: none; position: absolute !important; font: 700 7cqw / 1 Caveat, cursive !important;}
-.gcard .mp196b-power > .win,.gcard .mp196b-power > .tb,.gcard .mp196b-power > .fin136bot,.gcard .mp196b-power > .fin136r{filter: url("#mp196bf-power");}
-.gcard .mp196b-pump > .win,.gcard .mp196b-pump > .tb,.gcard .mp196b-pump > .fin136bot,.gcard .mp196b-pump > .fin136r{filter: url("#mp196bf-pump");}
-.gcard .mp196b-grind > .win,.gcard .mp196b-grind > .tb,.gcard .mp196b-grind > .fin136bot,.gcard .mp196b-grind > .fin136r{filter: url("#mp196bf-grind");}
-.gcard .mp196b-engine > .win,.gcard .mp196b-engine > .tb,.gcard .mp196b-engine > .fin136bot,.gcard .mp196b-engine > .fin136r{filter: url("#mp196bf-engine");}
-.gcard .mp196b-iron > .win,.gcard .mp196b-iron > .tb,.gcard .mp196b-iron > .fin136bot,.gcard .mp196b-iron > .fin136r{filter: url("#mp196bf-iron");}
-.gcard .mp196b-body > .win,.gcard .mp196b-body > .tb,.gcard .mp196b-body > .fin136bot,.gcard .mp196b-body > .fin136r{filter: url("#mp196bf-body");}
 .gcard .pc200{position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); z-index: 9; border-radius: 18px; pointer-events: none;}
 .gcard .pc200c{border-color: rgb(216, 214, 208) !important; box-shadow: none !important; background: rgb(236, 233, 226) !important;}
 .gcard .pc200c > .fin136r{display: none !important;}
