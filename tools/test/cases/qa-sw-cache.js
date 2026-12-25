@@ -9,7 +9,7 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
 const sw = fs.readFileSync(path.join(REPO, "sw.js"), "utf8");
 const SHELL = JSON.parse(sw.match(/const SHELL = (\[[\s\S]*?\]);/)[1]);
 const html = fs.readFileSync(path.join(REPO, "index.html"), "utf8");
-const loads = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g), ...["app.js", "setup.js", "plan.js", "cardio.js", "obpc.js", "prog.js"].flatMap(f => [...fs.readFileSync(path.join(REPO, f), "utf8").matchAll(/src="(icons\/[^"]+)"/g)])]
+const loads = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g), ...["app.js", "setup.js", "plan.js", "cardio.js", "me.js", "obpc.js", "prog.js"].flatMap(f => [...fs.readFileSync(path.join(REPO, f), "utf8").matchAll(/src="(icons\/[^"]+)"/g)])]
   .map(m => "./" + m[1].split("?")[0]);
 const missing = [...new Set(loads)].filter(f => !SHELL.includes(f));
 check(`every file index.html loads is in SHELL (${new Set(loads).size} files)`, !missing.length, missing);
