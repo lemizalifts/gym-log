@@ -91,7 +91,7 @@ const ls = {
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 // T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
-const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "plates", "platesLb", "gyms"];
+const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "holdLog", "away", "plates", "platesLb", "gyms"];
 for (const k of SET_LISTS) if (k in settings && !Array.isArray(settings[k])) { if (SET_WORDS.includes(k) && typeof settings[k] === "string" && settings[k]) settings[k] = [settings[k]]; else delete settings[k]; }
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
@@ -274,7 +274,7 @@ document.addEventListener("pointerdown", ev => { if (ev.target.closest('[data-ac
 let meApi = null;
 const meApiLoad = () => meApi ? Promise.resolve(true) : meApiLoad.p || (meApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "me.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_ME_V)) { meApiLoad.p = null; s.remove(); return res(false); } try { meApi = window.GN_ME({ can, awayL, waitN, get PRACTICE() { return PRACTICE; }, get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get exApi() { return exApi; }, get planHold() { return planHold; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get hcRes() { return hcRes; }, set hcRes(v) { hcRes = v; }, get hcBusy() { return hcBusy; }, set hcBusy(v) { hcBusy = v; }, get geoSt() { return geoSt; }, get gymMsg() { return gymMsg; }, set gymMsg(v) { gymMsg = v; }, get meOpen() { return meOpen; }, set meOpen(v) { meOpen = v; }, get meSubDone() { return meSubDone; }, set meSubDone(v) { meSubDone = v; }, get meQ() { return meQ; }, get meOS() { return meOS; }, get PATCH_NOTES() { return PATCH_NOTES; }, set PATCH_NOTES(v) { PATCH_NOTES = v; }, get whoopMsg() { return whoopMsg; }, get obInstall() { return obInstall; }, get prioDraft() { return prioDraft; }, get histMsg() { return histMsg; }, get histLast() { return histLast; }, get demoLib() { return demoLib; }, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hasWearable, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen }); res(true); } catch (e) { meApiLoad.p = null; res(false); } };
   s.onerror = () => { meApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const cvBar = () => { const c = CV(); return c ? `<div class="cvbar" role="status"><span>Coach view · ${esc(c.who ? c.who + "'s sheet" : c.name || "a lifter's sheet")}</span><button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button></div>` : ""; };
 async function cvOpen() {
@@ -344,7 +344,9 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+// cp: a write to a copied row of a Return week (FR7): a row at the end of the Log that has a Prog idx, which a lift added by hand never has
+const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -369,6 +371,8 @@ function rowKeys(data) {
 }
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
+// a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
+const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.awPlace(q, skip); };
 async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -387,9 +391,14 @@ async function rowsCheck() {
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
+    const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
+    if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
+      throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
+    { const [w1, ...a1] = b.key.split("|"), [w2, ...a2] = now[b.id].split("|"); if (!hits.length && tab === "Log" && a1[0] && a1.join("|") === a2.join("|") && names().has(now[b.id]))   // only the week is another one, and it is a week of the plan: a pause moved the row (FR7)
+      throw { code: "moved", own: "moved", q: b.q, msg: `${nice(a1[1] || "")} is in week ${w2} of your sheet now, not in week ${w1}: the plan was paused, or its weeks were changed. Your sets are kept on this phone. Remove the pause or change the week back, then try again.` }; }
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     // the old name is nowhere and the row holds a name this phone has never seen on any row: the name was corrected in place on the PC (not a sort or a deleted row, which bring a known lift here), so the write goes to the same row
-    if (!hits.length && !(known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))))).has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
+    if (!hits.length && !names().has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
     if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
     if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
       const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
@@ -426,7 +435,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}) } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -503,7 +512,7 @@ function flush() {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); });
@@ -672,7 +681,7 @@ function finText(mods) {
 function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
-  return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: minReps(g(4)), rir: teenRir(g(5)), last: g(6),
+  return { added: i + 5 >= ADD0 && !g(27), orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: minReps(g(4)), rir: teenRir(g(5)), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
 let digD = null, digTeen = "";   // the sheet copy that rows and start were read from
@@ -837,9 +846,18 @@ const hasCardioPlan = () => !!cardioGoal();
 const hasMeet = () => !!(settings.pl && settings.pl.date);
 const isIll = () => !!illState();
 const hasInjury = () => (settings.issues || []).length > 0;
-/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). An older saved
-   index.html has no gates.js: then tagged parts stay as they are drawn and can() says no, until the next open. */
-const { can } = window.GN_GATES ? window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }) : { can: () => false };
+/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). hideOff(root)
+   does it at once, for code that reads or moves the parts it has just drawn. An older saved index.html has no gates.js: then every
+   tagged part stays hidden (two :not(#x), to win over desktop.css) and can() says no, until the file is here. It stays so without a connection.
+   gates.js is a start file, not a lazy one: this only repairs a page that lacks it (hence no .src line for lazy-contract.js). */
+let gApi = null;
+const can = q => !!gApi && gApi.can(q), hideOff = el => { if (gApi && gApi.sweep) gApi.sweep(el); };
+const gStart = () => { gApi = window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }); };
+if (window.GN_GATES) gStart();
+else { const st = document.createElement("style"), s = document.createElement("script"); st.textContent = "[data-needs]:not(#x):not(#x){display:none!important}"; document.head.append(st);
+  s.setAttribute("src", "gates.js?v=" + (CFG.version || "")); s.onload = () => { if (!window.GN_GATES) return; gStart(); hideOff(document.body); st.remove(); draw(); };
+  // the new draw waits while a person types in a box of the page
+  const draw = () => { const a = document.activeElement; if (a && a.matches("#view input,#view select,#view textarea")) a.addEventListener("focusout", () => setTimeout(draw), { once: true }); else if (D) render(); }; document.head.append(s); }
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
@@ -1288,14 +1306,21 @@ const wdName = (c, w) => { if (wkDays(w)) return wkDayNames()[dayOff(c, w)] || "
 // week and no col B days, codes past their number of training days have no day and are left out too.
 const weekCodes = w => { if (wkDays(w)) return weekCodes().sort((a, b) => dayOff(a, w) - dayOff(b, w)); const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
   return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : to ? cs.filter(c => +c[1] <= to.length) : cs; };
+/* Holiday pause (FR7, Kyle: option B), built and removed in plan-tools.js: from = first day away, back = first training day,
+   ret = the Return week, n = days away, b = Week 1 start of its block. */
+const awayL = () => settings.away && start && !CV() ? settings.away.filter(p => p && p.b === isoDay(start)) : [];
+// the pause that still runs, or that has no logged session after it
+const awNow = () => awayL().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
+const retW = w => w ? awayL().find(p => p.ret === w) : null;
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
   const w = Math.floor(d / 7) + 1; if (w > 24) return null;
   const mw = maxWeek(); if (mw && w > mw) return { week: w, code: null, over: true };   // #346: the block's last week is over; nothing is planned until the next block
+  { const t = isoDay(dt); if (awayL().some(p => t >= p.from && t < p.back)) return { week: w, code: null, away: true }; }
   const k = (dt.getDay() - start.getDay() + 7) % 7, sw = wkDays(w);   // from the weekday, not d: a time after noon rounds d up
-  if (sw) return { week: w, code: sw[k] === "-" ? null : "D" + sw[k] };
-  return { week: w, code: planCode(k, map, to) };
+  const code = sw ? (sw[k] === "-" ? null : "D" + sw[k]) : planCode(k, map, to);
+  return { week: w, code: code && awayL().length && !rows.some(x => x.week === w && x.day === code) ? null : code };   // a week that a pause cuts has only a part of its sessions
 }
 // the plan's own session on day k (0-6) of a block week
 const planCode = (k, map = codeDays(), to = trainOrder()) => { const wd = ((start.getDay() + 6) % 7 + k) % 7;
@@ -1464,7 +1489,7 @@ function render() {
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
   if (route === "train") { if (tAl) { tAl = null; tKept = 0; } }
   else if (tEnd > Date.now() && document.querySelector("#view .card[data-i]")) { const a = restLive(); tAl = a && { ...a, sig: restSig() }; tKept = 0; }   // the Train cards are still on the page here
-  trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
+  trDraftTake(); VIEWS[route](); hideOff($("view")); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -1489,7 +1514,7 @@ let GUIDES = null, guideSub = "";
 const guideKey = () => route === "train" ? trCardio() ? "plan/cardio" : !trInPlan() || /iron|grind/.test(settings.trMode) ? "" : route : route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && !meApi ? "" : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
 let gdApi = null;   // guide.js
 const guideJs = () => gdApi ? Promise.resolve() : new Promise((res, no) => { const s = document.createElement("script"); s.src = "guide.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_GUIDE_V)) { s.remove(); return no(); } gdApi = window.GN_GUIDE({ get on() { return guideOn; }, set on(v) { guideOn = v; }, get guides() { return GUIDES; }, get DSK() { return DSK; }, $, ls, u18, calmMode, hasWearable, tapWord, guideUp }); res(); };
+  s.onload = () => { if (lazyStale(window.GN_GUIDE_V)) { s.remove(); return no(); } gdApi = window.GN_GUIDE({ get on() { return guideOn; }, set on(v) { guideOn = v; }, get guides() { return GUIDES; }, get DSK() { return DSK; }, can, $, ls, u18, calmMode, hasWearable, tapWord, guideUp }); res(); };
   s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
 const guideLoad = () => guideLoad.p || (guideLoad.p = Promise.all([fetch("guides.json").then(r => r.json()), guideJs()]).then(([g]) => (GUIDES = g), () => { guideLoad.p = null; }));
 let guideOn = null;
@@ -2052,12 +2077,12 @@ function viewToday() {
   if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable())) continue;   // every box is off: no empty part
+    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : can("wearable"))) continue;   // every box is off: no empty part
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2>${cols.length ? `<div class="sub">${secSub(key, cols)}</div>` : ""}</div><span class="tick ${tot && n === tot ? "ok" : ""}">${tot ? n + "/" + tot : ""}</span>${noteRows(key)}</summary><div class="secbody">`;
     // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
-    if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
+    if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -2157,7 +2182,7 @@ function pasteParse(text) {
 // prompt for a watch app's coach; its answer pastes back here
 const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp from baseline (°C, + or -)|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
-const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
+const pasteTile = key => `<button type="button" class="pastetile" data-needs="wearable" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
   const opts = cur => `<option value="">Do not fill</option>${[...new Set(PASTE_F.map(p => p[0]))].map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(pasteName(c))}</option>`).join("")}`;
   let rows = "";
@@ -2165,7 +2190,7 @@ function pasteCard(i) {
       return `<div class="pstrow"><span class="pstl">${esc(r.label)} <b>${esc(r.raw)}</b></span><select data-pastecol="${k}" aria-label="Field for ${esc(r.label)}">${opts(r.col)}</select>${r.col && v == null ? `<span class="pstn bad">Not a number this field takes</span>` : r.col && old !== "" ? `<span class="pstn">${pasteRepl ? "Replaces" : "Keeps"} ${esc(old)}</span>` : ""}</div>`; }).join("")}</div>
     <label class="pstrep"><input type="checkbox" data-act="pasterepl" ${pasteRepl ? "checked" : ""}> Replace numbers that are already there</label>
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
-  return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
+  return `<div class="pastecard" data-needs="wearable"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
     <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
     <button type="button" class="btn alt full" data-act="pasteprompt">Copy the prompt</button><p class="sub">Paste it into the coach in Whoop, Garmin or Fitbit, then paste its answer below.</p>
     <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
@@ -2352,8 +2377,8 @@ function nightAsk(i) {   // under the recovery numbers, only when they are off (
 function nightFood(i) {   // with Food. A drink today is a mark on the coming night. One optional tap: nothing to answer on a day without a drink (Kyle 16 Dec 18:56)
   if (u18() || (hiddenF("U") && hiddenF("V"))) return "";   // RW120: no alcohol under 18
   const m = markOf(i + 1);
-  return m.alc ? `<div class="nightfood on"><span>Alcohol today is marked. Tonight stays out of your HRV and resting heart rate normal.</span> <button type="button" class="linkbtn" data-rec="alcnext" data-v="0">Undo</button></div>`
-    : `<div class="nightfood"><button type="button" class="linkbtn" data-rec="alcnext" data-v="1">+ Add alcohol today</button></div>`;
+  return m.alc ? `<div class="nightfood on" data-needs="adult"><span>Alcohol today is marked. Tonight stays out of your HRV and resting heart rate normal.</span> <button type="button" class="linkbtn" data-rec="alcnext" data-v="0">Undo</button></div>`
+    : `<div class="nightfood" data-needs="adult"><button type="button" class="linkbtn" data-rec="alcnext" data-v="1">+ Add alcohol today</button></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-rec]"); if (!b || !D) return;
@@ -2521,7 +2546,7 @@ function defaultPick(t0 = today0()) {
   if (!p) return t0 > start ? [maxWeek() || 24, weekCodes()[0] || "D1"] : [0, "I1"];   // the clock is past week 24: the block's last week, not Intro day 1
   if (p.code) return [p.week, p.code];
   if (p.over) return [maxWeek(), weekCodes()[0] || "D1"];   // #346: after the block, Train opens its last week
-  for (let k = 1; k < 8; k++) { const t = t0, q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
+  for (let k = 1; k < (p.away ? 170 : 8); k++) { const t = t0, q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
   return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
 }
 const dayRows = (w, d) => { const rs = rows.filter(x => x.week === w && x.day === d), ord = (ls.get("gl.order", {})[w + "|" + d]) || []; if (!ord.length) return rs; const pos = r => { const i = ord.indexOf(r); return i < 0 ? 999 : i; }; return rs.slice().sort((a, b) => pos(a.r) - pos(b.r)); };
@@ -2916,6 +2941,7 @@ function gapOf(x) {
       if (days >= 14 && on < 7) { if (last == null) out = days; else rw = true; }
       if (days >= 84) { away = { days, t }; break; }   // OL15: the way back takes up to 12 weeks
       if (dd(last = t, ref) >= 84) break; } }
+  { const p = !x.arch && retW(x.week); if (p) out = p.n; }
   x.gapRw = rw; x.away = away; gapMemo.set(x, out); return out;
 }
 /* Rulebook OL15: a muscle not trained for 84 days or more. The first session back on a lift is half the last load; each week after it is at most
@@ -2930,7 +2956,7 @@ function backCalc(x, a) {
   const all = hrows.concat(rows).filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && loggedSets(y)).map(y => ({ t: gapT(y), y: lbRow(saneRow(y, true)) })).filter(v => v.t != null && v.t < ref).sort((p, q) => p.t - q.t);
   const top = y => y.s.filter(z => repsOf(z) > 0 && cLoad(y, z) != null).map(z => ({ w: cLoad(y, z), r: repsOf(z) })).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
   const best = l => l.map(v => top(v.y)).filter(Boolean).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
-  const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x))) return null;
+  const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x) && !retW(x.week))) return null;
   const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => K || !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
   if (!(ew(L0) > 0) || !(L0 > 0) || (now && ew(now.w) >= ew(L0))) return null;
   const weeks = v => v ? Math.floor((new Date(ref).setHours(0, 0, 0, 0) - new Date(v.t).setHours(0, 0, 0, 0)) / dayMs / 7 + 0.01) : 0, up = w => { const st = stepFor(x, w), n = at(ew(w) * 1.1 - st / 2 + 1e-6, w); return ew(n) > ew(w) ? n : K ? w - st : snapFrom(w + st, w, st, x); };
@@ -3239,7 +3265,7 @@ function coach0(x) {
   const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss && miss.zero ? fmtL(mk(x), K ? K - miss.zero : miss.zero - B) : "";   // 0 reps at the lightest load there is
   if (stuck) return { load: Lw, reps: e1Min(), t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: " + (old70() ? "" : "try 1 rep, or ") + "swap to an easier version" };
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
-  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the deload week" : "Hold · no added load in the first session after a deload week" };
+  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
   if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
@@ -3755,7 +3781,7 @@ let hcRes = null, hcBusy = false;
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
-const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
+const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "away", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "platesLb", "planTabs"]),
   SET_OBJ = new Set(["deloadAt", "plateMix", "plateMixLb", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets", "sport", "str"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
@@ -3780,7 +3806,7 @@ const tabOk = (k, x = {}) => { const a = ls.get("gl.tabsOk", {}) || {}, sid = se
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
-  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
+  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return setTabFail = 1; } setTabFail = 0;
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0; if (setTab) tabOk("set", { lv: sheetLayoutV });   // remembered for an open on an unchanged sheet
   if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LV() && setTab) runUpgrades().catch(() => {});
@@ -4100,7 +4126,7 @@ function card(x, i) {
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
-  else if (x.gap && !(co.back && !co.back.now) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago${holdBack() ? ". Pick the start load you want" : ""}` };
+  else if (x.gap && !(co.back && (!co.back.now || retW(x.week))) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${retW(x.week) ? "Return week after" : (exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle") + " last trained"} ${x.gap} days ${retW(x.week) ? "away" : "ago"}${holdBack() ? ". Pick the start load you want" : ""}` };
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null;   // ptWW: found with Find my working weight
   const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), sw0) : "")));
@@ -4399,18 +4425,19 @@ function planDl() {
   if (dlC && dlC.r === rows) return dlC.w;
   // Sets per lift, not the week's total: a last week with fewer days or fewer lifts at full sets is a short week, not a deload.
   const mw = maxWeek(), avg = w => { let s = 0, n = 0; for (const x of rows) { const v = x.week === w ? (x.setsPlan ?? x.setsBase ?? x.sets) : 0; if (v > 0) { s += v; n++; } } return n ? s / n : 0; }, last = mw > 1 ? avg(mw) : 0;
-  dlC = { r: rows, w: last > 0 && last <= avg(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
+  let q = mw - 1; while (q > 1 && (retW(q) || !avg(q))) q--;   // the week before, not a holiday week or a Return week
+  dlC = { r: rows, w: last > 0 && last <= avg(q) * 0.75 ? mw : 0 }; return dlC.w;
 }
 const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).includes(w);   // the plan's deload week, or a deload week the person accepted in the review (R7)
 /* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
 const grpDl = y => !y.arch && y.week > 1 && rv(y.week - 1, reviewGroups()[rvSlot(y)][2]) === "DELOAD";
-const isDlRow = y => isDl(y.week) || grpDl(y);
+const isDlRow = y => isDl(y.week) || grpDl(y) || !y.arch && !!retW(y.week);   // a Return week is as light as a deload, so it is no baseline either
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
-function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", null) || {}).fixed) rsLoad(); }
+function rvSets() { if (rsApi) rsApi.sets(); else if (D && ((ls.get("gl.setsfx", null) || {}).fixed || (settings.revSets || {}).aw)) rsLoad(); }
 function rvMark(app, fresh) {
   let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
   if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
@@ -4442,7 +4469,7 @@ function applyMode() {
     if (gs.some(g => sore.includes(g)) && rirT(x.rir) < 3) { x.rir = "3"; x.rirNote = "still sore"; x.capped = true; } }); }
   rs.forEach(x => { const d = gapOf(x); x.gap = d;   // R12; P12: the whole return week at 3+ reps in reserve, no failure set
     if (d || x.gapRw) { x.capped = true; if (rirT(x.rir) < 3 || /F/.test(x.rir)) { x.rir = "3"; x.rirNote = "back after a break"; } }
-    if (!d || x.lpd === "skip") return; const n = loggedSets(x);
+    if (!d || x.lpd === "skip" || retW(week)) return; const n = loggedSets(x);
     x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
@@ -4781,7 +4808,11 @@ async function skipChange() {
   const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
   if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
     const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
-  const q0 = head(); if (!q0) return; const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const q0 = head(); if (!q0) return; if (q0.aw) {   // a holiday pause can be in the sheet already, with its answer lost: the sheet is read first, and nothing is sent meanwhile
+    let bad; await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; }));
+    if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
+    hardErr = false; return flush(); }
+  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
   const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
@@ -5069,7 +5100,7 @@ function sugOf(w, k) {
   // the review of a deload week (the plan's own, an accepted R7 week, or a group set to DELOAD last review): the sheet writes "Deload week" (the week that ended, not advice), and that week's lower
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
-  if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
+  if (s && (isDl(w) || retW(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : `HOLD (back to your normal sets after the ${retW(w) ? "Return" : "deload"} week)`;
   if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = sc5(rv(w, "R")), so = sc5(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
@@ -5334,7 +5365,7 @@ let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
-    progApi = window.GN_PROG({ noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
+    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
       BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
@@ -5351,7 +5382,7 @@ function viewProgress0() {
   if (sub === "cardio") { if (cdApi) $("view").innerHTML = cdApi.progCardioView(); else lazyPage(cdApiLoad); moProg(); return; }
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
   if (!progApi && (sub === "pl" || (!isDsk() && !progFail))) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
-  if (sub === "pl") { $("view").innerHTML = progApi.plView(); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
+  if (sub === "pl") { $("view").innerHTML = progApi.plView(); hideOff($("view")); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -5395,8 +5426,8 @@ function viewProgress0() {
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, f0 = wtFirstAvg(tIdx), sw = f0 == null ? null : Math.round(bwNum(f0) * 10) / 10, wr = wtRate(tIdx);
   const chg = num(rv(w, RV.chg)), chgOk = chg != null && lastAvg != null && Math.abs(bwNum(chg)) > lastAvg * 0.005;
   const trendKpi = `<div class="kpi"><div class="v">${wr.rate == null ? "–" : (wr.rate >= 0 ? "+" : "−") + Math.abs(bwNum(wr.rate)).toFixed(2)}</div><div class="l">${wr.rate == null ? "4-week trend: not enough weigh-ins yet" : `4-week trend, ${bwU()} a week`}</div></div>`;
-  if (u18()) h += `<section class="card"><h2>Body weight</h2><div class="kpis">${trendKpi}</div><div class="hint">Weigh in on 4 or more mornings a week. The trend uses the last 4 weeks.</div></section>`;
-  else h += `<section class="card"><h2>Body weight</h2><div class="kpis">
+  if (u18()) h += `<section class="card" data-needs="body"><h2>Body weight</h2><div class="kpis">${trendKpi}</div><div class="hint">Weigh in on 4 or more mornings a week. The trend uses the last 4 weeks.</div></section>`;
+  else h += `<section class="card" data-needs="body adult"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
     ${trendKpi}
     <div class="kpi"><div class="v">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "−") + Math.abs(lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} ${bwU()})` : ""}</div></div></div>
@@ -5411,9 +5442,9 @@ function viewProgress0() {
   S.sets = h; h = "";
   // recovery
   const prev = w > 0 ? w - 1 : null;
-  const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => (hasWearable() || !/Restorative|Recovery|HRV|RHR/.test(r[0])) && !(calmMode() && r[0] === "Calories"));
+  const WN = ' data-needs="wearable"', rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest, WN],["Recovery %", RV.rec, WN],["HRV ms", RV.hrv, WN],["RHR bpm", RV.rhr, WN],["Calories", RV.kcal, ' data-needs="body"'],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => (r[2] !== WN || can("wearable")) && !(calmMode() && r[0] === "Calories"));   // the phone page copies the text of these rows: a tag alone is not enough
   h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
-    ${rec.map(([l, c]) => `<tr><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
+    ${rec.map(([l, c, needs = ""]) => `<tr${needs}><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
   S.recovery = h;
   const prList = rows.filter(x => loggedSets(x) && isPR(x)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8);
   S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
@@ -5434,7 +5465,7 @@ function viewProgress0() {
   const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), ...(progApi && sub === "strength" ? progApi.stCards().map(([t, h]) => stTag(t, h)) : []), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), pt("body"), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
-  $("view").innerHTML = stTabs + pick.join("");
+  $("view").innerHTML = stTabs + pick.join(""); hideOff($("view"));
   if (progApi && !isDsk()) progApi.phone(sub, $("view"), stTab, w);
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
@@ -5535,7 +5566,7 @@ function strengthMore() {
       ${ks.map(k => { const o = P[k], f = n => { const F = plForecast(o, nowWk + n, nowWk); if (!F) return "–"; const r = o.e1 * (0.01 + 0.005 * n); return `${plKg(plN25(F.at - r))}–${plKg(plN25(F.at + r))}`; }; return `<tr><td>${PL_NAME[k]}</td><td class="n">${plKg(o.e1)}</td><td class="n">${f(4)}</td><td class="n">${f(8)}</td></tr>`; }).join("")}</table><p class="hint">A forecast, not a promise. Lifts need 3 weeks with a logged set to show here.</p></section>`;
     if (PL_KEYS.every(k => P[k]) && !u18()) { const tot = PL_KEYS.reduce((a, k) => a + P[k].e1, 0), bw = bwAt(), L = compLadder("pl_total", bw);
       if (L) { const tiers = [[2, "Local"], [3, "Regional"], [4, "National"], [6, "Continental"]];
-        out.place = `<section class="card dsplace"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
+        out.place = `<section class="card dsplace" data-needs="adult"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
           ${tiers.map(([i, n]) => { const v = L[2][i], gap = tot - v; return `<tr><td>${n}</td><td class="n">${plKg(v)}</td><td class="n ${gap >= 0 ? "up" : ""}">${gap >= 0 ? "Would win" : plKg(plN25(-gap)) + " kg short"}</td></tr>`; }).join("")}</table>
           <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold.</p></section>`; } } }
   // DS15 variants and gyms
@@ -5628,7 +5659,7 @@ function bodyCharts(tIdx) {
   const W = 340, H = 150, L = 34, R = 34, T = 12, B = 24, n = v => num(v);
   const ax = (x0, x1, y0, y1) => ({ X: x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y: y => T + (y1 - y) / ((y1 - y0) || 1) * (H - T - B) });
   const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }); };
-  const card = (t, sub, svg, hint) => `<section class="card dych"><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
+  const card = (needs, t, sub, svg, hint) => `<section class="card dych" ${needs}><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
   let out = "";
   // DY2 weigh-in calendar: last 5 weeks, filled = weighed in (K2)
   if (!calmMode() && !u18()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let any = 0;
@@ -5638,9 +5669,9 @@ function bodyCharts(tIdx) {
       const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
       let g = `<svg class="chart dycal" viewBox="0 0 ${7 * (cw + 4)} ${svgH}" role="img" aria-label="Weigh-in calendar">` + "MTWTFSS".split("").map((d, k) => `<text x="${k * (cw + 4) + cw / 2}" y="11" text-anchor="middle">${d}</text>`).join("");
       cells.forEach(([i, v], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${ch - 1}" rx="4" fill="${col(v)}" stroke="var(--line)"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
-      out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--card))"></span> weighed in. An empty square = no weigh-in. The square with the thick outline is today. 4 or more a week is enough for your trend.`); } }
+      out += card('data-needs="body adult"', "Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--card))"></span> weighed in. An empty square = no weigh-in. The square with the thick outline is today. 4 or more a week is enough for your trend.`); } }
   // DY3 hard sets per week against weekly HRV
-  if (hasWearable()) { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
+  { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
     const last = wk.slice(-8); if (last.filter(x => x[1]).length >= 2) { const sm = Math.max(...last.map(x => x[1]), 10), hv = last.map(x => x[2]).filter(v => v != null), h0 = hv.length ? Math.min(...hv) - 3 : 0, h1 = hv.length ? Math.max(...hv) + 3 : 1;
       const bw = (W - L - R) / last.length, Yb = v => H - B - v / sm * (H - T - B), Yh = v => T + (h1 - v) / ((h1 - h0) || 1) * (H - T - B);
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hard sets and HRV by week">`;
@@ -5648,14 +5679,14 @@ function bodyCharts(tIdx) {
       const hp = last.map(([, , v], k) => v != null ? [L + k * bw + bw / 2, Yh(v)] : null).filter(Boolean);
       if (hp.length > 1) g += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${hp.map(p => p.join(",")).join(" ")}"/>` + hp.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--red)"/>`).join("");
       g += `<text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(sm)}</text>${hv.length ? `<text x="${W - R + 4}" y="${T + 8}">${Math.round(h1)}</text><text x="${W - R + 4}" y="${H - B}">${Math.round(h0)}</text>` : ""}</svg>`;
-      out += card("Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
+      out += card('data-needs="wearable"', "Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
   // DY4 sleep against next-day HRV
-  if (hasWearable()) { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
+  { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
     if (pts.length >= 5) { const x0 = Math.floor(Math.min(...pts.map(p => p[0]))), x1 = Math.ceil(Math.max(...pts.map(p => p[0]))), y0 = Math.min(...pts.map(p => p[1])) - 3, y1 = Math.max(...pts.map(p => p[1])) + 3, A = ax(x0, x1, y0, y1);
       const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep against HRV">` + pts.map(p => `<circle cx="${A.X(p[0])}" cy="${A.Y(p[1])}" r="3.5" fill="var(--mut)" opacity=".6"/>`).join("");
       g += `<line x1="${A.X(x0)}" y1="${A.Y(my + b * (x0 - mx))}" x2="${A.X(x1)}" y2="${A.Y(my + b * (x1 - mx))}" stroke="var(--red)" stroke-width="2.5"/>${(y => `<text class="mo-endl" x="${A.X(x1)}" y="${y < T + 10 ? y + 16 : y - 8}" text-anchor="end" style="fill:var(--red)">Trend</text>`)(A.Y(my + b * (x1 - mx)))}<text x="${L}" y="${H - 6}">${x0} h</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${x1} h</text><text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${Math.round(y0)}</text></svg>`;
-      out += card("Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
+      out += card('data-needs="wearable"', "Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
   // DY5 calories against target, protein as dots
   if (!calmMode()) { const days = []; for (let i = Math.max(0, tIdx - 13); i <= tIdx; i++) days.push([i, n(dval(i, "K")), n(dval(i, "L"))]);
     const kt = n(tgt("Calorie target, now")), pt = n(tgt("Protein target")); if (days.filter(d => d[1] != null).length >= 3) {
@@ -5665,7 +5696,7 @@ function bodyCharts(tIdx) {
       if (kt) g += `<line x1="${L}" x2="${W - R}" y1="${Yk(kt)}" y2="${Yk(kt)}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${L - 4}" y="${Yk(kt) + 4}" text-anchor="end">${Math.round(kt)}</text>`;
       g += `<text x="${L}" y="${H - 6}">${lb(days[0][0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lb(days[days.length - 1][0])}</text><text x="${W - R + 4}" y="${T + 8}">${Math.round(pm)} g</text></svg>`;
       const on = days.filter(d => d[1] != null && kt && Math.abs(d[1] - kt) <= kt * .1).length, logged = days.filter(d => d[1] != null).length;
-      out += card("Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
+      out += card('data-needs="body"', "Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
   // DY6 tape change per site (K6): site order, one colour (teal) for up and down, each bar says if the change is real
   if (!calmMode() && !u18()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(tapeOk) : [];
     const ch = TAPE_SITES.map(st => { const c = tapeChange(st, Tp); return c ? [st, c] : null; }).filter(Boolean);
@@ -5674,7 +5705,7 @@ function bodyCharts(tIdx) {
       ch.forEach(([st, c], k) => { const d = c.d, y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="color-mix(in srgb,var(--cyan,#19D3DA) ${c.real ? 90 : 25}%,var(--card))" stroke="color-mix(in srgb,var(--cyan,#19D3DA) 75%,var(--ink))"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${esc(tapeLbl(c))}</text>`; });
       const lim = ch.filter(([st, c]) => tapeLimb(st) && c.real), bwA = wAvg, t0 = lim.length ? lim[0][1].a : null, bw0 = t0 ? bwA(Math.max(0, Math.min(tIdx, /^\d{4}-\d\d-\d\d$/.test(t0.date) ? dailyIndexFor(new Date(t0.date + "T00:00:00")) : 4 + (t0.week - 1) * 7))) : null, bw1 = bwA(tIdx);
       const fat = lim.length && bw0 && bw1 && Math.abs(bw1 - bw0) / bw0 >= 0.01;   // App Feature Evidence 7.2: limb change while body weight moved 1%+
-      out += card("Tape: change per site", "Change since your first measurement, in cm. Arms, thighs and calves: the last entry in each 4 weeks counts.", g + "</svg>", `Solid bar = a real change (bigger than your measuring spread). Pale bar = within measuring spread.${fat ? " Body weight also changed, so part of the arm, thigh or calf change may be fat or water." : ""}`); } }
+      out += card('data-needs="body adult"', "Tape: change per site", "Change since your first measurement, in cm. Arms, thighs and calves: the last entry in each 4 weeks counts.", g + "</svg>", `Solid bar = a real change (bigger than your measuring spread). Pale bar = within measuring spread.${fat ? " Body weight also changed, so part of the arm, thigh or calf change may be fat or water." : ""}`); } }
   return out;
 }
 
@@ -5816,7 +5847,8 @@ function viewPlan() {
     what = byWk ? (w === 0 ? "Intro days" : "Week " + w) : sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines";
   $("top").innerHTML = isDsk() ? head("Plan", what, `${byWk ? `<div class="row2">${stepper("plw-", "plw+", wk)}</div>` : ""}${nav}`) : byWk ? weekTop("Plan", `<b class="num">${wk}</b>`, nav, "plw-", "plw+") : weekTop("Plan", what, nav);
   let h = "";
-  const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes(w);
+  const awT = (sub === "week" || sub === "program") && w && awayL().length ? pt("awTop", w) : "";
+  const gone = awT && !rows.some(x => x.week === w), codes = w === 0 ? ["I1", "I2", "I3"] : awT ? weekCodes(w).filter(c => rows.some(x => x.week === w && x.day === c)) : weekCodes(w);   // the days that moved are not listed as empty
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
   if (sub !== "week" && !(sub === "cardio" ? cdApi : plApi)) return lazyPage(sub === "cardio" ? cdApiLoad : plApiLoad);
   if (sub === "week") { plApiLoad(); cdApiLoad(); }   // the other Plan pages then open at once
@@ -5826,8 +5858,8 @@ function viewPlan() {
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
     const ph = !DSK;   // US47 (Kyle 24 Dec): on the phone each day is a block, and today is open with its exercises
-    h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
-    const days = w === 0 ? 4 : 7, cdP = {};
+    h += ph ? `<div class="wkp${w > 0 && isDl(w) ? " dlweek" : ""}">${w > 0 && isDl(w) ? `<p class="wkdl"><span class="dlchip">Deload week</span></p>` : ""}${awT}<div class="plist">` : `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2>${awT}<div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
+    const days = w === 0 ? 4 : gone ? 0 : 7, cdP = {};
     try { const cp = cardioPlan(), t0 = today0(), m = addD(t0, -(((t0.getDay() + 6) % 7))); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(addD(m, d.k))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
     const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
@@ -5839,7 +5871,7 @@ function viewPlan() {
       else h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : skipped(w, c) ? offTxt(w, c) : isT ? "Today" : ""}</span></a>`
               : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${ph ? "wkd " : ""}${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span>${ph ? '<span class="wkb">' : ""}<b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span>${ph ? "</span>" : ""}</${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
     }
-    h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}</div>` + holdCard() : `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
+    h += ph ? `</div>${w && !h.includes('class="wko"') ? swBtn(w) : ""}${pt("aw", w)}</div>` + holdCard() : `</div>${w ? swBtn(w) + pt("aw", w) : ""}</section>` + holdCard();
   } else if (sub === "program" && !DSK && codes.length) {
     h = plApi.dayDeck(w, codes) + plApi.pbLine("block", "Whole block", `${maxWeek()} weeks`, pt("block", 1)) + `<div class="dkedit"><button type="button" class="btn full" data-act="pled">Edit plan: days and exercises</button></div>`;
   } else if (sub === "program") {
@@ -5878,7 +5910,7 @@ function viewPlan() {
     h += !isDsk() ? plApi.exPhone(names, used, n => credText(credOf(n)), grpOf, machQ) : `<section class="card"><h2>Exercises</h2><p class="sub">${names.length} exercises. The ones you use show their machine settings. ${tapWord(1)} any other one to set it up.</p><input id="machSearch" type="search" maxlength="100" class="search" placeholder="Search exercises" autocomplete="off" value="${esc(machQ)}">
       ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g), hits = machQ ? ns.filter(n => qHit(n, machQ)).length : ns.length; return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${(machQ ? hits : open[g]) ? "open" : ""}${hits ? "" : " hidden"}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(row).join("")}</details>` : ""; }).join("")}</section>`;
   }
-  $("view").innerHTML = h;
+  $("view").innerHTML = sub === "program" ? awT + h : h;
 }
 document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mlite") || !d.open || d.dataset.filled) return; d.dataset.filled = 1; d.insertAdjacentHTML("beforeend", plApi.exForm(d.dataset.lite)); }, true);
 /* plan.js (app split plan): loaded on first use. plApi is null until then. */
@@ -7273,7 +7305,7 @@ function swMove(w, s, c, k) {
   a[from] = "-"; open.forEach(i => { a[i] = "-"; }); line.forEach((z, i) => { a[days[i]] = z; }); return { s: a.join("") };
 }
 const swDiff = (a, b) => [...b].flatMap((z, k) => z !== "-" && a[k] !== z ? [["D" + z, a.indexOf(z), k]] : []);
-const swCan = w => !CV() && !PRACTICE && !!start && w >= 1 && w <= maxWeek() && swToday(w) <= 6;
+const swCan = w => !CV() && !PRACTICE && !!start && w >= 1 && w <= maxWeek() && swToday(w) <= 6 && !awayL().some(p => p.back > isoDay(addD(start, w * 7 - 7)) && p.from < isoDay(addD(start, w * 7)));   // shortcut: no day change or skip in a week that a holiday pause cuts; add it if people ask
 const swBtn = (w, t = "Change days this week", cl = "") => swCan(w) ? `<button type="button" class="linkbtn swbtn${cl}" data-act="swopen" data-w="${w}">${swToday(w) < 0 && !cl ? `Change days in week ${w}` : t}</button>` : "";
 const swFrom = (w, k) => { const s = wkDays(w); if (!s || s[k] === "-" || swToday(w) > 6) return ""; const o = planStr().indexOf(s[k]); return o === k ? "" : `<small class="hl">Moved from ${wkDayNames()[o]} this week</small>`; };
 // what happens to the other sessions, in words
@@ -7828,8 +7860,9 @@ document.addEventListener("change", async ev => {
     if (el.dataset.set === "dob" && u18() && (settings.goals || []).includes("fatloss")) { settings.goals = settings.goals.filter(g => g !== "fatloss"); if (!settings.goals.length) settings.goals = ["fitness"]; }   // under 18: no fat-loss goal (Fuel 24A.19)
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
-  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
-    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : "", false); saveSettings(); digest(); }   // the changed weeks move with the block
+  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se || awNow()) { flash(el.closest(".f") || el, se || "Your plan is paused. Remove the pause on Plan › Week first."); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
+    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : "", false); const by = Math.round((start - s0) / dayMs), mv = t => isoDay(addD(parseDay(t), by)); if (settings.away) settings.away = settings.away.map(p => p && p.b === isoDay(s0) ? { ...p, b: isoDay(start), from: mv(p.from), back: mv(p.back) } : p);
+      saveSettings(); digest(); }   // the changed weeks and an old pause move with the block
     if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; ls.set("gl.cache", D); enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
   // train
@@ -8838,7 +8871,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cp
 function compCard() {
   if (u18()) return "";
   const L = compData(), sex = stdF() ? "women's" : "men's";
-  if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
+  if (!L.length) return `<section class="card comp" data-needs="adult"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
   const tots = L.filter(p => p.parts), T = tots[0], lifts = L.filter(p => !p.parts);
   const tag = p => ({ squat: "S", bench: "B", deadlift: "D", snatch: "Sn", cleanjerk: "C&J" })[p.key] || p.label;
@@ -8854,7 +8887,7 @@ function compCard() {
     return `<div class="cpa-strip"><div class="cpa-sg">${COMP_LV.map((l, k) => `<button type="button" data-cpk="${k}" aria-label="${esc(l[0])}" aria-pressed="${k === sel}" class="${k === sel ? "on" : ""}" style="background:${k === 9 && !cvOn() ? COMP_PRISM : compBg(k)}"></button>`).join("")}</div><i class="cpa-you" style="left:${pos}%"></i><span class="cpa-yt" style="left:${pos}%">You</span></div>
       <div class="cpa-note">${compGem(sel, 2)}<div><b>${esc(COMP_LV[sel][0])}</b>${sel === P.k ? ' <span class="cpa-me">You</span>' : ""}<div class="sub">${sel ? (P.cut[sel] ? "Total from " + kgT(P.cut[sel]) + " kg" : "No meet data for this level") : "The start"}${sel > P.k && P.cut[sel] ? " · " + kgT(P.cut[sel] - P.kg) + " kg to go" : ""}</div></div></div>`; };
   const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div><span data-cpk="${P.k}">${compGem(P.k, big ? 5 : 3)}</span></div>${lvl(P)}${big && P.key === "pl_total" ? strip(P) : bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
-  return `<section class="card comp cpa"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
+  return `<section class="card comp cpa" data-needs="adult"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
     ${T ? hero(T, true) : ""}${tots.slice(1).map(P => hero(P, false)).join("")}
     <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span><span data-cpk="${p.k}">${compGem(p.k, 3)}</span></div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
       ${noMax() ? "" : `<div class="cpa-att">${att(p).map((a, i) => `<div><i>${["1st", "2nd", "3rd"][i]}</i><b>${kgT(a)}</b></div>`).join("")}</div>`}${p.b && p.b.tng ? `<small class="cpa-tng">From touch-and-go sets. Log a paused set for meet form.</small>` : ""}</div>`).join("")}</div>
@@ -9369,7 +9402,7 @@ function tapeCard() {
   const T = tapeRows().filter(tapeOk); if (!T.length) return "";
   const done = T.filter(t => tMean(t) != null);
   const first = s => tapeUse(s, T)[0], last = s => tapeUse(s, T).slice(-1)[0];
-  return `<section class="card tapec"><div class="ch"><div><h2>Measurements</h2><div class="sub">Waist: every 2 weeks or more. Arms, thighs, calves: every 4 weeks.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
+  return `<section class="card tapec" data-needs="body adult"><div class="ch"><div><h2>Measurements</h2><div class="sub">Waist: every 2 weeks or more. Arms, thighs, calves: every 4 weeks.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
     ${done.length ? `<table class="t"><tr><th>Site</th><th style="text-align:right">First</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th></tr>${TAPE_SITES.map(s => { const a = first(s), b = last(s); if (!b) return ""; const c = tapeChange(s, T);
       return `<tr><td>${esc(s)}</td><td class="n">${fmtKg(tMean(a))}</td><td class="n">${fmtKg(tMean(b))}</td><td class="n">${a === b ? "–" : c ? `${c.d >= 0 ? "+" : "−"}${fmtKg(Math.abs(c.d))}<br><small>${c.real ? "real" : "within spread"}</small>` : "<small>too soon</small>"}</td></tr>`; }).join("")}</table>` : `<p class="sub">No readings yet. ${tapWord(1)} Measure in the morning before food.</p>`}</section>`;
 }
@@ -9415,13 +9448,13 @@ function saveTapeLocal() {
 function healthCard() {
   const t = dailyIndexFor(today0()), last = Math.min(t, D.daily.length - 1);
   const avg = (col, a, b) => { const v = []; for (let i = Math.max(0, a); i <= Math.min(b, D.daily.length - 1); i++) { const x = num(dval(i, col)); if (x != null) v.push(col === "AC" ? (num(hoursIn(dval(i, col))) ?? x) : x); } return v.length >= 3 ? v.reduce((p, q) => p + q, 0) / v.length : null; };
-  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]].filter(m => hasWearable() || !/^[UVT]$/.test(m[1]));
+  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]].filter(m => can("wearable") || !/^[UVT]$/.test(m[1]));
   const rowsH = M.map(([l, c, u, dec, good]) => { const now = avg(c, last - 13, last), prev = avg(c, last - 27, last - 14), series = []; for (let i = Math.max(0, last - 27); i <= last; i++) series.push(num(dval(i, c)));
     const d = now != null && prev != null ? now - prev : null, pct = d != null && prev ? d / prev : 0, cls = d == null || Math.abs(pct) < 0.03 ? "" : (d * good > 0 ? "up" : "down");
     return { l, c, now, d, pct, cls, html: `<tr><td>${l}</td><td>${spark(series)}</td><td class="n">${now != null ? (dec ? now.toFixed(1) : Math.round(now).toLocaleString("en-GB")) + (u ? " " + u : "") : "–"}</td><td class="n ${cls}">${d == null ? "" : (d >= 0 ? "+" : "") + (dec ? d.toFixed(1) : Math.round(d))}</td></tr>` }; });
   const g = k => rowsH.find(r => r.c === k), tips = [];
   if (g("AC").now != null && g("AC").now < 7) tips.push("7 hours of sleep or more a night is the cheapest way to grow.");
-  if (hasWearable() && g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
+  if (can("wearable") && g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
   if (rowsH.every(r => r.now == null)) return "";
   return `<section class="card"><h2>Recovery trends</h2><div class="sub">Last 14 days against the 14 before.</div><table class="t">${rowsH.map(r => r.html).join("")}</table>${tips.map(t2 => `<div class="nexttip">${esc(t2)}</div>`).join("")}</section>`;
 }
@@ -9850,8 +9883,8 @@ const photoURL = {};
 async function photoSrc(id) { if (photoURL[id]) return photoURL[id]; const b = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).blob(); return (photoURL[id] = URL.createObjectURL(b)); }
 let ppose = "front";
 function photoCard() {
-  if (!settings.drive) return `<section class="card photoc"><h2>Progress photos</h2><p class="sub">Photos go to a folder the app makes in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
-  return `<section class="card photoc"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
+  if (!settings.drive) return `<section class="card photoc" data-needs="body"><h2>Progress photos</h2><p class="sub">Photos go to a folder the app makes in your own Google Drive. The app can only see files it made, nothing else in your Drive.</p><button type="button" class="btn full" data-act="pconnect">Connect Google Drive</button></section>`;
+  return `<section class="card photoc" data-needs="body"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
     <div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
     <div class="pcmp" id="pcmp"><div class="sk" style="height:220px"></div></div>
     <label class="btn full pbtn">${pBusy ? "Uploading…" : `Add ${ppose} photo`}<input type="file" accept="image/*" id="pfile" hidden${pBusy ? " disabled" : ""}></label></section>`;
@@ -10913,7 +10946,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-st
 let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
-    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1] });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, awNow, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }
@@ -10944,7 +10977,7 @@ const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
 const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
     records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");

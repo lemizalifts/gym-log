@@ -6,12 +6,12 @@
    Rules (Attendance and Nudges 2026, Part 4.1 to 4.3): weeks, not days in a row; a run shows only at 2 weeks or more and never
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
-   Wearable numbers only behind hasWearable(). Motion follows the app's reduced-motion setting. */
-window.GN_RECAP_V = "1.356.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+   A page that depends on a setting says so: needs: "wearable" (gates.js); yearPages leaves it out. Motion follows the app's reduced-motion setting. */
+window.GN_RECAP_V = "1.357.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
-const { $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
-  records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
+const { can, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+  records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
 const dd = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -101,7 +101,7 @@ function cardsIn(a, b) {   // badges (the app's cards) earned in the range, by t
   return badges().filter(x => x[2] && when[x[1]] && (d => d >= a && d < b)(new Date(when[x[1]] + "T12:00:00"))).sort((x, y) => (y[3] || 0) - (x[3] || 0));
 }
 function wear(a, b) {
-  if (!hasWearable() || !G.D || !G.D.daily) return null; let steps = 0, sl = 0, ns = 0, nd = 0;
+  if (!G.D || !G.D.daily) return null; let steps = 0, sl = 0, ns = 0, nd = 0;
   for (let i = 0; i < G.D.daily.length; i++) { const d = dateForIndex(i); if (d < a || d >= b) continue; const s = num(dval(i, "AX")), z = num(dval(i, "AC")); if (s) { steps += s; nd++; } if (z) { sl += z; ns++; } }
   return steps || ns ? { steps, nd, sleep: ns ? sl / ns : null, ns } : null;
 }
@@ -190,7 +190,7 @@ function yearPages() {
   const hrs = st.minsT / 60, fav = st.dow.indexOf(Math.max(...st.dow));
   P.push({ id: "sessions", c: "t", k: "Sessions", big: n0(st.n), u: st.n === 1 ? "session" : "sessions", l: `You trained in ${plural(st.wks.length, "week")} of ${lbl}. ${DOW[fav]} was your most common day.`,
     list: [["Hours timed", st.nTimed ? (hrs < 10 ? fmtKg(hrs) : n0(hrs)) + " h over " + plural(st.nTimed, "session") : "No timed sessions"], ["New bests", n0(st.recs.length)], ["Exercises", n0(Object.keys(st.exSets).length)]] });
-  if (!u18() && st.run.n >= 2) P.push({ id: "run", c: "c", k: "Longest run of weeks", big: String(st.run.n), u: "weeks in a row with training", l: `From the week of ${dd(st.run.from)} to the week of ${dd(st.run.to)}. Weeks you marked as ill did not end the run.` });
+  if (!u18() && st.run.n >= 2) P.push({ id: "run", needs: "adult", c: "c", k: "Longest run of weeks", big: String(st.run.n), u: "weeks in a row with training", l: `From the week of ${dd(st.run.from)} to the week of ${dd(st.run.to)}. Weeks you marked as ill did not end the run.` });
   P.push(...qAt("jump"));
   const BL = bestLifts(st); if (BL.length) P.push({ id: "best", c: "t", k: "Best lifts", big: "", l: `Your top set on the strongest lift of each muscle group in ${lbl}.`, list: BL.map(li => [liftName(li), topTxt(li.top)]) });
   if (J.length) P.push({ id: "jump", c: "a", k: "Biggest jumps", big: "+" + Math.round(J[0].p) + "%", u: liftName(J[0].li), l: `From ${topTxt(J[0].first)} in ${MON[J[0].first.d.getMonth()]} to ${topTxt(J[0].later)} in ${MON[J[0].later.d.getMonth()]}.`, list: J.slice(1, 4).map(j => [liftName(j.li), "+" + Math.round(j.p) + "%"]) });
@@ -200,14 +200,14 @@ function yearPages() {
   const gs = Object.entries(st.gymN).filter(g => gymName(g[0])).sort((x, y) => y[1] - x[1]);
   if (gs.length) P.push({ id: "gyms", c: "p", k: "Places trained", big: String(gs.length), u: gs.length === 1 ? "gym" : "gyms", l: `Most of your sessions were at ${gymName(gs[0][0])}: ${plural(gs[0][1], "session")}.`, list: gs.slice(0, 5).map(g => [gymName(g[0]), plural(g[1], "session")]) });
   const cd = cardsIn(a, b); if (cd.length) P.push({ id: "cards", c: "d", k: "Cards pulled", big: String(cd.length), u: cd.length === 1 ? "badge earned" : "badges earned", l: `The rarest: ${cd[0][1]} (${RARITY_N[cd[0][3] || 0]}).`, list: cd.slice(0, 5).map(x => [x[1], RARITY_N[x[3] || 0]]), rc: cd.slice(0, 5).map(x => rarityCol(x[3] || 0)) });
-  const w = wear(a, b); if (w && w.steps) P.push({ id: "wear", c: "c", k: "From your wearable", big: n0(w.steps), u: "steps", l: `Over ${plural(w.nd, "day")} with steps.${w.sleep ? " Your average sleep was " + fmtKg(w.sleep) + " hours a night." : ""}` });
+  const w = wear(a, b); if (w && w.steps) P.push({ id: "wear", needs: "wearable", c: "c", k: "From your wearable", big: n0(w.steps), u: "steps", l: `Over ${plural(w.nd, "day")} with steps.${w.sleep ? " Your average sleep was " + fmtKg(w.sleep) + " hours a night." : ""}` });
   P.push(...qAt("type"));
   const pe = persona(st);
   if (pe) { P.push({ id: "type", c: "p", k: "Your training type", big: pe.name, u: pe.code.split("").join(" · "), l: pe.desc, ax: pe.ax });
     if (pe.tr.length) P.push({ id: "traits", c: "t", k: "Your traits", big: "", l: `${plural(pe.tr.length, "trait")} from how you trained in ${lbl}.`, list: pe.tr.map(t => [t.n, t.line]) }); }
   else P.push({ id: "type", c: "p", k: "Your training type", big: "Not yet", l: `Your training type needs 6 sessions in ${Y}. You have ${st.n}.` });
   P.push({ id: "sum", c: "d", k: "Year in Iron " + lbl, big: n0(st.ton), u: "kg lifted", l: pe ? pe.name + "." : "", list: [["Sessions", n0(st.n)], ["Weeks with training", n0(st.wks.length)], ["New bests", n0(st.recs.length)], ...(J.length ? [["Biggest jump", liftName(J[0].li) + " +" + Math.round(J[0].p) + "%"]] : [])] });
-  return { Y, st, P: P.concat(goalPages()) };
+  return { Y, st, P: P.concat(goalPages()).filter(p => !p.needs || can(p.needs)) };
 }
 
 /* ===== AF171 best five of a month ===== */

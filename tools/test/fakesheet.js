@@ -3,7 +3,7 @@
    person on a PC would. Pass sheet.handler as open({ google }) and token: true.
    sheet.tabs[name] = { r0: first row number, rows: [[cell, ...], ...] }; sheet.get(tab, row) / sheet.set(tab, row, col, v);
    sheet.mode: "ok", "offline" (every Google request fails), "status:NNN" (every Sheets request answers NNN),
-   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost). sheet.onAppend runs just before a row is appended. sheet.reads / sheet.writes record traffic. */
+   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost). sheet.onAppend runs just before a row is appended, sheet.onWrite just before cells are written. sheet.calc(formula) gives the shown value of a formula cell ("" without it). sheet.reads / sheet.writes record traffic. */
 const fs = require("fs"), path = require("path");
 const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const LOGH = (() => { const s = fs.readFileSync(path.join(__dirname, "..", "..", "SHEET.md"), "utf8").split("## Log")[1].split("\n## ")[0];
@@ -18,7 +18,7 @@ exports.make = (D) => {
   S.set = (tab, r, c, v) => { const t = tabs[tab]; while (t.rows.length <= r - t.r0) t.rows.push([]); const row = t.rows[r - t.r0] || (t.rows[r - t.r0] = []); while (row.length <= c) row.push(""); row[c] = v; };
   const parse = rg => { const m = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(rg); if (!m) return null;
     return { tab: (m[1] || m[2]).replace(/''/g, "'"), c0: colIdx(m[3]), r0: +m[4], c1: m[5] ? colIdx(m[5]) : colIdx(m[3]), r1: m[6] ? +m[6] : +m[4] }; };
-  const shown = v => { v = v == null ? "" : String(v); return v[0] === "=" ? "" : v[0] === "'" ? v.slice(1) : v; };
+  const shown = v => { v = v == null ? "" : String(v); return v[0] === "=" ? (S.calc ? String(S.calc(v)) : "") : v[0] === "'" ? v.slice(1) : v; };
   const read = (rg, raw) => { const p = parse(rg); if (!p || !tabs[p.tab]) throw rg; const out = [];
     for (let r = p.r0; r <= p.r1; r++) { const row = (S.get(p.tab, r) || []).slice(p.c0, p.c1 + 1).map(raw ? v => v == null ? "" : String(v) : shown); while (row.length && row[row.length - 1] === "") row.pop(); out.push(row); }
     while (out.length && !out[out.length - 1].length) out.pop(); return { range: rg, values: out }; };
@@ -49,6 +49,7 @@ exports.make = (D) => {
       if (m === "GET" && /values:batchGet/.test(u.pathname)) { const rs = u.searchParams.getAll("ranges"); S.reads.push(rs); return json(route, 200, { valueRanges: rs.map(rg => read(rg, u.searchParams.get("valueRenderOption") === "FORMULA")) }); }   // FORMULA: the cell as typed, formulas included
       if (m === "GET") return json(route, 200, { sheets: Object.keys(tabs).map((title, i) => ({ properties: { sheetId: i + 1, title, gridProperties: { rowCount: 1000, columnCount: S.cols[title] || 80 } } })) });
       const b = JSON.parse(route.request().postData() || "{}");
+      if (/values:batchUpdate/.test(u.pathname) && S.onWrite && (S.onWrite(), S.mode === "offline")) return route.abort();
       if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
       if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0].replace(/^'|'$/g, ""), t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); if (S.onAppend) S.onAppend(); S.writes.push([{ range: tab + "!append", values: b.values }]);

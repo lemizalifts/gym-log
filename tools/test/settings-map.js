@@ -20,7 +20,7 @@ exports.FREE = {
   "picks which training pages show (progSubs, planSubs)": "trMode",
   "the lifts of Train › Strength, a page that shows only with the Strength style (strShown)": "str",
   "a tool that a person switches on, its card holds the switch": "att attCope attKeep attPlan boff cgRT errReports ex leaveBy mstart privOff ptFin ptLearnOff ptMob ptTape ptWW ss ttBody ttGrind ttIron yrGoals",
-  "a state of the block or of this week, with its own check": "deloadAt deloadBase deloadSkip deloadW hold holdLog ill illLog maintSkip maintSkipN maintWk rvAutoW rvFocus rvMiss startDate",
+  "a state of the block or of this week, with its own check": "deloadAt deloadBase deloadSkip deloadW away hold holdLog ill illLog maintSkip maintSkipN maintWk rvAutoW rvFocus rvMiss startDate",
   "kept for the app itself, never shown": "bestFrom blocks coachOwn colMap drive guides lastBlock qkey sessColFix sheetFrom sheetId sheetIds sheetReady spotifyId tplOk wdFix"
 };
 // [how the need is turned off, words that may not show on any page then]. Each words entry must match with everything on (settings-off.js)
