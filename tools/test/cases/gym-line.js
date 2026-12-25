@@ -50,7 +50,7 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
   const b = await P.evaluate(() => ({ h: document.querySelector(".hg").offsetHeight, name: document.querySelector(".hg b").getClientRects().length && document.querySelector(".hg b").offsetHeight, over: document.documentElement.scrollWidth - innerWidth })); check("320 px with an entry pass: one row and the name stays whole", b.h <= 40 && b.name < 20 && b.over <= 0, b);
   await h.ev("(curEx = 1, trLines(), 1)"); await P.waitForTimeout(200);
   const own = await P.evaluate(() => { const r = document.querySelector("#deck > .tli").getBoundingClientRect(); return [2, 12, 30].map(y => !!document.elementFromPoint(80, r.top + y)?.closest(".tll")); }); check("a closed first lift gets every tap on its line", own.every(Boolean), own);
-  await h.ev('(settings.styles = ["power"], settings.trMode = "str", saveSettings(), render(), 1)'); await P.waitForTimeout(500);
+  await h.ev('(settings.goals = ["strength"], settings.styles = ["power"], settings.trMode = "str", saveSettings(), render(), 1)'); await P.waitForTimeout(500);
   const o = await P.evaluate(() => [document.querySelector("#view > :first-child").id, !!document.querySelector("#view > .sbdnow")]); check("Strength: the band comes before the squat, bench and deadlift card", o[0] === "gymslot" && o[1], o);
   await h.ev('(settings.trMode = "cardio", saveSettings(), render(), 1)'); await P.waitForTimeout(500);
   const cw = await P.evaluate(() => { const i = document.querySelector("#top .prog i"); return i ? (i.style.width = "50%", i.style.transition = "none", i.getBoundingClientRect().width) : 0; }); check("Cardio: the line shows no strength sets", cw === 0, cw);
