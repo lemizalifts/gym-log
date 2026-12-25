@@ -10907,18 +10907,18 @@ function strCap(x, kg, reps) {
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
 /* What the days so far say about the next top set. s = { cap: the most after a miss, n: misses in a row, deep, up: the most on the way back }.
-   A light day (under 90% of what was planned) says nothing, so an older miss still counts. After one plain miss the weeks go on as soon as the
-   lighter load goes up. After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the load that was done
+   A light day (under 90% of what was planned) says nothing, so an older miss still counts (old). After one plain miss the weeks go on as soon as
+   the lighter load goes up for all its reps. A back-off set close below it is not that (less than 5 lb under is the same load on pound plates).
+   After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the top set that was done for all its reps
    (at least one plate step: 2.5 kg, or 5 lb in pounds), until the plan's own load is reached. That 7.5% is our choice, not research. */
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c0 = strCap(x, k, reps), c = Math.min(c0, s.cap || s.up || c0); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
-  if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
-  if ((!x.mx || s.cap) && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // a day with fewer reps does not end an older miss
-  const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
+  const top = Math.max(0, ...x.S.filter(z => z[1] >= reps).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
+  if (top < k * 0.9 || s.cap && top <= k - 5 * LB && !(s.deep && !x.S.some(z => z[0] > top && z[1] >= 1))) return s.cap ? Object.assign({}, s, { old: true }) : s;
   return s.deep && top < kg ? { deep: true, up: x.lb ? Math.floor(Math.max(lb * 1.075, lb + 5) / 5 + 1e-9) * 5 * LB : Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
-const strUnder = (w, s, max) => { const kg = Math.min(w.kg, strTop(max)); return kg > s.cap ? Object.assign({}, w, { kg: s.cap, miss: true }) : kg > s.up ? Object.assign({}, w, { kg: s.up, climb: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
+const strUnder = (w, s, max) => { const kg = Math.min(w.kg, strTop(max)); return kg > s.cap ? Object.assign({}, w, { kg: s.cap, miss: true, old: s.old }) : kg > s.up ? Object.assign({}, w, { kg: s.up, climb: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
 function strWave(key, max) {
   const now = +monOf(today0()), P = strPast(key), nw = strNew(), up = strUp(key), load = (i, mx) => Math.min(strTop(mx), plN25(mx * (nw ? 70 : STR_WAVE[i][0]) / 100));
   // one step a week; a week with a miss comes again when the next step is not lighter than the load that failed
@@ -10933,7 +10933,7 @@ function strWave(key, max) {
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
 function strDay(w, max, felt) {
-  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : w.climb ? "You missed more than once or used a much lighter load, so the load goes back up in small steps." : ""; let dl = false;
+  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss && w.old ? "An earlier top set did not go up. The load stays lighter until you lift it for all the reps." : w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : w.climb ? "You missed more than once or used a much lighter load, so the load goes back up in small steps." : ""; let dl = false;
   if (m && m.days < 3) return { rest: 1, sets: [], why: m.days ? "Your meet is close: rest now." : "Meet day: your attempts are on Progress › SBD." };
   try { const p = planFor(today0()); dl = !!p && isDl(p.week); } catch (e) {}
   if (dl) return { dl, sets: [["Light set", Math.min(w.kg, plN25(max * 0.8)), w.reps]], why: "Deload week in your plan: one light set." };
