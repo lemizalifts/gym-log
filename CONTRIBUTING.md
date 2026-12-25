@@ -13,6 +13,7 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
 One push costs about 55 machine-minutes on GitHub, and 20 machines are shared by every pull request.
 
 - Run `node tools/check-push.js` first. It takes about 1 to 2 minutes and finds syntax errors, version-line and layout faults, and failures in the test files you changed.
+- Run `node tools/check-branch.js` before the review, and `node tools/check-branch.js <pull request> --merge` just before the merge. It takes under 10 seconds. STOP means do not go on. ASK means that Kyle must have said yes to that line.
 - Push unfinished work as a draft. A draft runs only the secret scan, and its `test` check shows as skipped, which is not green. "Ready for review" starts the full run.
 - Do not merge main into a branch unless there is a conflict or the merge queue asks for it.
 - Do not edit `tools/test/times-auto.json`. Deploy writes it.
