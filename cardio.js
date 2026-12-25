@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (cdApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_CARDIO_V = "1.353.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CARDIO_V = "1.354.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CARDIO = G_ => {
 "use strict";
 const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 } = G_;

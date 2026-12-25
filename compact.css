@@ -5,13 +5,14 @@ html.cp:not(.dsk) body #view .tline{gap:10px;padding-bottom:12px}
 html.cp:not(.dsk) body #view .tnode{padding-bottom:14px}
 html.cp:not(.dsk) body #view .tnode:last-child{padding-bottom:4px}
 html.cp:not(.dsk) body #view .ttime{font-size:11px;line-height:14px;margin:0 0 4px}
-html.cp:not(.dsk) body #view .sec{margin:0!important}
+html.cp:not(.dsk) body #view .tnode>.sec:last-child{margin:0!important}
 html.cp:not(.dsk) body #view .sec>summary{padding:8px 12px;gap:8px}
 html.cp:not(.dsk):not([data-skin]) body #view .sec>summary h2{font-size:18px}
 html.cp:not(.dsk) body #view .sec>summary h2{line-height:20px}
 html.cp:not(.dsk) body #view .sec>summary .sub{font-size:12px;line-height:15px;margin:1px 0 0}
 html.cp:not(.dsk) body #view .tick{font-size:14px;height:28px;line-height:26px}
-html.cp:not(.dsk) body #view .plancard{padding:10px 12px;margin:0!important}
+html.cp:not(.dsk) body #view .plancard{padding:10px 12px}
+html.cp:not(.dsk) body #view .tnode>.plancard:last-child{margin:0!important}
 html.cp:not(.dsk) body #view .plan{gap:6px 10px}
 html.cp:not(.dsk) body #view .plan .sub{font-size:12px;line-height:14px}
 html.cp:not(.dsk) body #view .plan b{font-size:19px;line-height:21px}
@@ -22,16 +23,17 @@ html.cp:not(.dsk) body #view .illrow{margin:8px 0 0;padding:6px 0 0}
 html.cp:not(.dsk) body #view .illrow span{font-size:13px;line-height:18px}
 html.cp:not(.dsk) body #view .wkgoal{padding:4px 8px;margin:6px 0 0}
 html.cp:not(.dsk) body #view .wkgoal .wgl{font-size:12.5px;line-height:18px}
-html.cp:not(.dsk) body #view .card.tc{padding:10px 14px 10px 17px}
+html.cp:not(.dsk) body #view .card.tc{padding:12px 14px 10px 17px}
 html.cp:not(.dsk):not([data-skin]) body #view .tc .ch h2,html.cp:not(.dsk):not([data-skin]) body #view .tc .h2btn{font-size:18px}
 html.cp:not(.dsk) body #view .tc .ch h2,html.cp:not(.dsk) body #view .tc .h2btn{line-height:20px}
 html.cp:not(.dsk) body #view .tc .tick{margin:-2px 0 -5px}
 html.cp:not(.dsk) body #view .plancard .plan>.btn{min-height:46px}
 html.cp:not(.dsk):not([data-skin]) body #view .ssbtns .btn{font-size:15px}
-html.cp:not(.dsk) body #view .tc .meta{margin:3px 0 0}
+html.cp:not(.dsk) body #view .tc .meta{margin:5px 0 0}
 html.cp:not(.dsk) body #view .tc .meta span{font-size:13px;line-height:20px}
 html.cp:not(.dsk) body #view .tc .meta b{font-size:16px;line-height:20px}
 html.cp:not(.dsk) body #view .tc .pr{margin:5px 0 0}
+html.cp:not(.dsk) body #view .tc .cpills{position:relative;z-index:3}
 html.cp:not(.dsk) body #view .tc .coach{margin:7px 0 0;padding:4px 10px}
 html.cp:not(.dsk) body #view .tc .coach .cv{font-size:15.5px;line-height:20px;height:20px}
 html.cp:not(.dsk) body #view .tc .coach .last,html.cp:not(.dsk) body #view .tc .coach .wu,html.cp:not(.dsk) body #view .tc .coach .why,html.cp:not(.dsk) body #view .tc .coach .evchip,html.cp:not(.dsk) body #view .tc .coach .gr{font-size:12.5px;line-height:19px;height:auto}
@@ -48,11 +50,11 @@ html.cp:not(.dsk) body #view .tc .set.saved .fsl b,html.cp:not(.dsk) body #view 
 html.cp:not(.dsk) body #view .tc .set{padding-top:2px;padding-bottom:2px}
 html.cp:not(.dsk) body #view .tc .set .n{font-size:16px}
 html.cp:not(.dsk):not([data-skin]) body #view .tc .set .save{font-size:16px}
-html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 4px;margin:0}
+html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 8px;margin:0}
 html.cp:not(.dsk) body #view .tc .flaglbl{margin:5px 0 0}
 html.cp:not(.dsk) body #view .tc .flags{margin:4px 0 0}
-html.cp:not(.dsk) body #view .tc .flags button{height:36px;min-height:36px;font-size:12.5px;padding:0 2px}
-html.cp:not(.dsk) body #view .tc .tfoot{padding:5px 0 0}
+html.cp:not(.dsk) body #view .tc .flags button{height:44px;min-height:44px;font-size:12.5px;padding:0 2px}
+html.cp:not(.dsk) body #view .tc .tfoot{padding:9px 0 0}
 html.cp:not(.dsk) body #view .fdbox{margin-bottom:6px}
 html.cp:not(.dsk) body #view .tc .tfoot .fb{font-size:12.5px}
 html.cp:not(.dsk) body #view .tli .tll{height:44px;min-height:44px}
@@ -207,6 +209,7 @@ html.cp.dsk body #view .tc .mo-setab i.ic{width:20px;height:20px}
 html.cp.dsk body #view .tc .tools{margin:6px 0 0;padding:3px 0 0}
 html.cp.dsk body #view .tc .flaglbl{margin:6px 0 0}
 html.cp.dsk body #view .tc .flags{margin:4px 0 0}
+html.cp.dsk body #view .tc .flags{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
 html.cp.dsk body #view .tc .flags button{height:32px;min-height:32px;flex-direction:row;gap:6px;display:flex;align-items:center;justify-content:center}
 html.cp.dsk body #view .tc .flags button svg{width:14px;height:14px}
 html.cp.dsk body #view .tc .exvn{margin:6px 0 0}
@@ -282,3 +285,4 @@ html.cp.dsk body #view .msec input.txt{height:30px;min-height:30px}
 html.cp.dsk body #view :is(.card:has(.plist),.card:has(.plist)~.card){border-width:1px;box-shadow:3px 3px 0 var(--shadow,#121212)}
 html.cp.dsk body #view .plist .dayrow{border-width:1px}
 @container (max-width:330px){html.cp.dsk body #view .secbody .f.span2>.fghost{height:85px}}
+@media (max-width:1399px){html.cp.dsk body #view .tc .flags button svg{display:none}}

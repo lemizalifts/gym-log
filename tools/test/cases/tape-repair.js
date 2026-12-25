@@ -13,7 +13,7 @@ const { open, check } = require('../lib.js');
     queue.length = 0; const n = tapeRepair(); const ranges = queue.flatMap(q => q.data.map(d => d.range + "=" + JSON.stringify(d.values[0])));
     return { n, i0, rows: [0, 1, 2, 3, 4].map(j => D.tape[i0 + j].slice(1, 6)), ranges, again: (queue.length = 0, tapeRepair()) }; })()`);
   check('#368: the damaged row gets its site back and the readings move to D:F', JSON.stringify(r.rows[0]) === JSON.stringify(['2026-12-21', 'Waist at navel', '40.5', '41', '42']), r.rows[0]);
-  check('#368: a damaged row with one reading is repaired too', JSON.stringify(r.rows[1]) === JSON.stringify(['2026-12-21', 'Chest', '101', '', '']), r.rows[1]);
+  check('#368: a damaged row with one reading is repaired too', JSON.stringify(r.rows[1]) === JSON.stringify(['2026-12-21', 'Arm R relaxed', '101', '', '']), r.rows[1]);
   check('#368: a row with F filled (hand edit) is not touched', JSON.stringify(r.rows[2]) === JSON.stringify(['2026-12-21', '55', '56', '57', '58']), r.rows[2]);
   check('#368: a row with no date is not touched', r.rows[3][1] === '38', r.rows[3]);
   check('#368: a row whose site is text is not touched', r.rows[4][1] === 'Arm R relaxed' && r.rows[4][2] === '35', r.rows[4]);

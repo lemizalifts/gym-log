@@ -15,10 +15,26 @@ const { open } = require("../lib.js");
       ok(d && d.same && d.glow === "none", "the head and the list of the open day have the same shadow, and no glow round the head only");
       ok(d && d.gap <= 0 && Math.abs(d.left) < 1 && Math.abs(d.right) < 1, "the head and the list of the open day join: " + JSON.stringify(d));
     }
+    await go("train"); await h.page.waitForTimeout(700);
+    if (!pc) {   // each tap area on the open lift is 44 px high and no other button takes a part of it
+      await h.ev("(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), render(), 1)"); await h.page.waitForTimeout(700);
+      const low = await h.page.evaluate(() => [...document.querySelectorAll(".tli.on .ch .h2btn, .tli.on .cpill, .tli.on .flags button, .tli.on .mo-setab button, .tli.on .tfoot button")].map(e => { e.scrollIntoView({ block: "center" });
+        const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => e.contains(document.elementFromPoint(x, y)); let a = r.top + r.height / 2, b = a; while (hit(a - 1) && b - a < 60) a--; while (hit(b + 1) && b - a < 60) b++; return [e.textContent.trim(), Math.round(b - a + 1)]; }).filter(x => x[1] < 43));
+      ok(!low.length, n + "Train: tap areas are 44 px high " + JSON.stringify(low));
+    } else for (const w of [1120, 1280, 1366, 1440]) {   // the words of the five reasons stay whole in a narrow window
+      await h.page.setViewportSize({ width: w, height: 900 }); await h.page.waitForTimeout(400);
+      const cut = await h.page.evaluate(() => [...document.querySelectorAll("#view .flags button")].filter(b => { if (!b.offsetHeight) return false; const g = document.createRange(); g.selectNodeContents(b); const q = b.getBoundingClientRect(); return [...g.getClientRects()].some(r => r.right > q.right + 1 || r.bottom > q.bottom + 2 || r.top < q.top - 2); }).map(b => b.textContent.trim()));
+      ok(!cut.length, n + w + ": the reasons a set stopped are not cut " + cut);
+    }
     await h.ev("startPractice(); 1");   // practice has the same look on every page
     for (const r of ["today", "progress", "plan", "me"]) { await go(r); await h.page.waitForTimeout(700);
       const m = await h.page.evaluate(() => { const n = document.getElementById("pracnote"), v = document.getElementById("view"), a = n.getBoundingClientRect(), p = parseFloat(getComputedStyle(v).paddingLeft), w = v.getBoundingClientRect(); return { l: Math.round(a.left - w.left), r: Math.round(w.right - a.right), p, cut: [...n.querySelectorAll("button")].filter(b => b.scrollWidth > b.clientWidth).length, line: getComputedStyle(document.getElementById("top")).outlineStyle }; });
       ok(!m.cut && m.line === "none" && Math.abs(m.l - m.r) <= 2 && (pc || Math.abs(m.l - 16) <= 2), n + r + ": the practice notice has even sides and no dashed line " + JSON.stringify(m)); }
+    await h.ev('(settings.theme = "dark", applyTheme(), 1)');   // the grey text on the amber bar is still easy to read
+    for (const r of pc ? ["train"] : ["progress", "plan", "train"]) { await go(r); await h.page.waitForTimeout(500);
+      const c = await h.page.evaluate(() => { const top = document.getElementById("top"), cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), L = col => { cv.fillStyle = "#000"; cv.fillStyle = col; cv.fillRect(0, 0, 1, 1); const [r, g, b] = [...cv.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+        const d = document.createElement("i"); d.style.color = "var(--mut)"; top.append(d); const x = L(getComputedStyle(d).color), y = L(getComputedStyle(top).backgroundColor); d.remove(); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1); });
+      ok(c >= 4.5, n + r + ": grey text on the dark practice bar has contrast " + c); }
     await h.browser.close();
   }
   process.exit(bad ? 1 : 0);

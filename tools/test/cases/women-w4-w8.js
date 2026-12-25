@@ -93,9 +93,9 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   await h.page.click("#holdcard [data-act=hold]"); await h.page.waitForTimeout(800); const n2 = await h.ev(NT);
   check("W8: off again: the deficit and the loss target come back", n2.cell === n0.cell && n2.lo === n0.lo, [n0, n2]);
   // typed weekly targets survive Hold on and off, and with own calorie targets the advice cell follows the switch at once
-  const OW = on => h.ev(`(() => { settings.nutri = "own"; const p = (n, v) => D.targets[tgtRow(n) - 1][1] = v; if (${on}) { p("Target gain, low", "-0.5"); p("Target gain, high", "-0.3"); p("Calorie advice", "Take away 150 kcal"); } setHold(${on}); return [tgt("Target gain, low"), tgt("Target gain, high"), D.targets[tgtRow("Calorie advice") - 1][1], !!settings.advOff]; })()`);
+  const OW = on => h.ev(`(() => { settings.nutri = "own"; const p = (n, v) => D.targets[tgtRow(n) - 1][1] = v; if (${on}) { p("Target gain, low", "-0.5"); p("Target gain, high", "-0.3"); p("Calorie advice", "Take away 150 kcal"); } setHold(${on}); return [tgt("Target gain, low"), tgt("Target gain, high"), D.targets[tgtRow("Calorie advice") - 1][1]]; })()`);
   const o1 = await OW(true), o2 = await OW(false);
-  check("W8: own targets: typed -0.5 / -0.3 stay through Hold on and off; the advice cell empties and comes back in the same tap", o1[0] === "-0.5" && o1[1] === "-0.3" && o1[2] === "" && o1[3] && o2[0] === "-0.5" && o2[1] === "-0.3" && !o2[3], [o1, o2]);
+  check("W8: own targets: typed -0.5 / -0.3 stay through Hold on and off; the old 2-week advice in the sheet empties and does not come back (K1)", o1[0] === "-0.5" && o1[1] === "-0.3" && o1[2] === "" && o2[0] === "-0.5" && o2[1] === "-0.3" && o2[2] === "", [o1, o2]);
   a = await h.ev(`(() => { settings.hold = "2026-12-20"; const t = () => holdCard(), ad = t(); settings.calm = true; const c = t(); settings.calm = false; settings.hold = ""; return { ad: /calorie/.test(ad), calm: /calorie/.test(c) }; })()`);
   check("W8: no calorie words on the Hold card with weight and calories hidden", a.ad && !a.calm, a);
   check("no page errors (W8 calories)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
