@@ -2646,7 +2646,7 @@ function gymSlot() {
   if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
   const ln = s.querySelector(".gln"), bar = ln.previousSibling;   // no bar: the gym setting is off and hideOff() took it out
   if (!bar || bar.outerHTML !== h) { if (bar) bar.remove(); s.insertAdjacentHTML("afterbegin", h); }
-  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the line of saved sets goes under the band (Kyle 25 Dec) and stays under the top bar on a scroll
+  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the saved sets fill the line, also when it is under the band
   if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
 }
 let topRO = null;
