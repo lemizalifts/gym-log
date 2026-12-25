@@ -827,6 +827,9 @@ const hasCardioPlan = () => !!cardioGoal();
 const hasMeet = () => !!(settings.pl && settings.pl.date);
 const isIll = () => !!illState();
 const hasInjury = () => (settings.issues || []).length > 0;
+/* gates.js: a part with data-needs="body" hides by itself while that need is off; text and sums ask can("body"). An older saved
+   index.html has no gates.js: then tagged parts stay as they are drawn and can() says no, until the next open. */
+const { can } = window.GN_GATES ? window.GN_GATES({ settings, calmMode, u18, hasCardioPlan, hasMeet, hasInjury, hasWearable: () => hasWearable(), hiddenF: c => hiddenF(c), gyms: () => gyms() }) : { can: () => false };
 const nutriAuto = () => settings.nutri === "auto";
 const hasStepGoal = () => +settings.stepGoal > 0;
 const isOwnSheet = () => settings.sheetMode === "own";
