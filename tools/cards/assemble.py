@@ -46,13 +46,10 @@ for f in frags:
     elif f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
     pieces.append(x)
 
-# CL208 B Raindrops (decided 21 Dec 12:16): the water bends the whole card, so the lab made it as finished pictures of the
-# sample cards (/tmp/wat184/wet3.py). Stored as pictures until the bend runs live on a real card.
-from PIL import Image as _I
-for i, t in enumerate(['power', 'pump', 'grind', 'engine', 'iron', 'body']):
-    L = 'ABCDEF'[i]; _I.open(f'/tmp/wat184/w3B_{L}.png').save(f'{APP}/img/wr208B_{t}.webp', quality=86)
-    pieces.append({'id': f'CL208~B{L}', 'code': 'CL208', 'key': 'B' + L, 'kind': 'wear', 'name': 'Raindrops (water)', 'type': t, 'fixedText': True,
-                   'html': f'<div class="wv fin136 gbaked" style="aspect-ratio:2/3;background:none"><img src="cards/img/wr208B_{t}.webp" alt="" style="width:100%;height:100%;object-fit:contain;display:block"></div>'})
+# CL208 B Raindrops (decided 21 Dec 12:16): the live card; card.js wet() adds the waves and the drops, others on each card.
+for L, k, t in zip('ABCDEF', ['PW', 'PU', 'GR', 'EN', 'IR', 'BO'], ['power', 'pump', 'grind', 'engine', 'iron', 'body']):
+    card = next(p['html'] for p in pieces if p['id'] == 'CL165~' + k)
+    pieces.append({'id': f'CL208~B{L}', 'code': 'CL208', 'key': 'B' + L, 'kind': 'wear', 'name': 'Raindrops (water)', 'type': t, 'html': f'<div class="wet208">{card}<svg class="wet208d"></svg></div>'})
 
 # CL244 B Early bird and CL246 Doodled, decided 22 Dec 20:12-20:13: the live card with frost over it, and the live card with
 # wax scribbles on the art ({{doodle}}: card.js puts pirate, alien or pencil there, placed for that art).
