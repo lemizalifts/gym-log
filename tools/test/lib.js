@@ -25,7 +25,7 @@ const { chromium } = require("./no-net.js"); const fs = require("fs"), path = re
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const topNames = s => [...s.matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]);
-const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"], ["meApiLoad", "me.js"]].filter(([, f]) => fs.existsSync(path.join(REPO, f))).map(([l, f]) => [l, new RegExp("\\b(" + topNames(fs.readFileSync(path.join(REPO, f), "utf8")).join("|") + ")\\b")]);
+const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"], ["meApiLoad", "me.js"]].filter(([, f]) => fs.existsSync(path.join(REPO, f))).map(([l, f]) => [l, new RegExp("\\b(" + topNames(fs.readFileSync(path.join(REPO, f), "utf8")).join("|") + ")\\b" + (f === "me.js" ? "|\"ms-|#ms-|\"#me\"" : ""))]);   // a check that goes to Me or reads a part of it needs me.js too
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
