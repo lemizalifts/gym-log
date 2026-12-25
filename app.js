@@ -10699,7 +10699,7 @@ function trStyleAfter() {
   R.classList.toggle("trcardio", cd); R.classList.toggle("triron", onT && cur[0] === "iron");
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); R.style.setProperty("--onred", TR_ON[cur[0]] || ""); } else applyAccent(); }
   if (!onT || !$("view")) return;
-  if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
+  if (!isDsk() && !$("view").querySelector(".sbdnow")) ($("gymslot") || $("view")).insertAdjacentHTML($("gymslot") ? "afterend" : "afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
   if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !$("view").querySelector(".sdone") && !document.querySelector(".holdn, body > .privline")) { ls.set("gl.trHoldHint", 1); holdNote("Hold Train to change your training type"); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub, .trpl .sub");
