@@ -9,8 +9,8 @@ const wait = (h, t = 500) => h.page.waitForTimeout(t), txt = (h, q) => h.page.ev
 const add = async (h, l, w) => { await h.page.click(".stw [data-st=open]"); await h.page.click(`[data-st=pl][data-v="${l}"]`); if (w) await h.page.click("[data-st=pw][data-v=every]"); await h.page.click("[data-st=add]"); await wait(h, 150); };
 const type = async (h, k, kg, rp) => { await h.page.fill(`[data-k="${k}"] [data-f=kg]`, kg); await h.page.fill(`[data-k="${k}"] [data-f=rp]`, rp); await h.page.click(`[data-k="${k}"] [data-st=save]`); await wait(h, 150); };
 const ONLY = process.argv[2];
-// three case files run this, because as one file it took over the runner's 300 s limit: the parts before "day", "day" to "same", "miss" and later
-const THIRD = +process.env.ST_PART || 0, STARTS = ["day", "miss"]; let at3 = 0;
+// four case files run this, because as one file it took over the runner's 300 s limit: the parts before "day", "day" to "same", "miss", "top" and later
+const THIRD = +process.env.ST_PART || 0, STARTS = ["day", "miss", "top"]; let at3 = 0;
 const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY === n : THIRD === at3) await f(); };
 (async () => {
   await part("own", async () => {
