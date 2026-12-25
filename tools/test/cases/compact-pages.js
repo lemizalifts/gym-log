@@ -31,9 +31,10 @@ const { open } = require("../lib.js");
       ok(t.every(x => x === "none"), n + r + ": no second orange piece over the bottom bar " + t); }
     if (!pc) { await go("today"); const g = await h.page.evaluate(() => [...document.querySelectorAll(".tslot>:is(.sec,.plancard):last-child")].map(e => getComputedStyle(e).marginBottom)); ok(g.length > 1 && g.every(x => x === "0px"), n + "Today: no extra space below the cards of the timeline " + g); }
     if (!pc) {
-      const t = await h.page.evaluate(() => { const l = document.querySelector(".illrow"); if (!l) return null; const d = document.createElement("div"); d.className = "ready attn"; d.innerHTML = 'Short on time? 25 minutes counts. <button type="button" class="linkbtn">Use a short session</button>'; document.querySelector(".plancard .ready.attn")?.remove(); document.querySelector(".plancard .plan > div").append(d);
+      const t = await h.page.evaluate(() => { let d = document.querySelector(".plancard .ready.attn:has(button)");
+        if (!d) { d = document.createElement("div"); d.className = "ready attn"; d.innerHTML = 'Short on time? 25 minutes counts. <button type="button" class="linkbtn">Use a short session</button>'; document.querySelector(".plancard .plan > div").append(d); }
         const e = d.querySelector("button"); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => e.contains(document.elementFromPoint(x, y)); let a = r.top + r.height / 2, b = a; while (hit(a - 1) && b - a < 60) a--; while (hit(b + 1) && b - a < 60) b++; return Math.round(b - a + 1); });
-      ok(t >= 43, n + "Today: the tap area of Use a short session is 44 px high " + t);
+      ok(t >= 50, n + "Today: the tap area of Use a short session has 7 px to spare, because the row below can take that much " + t);
       await go("me"); await h.page.evaluate(() => { document.documentElement.dataset.ts = "xl"; });
       for (const w of [320, 375]) { await h.page.setViewportSize({ width: w, height: 844 }); await h.page.waitForTimeout(400);
         const c = await h.page.evaluate(() => [...document.querySelectorAll(".merow span")].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent)); ok(!c.length, n + "Me at the largest text, " + w + ": the grey words are whole " + c); }
