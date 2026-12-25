@@ -85,12 +85,12 @@ window.GN_CM = G => {
   function make(f, cards, seed) {
     if (cards.some(c => c.day === f.day && c.edition === f.block) || cards.some(c => c.date === f.date) || cards.filter(c => monday(c.date) === monday(f.date)).length >= f.days) return null;
     const n = Math.max(0, ...cards.map(c => c.n)) + 1, base = !!f.base, flags = [f.base].filter(Boolean);
-    const type = base ? "iron" : f.type, w = base ? "" : wear(f.causes, cards, f.date), signed = SIGNED.includes(w), mods = base ? [] : f.mods;
+    const type = base ? "iron" : f.type, rar = base ? 1 : rarity(seed, n, f.days, cards, f.date), mis = base ? "" : misprint(seed, n, f.days, rar);
+    const w = base || mis ? "" : wear(f.causes, cards, f.date), signed = SIGNED.includes(w), mods = base ? [] : f.mods;
     // Overload: 4 or more modifiers, once in a block, never under 18 (CS9)
     if (mods.length >= 4 && !f.teen && !cards.some(c => c.edition === f.block && /\boverload\b/.test(c.flags))) flags.push("overload");
-    const rar = base ? 1 : rarity(seed, n, f.days, cards, f.date);
     return { n, at: f.at, date: f.date, day: f.day, type, art: art(seed, n, type, cards), rarity: rar, mods,
-      wear: w, misprint: base ? "" : misprint(seed, n, f.days, rar), signed, grade: base ? "" : Math.max(1, Math.round((f.grade - (w && !signed ? 1 : 0)) * 10) / 10),
+      wear: w, misprint: mis, signed, grade: base ? "" : Math.max(1, Math.round((f.grade - (w && !signed ? 1 : 0)) * 10) / 10),
       edition: f.block, serial: String(n).padStart(4, "0"), text: f.text, flags: flags.join(" ") };
   }
   const rowOf = c => [c.n, c.at, c.date, c.day, c.type, c.art, RAR[c.rarity], c.mods.join(" "), c.wear, c.misprint, c.signed ? 1 : "", c.grade, c.edition, c.serial, JSON.stringify(c.text), c.flags, RULES_V, PIECES_V];

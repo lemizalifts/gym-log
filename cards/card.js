@@ -49,9 +49,11 @@
     const mv = d.moves || [], nm = d.nums || [];
     const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(6, Math.round(+d.level) || 1)) };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
-    for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; }
+    for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; v["n" + (i + 1) + "x"] = wrong((nm[i] || {}).value); }
     return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
   }
+  // Struck proof crosses out this wrong number; the right one is written above it
+  const wrong = v => /\d/.test(v) ? String(v).replace(/\d(?=\D|$)/, x => (+x + 3) % 10) : "0";
   function piece(type, opts, d) {
     const L = "ABCDEF"[TYPES.indexOf(type)], S = LOOKS[codeOf(opts)], find = (code, key) => S.byId.get(code + "~" + key);
     if (opts.misprint === "CL200") {   // pencil: drawn per art; an art with no drawing (or another type's art) uses a drawing of this type
