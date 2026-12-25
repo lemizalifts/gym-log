@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.362.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.364.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -427,7 +427,8 @@ window.GN_PT = G => {
   const isFx = v => /^=/.test(String((v || [])[0] ?? ""));
   function awOff(p, fx, st) {
     if (done(G.rows.filter(x => x.week >= (p.ret || p.f)))) return "You already logged a session after the pause, so it stays.";
-    const cp = G.rows.filter(x => isCopy(x) && (x.week === p.ret || x.week === p.f && !G.awayL().some(q => q !== p && q.ret === p.f)));
+    // this pause's own copies: its Return week, and in week f only the sessions that stayed behind in week w. Every other copy there came with an earlier pause and is part of the plan
+    const left = new Set(G.rows.filter(x => !x.added && x.week === p.w).map(x => x.day)), cp = p.ret ? G.rows.filter(x => isCopy(x) && (x.week === p.ret || x.week === p.f && left.has(x.day) && !G.awayL().some(q => q !== p && q.ret === p.f))) : [];
     // the sessions that the pause moved away are back already, for example from another phone: a second move would double them
     const own = G.rows.filter(x => !x.added && !cp.includes(x)), aft = own.filter(x => x.week >= p.f), here = own.filter(x => x.week >= p.w && x.week < p.f && !done(own.filter(y => y.week === x.week && y.day === x.day)));
     if (!aft.length || here.some(x => x.week > p.w || aft.some(y => y.week === p.f && y.day === x.day))) return "The paused weeks already have their sessions in your sheet, so nothing was moved. Another device probably removed this pause.";

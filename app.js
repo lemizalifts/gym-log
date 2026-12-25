@@ -1484,7 +1484,8 @@ function render() {
   holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
-  document.documentElement.classList.toggle("cp", route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages
+  document.documentElement.classList.toggle("cp", isDsk() ? route === "today" : route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages; on a PC only Today (Kyle 25 Dec)
+  document.documentElement.classList.remove("gband");   // gymSlot() sets it again; the Strength section has no gym band, so its line stays in the top bar
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
@@ -2640,10 +2641,15 @@ function trLines() {
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
 function gymSlot() {
   const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : ""; let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
+  document.documentElement.classList.toggle("gband", h.includes('"gymat hg'));
   if (!h) { if (s) s.remove(); return; }
-  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
-  if (s.innerHTML !== h) s.innerHTML = h;
+  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
+  const ln = s.querySelector(".gln"), bar = ln.previousSibling;   // no bar: the gym setting is off and hideOff() took it out
+  if (!bar || bar.outerHTML !== h) { if (bar) bar.remove(); s.insertAdjacentHTML("afterbegin", h); }
+  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the line of saved sets goes under the band (Kyle 25 Dec) and stays under the top bar on a scroll
+  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
 }
+let topRO = null;
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
@@ -4573,7 +4579,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom) - (document.querySelector(".gln")?.offsetHeight || 0)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
