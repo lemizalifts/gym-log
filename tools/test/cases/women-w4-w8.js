@@ -24,7 +24,7 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   check("no page errors (W4 8%)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
   // ---- W4: 20 kg with a 2.5 kg step is 12.5% (shown to one decimal): reps above the range top first (10 + 4 = 14)
-  h = await go(20, 10, 1); a = await h.ev(C);
+  h = await go(20, 10, 2); a = await h.ev(C);   // 2 left: 22.5 kg is in reach at every growth rate
   check("W4: 12.5% step: the load holds and the reps go past the range top", a.load === 20 && a.reps === 11 && a.big === 12.5, a);
   check("W4: the line names the step as a percent and the rep goal", /\+2\.5 kg, is 12\.5%: reach 14 reps first/.test(a.why), a.why);
   await h.browser.close();
