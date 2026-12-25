@@ -1,0 +1,1 @@
+In one-hand mode, the last box on Today no longer stays behind the header.
