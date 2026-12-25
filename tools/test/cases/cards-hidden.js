@@ -125,6 +125,12 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("an effect page opens only a card picture, never one from another site or folder", !ownBad.length, ownBad.slice(0, 4));
   check("the effects are the ones Kyle accepted", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => { const m = D.pieces.find(p => p.kind === "effect" && p.name === n).html.match(/src="([^"]+)"/)[1].replace(/&amp;/g, "&"); return m === fxOf[n] && fs.existsSync(path.join(REPO, m.split("?")[0])); }), fxOf);
   check("the back in card.js is the stored one, 2:3, and an unknown type gives none", JSON.stringify(r.backs) === JSON.stringify(backs.map(p => p.html)) && r.noBack === "" && Math.abs(r.backBox - 1.5) < 0.01, [r.noBack, r.backBox]);
+  // the two corner tabs are made of the border: same colour, paper and grain (22 Dec: the export lost these values and the tabs were lighter and darker)
+  const tabs = await page.evaluate(([S, types]) => types.map(t => { const out = document.getElementById("out"); out.innerHTML = GymCards.render(t[0], Object.assign({}, S, { art: t[1] }), {});
+    const look = e => { const c = getComputedStyle(e), b = getComputedStyle(e, "::before"); return [c.backgroundColor, c.backgroundImage, c.backgroundBlendMode, b.backgroundColor, b.opacity].join("|"); };
+    return [t[0], look(out.querySelector(".fin136r")), look(out.querySelector(".tb b")), look(out.querySelector(".fin136lt"))]; }), [SAMPLE, [["power", "PW98"], ["pump", "PU02"], ["grind", "GR81"], ["engine", "EN45"], ["iron", "IR218"], ["body", "BO04"]]]);
+  check("both corner tabs have the exact border colour and paper, on all six types", tabs.every(x => /url\(/.test(x[1]) && x[2] === x[1] && x[3] === x[1]), tabs.filter(x => x[2] !== x[1] || x[3] !== x[1] || !/url\(/.test(x[1])).map(x => x.map(y => y.slice(0, 60))));
+  check("no style lost its value in the export", !/[\w-]+: ;/.test(fs.readFileSync(path.join(C, "cards.css"), "utf8")));
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);
   check("every image on the rendered cards loads", !r.broken.length && !bad.length, { broken: r.broken.slice(0, 3), bad: bad.slice(0, 3) });
