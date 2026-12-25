@@ -10893,7 +10893,7 @@ function strCap(x, kg, reps) {
    lighter load goes up. After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the load that was done
    (at least one plate step: 2.5 kg, or 5 lb in pounds), until the plan's own load is reached. That 7.5% is our choice, not research. */
 function strNext(s, x, kg, reps) {
-  const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
+  const k = Math.min(kg, s.cap || s.up || kg), c0 = strCap(x, k, reps), c = Math.min(c0, s.cap || s.up || c0); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
   const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
   return s.deep && top < kg ? { deep: true, up: x.lb ? Math.floor(Math.max(lb * 1.075, lb + 5) / 5 + 1e-9) * 5 * LB : Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
