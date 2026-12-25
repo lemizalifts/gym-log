@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.368.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.370.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -355,12 +355,12 @@ window.GN_PT = G => {
     if (!open.length) return { err: "Your block ends before you go. Start the next block when you are back." };
     const max = Math.max(...L.map(s => s[0].week)), gap = Array.from({ length: max }, (_, i) => i + 1).find(k => !L.some(s => s[0].week === k) && !G.awayL().some(q => k >= q.w && k < q.f));
     if (gap) return { err: `Week ${gap} has no sessions. If another device set a pause, open the app there first. Then try again.` };   // its rows can be here before its setting
-    const w = Math.min(...open.map(s => s[0].week)), wk = L.filter(s => s[0].week === w).map(s => s.filter(x => !x.added)).filter(s => s.length), dy = s => G.dayOff(s[0].day);
+    const w = Math.min(...open.map(s => s[0].week)), wk = L.filter(s => s[0].week === w).map(s => s.filter(x => !x.added)).filter(s => s.length), dy = s => G.dayOff(s[0].day);   // the plan's own day: days changed in week w stay with week w, so the moved sessions do not have them
     const wr = Math.floor((n1 + 1) / 7) + 1, off = (n1 + 1) % 7, light = n >= 14 && !G.isDl(w);
     const fits = light ? off < 4 && wk.some(s => dy(s) >= off) : open.every(s => s[0].week > w || dy(s) >= off);
     const first = fits ? wr : wr + 1, ret = light ? first : 0, f = light ? first + 1 : first, back = isoDay(dAt(fits ? n1 + 1 : first * 7 - 7)), sh = f - w;
     if (done(G.rows.filter(x => x.week >= first))) return { err: "You already logged a session after these dates." };
-    if (L.some(s => s.some(x => { const t = String(raw(x)[47] || "").slice(0, 10); return G.loggedSets(x) && (t ? t >= from : (x.week - 1) * 7 + dy(s) >= n0); }))) return { err: "You already logged a session on or after your first day away. Choose a later first day." };
+    if (L.some(s => s.some(x => { const t = String(raw(x)[47] || "").slice(0, 10); return G.loggedSets(x) && (t ? t >= from : (x.week - 1) * 7 + G.dayOff(x.day, x.week) >= n0); }))) return { err: "You already logged a session on or after your first day away. Choose a later first day." };
     const end = Math.max(...open.map(s => s[0].week)) + sh; if (end > 24) return { err: "The block would end after week 24, the last week the sheet has room for. Start a new block when you are back." };
     const free = []; for (let r = G.ADD0; r <= G.ADDN; r++) if (!String((G.D.log[r - 5] || [])[0] ?? "")) free.push(r);
     const lite = ret ? wk.filter(s => ret > wr || dy(s) >= off).flat() : [], again = ret ? wk.filter(s => !open.some(o => o[0].week === w && o[0].day === s[0].day)).flat() : [];
@@ -370,19 +370,25 @@ window.GN_PT = G => {
     return { p: { b: isoDay(G.dateForIndex(4)), from, back, n, w, f, ret, dy: G.D.daily.slice(4 + (end - sh) * 7, 4 + end * 7).map(v => String((v || [])[5] ?? "")) }, last: end * 7 - 1, was: (end - sh) * 7 - 1,
       move: open.flat().map(x => [x.r, x.week + sh, raw(x)[3]]), add: lite.map(x => copy(x, ret, 1)).concat(again.map(x => copy(x, f))).map((v, i) => [free[i], v]) };
   }
-  // the settings that name a week go with it
+  const dlMarks = () => new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4));   // the day mark in the sheet names the week too
+  // the settings that name a week go with it. Each one as { week: value }
+  const WKS = ["deloadW", "deloadAt", "deloadBase", "days"], wkDay = k => (/^days_w(\d+)$/.exec(k) || [])[1];
+  const wkGet = g => g === "days" ? Object.fromEntries(Object.keys(settings).filter(k => wkDay(k) && settings[k]).map(k => [wkDay(k), settings[k]])) : g === "deloadW" ? Object.fromEntries((settings[g] || []).map(w => [w, 1])) : settings[g] || {};
+  const wkPut = (g, o) => { if (g === "deloadW") settings[g] = Object.keys(o).map(Number).sort((a, b) => a - b); else if (g !== "days") settings[g] = o; else { for (const k in wkGet(g)) if (!o[k]) settings["days_w" + k] = ""; for (const k in o) settings["days_w" + k] = o[k]; } };
+  // the weeks of g in L move by sh. A week that is there already keeps its own value
+  const wkMove = (g, L, sh) => { const o = {}, m = {}; for (const [k, v] of Object.entries(wkGet(g))) (L.includes(+k) ? m : o)[L.includes(+k) ? +k + sh : k] = v; wkPut(g, { ...m, ...o }); };
+  // moves the weeks from `from` on. Answers them, so that Remove can see later which settings still have to go back
   function awSets(from, sh) {
-    const mv = k => +k >= from ? +k + sh : +k;
-    if (settings.deloadW) settings.deloadW = settings.deloadW.map(mv);
-    for (const k of ["deloadAt", "deloadBase"]) if (settings[k]) settings[k] = Object.fromEntries(Object.entries(settings[k]).map(([a, v]) => [mv(a), v]));
-    const d = {}; for (const k of Object.keys(settings)) { const m = /^days_w(\d+)$/.exec(k); if (m && +m[1] > from && settings[k]) { d["days_w" + (+m[1] + sh)] = settings[k]; settings[k] = ""; } } Object.assign(settings, d);
-    new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4));   // the day mark in the sheet names the week too
+    const was = {}; for (const g of WKS) { const L = Object.keys(wkGet(g)).map(Number).filter(k => g === "days" ? k > from : k >= from); if (L.length) { was[g] = L; wkMove(g, L, sh); } }
+    dlMarks(); return was;
   }
+  // the sessions are back but a setting is not: it still names a week that only the pause can have made
+  const awUndo = p => Object.keys(p.wk || {}).filter(g => { const sh = p.f - p.w, L = p.wk[g].map(k => k + sh), now = Object.keys(wkGet(g)).map(Number); if (!now.some(k => L.includes(k) && !p.wk[g].includes(k))) return false; wkMove(g, L, -sh); return true; });
   const runs = L => L.sort((a, b) => a[0] - b[0]).reduce((o, v) => { const q = o[o.length - 1]; q && q[q.length - 1][0] === v[0] - 1 ? q.push(v) : o.push([v]); return o; }, []);
   const kStr = v => G.keyJoin([0, 1, 2].map(k => v[k]).map(c => String(c ?? "").replace(/^'/, "")));
   // aw: for each row its week, day and lift before and after, and the settings that changed. awPlace reads the rows again just before the write goes
   function awWrite(move, add, i0, i1, dy, st) {
-    const data = [], m = {}, at0 = r => kStr(G.D.log[r - 5] || []); for (const v of move) { const o = at0(v[0]); m[v[0]] = [o, o.replace(/^[^|]*/, v[1])]; } for (const [r, v] of add) m[r] = [at0(r), kStr(v)];
+    const data = [], m = {}, old = {}, at0 = r => kStr(G.D.log[r - 5] || []); for (const v of move) { const o = at0(v[0]); m[v[0]] = [o, o.replace(/^[^|]*/, v[1])]; } for (const [r, v] of add) { m[r] = [at0(r), kStr(v)]; if (!String(v[2])) { const c = (G.D.log[r - 5] || []).map(c => String(c ?? "")); old[r] = [c.slice(0, 6), c.slice(26, 29)]; } }
     const lg = G.D.log, put = (r, c, v) => { const q = lg[r - 5] || (lg[r - 5] = []); while (q.length < 29) q.push(""); q[c] = String(v ?? ""); };
     for (const q of runs(move)) { const at = c => `Log!${c}${q[0][0]}:${c}${q[q.length - 1][0]}`;
       data.push({ range: at("A"), values: q.map(v => [v[1]]) }, { range: at("D"), values: q.map(v => [v[3] || v[2]]) }); q.forEach(v => { put(v[0], 0, v[1]); put(v[0], 3, v[2]); }); }   // D is written as a number: the template's formula reads the sets from the week number. Remove the pause writes the formula back (v[3])
@@ -392,13 +398,13 @@ window.GN_PT = G => {
     G.digest(); ls.set("gl.cache", G.D); save();
     const day = []; for (let i = i0; i <= Math.min(i1, G.D.daily.length - 1); i++) { const p = G.planFor(G.dateForIndex(i)); day.push([p && p.over && dy ? dy[i - i1 - 1 + dy.length] ?? "Rest" : p && p.week > 0 && p.code || "Rest"]); }
     data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + day.length}`, values: day });
-    return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
+    return G.enqueue(data, 0, { k: { _n: move.concat(add).map(v => "Log!" + v[0]) }, q: { aw: { m, old, st: Object.keys({ ...st, ...settings }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(settings[k])).map(k => [k, st[k] ?? null, settings[k] ?? null]) } } });
   }
   // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
   // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
   async function awPlace(q, skip) {
     const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300"; let v, sv;
-    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR]); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR]); sv = 0; }   // 400: no settings tab yet
+    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR], 20000); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR], 20000); sv = 0; }   // 400: no settings tab yet
     if (!v || G.setOn() && sv === undefined) throw { code: "offline" };   // an answer with no ranges in it says nothing
     if (sv) {   // the rows and the pause itself go in one write, so another phone never sees one without the other
       const J = x => JSON.stringify(x || []), [, a, b] = st.find(x => x[0] === "away"), s = shSet(sv, "away");
@@ -414,12 +420,17 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
-  const awIn = q => { G.qDrop(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
+  // a set from another phone can land in a row of the Return week just before or after this write empties it: the row gets its lift back
+  const awLate = q => { const old = q.aw.old || {}, ids = Object.keys(old); if (ids.length) for (const ms of [0, 4000]) setTimeout(async () => { try {
+    const [v] = await G.getRanges([`Log!A${G.ADD0}:AV${G.ADDN}`], 20000), row = r => v[r - G.ADD0] || [], hit = ids.filter(r => !row(r).slice(0, 3).join("") && [8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== "")), t = L => [L.map(c => G.textSafe(c))];
+    if (hit.length) { await G.enqueue(hit.flatMap(r => [{ range: `Log!A${r}:F${r}`, values: t(old[r][0]) }, { range: `Log!AA${r}:AC${r}`, values: t(old[r][1]) }])); await G.loadAll(); G.render(); }
+  } catch (_) {} }, ms); };
+  const awIn = q => { G.qDrop(q); awLate(q); setTimeout(() => G.loadAll().then(G.render).catch(() => {}), 0); return false; };
   // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
   function awBack(q, sv, skip) {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
     for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
-    new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4)); save(); G.digest();
+    dlMarks(); save(); G.digest();
     setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
   }
   // the Log's Sets cells as typed: a formula (template sheet) or a number
@@ -430,8 +441,10 @@ window.GN_PT = G => {
     // this pause's own copies: its Return week, and in week f only the sessions that stayed behind in week w. Every other copy there came with an earlier pause and is part of the plan
     const left = new Set(G.rows.filter(x => !x.added && x.week === p.w).map(x => x.day)), cp = p.ret ? G.rows.filter(x => isCopy(x) && (x.week === p.ret || x.week === p.f && left.has(x.day) && !G.awayL().some(q => q !== p && q.ret === p.f))) : [];
     // the sessions that the pause moved away are back already, for example from another phone: a second move would double them
-    const own = G.rows.filter(x => !x.added && !cp.includes(x)), aft = own.filter(x => x.week >= p.f), here = own.filter(x => x.week >= p.w && x.week < p.f && !done(own.filter(y => y.week === x.week && y.day === x.day)));
-    if (!aft.length || here.some(x => x.week > p.w || aft.some(y => y.week === p.f && y.day === x.day))) return "The paused weeks already have their sessions in your sheet, so nothing was moved. Another device probably removed this pause.";
+    const own = G.rows.filter(x => !x.added && !cp.includes(x)), aft = G.rows.filter(x => x.week >= p.f && !cp.includes(x)), here = own.filter(x => x.week >= p.w && x.week < p.f && !done(own.filter(y => y.week === x.week && y.day === x.day)));
+    if (!aft.length || here.some(x => x.week > p.w || aft.some(y => !y.added && y.week === p.f && y.day === x.day))) {
+      const L = awUndo(p); if (L.length) dlMarks();
+      settings.away = settings.away.filter(q => q !== p); save(); return `Your sessions are back already, probably from another device. ${L.length ? "The pause was removed, and the deload week and changed days that had moved with it are back too." : "Only the pause was removed. Nothing was moved."}`; }
     const k = p.nf ? fx.findIndex(isFx) : -1, back = r => k >= 0 && r < G.ADD0 && !p.nf.includes(r) ? fx[k][0].replace(new RegExp(`(\\$A[BC]?)${k + 5}\\b`, "g"), "$1" + r) : "";
     if (p.nf && settings.revSets) { if (k >= 0) settings.revSets = { app: false, from: 1, sid: settings.sheetId }; else settings.revSets.aw = { b: p.b, w: p.w }; }
     const mv = G.rows.filter(x => x.week >= p.f && !cp.includes(x)).map(x => [x.r, x.week - p.f + p.w, raw(x)[3], back(x.r)]);
@@ -462,15 +475,16 @@ window.GN_PT = G => {
   async function awDo(b) {
     if (awBusy) return; awBusy = true; const o = $("ptawOut"), v = ["ptawA", "ptawB"].map(k => ($(k) || {}).value), say = t => { awBusy = false; b.disabled = false; o.textContent = t; };
     b.disabled = true; o.textContent = "Saving…";
-    let fx; try { await G.flush(); if (await Promise.race([G.loadAll().then(() => 0), new Promise(r => setTimeout(() => r(1), 20000))]) || await G.loadSettingsTab()) throw 0; if (G.setNone()) { await G.setSync(true); if (G.setNone()) throw 0; }
+    let fx; try { await G.flush(); if (await Promise.race([G.loadSettingsTab().then(bad => bad || G.loadAll().then(() => 0)), new Promise(r => setTimeout(() => r(1), 20000))])) throw 0;   // settings first: the day marks add their deload weeks to what this phone has, and that must not be an old copy
+      if (G.setNone()) { await G.setSync(true); if (G.setNone()) throw 0; }
       for (let i = 0; i < 4 && (!i || G.waits()); i++) { await G.flush(); fx = await awFx(); } if (G.waits()) return say("Other changes still wait to go to your sheet. Nothing was changed. Try again in a moment."); }   // a settings write that still waits would carry the pause before its rows
     catch (e) { return say("Your sheet did not answer. Nothing was changed. Try again when you are online."); }
     const p = awCur(), st = JSON.parse(JSON.stringify(settings)); let err;
     if (b.dataset.pt === "awoff") err = p ? awOff(p, fx, st) : "";
     else { const a = p ? { err: "Another device already set a pause. Close this and look at it first." } : awPlan(...v); err = a.err;
       if (a.p) { const at = a.move.map(v => v[0]), nf = at.filter(r => !isFx(fx[r - 5])); if (nf.length < at.length) { a.p.nf = nf; G.rvMark(true); settings.revSets.aw = { b: a.p.b, w: a.p.ret || a.p.f }; }
-        settings.away = [...G.awayL(), a.p]; awSets(a.p.w, a.p.f - a.p.w); awWrite(a.move, a.add, dN(a.p.from) + 4, a.last + 4, null, st); } }
-    if (err) return say(err); G.setSync(); awBusy = false; G.haptic && G.haptic("ok"); $("ptsheet").classList.remove("on"); go();
+        settings.away = [...G.awayL(), a.p]; const wk = awSets(a.p.w, a.p.f - a.p.w); if (Object.keys(wk).length) a.p.wk = wk; awWrite(a.move, a.add, dN(a.p.from) + 4, a.last + 4, null, st); } }
+    if (err) { say(err); if (p && b.dataset.pt === "awoff" && !G.awayL().includes(p)) { b.remove(); G.setSync(); go(); } return; } G.setSync(); awBusy = false; G.haptic && G.haptic("ok"); $("ptsheet").classList.remove("on"); go();
   }
 
   // AF55 (App Feature Evidence 7.3-7.5): adults who switch it on, never in calm mode or under 18. Arm, thigh and calf only
@@ -556,5 +570,5 @@ window.GN_PT = G => {
   }
   document.addEventListener("input", ev => { if (/^ptaw/.test(ev.target.id)) return awShow(); if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, body: () => tapeCard() + mobCard() };
+  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };

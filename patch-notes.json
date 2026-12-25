@@ -1,4 +1,5 @@
 [
+  ["1.370.0", "2026-12-25", "The coach now takes smaller steps: at most 2 more reps than last time, or a heavier weight with fewer reps."],
   ["1.368.0", "2026-12-25", "The coach now raises targets at the rate for your training years."],
   ["1.367.0", "2026-12-25", "The habit line on Today is shorter."],
   ["1.366.0", "2026-12-25", "The Me button shows a profile icon, the same as in Gym Nut Kitchen."],

@@ -514,7 +514,7 @@ function flush() {
       const first = queue[0];
       try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); });
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -1200,11 +1200,15 @@ function logShift(hd) {
   return [-3, -2, -1, 1, 2, 3].some(o => want.filter((v, c) => h[c + o] === v).length >= 3);
 }
 const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped while a read was open: nothing of it may be drawn or kept
+// the settings first, then the week marks of the Daily tab: another phone can have moved a deload week, and this phone still has the old one
+// a week that the settings just took away or gave another day counts no more: the Daily tab was read before the other phone changed it
+const setLoad = () => setTimeout(async () => { const d = D, L = settings.deloadW || [], at = Object.assign({}, settings.deloadAt), mw = (settings.maintWk || {}).from, off = () => L.filter(w => !(settings.deloadW || []).includes(w) || (settings.deloadAt || {})[w] !== at[w]).map(w => "dl" + w).concat(mw && (settings.maintWk || {}).from !== mw ? "mw" : []);
+  if (!await loadSettingsTab() && d === D && marksSync(0, off()) && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
-    if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
+    if (setTabFail) setLoad();   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
     if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LV()) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
@@ -1235,7 +1239,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   if (strShown()) setTimeout(() => loadStr(), 0);
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
-  setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
+  setLoad();   // BS3: settings follow the sheet too
   setTimeout(() => cardsRun("sync"), 0);
   migCred();   // before digest, so this load already counts the new credits
   digest();
@@ -1245,7 +1249,7 @@ async function loadAll(maySkip) {
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
   migHunger();
-  marksSync();
+  marksSync(1);   // the week marks follow in setLoad
   migVW();
   if (mod) { const m = ls.get("gl.mod", {}) || {}; m[sid] = mod; ls.set("gl.mod", m); }
 }
@@ -1310,8 +1314,8 @@ const weekCodes = w => { if (wkDays(w)) return weekCodes().sort((a, b) => dayOff
 /* Holiday pause (FR7, Kyle: option B), built and removed in plan-tools.js: from = first day away, back = first training day,
    ret = the Return week, n = days away, b = Week 1 start of its block. */
 const awayL = () => settings.away && start && !CV() ? settings.away.filter(p => p && p.b === isoDay(start)) : [];
-// the pause that still runs, or that has no logged session after it
-const awNow = () => awayL().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
+// the newest pause that still runs, or that has no logged session after it. Remove takes the newest first: an older one lies under it
+const awNow = () => awayL().reverse().find(p => p.back > isoDay(today0()) || !rows.some(x => x.week >= (p.ret || p.f) && loggedSets(x)));
 const retW = w => w ? awayL().find(p => p.ret === w) : null;
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
@@ -2323,23 +2327,26 @@ function marksWrite(i) {
   const v = marksCell(i), row = D && D.daily ? (D.daily[i] = D.daily[i] || []) : null; if (row) { while (row.length <= MARKC) row.push(""); row[MARKC] = v; ls.set("gl.cache", D); }
   enqueue([{ range: `Daily!BM${D0 + i}`, values: [[v]] }]);
 }
-function marksSync() {
+// day = only the marks of a day. The week marks (dl, mw) count when the settings are read
+function marksSync(day, off = []) {
   const sid = settings.sheetId; if (!sid || !D || !D.daily || !(ls.get("gl.grid65", {}) || {})[sid]) return;
   const all = ls.get("gl.marks", {}) || {}, dl = new Set(settings.deloadW || []), at = Object.assign({}, settings.deloadAt); let mw = settings.maintWk, ch = false, chS = false;
   D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
     c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1]; else if ((x = /^gym:(\S+)$/.exec(t))) m.gym = x[1];
-      else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
+      else if (day || off.includes(t)) return; else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
       else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(addD(d, 6)) }; chS = true; } });
     const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
     if (JSON.stringify(m) !== JSON.stringify(keep)) { Object.keys(was).forEach(k => { if (LOCAL_MARK.has(k)) m[k] = was[k]; }); if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
   if (ch) { ls.set("gl.marks", all); markMemo = null; }
   if (chS) { settings.deloadW = [...dl].sort((a, b) => a - b); settings.deloadAt = at; if (mw) settings.maintWk = mw; saveSettings(); }
+  if (day) return;
   // once per sheet: what this phone already holds goes up
-  const up = ls.get("gl.marksUp", {}); if (up[sid]) return; up[sid] = 1; ls.set("gl.marksUp", up);
+  const up = ls.get("gl.marksUp", {}); if (up[sid]) return chS; up[sid] = 1; ls.set("gl.marksUp", up);
   const td = dailyIndexFor(today0()); let st = false; (settings.deloadW || []).forEach(w => { if (!(settings.deloadAt || {})[w]) { settings.deloadAt = Object.assign({}, settings.deloadAt, { [w]: dayKey(td) }); st = true; } }); if (st) saveSettings();
   const days = new Set(Object.keys(all)); Object.values(settings.deloadAt || {}).forEach(k => days.add(k)); if (settings.maintWk) days.add(settings.maintWk.from);
   const w = []; days.forEach(k => { const i = dailyIndexFor(new Date(k + "T00:00:00")); if (i < 0 || i > DLAST - D0) return; const v = marksCell(i), row = D.daily[i] = D.daily[i] || []; while (row.length <= MARKC) row.push(""); if (row[MARKC] !== v) { row[MARKC] = v; w.push({ range: `Daily!BM${D0 + i}`, values: [[v]] }); } });
   if (w.length) { ls.set("gl.cache", D); enqueue(w); }
+  return chS;
 }
 let markMemo = null;
 const LOCAL_MARK = new Set(["none", "noalc"]);   // answers that only hide a question on this phone; never in the sheet
@@ -3257,6 +3264,11 @@ function coach0(x) {
   while ((E > E0 + 1e-6 ? repsE : repsK)(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0.05)) E -= st;
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
+  /* Kyle 25 Dec: one step is worth at most about 2 reps more than last time's first set (or the middle set at that load, when the first one was low): 2 reps at the same load, or a heavier load with the reps
+     that make it the same size (reps formula of capOf). At the same load not past the top of the range before the top is reached. The low end
+     of the range still wins, and the load itself never changes here. For every strictness, or Push would ask for less than Standard. */
+  const at = sets.filter(z => z.w === Lw).map(z => z.r).sort((a, b) => a - b), rb = Math.max(r1, at.length ? at[(at.length - 1) >> 1] : 0);
+  const step2 = (n, w = Lw) => Math.min(n, Math.max(lo, w === Lw ? rb < hi ? Math.min(hi, rb + 2) : rb + 2 : Math.round((32 + rb) * ew(Lw) / ew(w) - 30)));
   /* Coach audit 22 Dec. Big step: the top of the range is reached, but the next weight is too big a jump to land in the range
      (7.5 to 10 kg dumbbells is +33%). The coach held "match last time" for ever, even at RIR 6-10. Hypertrophy Encyclopedia
      1.4 (Grade A): about 5-30 reps grow muscle alike near failure; 1.3: sets far from failure grow less; 7.1: double
@@ -3267,8 +3279,9 @@ function coach0(x) {
   const W = K ? lbv(mk(x)) ? lbSnap(x, K - E, Lw) : Math.round((K - E) * 100) / 100 : lbSnap(x, E - B, Lw), up = K ? W < Lw : W > Lw;   // up = harder than last time; a lb stack lands on its real kg label
   let rp = Math.max(lo, Math.min(hi, repsE(E)));
   if (up && !K && repsE(E) < lo) rp = Math.max(e1Min(), repsE(E));
-  const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0))) : 0;
+  const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0, bw0 ? Math.min(lo, repsK(E)) : 0))) : 0;
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
+  const asks = rp; if (W === Lw || (up && !wave)) rp = step2(rp, W);
   let why;
   const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss && miss.zero ? fmtL(mk(x), K ? K - miss.zero : miss.zero - B) : "";   // 0 reps at the lightest load there is
   if (stuck) return { load: Lw, reps: e1Min(), t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: " + (old70() ? "" : "try 1 rep, or ") + "swap to an easier version" };
@@ -3276,28 +3289,28 @@ function coach0(x) {
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
-  if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
+  if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); const n = Math.max(lo, Math.min(hi, repsAt(Lw))); if (h6) return { load: Lw, reps: step2(n), asks: n, t, why: "Hold the load · " + h6, r6: true }; }
   // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
   // growth is about the same from ~30 to 85% 1RM when sets end near failure, with up to ~30 reps. So reps go up to 30 at RIR 0-1;
   // then 2.5: a slower lowering and a pause in the stretch make a light load harder; then one side at a time.
   if (holdOn() && (up || (W === Lw && rp > r1))) return { load: Lw, reps: Math.max(lo, Math.min(30, r1)), t, why: "Hold progress is on · same load and reps as last time", hold: true };
   const top = topOf(x);
-  if (!K && top != null && W > top) return topCoach(x, top, hi);
+  if (!K && top != null && W > top) { const c = topCoach(x, top, hi); return Lw === top ? { ...c, reps: step2(c.reps), asks: c.reps } : c; }
   /* W4 big steps (Women's Strength Training 1.4, 7.1; Grade D): a step over 10% of the working load waits for reps above the
      top of the range (up to 4 more; last time's first set, its reps in reserve above the target count); every load step up
      shows as a percent, to one decimal so the number shown and the 10% line agree (10.4% waits). No percent from 0 kg. */
   const pc = !K && Lw > 0 ? Math.round((W - Lw) / Lw * 1000) / 10 : 0, top4 = Math.min(30, hi + 4);
-  if (up && !wave && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: Math.min(top4, Math.max(hi + 1, r1 + 1)), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
+  if (up && !wave && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: step2(Math.min(top4, Math.max(hi + 1, r1 + 1))), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
   else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + (pc ? " (" + pc + "%)" : "") + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + (miss && miss.zero ? " · no rep at " + mw + " last time" : " · last time was too heavy");
-  else if (bigStep && rp > hi && rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
-  else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
+  else if (bigStep && rp > hi && rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
+  else if (rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
   // a new lighter start, a deload before it or reps past the range each have their own reason in why
-  return { load: W, reps: rp, t, why, stalled, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
+  return { load: W, reps: rp, t, why, stalled, asks: asks > rp ? asks : 0, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
@@ -4810,14 +4823,18 @@ function unmarkSessionDone() {
    only the first, and the phone still showed the set as logged. Now a set goes as a whole, after a question that names what
    is lost: every waiting write of its Log row that a save made (each holds the whole row), its day mark, and the phone's copy. */
 const dayMarkQ = q => (/^Daily!G(\d+)$/.exec(q.data.length === 1 && q.data[0].range || "") || [])[1];
+let skipRead = false;
 async function skipChange() {
+  if (skipRead) return;
   if (CV()) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; return; }   // the coach's own changes wait until "Back to my sheet"
   if (flushing) await flushing;   // "Try again" may still be sending it
+  if (skipRead) return;   // a second tap: the first one reads the sheet now, and this tap must not skip the next change
   const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
   if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
     const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
   const q0 = head(); if (!q0) return; if (q0.aw) {   // a holiday pause can be in the sheet already, with its answer lost: the sheet is read first, and nothing is sent meanwhile
-    let bad; await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; }));
+    let bad; skipRead = true; $("banner").dataset.kind = "sync"; $("banner").innerHTML = `<div class="msg warn"><b>Checking your sheet...</b></div>`;
+    await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; })); setTimeout(() => { skipRead = false; }, 0);
     if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
     hardErr = false; return flush(); }
   const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
@@ -7518,8 +7535,9 @@ function liveCalibrate(x, k) {
   if (x.s[k].v === "str" && +x.s[k].reps > 0) return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
-  const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), co = coach(x), t1 = Math.max(lo, Math.min(hi, co.reps || lo)), target = setReps(x, { ...co, reps: t1 })[k], low = Math.min(lo, target);   // the target of this set: a later set may be planned under the range
-  let W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
+  const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), co = coach(x), aim = (n, top = hi) => setReps(x, { ...co, reps: Math.max(lo, Math.min(top, n || lo)) })[k], target = aim(co.reps), low = Math.min(lo, target);   // the target of this set: a later set may be planned under the range
+  // asks: the reps before the 2-rep limit. "Stronger" is measured against them, or a set done exactly as asked would get the message
+  let W = snapFrom(ew(c / (1 + ((q >= t + 2 ? aim(Math.max(co.asks || 0, co.reps || 0), Math.max(hi, 30)) : target) + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
   const harder = K ? W < w : W > w, easier = K ? W > w : W < w;
   if (q >= t + 2 && harder && r >= e1Min() && !co.back && !holdOn() && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < low : (q <= t - 2 || r < low)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
@@ -10872,7 +10890,7 @@ const STR_WAVE = [[85, 5, "heavy fives"], [90, 3, "heavy triples"], [93, 2, "hea
 const strNew = () => noMax() || expLevel() === "new";
 // the days before today the lift was trained in this section. S = [kg, reps] of each set; rows of one day are one day
 function strPast(key) {
-  const L = strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), f: r[4] || "", mx: num(r[3]) || 0, S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }));
+  const L = strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), lb: lbv(r[1]), f: r[4] || "", mx: num(r[3]) || 0, S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }));
   const by = {}; L.filter(x => x.t < +today0()).forEach(x => { const b = by[x.t]; if (!b) by[x.t] = x; else { b.S = b.S.concat(x.S); b.mx = b.mx || x.mx; b.f = b.f === "Missed" ? b.f : x.f || b.f; } });
   return Object.values(by).sort((a, b) => a.t - b.t).map(x => Object.assign(x, { m: +monOf(new Date(x.t)) }));
 }
@@ -10890,12 +10908,13 @@ function strCap(x, kg, reps) {
 /* What the days so far say about the next top set. s = { cap: the most after a miss, n: misses in a row, deep, up: the most on the way back }.
    A light day (under 90% of what was planned) says nothing, so an older miss still counts. After one plain miss the weeks go on as soon as the
    lighter load goes up. After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the load that was done
-   (at least one plate step), until the plan's own load is reached. That 7.5% is our choice, not research. */
+   (at least one plate step: 2.5 kg, or 5 lb in pounds), until the plan's own load is reached. That 7.5% is our choice, not research. */
 function strNext(s, x, kg, reps) {
-  const k = Math.min(kg, s.cap || s.up || kg), c = strCap(x, k, reps); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
+  const k = Math.min(kg, s.cap || s.up || kg), c0 = strCap(x, k, reps), c = Math.min(c0, s.cap || s.up || c0); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   if (Math.max(0, ...x.S.map(z => z[0])) < k * 0.9) return s;
-  if (!x.mx && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // an unplanned day with fewer reps does not end an older miss
-  const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])); return s.deep && top < kg ? { deep: true, up: Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
+  if ((!x.mx || s.cap) && !x.S.some(z => z[0] >= k * 0.9 && z[1] >= reps)) return s;   // a day with fewer reps does not end an older miss
+  const top = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
+  return s.deep && top < kg ? { deep: true, up: x.lb ? Math.floor(Math.max(lb * 1.075, lb + 5) / 5 + 1e-9) * 5 * LB : Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
 const strUnder = (w, s, max) => { const kg = Math.min(w.kg, strTop(max)); return kg > s.cap ? Object.assign({}, w, { kg: s.cap, miss: true }) : kg > s.up ? Object.assign({}, w, { kg: s.up, climb: true }) : kg < w.kg ? Object.assign({}, w, { kg }) : w; };
