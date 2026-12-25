@@ -8,7 +8,7 @@ const SEED = `(() => {
   for (const w of [2, 3, 4]) for (const x of rows.filter(x => x.week === w && x.day !== "D6")) { x.load = x.load || "60"; x.s.forEach((z, k) => { if (k < 3) { z.reps = String(8 + (w === 4 ? 1 : 0)); z.rir = "2"; } }); x.hard = String(x.s.length); }
   const sq = rows.find(x => x.week === 4 && x.day === "D1"); sq.flag = "P4@shoulder-r";
   for (let i = 4; i <= 31; i++) { put(i, "U", 55 + (i % 7)); put(i, "V", 52 + (i % 3)); put(i, "AC", 7 + (i % 4) / 4); put(i, "AZ", 3 + (i % 2)); put(i, "K", 2100 + (i % 5) * 80); put(i, "L", 150 + (i % 4) * 8); put(i, "J", 80 + i / 30); }
-  D.tape = [[1, "2026-12-14", "Waist", 84, 84.2, 83.8], [3, "2026-12-28", "Waist", 83.5, 83.5, 83.6]];
+  D.tape = [[1, "2026-12-14", "Waist at navel", 84, 84.2, 83.8], [3, "2026-12-28", "Waist at navel", 83.5, 83.5, 83.6]];
   D.cardio = [["2027-01-05", "Run", "30", "easy"], ["2027-01-07", "Bike", "40", "hard"]];
   for (const w of [1, 2, 3]) { const r = D.review[w] || (D.review[w] = []); while (r.length <= colIdx("BP")) r.push(""); r[colIdx(reviewGroups()[0][2])] = "ADD"; r[colIdx("BP")] = w === 2 ? "Travel week" : ""; }
   settings.pl = { date: "2027-03-13", name: "British Classic", fed: "British Powerlifting", goal: { squat: 180 }, start: { squat: 150, bench: 100, deadlift: 185 } };
@@ -35,7 +35,7 @@ const cards = async h => (await lines(h), await h.page.evaluate(() => Object.fro
   check('RI8 goal progress: squat goal and the meet', /Squat 150 of 180 kg/.test(c[8]) && /British Classic · British Powerlifting/.test(c[8]) && /9 weeks left/.test(c[8]), c[8]);
   check('RI9 block progress: week 4 of 9, week 9 deload', /Week 4 of 9/.test(c[9]) && /Week 9 is a deload week/.test(c[9]), c[9]);
   check('RI11 cardio week: 70 minutes, 1 hard', /Minutes 70/.test(c[11]) && /Hard sessions 1/.test(c[11]), c[11].slice(0, 120));
-  check('RI12 tape compare: waist −0.5 from week 1 to 3', /Week 3 against week 1/.test(c[12]) && /Waist 84 83.5 −0.5/.test(c[12]), c[12]);
+  check('RI12 tape compare: the waist of weeks 1 and 3 shows, and 2 weeks is too soon for a change', /Week 3 against week 1/.test(c[12]) && /Waist at navel 84 83.5 too soon/.test(c[12]), c[12]);
   check('RI14 past reviews list earlier decisions and notes', /Week 3 ADD/.test(c[14]) && /Travel week/.test(c[14]), c[14]);
   // missed reason and focus are saved
   await h.page.click('[data-ri="5"] [data-rimiss][data-v="travel"]'); await h.page.waitForTimeout(200);
