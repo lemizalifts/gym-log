@@ -12,5 +12,6 @@ const run = async (reps, settings, load2, sets = 3) => { const h = await open({ 
   a = await run([12, 9, 8], hold, 80); check("later sets at another load are no guide for this one", a.t[1] > 9, a);
   a = await run([12, 9, 7], hold, 0, 4); check("a fourth set that was not there last time does not go back up", a.t.join() === "12,9,7,7", a);
   a = await run([12, 4, 2], { ...hold, dob: "1954-06-01" }); check("age 72: no target under 3 reps", Math.min(...a.t) === 3, a);
+  a = await run([12, 9, 8], { ...hold, units: { w: "lb" } }); check("pounds: Hold keeps the reps too", a.t.join() === "12,9,8", a);
   check("no page errors", !a.errs.length, a.errs);
 })();
