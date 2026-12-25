@@ -3021,9 +3021,9 @@ function rirBias() {
   for (const y of rows) {
     const L = num(y.load); if (L == null || techOf(y.flag).length) continue;
     const ss = y.s.filter(z => !z.v).map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
-    const f = ss.findIndex(z => z.q === 0 && z.r > 0); if (f <= 0) continue;
+    const f = ss.findIndex(z => z.q === 0 && z.r > 0); if (f <= 0 || !(ss[f].w > 0)) continue;
     const capF = ss[f].w * (1 + ss[f].r / 30);
-    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2) continue;
+    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2 || !(e.w > 0)) continue;   // 0 kg (a pull-up with no added weight) divides by 0, and one such session took the target from every lift
       const capJ = capF * (1 + 0.025 * (f - j)); diffs.push((30 * (capJ / e.w - 1) - e.r) - e.q); }
   }
   const n = diffs.length, mean = n ? diffs.reduce((a, b) => a + b, 0) / n : 0;
@@ -3306,6 +3306,7 @@ function coach0(x) {
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + (miss && miss.zero ? " · no rep at " + mw + " last time" : " · last time was too heavy");
   else if (bigStep && rp > hi && rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · " + (bw0 ? "bodyweight: add reps, up to 30" : fmtL(mk(x), Lw + st) + " is too big a step for now: add reps first, up to 30");
   else if (rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · same load";
+  else if (rp > r1) why = "Hold · the first set at this load was low last time";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
