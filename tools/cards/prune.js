@@ -46,6 +46,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
     for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) if (!m[1].startsWith('data:')) urls.add(m[1]);
     return { css: fonts.join('\n') + '\n' + css, urls: [...urls], total, kept };
   });
+  // the browser writes a short form with var() (background: url(x) var(--ac)) as empty values: write it in long form in the lab CSS
+  const lost = out.css.match(/[^{}\n]+\{[^{}]*[\w-]+: ;/g);
+  if (lost) throw new Error('lost values in: ' + lost.map(x => x.split('{')[0]).join(' | '));
   fs.writeFileSync('/tmp/exp/cards.css', out.css);
   fs.writeFileSync('/tmp/exp/assets.json', JSON.stringify(out.urls, null, 1));
   console.log('rules', out.total, 'kept', out.kept, 'css bytes', out.css.length, 'assets', out.urls.length);
