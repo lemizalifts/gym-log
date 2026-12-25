@@ -55,6 +55,8 @@ html.cp:not(.dsk) body #view .tc .mo-setab{padding:6px 0 4px;margin:0}
 html.cp:not(.dsk) body #view .tc .flaglbl{margin:5px 0 0}
 html.cp:not(.dsk) body #view .tc .flags{margin:4px 0 0}
 html.cp:not(.dsk) body #view .tc .flags button{overflow:visible;height:36px;min-height:36px;font-size:12.5px;padding:0 2px}
+html.cp:not(.dsk) body #view .tc .flags+.tl{margin-top:8px}
+html.cp:not(.dsk) body #view .tc .cprev .morebtn{z-index:1}
 html.cp:not(.dsk) body #view .tc .tfoot{padding:13px 0 0}
 html.cp:not(.dsk) body #view .fdbox{margin-bottom:6px}
 html.cp:not(.dsk) body #view .tc .tfoot .fb{font-size:12.5px}

@@ -770,7 +770,7 @@ html:not(.dsk) .g2>.f.cafpair{display:grid;grid-row:span 3;grid-template-rows:su
 .chips.ftog{flex-wrap:wrap;margin:6px 0 12px}.chips.ftog button{height:36px;font-size:13px}.chips.ftog button:not(.on){text-decoration:line-through;opacity:.55}
 svg.body .sil{fill:color-mix(in srgb,var(--ink) 14%,var(--card))}svg.body .neu{fill:color-mix(in srgb,var(--ink) 24%,var(--card))}svg.body .hair{fill:color-mix(in srgb,var(--ink) 60%,var(--card))}
 svg.body .bl{font-size:11px}
-.ssbtns .btn{white-space:nowrap;font-size:15px;padding:0 8px}
+.ssbtns .btn{white-space:nowrap;font-size:15px;padding:0 8px}html:not(.dsk) .pracoffer .btn,html:not(.dsk) .nwt .btn{white-space:normal;height:auto;min-height:44px;line-height:1.15;padding-block:4px}/* the wide fonts of some looks go to two lines on a small phone */
 .hm{display:grid;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:4px}
 .hm input{text-align:center;min-width:0}
 /* A3: at 200% zoom on a 320 px phone (160 px wide) the check-in time boxes, equal chips and Cardio week columns wrap or scroll, not shrink */
