@@ -59,7 +59,7 @@ const inDays = n => `isoDay(addD(today0(), ${n}))`;
     const cat = new Map(); for (const [n, c, , al] of w.GN_EXERCISES) cat.set(n.toLowerCase(), [n, c.split(" ")]); for (const [, c, , al] of w.GN_EXERCISES) for (const x of (al || "").split(" · ")) if (x && !cat.has(x.toLowerCase())) cat.set(x.toLowerCase(), [x, c.split(" ")]);
     const h = await go({}), seed = JSON.parse(await h.ev("JSON.stringify([...new Set([...libList(), ...altList()].map(e => e.name).concat(rows.map(y => y.plain)))].filter(Boolean))"));
     const lib = JSON.parse(await h.ev(`JSON.stringify(Object.fromEntries(libList().filter(e => e.cred.some(v => v)).map(e => [e.name, MUSC.map((m, i) => e.cred[i] >= 1 ? CAT_K[i] : "").filter(Boolean)])))`));
-    const names = [...new Set([...[...cat.values()].map(x => x[0]), ...seed, ...Object.values(OWN).flat()])];
+    const names = [...new Set([...[...cat.values()].map(x => x[0]), ...seed, ...Object.values(OWN).flat(), "Bench pull", "Overhead pin press", "Seated shoulder pin press"])];
     for (const k in G) {
       const got = JSON.parse(await h.ev(`(() => { const old = rows, t = dailyIndexFor(today0()), y = (plain, d) => ({ plain, di: t - d, load: "100", s: [{ load: "100", reps: "5", rir: "2", v: "" }], week: 1, day: "D1" });
         const o = ${JSON.stringify(names)}.map(n => { rows = [y("${FIRST[k]}", 32), ...[25, 18, 11, 4].map(d => y(n, d))]; return plBack("${k}"); }); rows = old; return JSON.stringify(o); })()`));
@@ -70,7 +70,9 @@ const inDays = n => `isoDay(addD(today0(), ${n}))`;
   { const h = await go(STR, "2027-02-02T16:00:00", D => { D.str = [row("2027-01-19", 150, 127.5, 0)]; }), v = await h.ev(`${WK}("2027-02-13")`); check("a missed set, then 14 days off: one cut, not two", v[1] >= 120 && v[1] <= 127.5, v); await end(h); }
   // no meet date and no Strength: the 12-week plan keeps the loads it had
   { const h = await go({}), v = await h.ev(`[[187, 0], [250, 312]].map(([e1, g]) => { settings.pl.goal = g ? { bench: g } : {}; return plThisWk({ key: "bench", e1 }, 12).kg; })`); check("no meet date: the loads of the 12-week plan are as before", v.join() === "132.5,180", v);
-    const r = await h.ev(`(() => { settings.pl.goal = {}; return plPeak({ key: "bench", e1: 65 }, 12).W.map(w => w.kg); })()`); check("and all 12 weeks of a max of 65", r.join() === "45,47.5,50,50,52.5,55,57.5,60,60,62.5,65,62.5", r); await end(h); }
+    const r = await h.ev(`(() => { settings.pl.goal = {}; return plPeak({ key: "bench", e1: 65 }, 12).W.map(w => w.kg); })()`); check("and all 12 weeks of a max of 65", r.join() === "45,47.5,50,50,52.5,55,57.5,60,60,62.5,65,62.5", r);
+    // these two maxes turn to another plate when a percent is only a little wrong (85.3 for 256/3)
+    for (const [e1, kg] of [[123, "87.5,90,92.5,97.5,100,102.5,107.5,110,112.5,117.5,120,115"], [158.5, "112.5,115,120,125,130,135,140,142.5,145,152.5,157.5,150"]]) { const g = await h.ev(`plPeak({ key: "bench", e1: ${e1} }, 12).W.map(w => w.kg)`); check(`and all 12 weeks of a max of ${e1}`, g.join() === kg, g); } await end(h); }
   for (const x of [{}, STR]) { const h = await go(Object.assign({}, x, { age: 15, pl: Object.assign(SET().pl, { date: "2027-01-03" }) })), v = await h.ev(`(() => { const m = plMeet(), w = plThisWk(sbdNow().bench, 12); return [m, w.reps, w.kg]; })()`), t = await h.page.evaluate(() => document.querySelector("#view").innerText);
     check("age 15 with a saved date: no meet, no single, 70%", v[0] === null && v[1] >= 5 && v[2] === 105 && !/peaking|× 1\b/i.test(t), v); await end(h); }
 })();

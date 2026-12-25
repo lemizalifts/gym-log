@@ -9085,12 +9085,12 @@ function strMeetWk(o, pk) {
 }
 /* Rulebook P12 for the meet plan: how much of the load is back after 14 days or more without the muscle. 14 to 27 days: 90% for a week. 28 or more: 75%,
    84 or more: 50%, then 10% more each week. 1 = no break. */
-const PL_OWN = { squat: /^(?!.*(calf|morning|swing|jump|thrust|kneel|clean|snatch|jerk|press)).*squat/i, bench: /bench press|^bench$|(floor|larsen|spoto|board|pin) press/i, deadlift: /dead ?lift|(block|rack) pull/i };
+const PL_OWN = { squat: /^(?!.*(calf|morning|swing|jump|thrust|kneel|clean|snatch|jerk|press)).*squat/i, bench: /bench press|^bench$|^(?!.*(overhead|shoulder)).*(floor|larsen|spoto|board|pin) press/i, deadlift: /dead ?lift|(block|rack) pull/i };
 function plBack(key) {
   // the lift by its name first (in doubt no cut), then the muscles the Library or the catalogue gives it a full set for, and only then a guess
   const G = {}, g0 = STR_MUS[key][0], is = y => G[y] ??= (n => PL_OWN[key].test(n) || (() => {
     const l = libCredOf((D.lib || []).find(v => v && v[0] === y)), c = l.some(v => v) ? l : (catMatch(n) || {}).cred;
-    return c ? c.some((v, i) => v >= 1 && MGROUP[i] === g0) : !/\brow|reverse.*(fly|pec)|rear.?delt/i.test(n) && guessGroup(n) === g0; })())(stripTags(y));
+    return c ? c.some((v, i) => v >= 1 && MGROUP[i] === g0) : !/\brow|bench pull|reverse.*(fly|pec)|rear.?delt/i.test(n) && guessGroup(n) === g0; })())(stripTags(y));
   const t = dailyIndexFor(today0()), at = y => { const g = gapT(y); return y.di ?? (g ? dailyIndexFor(new Date(g).setHours(0, 0, 0, 0)) : NaN); };
   let p = t, r = 0, f = 1; const now = d => { const v = f * 1.1 ** Math.floor((d - r) / 7); return v > 0.98 ? 1 : v; };
   for (const d of [...hrows.concat(rows, strRows()).filter(y => loggedSets(y) && is(y.plain)).map(at).filter(d => d < t), t].sort((a, b) => a - b)) {
