@@ -1,9 +1,10 @@
 /* A sentence that depends on a setting: the third value of its step in guides.json, { "adult": "the sentence" } (names: gates.js).
+   The u18() line stays beside it: an older saved guides.json has no third value.
    The "?" page guides: the lit part and the text box, step by step. app.js (guideLoad) loads this file and guides.json when a
    guide opens, so app.js stays inside its size budget. app.js keeps guideKey, guideAuto and the list of seen guides. */
 window.GN_GUIDE_V = "1.356.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_GUIDE = G => {
-const { can, $, ls, calmMode, tapWord, guideUp } = G;
+const { can, $, ls, u18, calmMode, tapWord, guideUp } = G;
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
 // a part inside a closed fold (Today's Morning, an exercise group) still counts: guideShow opens the fold when its step comes.
 // The same for a part under More tools on the phone Train card.
@@ -11,7 +12,7 @@ const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).
 const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])") || guideVis(e.closest(".tfold[hidden]")?.parentElement)) || null;
 function guideStart(r, byHand) {
   const pick = guidePick, word = t => Array.isArray(t) ? calmMode() && t[2] || t[can("wearable") ? 0 : 1] : t,   // [with a wearable, without one, with Hide weight and calories on]
-    steps = (G.guides[r === "plan/build" && document.querySelector(".pbuse1") ? "plan/first" : r] || []).map(([q, t, needs]) => [q && pick(q), (x => G.DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(Object.entries(needs || {}).reduce((s, [n, part]) => can(n) ? s : s.replace(part, ""), word(t))), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
+    steps = (G.guides[r === "plan/build" && document.querySelector(".pbuse1") ? "plan/first" : r] || []).map(([q, t, needs]) => [q && pick(q), (x => G.DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(Object.entries(needs || {}).reduce((s, [n, part]) => can(n) ? s : s.replace(part, ""), word(t)).replace(u18() ? / Compete puts[^.]*\./ : "", "")), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
   steps[steps.length - 1][1] += ` ${tapWord(1)} ? to see this guide again.`;   // on the last step shown, whichever steps this screen has
   const all = ls.get("gl.guides", {}) || {}; all[r] = 1; ls.set("gl.guides", all); guideUp();   // seen once it opens, so it never traps anyone
   const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
