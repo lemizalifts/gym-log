@@ -42,7 +42,7 @@ function weekSoFar() {   // this week's cardio sessions and heavy lower-body day
 }
 function goalPlanCard() {
   const gs = settings.goals || [], g = gs.includes("sport") && !u18() ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!G_.D || !G_.D.cardio || !g) return "";
-  const row = (l, v, s, needs) => `<div class="cpl-row"${needs ? ` data-needs="${needs}"` : ""}><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
+  const row = (l, v, s, needs) => `<div class="cpl-row"${needs || ""}><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
   const sw = g === "sport" && sportWait();
   if (g === "sport") return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your sport plan</span><span class="cpl-goal">Sport · this week</span></div>
     <div class="cplrows">${sw ? row("Fast work", `In ${sw} week${sw === 1 ? "" : "s"}`, "Easy and Moderate cardio first. Sprints, jumps and a planned Hard session start after that.") : row("Fast work", "Sprints and jumps", "Short, all-out efforts with full rest. Do them fresh, not after heavy legs.")}
@@ -59,7 +59,7 @@ function goalPlanCard() {
     ${row("Long-position lifts", "5 a week", "Lifts that load the muscle when it is stretched, for example deep squats, Romanian deadlifts, incline curls and fly movements.")}
     ${row("Holds", "10 min a week", "For each tight area, in holds of 30 to 60 s.")}
     ${row("Reach test", testIn === 4 ? "This week" : `In ${testIn} week${testIn === 1 ? "" : "s"}`, "Every 4 weeks. Measure the same reach the same way each time.")}
-    ${u18() ? "" : row("Cardio", two ? `As ${esc(two)}` : "At least 2 × 20 min", two ? "Your other goal sets the cardio plan below." : settings.cardioPlan === false && cardioKeyFor(settings.styles, settings.goals) ? "Your cardio plan is off." : "Pick Get fitter, Better cardio or Health as well for a minutes plan.", "adult") + row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.", "adult")}</div>
+    ${u18() ? "" : row("Cardio", two ? `As ${esc(two)}` : "At least 2 × 20 min", two ? "Your other goal sets the cardio plan below." : settings.cardioPlan === false && cardioKeyFor(settings.styles, settings.goals) ? "Your cardio plan is off." : "Pick Get fitter, Better cardio or Health as well for a minutes plan.", ' data-needs="adult"') + row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.", ' data-needs="adult"')}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
 function cardioPlanCard() {
@@ -97,7 +97,7 @@ function progCardioView() {
     <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
 }
 const CD_WORD = { "Stair climber": "stair climbing", Bike: "cycling", Rower: "rowing", Run: "running", Other: "other cardio" }, cdOpen = new Map();
-const cdLine = (k, t, ans, body, open, needs) => `<details class="stl cdln" data-cdl="${k}"${needs ? ` data-needs="${needs}"` : ""}${cdOpen.get(k) ?? open ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>`;
+const cdLine = (k, t, ans, body, open, needs) => `<details class="stl cdln" data-cdl="${k}"${needs || ""}${cdOpen.get(k) ?? open ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>`;
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches?.("[data-cdl]") && d.isConnected) cdOpen.set(d.dataset.cdl, d.open); }, true);
 function cdSay() {
   const p = document.querySelector(".cdsen"); if (!p) return; const m = minsIn($("cdMin").value), set = (k, t) => { p.querySelector(`[data-cdw=${k}]`).textContent = t; };
@@ -144,7 +144,7 @@ function viewCardio() {
       <section class="cdwks"><div class="cl-lab">This week</div>${bar(`${aim ? (cp ? cp.cur.min : tot) + " of " + aim[1] : tot} min`, cp ? cp.cur.min : tot, aim ? +aim[1] : 0, "")}${bar(`${nf(td)} steps today`, td, g, "st")}${note}</section>
       ${wk.length ? list : '<p class="sub cdnone">No cardio logged since Monday.</p>'}
       ${gp ? cdLine("goal", (settings.goals || []).includes("sport") ? "Sport plan" : "Mobility plan", "this week", gp) : ""}
-      ${cp ? cdLine("plan", "Cardio plan", `${esc(cp.P.n)} · week ${cp.wk}`, cardioPlanCard() + `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>`, false, "cardio") : cardioGoal() ? "" : u18() ? cdLine("teen", "Your cardio log", "about", teen, false, "!adult") : cdLine("plan", "Cardio plan", "none", `<p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button>`, false, "adult !cardio")}
+      ${cp ? cdLine("plan", "Cardio plan", `${esc(cp.P.n)} · week ${cp.wk}`, cardioPlanCard() + `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>`, false, ' data-needs="cardio"') : cardioGoal() ? "" : u18() ? cdLine("teen", "Your cardio log", "about", teen, false, ' data-needs="!adult"') : cdLine("plan", "Cardio plan", "none", `<p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button>`, false, ' data-needs="adult !cardio"')}
       ${cdLine("week", "Last 7 days", avg ? `${nf(avg)} steps a day` : "no steps yet", week + kpis, !!G_.cdPick)}
       ${cdLine("steps", "Steps and goal", `${nf(g)} a day`, stepForm)}
       ${G_.ctApi ? G_.ctApi.card() : CT_STUB}`;

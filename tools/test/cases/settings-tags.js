@@ -21,16 +21,23 @@ const T = [
     check("guides and recap: no page errors", !h.errs.length, h.errs); await h.browser.close(); },
   // Train and Plan: the page is drawn, then the setting changes with no new draw, so no hand-made check runs again: the tag must take the part away
   ...[["phone", [390, 844]], ["PC", [1440, 900]]].map(([vn, vp]) => async () => { const h = await open({ ...P, vp, now: NOW }); await wait(h, 600); await h.ev("Promise.all([plApiLoad(), cdApiLoad(), ptLoad(), loadCardio()]).then(() => 1)");
-    const ON = `settings.dob = "1996-06-01", settings.age = 30, settings.goals = ["muscle", "cardio", "mobility"], settings.styles = ["pump"], settings.cardioPlan = true, settings.issues = Object.keys(PB_INJ), settings.trMode = "lift", settings.gyms = [], addGym("Home gym"), addGym("Town gym"), settings.gymAt = { id: settings.gyms[1].id, until: "2027-01-20" }`;
-    const n = q => h.ev(`document.querySelectorAll(${JSON.stringify(q)}).length`), off = async (name, r, q, js, keep) => { await set(h, ON); await go(h, r); const a = await n(q), b = await h.ev(`(${js}, hideOff(document.body), document.querySelectorAll(${JSON.stringify(q)}).length)`), k = await n(keep); check(`${vn}, ${name}: shows, the tag alone takes it away, the rest stays`, a > 0 && b === 0 && k > 0, [a, b, k]); };
+    const ON = `settings.dob = "1996-06-01", settings.age = 30, settings.goals = ["muscle", "cardio", "mobility"], settings.styles = ["pump"], settings.cardioPlan = true, settings.issues = Object.keys(PB_INJ), settings.trMode = "lift", settings.gyms = [], addGym("Home gym"), addGym("Town gym"), settings.ptTape = true, settings.gymAt = { id: settings.gyms[1].id, until: "2027-01-20" }`;
+    const n = q => h.ev(`document.querySelectorAll(${JSON.stringify(q)}).length`), off = async (name, r, q, js, keep, on = ON, then = "") => { await set(h, on); await go(h, r); if (then) await h.ev(`(${then}, 1)`); const a = await n(q), b = await h.ev(`(${js}, hideOff(document.body), document.querySelectorAll(${JSON.stringify(q)}).length)`), k = await n(keep); check(`${vn}, ${name}: shows, the tag alone takes it away, the rest stays`, a > 0 && b === 0 && k > 0, [a, b, k]); };
     const lift = `(x => { week = x.week; day = x.day; })(rows.find(x => issueHits(x.plain).length)), render()`, no = `settings.cardioPlan = false`, teen = `Object.assign(settings, { dob: dobFromAge(16), age: 16 })`;
     await off("Train, cardio today on a rest day", "train", ".rcardio", no, "#view section.card");
     await off("Train, the gym line", "train", ".gymat", "settings.gyms = []", "#view section.card");
     await set(h, ON); await go(h, "train"); await h.ev(`(${lift}, 1)`); const a = await n(".issuehint"), b = await h.ev(`(settings.issues = [], hideOff(document.body), document.querySelectorAll(".issuehint").length)`); check(`${vn}, Train, the line about an injury: shows, the tag alone takes it away, the lift stays`, a > 0 && b === 0 && await n("#view .tc, #view .card") > 0, [a, b]);
     await off("Plan, cardio planned on a day", "plan/week", ".dayrow small[data-needs=cardio]", no, ".dayrow");
-    await off("Plan, the cardio plan", "plan/cardio", '#view [data-needs="cardio"]', no, "#view section");
-    await off("Plan, cardio rows of the mobility plan", "plan/cardio", '#view .cpl-row[data-needs="adult"]', teen, "#view .cpl-row");
-    await off("Plan, training age in the builder", "plan/build", '#view [data-needs="adult"]', teen, "#view [data-pb=days]");
+    const none = ON.replace("cardioPlan = true", "cardioPlan = false"), dob = `Object.assign(settings, { dob: "1996-06-01", age: 30 })`, mark = (sel, re, c) => `document.querySelectorAll("${sel}").forEach(e => { if (${re}.test(e.textContent)) e.classList.add("${c}"); })`;
+    await off("Plan, the numbers of the cardio plan", "plan/cardio", "#view .cpl-big", no, "#view section");
+    await off("Plan, Remove the cardio plan", "plan/cardio", '#view [data-act=cdplan][data-v="0"]', no, "#view section");
+    await off("Plan, Add a cardio plan", "plan/cardio", '#view [data-act=cdplan][data-v="1"]', teen, "#view section", none);
+    await off("Plan, cardio rows of the mobility plan", "plan/cardio", "#view .t-row", teen, "#view .cpl-row:not(.t-row)", ON, mark("#view .cpl-row", "/^Cardio/", "t-row"));
+    await off("Plan, training age in the builder", "plan/build", "#view [data-pb=exp]", teen, "#view [data-pb=days]");
+    await off("Plan, specialise one muscle in the builder", "plan/build", "#view [data-pb=spec]", teen, "#view [data-pb=days]", ON, `pb.o.exp = "int", render()`);
+    await off("Plan, age 16, the hint in the builder", "plan/build", "#view .t-hint", dob, "#view [data-pb=days]", TEEN, mark("#view .hint", "/^Under 18, each/", "t-hint"));
+    const card = async (name, make, js) => { await set(h, ON); const r = await h.ev(`(() => { const v = document.getElementById("view"), html = ${make}; v.innerHTML = html; hideOff(v); const a = v.textContent.trim().length; ${js}; v.innerHTML = html; hideOff(v); return [a, v.textContent.trim().length]; })()`); check(`${vn}, ${name}: shows, the tag alone takes it away`, r[0] > 20 && r[1] === 0, r); };
+    await card("Progress, tape trend and sets", `ptApi.body().match(/<section class="card" id="pttape"[^]*?<\\/section>/)[0]`, "settings.calm = true");
     await set(h, TEEN); await go(h, "plan/cardio"); const c = await n("#cdTeen"), d = await h.ev(`(Object.assign(settings, { dob: "1996-06-01", age: 30 }), hideOff(document.body), document.querySelectorAll("#cdTeen").length)`); check(`${vn}, age 16: the under 18 card shows, and goes for an adult`, c === 1 && d === 0, [c, d]);
     check(`${vn}, Train and Plan: no page errors`, !h.errs.length, h.errs); await h.browser.close(); }),
   // the hand-made check is taken away: the tag must do it

@@ -763,7 +763,7 @@ function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t
 /* US40 (Kyle 24 Dec), phone: the week your answers make stays in view above them. It is the plan "Build the block" makes; nothing is kept until that tap. */
 const pbOpen = new Map();
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches?.("[data-pbl]") && d.isConnected) pbOpen.set(d.dataset.pbl, d.open); }, true);
-const pbLine = (k, t, ans, body, open) => body ? `<details class="stl pbln" data-pbl="${k}"${open || pbOpen.get(k) ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>` : "";
+const pbLine = (k, t, ans, body, open, needs) => body ? `<details class="stl pbln" data-pbl="${k}"${needs || ""}${open || pbOpen.get(k) ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>` : "";
 function pbLive(o, lab) {
   const p = G_.pb.plan || (G_.ptApi ? G_.ptApi.fix : p => p)(pbBuild(o)), to = trainOrder(p.ses.length), days = planDays(p.weeks[0].sessions).map(d => WDN3[to ? to[d - 1] : d - 1]), all = p.ses.flatMap(s => s.ex), tot = g => all.reduce((a, x) => a + x.peak * pbGcred(x.cred || (catOf(x.name) || {}).cred || {}, g), 0);
   const names = Object.keys(PB_GROUPS), pri = p.priG.slice(0, 3), rest = names.filter(g => !pri.includes(g)), rows = [...pri.map(g => [g, tot(g)]), [pri.length ? "Others, each" : "Each muscle", rest.reduce((a, g) => a + tot(g), 0) / rest.length]], top = Math.max(1, ...rows.map(r => r[1]));
@@ -774,17 +774,17 @@ function pbLive(o, lab) {
     ${rows.map(([g, v]) => `<div class="pbmus"><span>${g}</span><i><u style="width:${Math.round(100 * v / top)}%"></u></i><b>${Math.round(v)}</b></div>`).join("")}</section>`;
 }
 function pbPhone(o, ch, res) {
-  const row = (t, h, needs) => `<div class="pbrow"${needs ? ` data-needs="${needs}"` : ""}><span>${t}</span>${h}</div>`, bq = pt("bq"), [plates, extras] = pt("tools").split(/(?=<section class="card" id="ptextras")/).reduce((a, h) => { a[+h.includes('id="ptextras"')] = h; return a; }, ["", ""]), iss = (settings.issues || []).length;
+  const row = (t, h, needs) => `<div class="pbrow"${needs || ""}><span>${t}</span>${h}</div>`, bq = pt("bq"), [plates, extras] = pt("tools").split(/(?=<section class="card" id="ptextras")/).reduce((a, h) => { a[+h.includes('id="ptextras"')] = h; return a; }, ["", ""]), iss = (settings.issues || []).length;
   return `${pbLive(o)}<section class="pbqs">
     ${row("Days a week", ch("days", [1, 2, 3, 4, 5, 6].map(n => [n, n])))}
     ${o.days === 5 ? row("Split", `<div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div>`) + `<p class="hint">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</p>` : ""}
     ${row("Minutes", ch("mins", [45, 60, 75, 90].map(n => [n, n])))}
     ${row("Weeks", ch("weeks", [6, 8, 9, 12].map(n => [n, n])))}
-    ${u18() ? `<p class="hint" data-needs="!adult">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : row("Training age", ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]]), "adult")}</section>
+    ${u18() ? `<p class="hint" data-needs="!adult">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : row("Training age", ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]]), ' data-needs="adult"')}</section>
     ${pbLine("kit", "Equipment", KITS[o.kit], ch("kit", Object.entries(KITS), false, 2))}
     ${pbLine("pri", "Priority muscles", o.pri.join(", ") || "none", `<p class="hint">Up to 3, in the order you pick them.</p>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}`)}
     ${pbLine("iss", "Existing issues", iss || "none", `<p class="hint">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</p>${issuesHTML()}`)}
-    ${pbLine("spec", bq.includes('data-pb="spec"') ? bq.includes('data-pb="rot"') ? "Specialise, accessories" : "Specialise one muscle" : "Accessories", o.spec && o.spec !== "none" ? esc(o.spec) : o.rot === "rot" ? "fresh" : "no change", bq)}
+    ${pbLine("spec", bq.includes('data-pb="spec"') ? bq.includes('data-pb="rot"') ? "Specialise, accessories" : "Specialise one muscle" : "Accessories", o.spec && o.spec !== "none" ? esc(o.spec) : o.rot === "rot" ? "fresh" : "no change", bq, false, bq.includes('data-pb="rot"') ? "" : ' data-needs="adult"')}
     <div class="pbgow"><button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></div>${res}
     ${pbLine("tpl", "Ready plans", "4", pt("tpl"))}
     ${pbLine("nb", "Start the next block", nb.st === "done" ? "set" : nb.plan ? "check it" : "", nbCard(), nb.st || nb.plan || nb.msg)}
