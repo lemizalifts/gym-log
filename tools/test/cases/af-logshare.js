@@ -42,8 +42,8 @@ const wait = (h, ms = 500) => h.page.waitForTimeout(ms);
   const u = await h.page.evaluate(() => { const b = document.querySelector('.card .exunit [data-v=lb]'); const i = +b.closest('.card').dataset.i; b.click(); return i; }); await wait(h);
   const uc = await h.ev(`(() => { const x = rows[${u}], c = document.querySelector('.card[data-i="${u}"]'), ld = c.querySelector('[data-a=load]'); ld.value = '80'; ld.dispatchEvent(new Event('input', { bubbles: true })); return { unit: unitOf(mk(x)), lbl: c.querySelector('label[for^=ld]')?.textContent, conv: c.querySelector('[data-exconv]')?.textContent }; })()`);
   check('AF184 lb for one lift: saved per machine, label says lb, kg shown under the load', uc.unit === 'lb' && /^(Load lb|Lb per dumbbell)$/.test(uc.lbl) && uc.conv === '= 36.3 kg in your usual unit', uc);
-  const uk = await h.ev(`(settings.units = { w: "lb" }, render(), document.querySelector('.card[data-i] [data-exconv="kg"]') ? "kg-shown" : "none")`);
-  check('AF184 a kg lift shows lb when your usual unit is lb', uk === 'kg-shown', uk);
+  const uk = await h.ev(`(settings.units = { w: "lb" }, dayRows(week, day).forEach(x => machOf(mk(x)).unit || saveMach(mk(x), { 9: "kg" })), render(), document.querySelector('.card[data-i] [data-exconv="kg"]') ? "kg-shown" : "none")`);
+  check('AF184 a machine set to kg shows lb under the load when your usual unit is lb', uk === 'kg-shown', uk);
   await h.ev('(settings.units = { w: "kg" }, render(), 1)');
   // stars: rate the second card 4, the swap list orders by stars
   await h.ev('(() => { const y = rows.find(r => r.week === 7 && r.plain === "Romanian deadlift"); week = y.week; day = y.day; curEx = 0; render(); return 1; })()'); await wait(h, 500);
