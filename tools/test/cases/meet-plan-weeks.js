@@ -43,17 +43,34 @@ const inDays = n => `isoDay(addD(today0(), ${n}))`;
   // under 18: no meet plan on any screen
   // which lifts count as training the muscle. Last bench 32 days ago, then another lift 4 days ago
   { const h = await go(STR, "2027-02-02T16:00:00", D => { D.str = [row("2027-01-01", 150, 105, 5)]; }), v = await h.ev(`${WK}("2027-02-13")`); check("32 days after the last bench: 25% lighter", v[1] === 107.5, v);
-    // the lift itself 32 days ago, then one other lift each week
-    const f = (key, first, names) => h.ev(`(() => { const old = rows, t = dailyIndexFor(today0()), y = (plain, d) => ({ plain, di: t - d, load: "100", s: [{ load: "100", reps: "5", rir: "2", v: "" }], week: 1, day: "D1" }); D.str = []; const o = ${JSON.stringify(names)}.map(n => { rows = [y("${first}", 32), ...[25, 18, 11, 4].map(d => y(n, d))]; return plBack("${key}"); }); rows = old; return o; })()`);
-    const same = async (n, k, first, names, want) => { const r = await f(k, first, names); check(n, r.every(x => x === want), names.map((x, i) => x + " " + r[i])); };
-    await same("rear delt and back lifts do not hide a break from the bench", "bench", "Bench press", ["Reverse cable fly", "Reverse pec deck", "Chest-supported T-bar row (wide)", "Chest supported row", "Reverse fly machine"], 0.75);
-    await same("other presses for the chest are no break", "bench", "Bench press", ["Floor press", "Larsen press", "Spoto press", "Competition bench press", "Reverse-grip bench press", "Cable fly"], 1);
-    await same("pulls and the sumo deadlift are no break from the deadlift", "deadlift", "Deadlift", ["Block pull", "Rack pull", "Sumo deadlift", "Romanian deadlift"], 1);
-    await same("a row is a break from the deadlift", "deadlift", "Deadlift", ["Seated cable row", "Barbell row"], 0.75); await end(h); }
+    await end(h); }
+  /* Which lifts count as training the muscle: every name and other name of the catalogue, and every lift, swap and plan row of the seed.
+     The lift itself 32 days ago, then the other lift each week: 1 = no break, 0.75 = the break counts. Right = a full set of credit in the
+     catalogue for the muscle (Library first), and these exceptions: */
+  { const EXC = {
+      bench: /^(Bench lockout \(pin press, top range\)|Top-half pin press)$/,
+      squat: /^(Sumo squat \(DB\)|Landmine squat-deadlift|Overhead squat)$/,
+      deadlift: /dead ?lift|(rack|block) pull/i };   // every deadlift counts as the deadlift (the lead's decision, 25 Dec)
+    // names with no catalogue match and no Library row: read from the words
+    const OWN = { bench: ["Incline DB press", "Low-incline Smith press", "Pec deck (deep stretch)", "Pec deck (seat low)", "Floor press", "Larsen press [LP]", "Spoto press", "Reverse-grip bench press"],
+      squat: ["Standing plate-loaded squat machine", "Single-leg leg extension, reclined", "Assisted sissy squat", "Smith squat, heels raised"], deadlift: ["45 deg back extension (hamstring bias)", "Assisted Nordic curl", "Block pull", "Rack pull [LP]", "Paused deadlift"] };
+    const G = { bench: ["cu", "cm"], squat: ["qv", "qr"], deadlift: ["hm"] }, FIRST = { bench: "Bench press", squat: "Squat", deadlift: "Deadlift" };
+    const w = {}; new Function("window", require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "exercises.js"), "utf8"))(w);
+    const cat = new Map(); for (const [n, c, , al] of w.GN_EXERCISES) cat.set(n.toLowerCase(), [n, c.split(" ")]); for (const [, c, , al] of w.GN_EXERCISES) for (const x of (al || "").split(" · ")) if (x && !cat.has(x.toLowerCase())) cat.set(x.toLowerCase(), [x, c.split(" ")]);
+    const h = await go({}), seed = JSON.parse(await h.ev("JSON.stringify([...new Set([...libList(), ...altList()].map(e => e.name).concat(rows.map(y => y.plain)))].filter(Boolean))"));
+    const lib = JSON.parse(await h.ev(`JSON.stringify(Object.fromEntries(libList().filter(e => e.cred.some(v => v)).map(e => [e.name, MUSC.map((m, i) => e.cred[i] >= 1 ? CAT_K[i] : "").filter(Boolean)])))`));
+    const names = [...new Set([...[...cat.values()].map(x => x[0]), ...seed, ...Object.values(OWN).flat()])];
+    for (const k in G) {
+      const got = JSON.parse(await h.ev(`(() => { const old = rows, t = dailyIndexFor(today0()), y = (plain, d) => ({ plain, di: t - d, load: "100", s: [{ load: "100", reps: "5", rir: "2", v: "" }], week: 1, day: "D1" });
+        const o = ${JSON.stringify(names)}.map(n => { rows = [y("${FIRST[k]}", 32), ...[25, 18, 11, 4].map(d => y(n, d))]; return plBack("${k}"); }); rows = old; return JSON.stringify(o); })()`));
+      const right = n => { const c = lib[n] || (cat.get(n.toLowerCase()) || [])[1]; return EXC[k].test(n) || OWN[k].includes(n) || !!c && G[k].some(m => c.includes(m)) ? 1 : 0.75; };
+      const bad = names.map((n, i) => [n, got[i], right(n)]).filter(x => x[1] !== x[2]); check(`${names.length} lift names, a break from the ${k}: only its own muscle ends it`, names.length > 3000 && !bad.length, bad.slice(0, 12)); }
+    await end(h); }
   // a miss and a break together: the lower of the two loads, not both cuts
   { const h = await go(STR, "2027-02-02T16:00:00", D => { D.str = [row("2027-01-19", 150, 127.5, 0)]; }), v = await h.ev(`${WK}("2027-02-13")`); check("a missed set, then 14 days off: one cut, not two", v[1] >= 120 && v[1] <= 127.5, v); await end(h); }
   // no meet date and no Strength: the 12-week plan keeps the loads it had
-  { const h = await go({}), v = await h.ev(`[[187, 0], [250, 312]].map(([e1, g]) => { settings.pl.goal = g ? { bench: g } : {}; return plThisWk({ key: "bench", e1 }, 12).kg; })`); check("no meet date: the loads of the 12-week plan are as before", v.join() === "132.5,180", v); await end(h); }
+  { const h = await go({}), v = await h.ev(`[[187, 0], [250, 312]].map(([e1, g]) => { settings.pl.goal = g ? { bench: g } : {}; return plThisWk({ key: "bench", e1 }, 12).kg; })`); check("no meet date: the loads of the 12-week plan are as before", v.join() === "132.5,180", v);
+    const r = await h.ev(`(() => { settings.pl.goal = {}; return plPeak({ key: "bench", e1: 65 }, 12).W.map(w => w.kg); })()`); check("and all 12 weeks of a max of 65", r.join() === "45,47.5,50,50,52.5,55,57.5,60,60,62.5,65,62.5", r); await end(h); }
   for (const x of [{}, STR]) { const h = await go(Object.assign({}, x, { age: 15, pl: Object.assign(SET().pl, { date: "2027-01-03" }) })), v = await h.ev(`(() => { const m = plMeet(), w = plThisWk(sbdNow().bench, 12); return [m, w.reps, w.kg]; })()`), t = await h.page.evaluate(() => document.querySelector("#view").innerText);
     check("age 15 with a saved date: no meet, no single, 70%", v[0] === null && v[1] >= 5 && v[2] === 105 && !/peaking|× 1\b/i.test(t), v); await end(h); }
 })();

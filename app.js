@@ -9047,7 +9047,7 @@ const plNext = o => [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.
 /* Blocks, worked back from the meet by the weeks that are left and by nothing else, so a week keeps its place as the meet comes nearer: taper 1 week,
    peaking 3, strength 4, and before them volume in rounds of 4 weeks. PL_WK = [% of max, reps, sets] with 1, 2, 3 ... 12 weeks left.
    With a meet date this week is planned from the max of today. Only the weeks after it count on the gain to the goal, so a high goal never makes today's load heavier. */
-const PL_WK = [[91, 1, 1], [95, 1, 2], [92, 1, 2], [88, 1, 2], [88, 2, 4], [85.3, 2, 4], [82.7, 3, 4], [80, 3, 4], [77.5, 5, 4], [75, 5, 4], [72.5, 5, 4], [70, 5, 4]];
+const PL_WK = [[91, 1, 1], [95, 1, 2], [92, 1, 2], [88, 1, 2], [88, 2, 4], [256 / 3, 2, 4], [248 / 3, 3, 4], [80, 3, 4], [77.5, 5, 4], [75, 5, 4], [72.5, 5, 4], [70, 5, 4]];
 function plPeak(o, n) {
   n = Math.max(1, Math.min(24, n));
   const goal = plGoal(o), c = {}, W = Array.from({ length: n }, (_, i) => {
@@ -9085,8 +9085,12 @@ function strMeetWk(o, pk) {
 }
 /* Rulebook P12 for the meet plan: how much of the load is back after 14 days or more without the muscle. 14 to 27 days: 90% for a week. 28 or more: 75%,
    84 or more: 50%, then 10% more each week. 1 = no break. */
+const PL_OWN = { squat: /^(?!.*(calf|morning|swing|jump|thrust|kneel|clean|snatch|jerk|press)).*squat/i, bench: /bench press|^bench$|(floor|larsen|spoto|board|pin) press/i, deadlift: /dead ?lift|(block|rack) pull/i };
 function plBack(key) {
-  const G = {}, is = n => G[n] ??= (compOf(n) || [])[0] === key || (/(floor|larsen|spoto|board|pin) press/i.test(n) ? "Chest" : /(block|rack) pull/i.test(n) ? "Hamstrings" : exInfo({ plain: n }).group || (/\brow|reverse.*(fly|pec)/i.test(n) ? "" : guessGroup(n))) === STR_MUS[key][0];
+  // the lift by its name first (in doubt no cut), then the muscles the Library or the catalogue gives it a full set for, and only then a guess
+  const G = {}, g0 = STR_MUS[key][0], is = y => G[y] ??= (n => PL_OWN[key].test(n) || (() => {
+    const l = libCredOf((D.lib || []).find(v => v && v[0] === y)), c = l.some(v => v) ? l : (catMatch(n) || {}).cred;
+    return c ? c.some((v, i) => v >= 1 && MGROUP[i] === g0) : !/\brow|reverse.*(fly|pec)|rear.?delt/i.test(n) && guessGroup(n) === g0; })())(stripTags(y));
   const t = dailyIndexFor(today0()), at = y => { const g = gapT(y); return y.di ?? (g ? dailyIndexFor(new Date(g).setHours(0, 0, 0, 0)) : NaN); };
   let p = t, r = 0, f = 1; const now = d => { const v = f * 1.1 ** Math.floor((d - r) / 7); return v > 0.98 ? 1 : v; };
   for (const d of [...hrows.concat(rows, strRows()).filter(y => loggedSets(y) && is(y.plain)).map(at).filter(d => d < t), t].sort((a, b) => a - b)) {
@@ -9106,7 +9110,7 @@ function plThisWk(o, n) {
    The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
    Saved: settings.pl.style, settings.pl.att {d, res, w, take}, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
 const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
-let plGoalTot = 0, plWuLift = "", plTotT = 0;
+let plGoalTot = 0, plWuLift = "";
 const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";
 const plAtt = o => PL_STYLE[plStyleK()][1].map(f => r25(o.e1 * f));
 document.addEventListener("click", ev => {
