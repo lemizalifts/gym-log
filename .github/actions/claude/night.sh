@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Timed Claude jobs run at night only (Kyle 23 Dec: the machines are free when he wakes). GitHub starts timed jobs up to
-# 7 hours late (measured 21-23 Dec), so each has early start times and this check. Exit 0 = go.
+# 7 hours late and drops many, so each has many start times and this check. Exit 0 = go.
 #   night.sh        go between 23:00 and 04:30 London
-#   night.sh <job>  also stop when that job's last run in the ledger is under 10 hours old (a second start time)
+#   night.sh <job>  also stop when that job's last run in the ledger is under 10 hours old (a later start time)
 set -u
 t=$((10#$(TZ=Europe/London date +%H%M)))
 if [ "$t" -ge 430 ] && [ "$t" -lt 2300 ]; then echo "It is $t in London. Timed jobs start from 2300 to 0430." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi

@@ -1,0 +1,24 @@
+/* The nightly Claude jobs must find the night (24 and 25 Dec: GitHub started them at 22:00 and 22:45, night.sh wants 23:00,
+   and the later start never came, so nothing ran and all was green). For each timed job and each delay of 4 to 7 hours, at
+   least two start times must pass the real night.sh, so one that GitHub drops does not cost the night.
+   Run: node tools/test/cases/night-starts.js */
+const { spawnSync } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
+const { check } = require("../lib.js"), ROOT = path.join(__dirname, "..", "..", "..");
+const yml = fs.readFileSync(path.join(ROOT, ".github/workflows/claude-nightly.yml"), "utf8");
+const pick = (yml.match(/^ +case "\$S" in .*esac$/m) || ["exit 9"])[0];
+const crons = [...yml.matchAll(/^ +- cron: "([^"]+)" +# (\w+)/gm)].map(m => [m[1], m[2]]);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "night-"));
+fs.writeFileSync(path.join(tmp, "date"), '#!/bin/sh\necho "$NOW"\n', { mode: 0o755 });
+const known = {}, passes = min => { const t = ((min % 1440) + 1440) % 1440, NOW = String(Math.floor(t / 60)).padStart(2, "0") + String(t % 60).padStart(2, "0");
+  return known[NOW] ??= spawnSync("bash", [path.join(ROOT, ".github/actions/claude/night.sh")], { env: { ...process.env, PATH: tmp + ":" + process.env.PATH, NOW, GITHUB_STEP_SUMMARY: "/dev/null" } }).status === 0 ? "go" : "stop"; };
+const hours = f => f.split(",").flatMap(p => { const [a, b = a] = p.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+check("four timed jobs", crons.map(c => c[1]).sort().join() === "deep,flaky,fuzz,qa", crons);
+check("night.sh: 22:59 stops, 23:00 and 04:29 go, 04:30 stops", [1379, 1380, 269, 270].map(passes).join() === "stop,go,go,stop");
+for (const [cron, job] of crons) {
+  const got = spawnSync("bash", ["-c", pick + '\necho "$j"'], { env: { ...process.env, S: cron, J: "" }, encoding: "utf8" }).stdout.trim();
+  check(`"${cron}" starts ${job}`, got === job, got);
+  const [m, h] = cron.split(" "), few = [];   // London = UTC in winter; summer is one hour of delay more
+  for (let late = 240; late <= 420; late += 10) { const n = hours(h).filter(x => passes(x * 60 + +m + late) === "go").length; if (n < 2) few.push(`${late} min late: ${n}`); }
+  check(`${job}: two starts or more in the night`, !few.length, few);
+}
+fs.rmSync(tmp, { recursive: true, force: true });

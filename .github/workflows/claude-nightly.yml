@@ -13,12 +13,13 @@
 name: Claude nightly
 on:
   # Paused 22 Dec, on again 23 Dec (Kyle): fewer than 5 fix pull requests were open. With 5 or more open, put "#" before
-  # the qa, fuzz and deep times. Two start times each, 7 hours early: GitHub is that late (night.sh lets one run a night go).
+  # the qa, fuzz and deep times. Many start times each: GitHub starts them 4 to 7 hours late and drops more than half
+  # (measured 21-25 Dec). night.sh lets one run a night go; the others stop in seconds, at no cost.
   schedule:
-    - cron: "23 17,20 * * *"  # qa, every night
-    - cron: "41 18,21 * * 6"  # fuzz, Saturday night
-    - cron: "41 17,20 * * 2"  # flaky-test repair, Tuesday night
-    - cron: "7 18,21 * * *"   # deep, every night
+    - cron: "23 16-23,0-4 * * *"  # qa, every night
+    - cron: "41 16-23 * * 6"      # fuzz, Saturday night
+    - cron: "41 17,19,21,23 * * 2"  # flaky-test repair, Tuesday night
+    - cron: "7 16-23,0-4 * * *"   # deep, every night
   # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
@@ -51,7 +52,7 @@ jobs:
       - id: j
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", S: "${{ github.event.schedule }}", J: "${{ inputs.job }}", L: "${{ github.event.label.name }}" }
         run: |
-          case "$S" in "23 17"*) j=qa ;; "41 18"*) j=fuzz ;; "41 17"*) j=flaky ;; "7 18"*) j=deep ;; *) j="$J" ;; esac
+          case "$S" in "23 "*) j=qa ;; "41 "*6) j=fuzz ;; "41 "*2) j=flaky ;; "7 "*) j=deep ;; *) j="$J" ;; esac
           case "$L" in run-qa|run-fuzz|run-flaky|run-deep) j="${L#run-}" ;; run-deep-all) j=deep ;; esac
           if [ -n "$S" ]; then bash .github/actions/claude/night.sh "$j" || exit 0; fi
           echo "job=$j" >> "$GITHUB_OUTPUT"
