@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.359.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.360.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
 const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
@@ -424,7 +424,7 @@ async function saveHistory(rows, source, say) {
 }
 /* Read the user's own tabs (their old tracking sheet): every tab that is not one of the app's, where a header row in the
    first 15 rows has a date, an exercise and a reps column. Tabs without dates (plans, one tab per week) are listed, not guessed. */
-const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", "Cardio", "App settings", "Gyms", "Cards", HIST];
+const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", "Cardio", "App settings", "Gyms", "Cards", "Strength log", HIST];
 async function importOwnTabs() {
   const say = t => { G_.histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
   const src = settings.sheetFrom || settings.sheetId;
