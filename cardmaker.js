@@ -132,7 +132,7 @@ window.GN_CM = G => {
      jumped: with 3 or more earlier sessions, over 1.5 times and 10 more than ever (or as much less help). With fewer sessions nothing is
      checked: own.n on the card says so. */
   function jumped(x, old) {
-    const less = G.isAssist(mk(x)), top = y => { const v = done(y).map(z => sLoad(y, z) || 0); return v.length ? (less ? Math.min : Math.max)(...v) : null; };
+    const less = G.isAssist(mk(x)), top = y => { const v = done(y).map(z => sLoad(y, z) ?? (less ? null : 0)).filter(q => q != null); return v.length ? (less ? Math.min : Math.max)(...v) : null; };
     const now = top(x), was = old.slice(0, 30).map(top).filter(v => v != null); if (now == null || was.length < 3) return false;
     const b = (less ? Math.min : Math.max)(...was), [hi, lo] = less ? [b, now] : [now, b]; return hi > lo * 1.5 && hi - lo >= 10;
   }
