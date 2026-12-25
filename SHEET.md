@@ -293,7 +293,7 @@ Header row 4. Data starts on row 5.
 |---|---|---|
 | A | Site | input |
 | B | Typical error cm | formula |
-| C | MDC cm | formula |
+| C | Real change cm | formula |
 | D | Week 0 mean | formula |
 | E | Week 2 mean | formula |
 | F | Week 4 mean | formula |

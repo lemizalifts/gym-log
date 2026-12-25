@@ -5,7 +5,7 @@
      no:  put it in FREE under the reason. */
 exports.GATED = {
   wearable: "source sourceName wearSince sheetMode",
-  body: "calm weight height fatPct nutri kcalAdj advOff adjV activity kitchenPlan kitchenLink",
+  body: "calm weight height fatPct nutri kcalAdj calChg rateW adjV activity kitchenPlan kitchenLink",
   adult: "age dob ageOk",
   cardio: "cardioPlan cplan ctB ctWalk goals styles stepGoal",
   meet: "pl",

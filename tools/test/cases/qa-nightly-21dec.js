@@ -6,7 +6,7 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
 (async () => {
   // #266: calm mode on Progress > Body
   let h = await open({ hash: "#progress/body", now: "2026-12-20T10:00:00", ls: LS, settings: { calm: true } }); await h.page.waitForTimeout(800);
-  await h.ev(`D.tape = [[1, "2026-12-14", "Waist", 80, 80, 80], [3, "2026-12-28", "Waist", 78, 78, 78]]; render(); 1`); await h.page.waitForTimeout(400);
+  await h.ev(`D.tape = [[0, "2026-12-07", "Waist at navel", 80, 80, 80], [9, "2027-02-08", "Waist at navel", 78, 78, 78]]; render(); 1`); await h.page.waitForTimeout(400);
   const calm = await h.page.evaluate(() => [...document.querySelectorAll("#view h2")].map(e => e.textContent.trim()));
   check("#266 calm mode: no Body weight, Measurements, tape chart or Progress photos card", !calm.some(t => /^(Body weight|Measurements|Progress photos)$|^Tape/.test(t)), calm);
   await h.ev(`settings.calm = false; render(); 1`); await h.page.waitForTimeout(500);
