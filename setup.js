@@ -2,22 +2,25 @@
    app.js loads this file on first use (obApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
 window.GN_SETUP_V = "1.378.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SIZE = (ob, g) => {   // height and weight start near the chosen gender, until the person sets them (phone and PC setup)
+  const b = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72]; if (ob.hAuto) ob.hcm = b[0]; if (ob.wAuto) ob.wkg = b[1]; };
 window.GN_SETUP = G_ => {
 "use strict";
 const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel, ISSUES, KITS, issueKinds } = G_;
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
-  const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
+  const g = settings.gender || "";
   const tw = num(G_.D ? tgt("Current bodyweight") : "");
   G_.ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
-    hcm: hCm() || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
-    wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
+    hcm: hCm(), hAuto: !hCm(), hu: settings.units?.h || (us ? "ftin" : "cm"),
+    wkg: tw, wAuto: !tw, wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
     goals: [...(settings.goals || [])], styles: (settings.styles || []).filter(styleOf), cardio: null, skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
     act: settings.activity || "", age: Math.max(AGE_MIN, ageNow() || 30), dob: settings.dob || dobFromAge(Math.max(AGE_MIN, ageNow() || 30)), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "",
     kit: "", hurt: "", sore: [],
     wear: settings.source || "", wearOther: settings.sourceName || "" };
+  GN_SIZE(G_.ob, g);
   if (!G_.ob.wdays.length && G_.ob.days) G_.ob.wdays = (SPLIT_DAYS[G_.ob.days] || []).slice();
   if (!ls.get("gl.onboarded")) Object.assign(G_.ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
   if (G_.ob.start && G_.ob.start < isoDay(today0())) { const n = Array.isArray(G_.ob.wdays) && G_.ob.wdays.length ? obStarts()[0] : null; G_.ob.start = n ? isoDay(n) : ""; }   // U11: setup left half done for weeks: a start day picked then is in the past now
@@ -307,6 +310,7 @@ function obWheel(id, v) {
   if (id === "bd" || id === "bm" || id === "by") { const y = g("by"), m = g("bm"), d = Math.min(g("bd"), new Date(y, m, 0).getDate());   // 31 Feb counts as the last day of February
     G_.ob.dob = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; v = ageAt(G_.ob.dob); const yg = $("obYoung"); if (yg) yg.hidden = v >= AGE_MIN; }
   if (id === "age" || id === "bd" || id === "bm" || id === "by") { G_.ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
+  if (/^h/.test(id)) G_.ob.hAuto = false; else G_.ob.wAuto = false;
   if (id === "hcm") G_.ob.hcm = v;
   else if (id === "hft" || id === "hin") { const t = Math.max(40, Math.min(98, g("hft") * 12 + g("hin"))); G_.ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 3′ 4″ to 8′ 2″ = the 100-250 cm of the cm wheel (H_CM)
   else { G_.ob.wTouched = true;
@@ -482,7 +486,7 @@ function obClick(b) {
   if (a === "gympick") { G_.ob.gym = (G_.ob.gymList || [])[+b.dataset.v]?.n || G_.ob.gym; const i = $("obGym"); if (i) i.value = G_.ob.gym; b.parentElement.querySelectorAll(".obopt").forEach(o => o.classList.toggle("on", o === b)); haptic("tap"); return; }
   if (a === "install" && G_.obInstall) { G_.obInstall.prompt(); G_.obInstall.userChoice.then(c => c && c.outcome === "accepted" ? moInsDrop() : 0).finally(() => { G_.obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
-    G_.ob.gender = b.dataset.v; haptic("tap");
+    G_.ob.gender = b.dataset.v; GN_SIZE(G_.ob, b.dataset.v); haptic("tap");
     if (["male", "female"].includes(G_.ob.gender)) { G_.ob.std = G_.ob.gender === "male" ? "m" : "f"; const gf = $("obGfig"); if (gf) { gf.innerHTML = obFig(G_.ob.gender); gf.classList.remove("swap"); void gf.offsetWidth; gf.classList.add("swap"); } b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => G_.ob && OB[G_.ob.step] === "gender" && obGo(1), 280); return; }
     G_.ob.std = ""; return obShow(true);
   }
