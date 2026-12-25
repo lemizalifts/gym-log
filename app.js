@@ -3878,7 +3878,9 @@ function setMerge(v) {
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (!seen.has("rvMiss")) missBase("{}");
-  if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) { settings.gymMain = gyms()[0].id; ch = up = true; }   // the other phone deleted the main gym
+  if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) {   // the other phone deleted the main gym
+    const g = gyms()[0], s = ls.get("gl.gymSnap", {}), same = s[g.id] === gymSig(g); settings.gymMain = g.id; ch = up = true;
+    if (same) { s[g.id] = gymSig(g); ls.set("gl.gymSnap", s); } }   // the app chose it, so it does not count as a change that waits on this phone: else a new name from the other phone was lost
   gymPassOut();
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
