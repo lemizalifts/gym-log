@@ -16,6 +16,7 @@ html.cp:not(.dsk) body #view .tslot>.plancard:last-child{margin:0!important}
 html.cp:not(.dsk) body #view .plan{gap:6px 10px}
 html.cp:not(.dsk) body #view .plan .sub{font-size:12px;line-height:14px}
 html.cp:not(.dsk) body #view .plan b{font-size:19px;line-height:21px}
+html.cp:not(.dsk) body #view .ready.attn .linkbtn::after{top:-17px}
 html.cp:not(.dsk) body #view .ready.attn{font-size:12px;line-height:17px;padding:3px 8px;margin:5px 0 0}
 html.cp:not(.dsk):not([data-skin]) body #view .btn{font-size:17px}
 html.cp:not(.dsk) body #view .btn{min-height:44px;height:auto;line-height:20px;padding-top:0;padding-bottom:0}
@@ -134,6 +135,7 @@ html.cp:not(.dsk) body #view .wko{border-width:0 1px 1px;position:relative;z-ind
 html.cp:not(.dsk) body #view .wko,html.cp:not(.dsk) body #view .dayrow.wkd.open .wkb{box-shadow:3px 3px 0 var(--shadow,#121212)}
 html.cp:not(.dsk) body #view .dayrow.wkd.open{box-shadow:none}
 html.cp:not(.dsk) body #view .dayrow.wkd.open::before,html.cp:not(.dsk) body #view .dayrow.wkd.open::after{content:none}
+html.cp[data-ts=xl]:not(.dsk) body #view .merow{height:auto;padding-top:6px;padding-bottom:6px}html.cp[data-ts=xl]:not(.dsk) body #view .merow span{max-height:none}
 /* PC */
 html.cp.dsk body #view .plancard .plan:has(>.btn~.btn)>.btn{min-height:46px}
 html.cp.dsk body #view .greet{font-size:30px;line-height:34px;margin:0}
@@ -201,7 +203,8 @@ html.cp.dsk body #view .tc .lbx label{font-size:13px;line-height:16px}
 html.cp.dsk body #view .tc .sh span{font-size:11.5px;line-height:14px}
 html.cp.dsk body #view .tc .set{padding:4px 0}
 html.cp.dsk body #view .tc .set .repw input,html.cp.dsk body #view .tc .set .rir button,html.cp.dsk body #view .tc .set .save{height:36px;min-height:36px}
-html.cp.dsk body #view .tc .set .repw input,html.cp.dsk body #view .tc .set .save{font-size:16px}
+html.cp.dsk body #view .tc .set .repw input{font-size:16px}
+html.cp.dsk:not([data-skin]) body #view .tc .set .save{font-size:16px}
 html.cp.dsk body #view .tc .rir button:not(.str){font-size:13.5px}
 html.cp.dsk body #view .tc .mo-setab{margin:6px 0 2px}
 html.cp.dsk body #view .tc .mo-setab button{height:34px;min-height:34px;font-size:15px}

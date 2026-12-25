@@ -30,6 +30,18 @@ const { open } = require("../lib.js");
       const t = await h.page.evaluate(() => { const n = document.getElementById("tabs"), i = n.querySelector(".tind"); return [getComputedStyle(n, "::before").display, i ? getComputedStyle(i).display : "none"]; });
       ok(t.every(x => x === "none"), n + r + ": no second orange piece over the bottom bar " + t); }
     if (!pc) { await go("today"); const g = await h.page.evaluate(() => [...document.querySelectorAll(".tslot>:is(.sec,.plancard):last-child")].map(e => getComputedStyle(e).marginBottom)); ok(g.length > 1 && g.every(x => x === "0px"), n + "Today: no extra space below the cards of the timeline " + g); }
+    if (!pc) {
+      const t = await h.page.evaluate(() => { const l = document.querySelector(".illrow"); if (!l) return null; const d = document.createElement("div"); d.className = "ready attn"; d.innerHTML = 'Short on time? 25 minutes counts. <button type="button" class="linkbtn">Use a short session</button>'; document.querySelector(".plancard .ready.attn")?.remove(); document.querySelector(".plancard .plan > div").append(d);
+        const e = d.querySelector("button"); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => e.contains(document.elementFromPoint(x, y)); let a = r.top + r.height / 2, b = a; while (hit(a - 1) && b - a < 60) a--; while (hit(b + 1) && b - a < 60) b++; return Math.round(b - a + 1); });
+      ok(t >= 43, n + "Today: the tap area of Use a short session is 44 px high " + t);
+      await go("me"); await h.page.evaluate(() => { document.documentElement.dataset.ts = "xl"; });
+      for (const w of [320, 375]) { await h.page.setViewportSize({ width: w, height: 844 }); await h.page.waitForTimeout(400);
+        const c = await h.page.evaluate(() => [...document.querySelectorAll(".merow span")].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent)); ok(!c.length, n + "Me at the largest text, " + w + ": the grey words are whole " + c); }
+      await h.page.evaluate(() => { delete document.documentElement.dataset.ts; }); await h.page.setViewportSize({ width: vp[0], height: vp[1] });
+    } else { await go("train"); await h.page.evaluate(() => { document.documentElement.dataset.skin = "arcade"; });
+      for (const w of [1280, 1600]) { await h.page.setViewportSize({ width: w, height: 900 }); await h.page.waitForTimeout(400);
+        const c = await h.page.evaluate(() => [...document.querySelectorAll("#view .set .save")].filter(b => { const g = document.createRange(); g.selectNodeContents(b); return b.offsetHeight && g.getBoundingClientRect().width > b.offsetWidth; }).length); ok(!c, n + "Arcade, " + w + ": SAVE stays inside its button " + c); }
+      await h.page.evaluate(() => { delete document.documentElement.dataset.skin; }); await h.page.setViewportSize({ width: vp[0], height: vp[1] }); }
     await h.ev("startPractice(); 1");   // practice has the same look on every page
     for (const r of ["today", "progress", "plan", "me"]) { await go(r); await h.page.waitForTimeout(700);
       const m = await h.page.evaluate(() => { const n = document.getElementById("pracnote"), v = document.getElementById("view"), a = n.getBoundingClientRect(), p = parseFloat(getComputedStyle(v).paddingLeft), w = v.getBoundingClientRect(); return { l: Math.round(a.left - w.left), r: Math.round(w.right - a.right), p, cut: [...n.querySelectorAll("button")].filter(b => b.scrollWidth > b.clientWidth).length, line: getComputedStyle(document.getElementById("top")).outlineStyle }; });
@@ -39,6 +51,10 @@ const { open } = require("../lib.js");
       const c = await h.page.evaluate(() => { const top = document.getElementById("top"), cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), L = col => { cv.fillStyle = "#000"; cv.fillStyle = col; cv.fillRect(0, 0, 1, 1); const [r, g, b] = [...cv.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
         const d = document.createElement("i"); d.style.color = "var(--mut)"; top.append(d); const x = L(getComputedStyle(d).color), y = L(getComputedStyle(top).backgroundColor); d.remove(); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1); });
       ok(c >= 4.5, n + r + ": grey text on the dark practice bar has contrast " + c); }
+    await go("train"); await h.page.waitForTimeout(500);
+    for (const k of ["", "flannel", "arcade"]) { const c = await h.page.evaluate(k => { const de = document.documentElement; if (k) de.dataset.skin = k; else delete de.dataset.skin;
+        const bar = document.getElementById("pracbar"); if (!bar) return 0; const li = bar.querySelector("li"); li.classList.add("ok"); const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), L = col => { cv.fillStyle = "#000"; cv.fillStyle = col; cv.fillRect(0, 0, 1, 1); const [r, g, b] = [...cv.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+        const x = L(getComputedStyle(li).color), y = L(getComputedStyle(bar).backgroundColor); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1); }, k); ok(c >= 4.5, n + (k || "Nut") + " dark: a finished practice step has contrast " + c); }
     await h.browser.close();
   }
   process.exit(bad ? 1 : 0);

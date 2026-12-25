@@ -1776,7 +1776,7 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 /* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
 #pracbar ol{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:19px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
 /* Practice in the new look (Kyle 25 Dec): the top bar and the notice share one amber tint; the bar stays on screen, so practice is always marked */
-body.practice #top{background:color-mix(in srgb,var(--amb) 24%,var(--card))!important;--mut:color-mix(in srgb,var(--ink) 85%,var(--card))}
+body.practice #top{background:color-mix(in srgb,var(--amb) 24%,var(--card))!important}body.practice #top,html #pracbar{--mut:color-mix(in srgb,var(--ink) 85%,var(--card))}
 html #view>:is(#pracnote,#pracbar){box-sizing:border-box;margin:12px 16px 14px;padding:9px 12px 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--amb) 24%,var(--card));box-shadow:3px 3px 0 var(--shadow,#121212)}
 html #view>#pracnote.pin{margin:0 0 14px}
 #view>:is(#pracnote,#pracbar)::before,#view>:is(#pracnote,#pracbar)::after{content:none}
