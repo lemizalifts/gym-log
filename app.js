@@ -10889,9 +10889,9 @@ const strWeekRow = key => strOfWeek(key)[0] || null;
    Under 1 year of lifting, under 18, or from 70: sets of 8 at 70%, no heavy singles. */
 const STR_WAVE = [[85, 5, "heavy fives"], [90, 3, "heavy triples"], [93, 2, "heavy doubles"], [80, 3, "light week"]];
 const strNew = () => noMax() || expLevel() === "new";
-// the days before today the lift was trained in this section. S = [kg, reps] of each set; rows of one day are one day
+// the days before today the lift was trained in this section. S = [kg, reps, box] of each set (box 0 is the top set); rows of one day are one day
 function strPast(key) {
-  const L = strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), lb: lbv(r[1]), f: r[4] || "", mx: num(r[3]) || 0, S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }));
+  const L = strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), lb: lbv(r[1]), f: r[4] || "", mx: num(r[3]) || 0, S: strSets(r).map((z, i) => [num(z.load), z.reps, i]).filter(z => z[1] !== "").map(z => [z[0], +z[1], z[2]]) }));
   const by = {}; L.filter(x => x.t < +today0()).forEach(x => { const b = by[x.t]; if (!b) by[x.t] = x; else { b.S = b.S.concat(x.S); b.mx = b.mx || x.mx; b.f = b.f === "Missed" ? b.f : x.f || b.f; } });
   return Object.values(by).sort((a, b) => a.t - b.t).map(x => Object.assign(x, { m: +monOf(new Date(x.t)) }));
 }
@@ -10908,13 +10908,14 @@ function strCap(x, kg, reps) {
 }
 /* What the days so far say about the next top set. s = { cap: the most after a miss, n: misses in a row, deep, up: the most on the way back }.
    A light day (under 90% of what was planned) says nothing, so an older miss still counts (old). After one plain miss the weeks go on as soon as
-   the lighter load goes up for all its reps. A back-off set close below it is not that (less than 5 lb under is the same load on pound plates).
+   the top set goes up for all its reps, also a little under the lighter load (plates, or a week that was made lighter). A back-off set is not that:
+   a heavier set was done that day, or the box of the top set is empty. Less than 5 lb under is the same load on pound plates.
    After 2 misses in a row, or a load far under the plan, the way back is about 7.5% a time from the top set that was done for all its reps
    (at least one plate step: 2.5 kg, or 5 lb in pounds), until the plan's own load is reached. That 7.5% is our choice, not research. */
 function strNext(s, x, kg, reps) {
   const k = Math.min(kg, s.cap || s.up || kg), c0 = strCap(x, k, reps), c = Math.min(c0, s.cap || s.up || c0); if (c) return { cap: c, n: (s.n || 0) + 1, deep: s.deep || s.n > 0 || c < kg * 0.9 && c < r25(kg * 0.95) };
   const top = Math.max(0, ...x.S.filter(z => z[1] >= reps).map(z => z[0])), lb = Math.round(top / LB * 10) / 10;
-  if (top < k * 0.9 || s.cap && top <= k - 5 * LB && !(s.deep && !x.S.some(z => z[0] > top && z[1] >= 1))) return s.cap ? Object.assign({}, s, { old: true }) : s;
+  if (top < k * 0.9 || s.cap && top <= k - 5 * LB && (x.S.some(z => z[0] > top && z[1] >= 1) || !x.S.some(z => z[2] === 0))) return s.cap ? Object.assign({}, s, { old: true }) : s;
   return s.deep && top < kg ? { deep: true, up: x.lb ? Math.floor(Math.max(lb * 1.075, lb + 5) / 5 + 1e-9) * 5 * LB : Math.max(r25(top * 1.075), plUp25(top + 2.5)) } : {};
 }
 const strTop = max => r25(max) || max;   // the heaviest load the plan gives: the max, rounded down to a load that plates make
