@@ -2,7 +2,7 @@
    The u18() line stays beside it: an older saved guides.json has no third value.
    The "?" page guides: the lit part and the text box, step by step. app.js (guideLoad) loads this file and guides.json when a
    guide opens, so app.js stays inside its size budget. app.js keeps guideKey, guideAuto and the list of seen guides. */
-window.GN_GUIDE_V = "1.362.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_GUIDE_V = "1.363.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_GUIDE = G => {
 const { can, $, ls, u18, calmMode, tapWord, guideUp } = G;
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
