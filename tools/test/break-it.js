@@ -6,7 +6,7 @@
    SEED picks the screen size, the monkey seeds and which lifters run. CI passes the PR number, so a re-run of the same PR
    repeats the same sample, and the next PR covers other lifters and seeds. A part whose tool is not on the branch yet is
    skipped with a note (monkey.js comes with PR 400, year/ with PR 424).
-   BASE_DIR: a checkout of the PR's base with this branch's tools/test copied in. A failed run is replayed there (monkey: the
+   BASE_DIR: a checkout of the last released main with this branch's tools/test copied in. A failed run is replayed there (monkey: the
    same saved steps; year: the same lifter); when main fails the same way (same kinds at the same steps, or the same year-run fault), the fault is not the PR's, so it prints a warning and does not fail the PR.
    Run: node tools/test/break-it.js monkey 1/3     node tools/test/break-it.js year 2/2
         SEED=440 STEPS=200 WEEKS=20 LIFTERS=4 node tools/test/break-it.js year 1/1 */

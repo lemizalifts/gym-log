@@ -125,6 +125,7 @@ jobs:
           fetch-depth: 0
       - name: Stop when a merged pull request had no green Break-it (tools/release-gate.js; Rollback has no such gate)
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        timeout-minutes: 5
         run: node tools/release-gate.js
       - name: Copy only the app files
         # cards/ (Kyle's accepted card pieces) stays out of the live site until the cards are revealed (Kyle 20 Dec 23:51)
