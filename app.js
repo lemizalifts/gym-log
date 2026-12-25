@@ -4762,7 +4762,7 @@ const FELT = ["", "Low", "Mid", "High"], feltMap = f => Object.fromEntries(Objec
 const feltMerge = (a, b) => { const x = feltMap(a), y = feltMap(b), o = {}; for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) o[k] = !y[k] || (x[k] && x[k][1] >= y[k][1]) ? x[k] : y[k]; return Object.keys(o).length ? o : null; };
 const feltAt = k => (feltMap(settings.felt)[k] || [0])[0], feltOf = n => CV() ? 0 : Math.max(0, ...Object.entries(feltMap(settings.felt)).filter(([k]) => k === n || k.startsWith(n + VSEP)).map(e => e[1][0]));
 const feltUp = n => [0, -.1, .05, .1][feltOf(n)];
-const feltIn = v => v ? "Felt · " + FELT[v] : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Felt`, feltSay = (n, v) => `How well you feel the muscle on ${nice(n)}: ${v ? FELT[v].toLowerCase() : "no answer"}. ${tapWord(1)} to change`;
+const feltIn = v => v ? "Felt · " + FELT[v] : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Felt`, feltSay = (n, v) => `Felt${v ? " · " + FELT[v] : ""}: how well you feel the muscle on ${nice(n)}${v ? "" : ", no answer"}. ${tapWord(1)} to change`;
 const feltPill = x => CV() ? "" : `<button type="button" class="cpill cp-felt" data-felt="${esc(mk(x))}" data-n="${esc(x.plain)}" aria-label="${esc(feltSay(x.plain, feltAt(mk(x))))}">${feltIn(feltAt(mk(x)))}</button>`;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-felt]"); if (!b) return; ev.stopImmediatePropagation();
   const k = b.dataset.felt, f = feltMap(settings.felt), v = (feltAt(k) + 1) % 4; settings.felt = { ...f, [k]: [v, Math.max(Date.now(), ((f[k] || [])[1] || 0) + 1)] }; saveSettings(); haptic("tap");
