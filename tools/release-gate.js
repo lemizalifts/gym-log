@@ -3,7 +3,7 @@
    not pass them. Rollback does not use it, so an undo always works.
    Looks at every commit since the last good Deploy: a stopped change must not go out with the next one. A later pull request
    whose Break-it is green and began after that merge releases it (break-it.yml excuses only a fault that is live, so not
-   the fault of a stopped change). After a red Break-it it must also say "Repairs #N" or "Reverts #N" in its title or text:
+   the fault of a stopped change). After a Break-it that is not green (red, or running again) it must also say "Repairs #N" or "Reverts #N" in its title or text:
    each pull request gets another random sample, so a green one alone does not prove that the fault is gone.
    Never waits for a Break-it that still runs: it holds the lock that an undo needs.
    Run: R=<owner/repo> [BASE=<commit>] [SHA=<commit>] node tools/release-gate.js   (needs gh; WAIT=0 makes the pauses short) */
@@ -11,8 +11,9 @@ const { execFileSync } = require("child_process"), R = process.env.R, SLOW = pro
 const run = (c, a) => execFileSync(c, a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26, timeout: 60000 });
 const lines = (...a) => run("git", a).split("\n").filter(Boolean), sleep = s => new Promise(r => setTimeout(r, s * 1000 * SLOW));
 // an empty or failed answer is asked again after 5, 10, 20, 40 and 60 s; then the release stops
-const api = async (what, ok = () => true) => { let why; for (const s of [5, 10, 20, 40, 60, 0]) {
-  try { const v = JSON.parse(run("gh", ["api", `repos/${R}/${what}`])); if (ok(v)) return v; why = "nothing found"; } catch (e) { why = String(e.stderr || e.message).trim().split("\n")[0]; }
+// "none" = what to return when GitHub answers twice that there is nothing: that is an answer, not a fault
+const api = async (what, ok = () => true, none) => { let why, empty = 0; for (const s of [5, 10, 20, 40, 60, 0]) {
+  try { const v = JSON.parse(run("gh", ["api", `repos/${R}/${what}`])); if (ok(v)) return v; why = "nothing found"; if (none && ++empty === 2) return none; } catch (e) { why = String(e.stderr || e.message).trim().split("\n")[0]; }
   if (s) await sleep(s); } throw new Error(`GitHub gave no usable answer for ${what}: ${why}`); };
 // the newest Break-it that decided something; "skipped" (no label) and "cancelled" decide nothing
 const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
@@ -24,15 +25,15 @@ const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=
   const own = lines("log", "--first-parent", "--format=%H%x09%ae%x09%ct%x09%s", `${base}..${sha}`).map(l => l.split("\t")).filter(([, mail, , s]) => !(/github-actions\[bot\]@/.test(mail) && s.startsWith("chore(version):")));
   const later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
   for (const [c, , secs, title] of own) {
-    const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c)).catch(e => { if (/nothing found/.test(e.message)) return []; throw e; })).find(p => p.merge_commit_sha === c && p.merged_at);
+    const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
     const why = !pr ? "no pull request" : !b ? `no Break-it ran on ${pr.head.sha.slice(0, 7)}` : `Break-it is ${b.conclusion || b.status} on ${pr.head.sha.slice(0, 7)}`;
-    const at = pr ? Date.parse(pr.merged_at) : secs * 1000, red = b && b.status === "completed";
+    const at = pr ? Date.parse(pr.merged_at) : secs * 1000, red = !!b;
     if (later.some(l => l.t > at && (!red || new RegExp(`\\b(repairs|reverts)\\s+(${R})?#${pr.number}\\b`, "i").test(l.words)))) console.log(`PASS ${name}: ${why}, but a later pull request passed Break-it with this change in it`);
     else { bad++; console.log(`FAIL ${name}: ${why}`); }
   }
-  console.log(bad ? "The release stops. To release: merge a pull request whose Break-it starts after this merge and is green. After a red Break-it its text must say \"Repairs #N\" or \"Reverts #N\"." : `${own.length} merged changes since ${base.slice(0, 7)}: the release can go.`);
+  console.log(bad ? "The release stops. To release: merge a pull request whose Break-it starts after this merge and is green. After a Break-it that ran and is not green its text must say \"Repairs #N\" or \"Reverts #N\"." : `${own.length} merged changes since ${base.slice(0, 7)}: the release can go.`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.log("FAIL the release stops: " + e.message); process.exit(1); });

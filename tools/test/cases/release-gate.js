@@ -35,11 +35,15 @@ r = gate({ ...red, ...two("Reverts o/r#11") }); check("a red change goes with it
 r = gate({ ...red, ...two("Repairs #11.") }); check("a red change goes with its green repair", r.code === 0, r);
 r = gate({ ...red, ...two("Repairs #11"), ...early }); check("but not when that Break-it began before the red merge", r.code === 1, r);
 r = gate({ ...red, ...two("Repairs #112, see #11") }); check("another number does not count", r.code === 1, r);
+r = gate({ [H1]: runs(run(11, "failure"), run(13, null, "in_progress")) }); check("a red Break-it that runs again still needs a named repair", r.code === 1 && /FAIL .*One.*in_progress/.test(r.out), r);
+r = gate({ [H1]: runs(run(11, null, "queued")), ...two("Repairs #11") }); check("and it goes with that repair", r.code === 0, r);
 r = gate({ [H1]: runs() }); check("a change that never ran Break-it goes when the next one passed with it", r.code === 0, r);
 r = gate({ [`commits/${c2}/pulls`]: [] }); check("a commit with no pull request: stop", r.code === 1 && /no pull request/.test(r.out), r);
 r = gate({ [`commits/${c1}/pulls`]: [] }); check("it goes when a later pull request passed with it", r.code === 0, r);
 r = gate({ [`commits/${c1}/pulls`]: [], ...early }); check("but not when that Break-it began before it", r.code === 1, r);
 r = gate({ [H2]: runs(run(22, null, "in_progress")) }); check("Break-it still runs: stops at once, the lock is free for an undo", r.code === 1 && /Break-it is in_progress/.test(r.out), r);
+r = gate({ [`commits/${c1}/pulls`]: { turns: [[], pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11)] } }); check("GitHub names the pull request at the second try: goes", r.code === 0, r);
+r = gate({ [`commits/${c1}/pulls`]: { turns: [[], [], pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11)] }, ...early }); check("two empty answers are enough: no pull request, no long wait", r.code === 1 && /One.*no pull request/.test(r.out), r);
 r = gate({}, 3); check("GitHub fails three times: tries again, then goes", r.code === 0, r);
 r = gate({}, 99); check("GitHub never answers: stop, and it says why", r.code === 1 && /no usable answer.*502/.test(r.out), r);
 const wf = f => fs.readFileSync(path.join(ROOT, ".github/workflows", f), "utf8"), dep = wf("deploy.yml");
