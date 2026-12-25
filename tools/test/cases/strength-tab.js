@@ -9,7 +9,9 @@ const wait = (h, t = 500) => h.page.waitForTimeout(t), txt = (h, q) => h.page.ev
 const add = async (h, l, w) => { await h.page.click(".stw [data-st=open]"); await h.page.click(`[data-st=pl][data-v="${l}"]`); if (w) await h.page.click("[data-st=pw][data-v=every]"); await h.page.click("[data-st=add]"); await wait(h, 150); };
 const type = async (h, k, kg, rp) => { await h.page.fill(`[data-k="${k}"] [data-f=kg]`, kg); await h.page.fill(`[data-k="${k}"] [data-f=rp]`, rp); await h.page.click(`[data-k="${k}"] [data-st=save]`); await wait(h, 150); };
 const ONLY = process.argv[2];
-const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
+// three case files run this, because as one file it took over the runner's 300 s limit: the parts before "day", "day" to "same", "miss" and later
+const THIRD = +process.env.ST_PART || 0, STARTS = ["day", "miss"]; let at3 = 0;
+const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY === n : THIRD === at3) await f(); };
 (async () => {
   await part("own", async () => {
     const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET() }); await wait(h, 900);
@@ -93,9 +95,10 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     check("a damaged setting or sheet row does not stop the page", !h.errs.length && !!(await txt(h, ".stw")), h.errs); await h.browser.close();
   });
   await part("fit", async () => {
-    for (const vp of [[320, 568], [390, 844], [1280, 800]]) { const h = await open({ now: NOW, hash: "#train", vp, ls: LS, settings: SET(), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 150, "", 150, 1)]; } }); await wait(h, 900);
+    for (const vp of [[320, 568], [330, 700], [390, 844], [1280, 800]]) { const h = await open({ now: NOW, hash: "#train", vp, ls: LS, settings: SET(), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 150, "", 150, 1)]; } }); await wait(h, 900);
       const fit = async n => check(`${vp[0]} px ${n}: nothing runs off the side`, await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".stw *")].every(e => { const r = e.getBoundingClientRect(); return !r.width || r.right <= innerWidth + 1; }))); await fit("empty");
       await h.page.click(".stw [data-st=open]"); await fit("picker"); await h.page.click('[data-st=pl][data-v="Clean and jerk"]'); await h.page.click("[data-st=add]"); await wait(h, 100); await fit("no max"); await add(h, "Bench press"); await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 200); await fit("card with feel");
+      check(`${vp[0]} px: the Save button is not cut by its card`, await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].every(r => r.scrollWidth <= r.clientWidth + 1)));
       const small = await h.page.evaluate(() => [...document.querySelectorAll(".stw .st-b, .stw .st-fe button, .stw .st-v, .st-pz")].filter(e => { const r = e.getBoundingClientRect(); return r.height < 44; }).length); check(`${vp[0]} px: buttons and boxes are 44 px high or more`, small === 0, small);
       check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
   });
