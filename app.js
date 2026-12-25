@@ -2678,7 +2678,7 @@ function ssHead(g, on) {
   const rs = dayRows(week, day), row = (y, k) => `<b class="ssjn">${slideIx(rs, y) + 1}${on ? "abcdef"[k] || "" : ""}</b><b class="ssjw">${esc(shortName(y, 9))}</b>`;
   return `<div class="ssj${on ? " on" : ""}">${row(g[0], 0)}<div class="ssjq"><span>${on ? `${esc(ssLabel(rs, ssOf(g[0])))}: one set of each, then rest` : "Close together here? Then do them as a superset."}</span>${!on ? ssBtn("keep", g[0], g[1], "Yes", " go") + ssBtn("split", g[0], g[1], "No") : g.length > 2 ? "" : ssBtn("split", g[0], g[1], "Unpair")}</div>${g.slice(1).map((y, k) => row(y, k + 1)).join("")}</div>`;
 }
-const ssMate = x => { const s = ssOf(x), rs = dayRows(x.week, x.day), y = s && !slides(rs).some(g => g.length > 1 && g.includes(x)) && rs.find(y => y !== x && ssOf(y) === s); return y ? { g: rs.indexOf(x) < rs.indexOf(y) ? [x, y] : [y, x], off: ssStore()[ssKey(x.plain, y.plain)] === "split" } : null; };
+const ssMate = x => { const s = !CV() && ssOf(x), rs = dayRows(x.week, x.day), y = s && !slides(rs).some(g => g.length > 1 && g.includes(x)) && rs.find(y => y !== x && ssOf(y) === s); return y && ![x, y].some(z => loggedSets(z) >= z.sets) ? { g: rs.indexOf(x) < rs.indexOf(y) ? [x, y] : [y, x], off: ssStore()[ssKey(x.plain, y.plain)] === "split" } : null; };
 const ssAsk = x => { const m = ssMate(x); return m && !m.off && m.g[0] === x ? ssHead(m.g) : ""; };   // once, on the first lift: above the second it pushed Save off the screen
 // The second lift offers the pair too. "asked" = the question already stands above the first lift, so a closed row on the phone hides the button.
 const ssBack = x => { const m = ssMate(x); return m && m.g[1] === x ? ssBtn("keep", ...m.g, `Pair with ${slideIx(dayRows(x.week, x.day), m.g[0]) + 1}`, ` sspair${ssAsk(m.g[0]) ? " asked" : ""}`) : ""; };
@@ -3938,7 +3938,7 @@ async function loadGyms() {
 }
 let gymSyncT = 0;
 function gymSyncSoon() { if (gymTab === undefined) return; clearTimeout(gymSyncT); gymSyncT = setTimeout(gymSync, 1200); }
-function gymPassOut() { const m = ls.get("gl.cgpass", {}) || {}; for (const id of gymGone()) if (m[id]) cgLoad().then(c => c?.passDel(id)); }   // the entry pass of a deleted gym leaves each phone
+function gymPassOut() { if (PRACTICE) return; const m = ls.get("gl.cgpass", {}) || {}; for (const id of gymGone()) if (m[id]) cgLoad().then(c => c?.passDel(id, true)); }   // the entry pass of a deleted gym leaves each phone
 async function gymSync(read) {   // read: the number of rows just read, when loadGyms calls
   const gone = gymGone().filter(id => ls.get("gl.gymSnap", {})[id]), empty = gone.length ? Math.max(gone.length, (read || 0) - gyms().length) : 0, pad = v => Array(empty).fill(v);   // the rows of deleted gyms are written empty
   if (gymTab === undefined || !settings.sheetId || CV() || !(gyms().length || (gone.length && gymTab))) return;
@@ -7010,7 +7010,7 @@ document.addEventListener("click", async ev => {
   if (act === "gymdelgo") { gymDropGo(); const g = gymBy(b.dataset.id); if (!g) return; Object.assign(gymUi, { drop: g.id, open: "", ask: false, t: setTimeout(gymDropGo, 9000) }); render(); $("swtoast")?.remove();
     document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span><b>${esc(g.name)} deleted.</b> The sets you logged there stay.</span><button type="button" data-act="gymback">Undo</button></div>`); document.querySelector("#swtoast button").focus({ preventScroll: true }); return; }
   if (act === "gymback") { clearTimeout(gymUi.t); gymUi.open = gymUi.drop; gymUi.drop = null; $("swtoast")?.remove(); haptic("ok"); gymFocus(".gymrow.on .gmb"); return; }
-  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } gymDropGo(); addGym(nm, null); render(); return; }
+  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } $("meGym").value = ""; gymDropGo(); addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }

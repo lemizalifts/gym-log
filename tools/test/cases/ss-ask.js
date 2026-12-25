@@ -26,6 +26,8 @@ const ASK = /^ASK 6 Preacher curl Close together here\? Then do them as a supers
     await tap(h, '#deck .ssj [data-ssx=split]'); check(at + 'Unpair takes them apart, the first lift stays open', !await joined(h) && await h.ev('curEx') === 5);
     await h.ev('settings.gymAt = { id: "g2", day: isoDay(today0()), until: null }; render()'); await h.page.waitForTimeout(300); t = await head(h);
     check(at + 'another gym gets its own question', t.length === 1 && ASK.test(t[0]), t);
+    await h.ev('(window.s0 = JSON.stringify(rows.find(x => x.week === 1 && x.day === "D4" && /SS-B/.test(x.name)).s), rows.find(x => x.week === 1 && x.day === "D4" && /SS-B/.test(x.name)).s.forEach(s => { s.reps = 10; }), render())'); await h.page.waitForTimeout(300);
+    check(at + 'no question when one of the lifts is finished', !(await head(h)).length && !(await pairTags(h)).length); await h.ev('(rows.find(x => x.week === 1 && x.day === "D4" && /SS-B/.test(x.name)).s = JSON.parse(window.s0), render())'); await h.page.waitForTimeout(300);
     await tap(h, '#deck .ssj [data-ssx=keep]'); check(at + 'Yes joins the two, only at that gym', await joined(h) && await h.ev('gymBy("g1").ss[Object.keys(gymBy("g1").ss)[0]]') === 'split');
     check(at + 'no errors', !h.errs.length, h.errs); await h.browser.close();
   }
