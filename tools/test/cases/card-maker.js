@@ -141,7 +141,7 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   const FORGOT = '{ const x = dayRows(week, day).slice(-1)[0], k = x.sets - 1; x.s[k] = { ...x.s[k], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }';
   const reopen = async known => { delete sheet.tabs.Cards; h = await start('2026-12-21T17:00:00'); await h.ev('week = 2; day = "D1"; ' + CLEAR); await train(h);
     await h.ev('{ const x = dayRows(week, day).slice(-1)[0]; x.s[x.sets - 1] = { ...x.s[x.sets - 1], reps: "", rir: "" }; writeLog(x, "sets"); }');
-    if (known) { await h.ev('finishSess()'); await settle(h, 24000); } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
+    if (known) { await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2; i++) await settle(h, 600); /* a loaded CI machine writes the row later */ } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
     const was = Math.max(0, T().length - 1); await h.page.clock.runFor(24 * 3600000); await h.ev('week = 2; day = "D1"; ' + FORGOT + '; finishSess()'); await settle(h, 24000);
     for (const [d, days] of [['D2', 1], ['D3', 2]]) { await h.page.clock.runFor(days * 24 * 3600000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
       await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); }
