@@ -5,7 +5,7 @@ const { open } = require("../lib.js");
   for (const vp of [[390, 844], [1440, 900]]) {
     const h = await open({ hash: "#today", token: true, sheet: true, vp }), pc = vp[0] > 1000, n = pc ? "PC " : "phone ";
     const go = async r => { await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(500); return h.page.evaluate(() => document.documentElement.classList.contains("cp")); };
-    for (const r of ["today", "train", "progress", "progress/overview", "plan", "plan/week", "me"]) ok(await go(r), n + r + " is compact");
+    for (const r of ["today", "train", "progress", "progress/overview", "plan", "plan/week", "me"]) { const c = await go(r); ok(c === (!pc || r === "today"), n + r + (pc && r !== "today" ? " keeps its sizes" : " is compact")); }   // Kyle 25 Dec: on a PC only Today is compact
     for (const r of ["progress/strength", "progress/body", "plan/program", "plan/build"]) ok(!await go(r), n + r + " keeps its sizes");
     if (!pc) {
       ok(!await go("me/gyms"), n + "a page inside Me keeps its sizes");
