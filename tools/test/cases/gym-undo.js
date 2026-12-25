@@ -41,6 +41,11 @@ const T = [async () => {
   await h.page.evaluate(g => { localStorage["glpreview.backup"] = JSON.stringify({ "gl.settings": JSON.stringify({ name: "Real", gyms: g, gymMain: "g1" }), "gl.onboarded": "true" }); }, G3());
   await del(h, "g2"); await h.page.evaluate(() => document.querySelector("[data-act=pvexit]").click()); await h.page.waitForTimeout(1800);
   const s = await h.page.evaluate(() => { const s = JSON.parse(localStorage["gl.settings"]); return [s.name, s.gyms.length, (s.gymDel || []).length].join(); }); check("Exit of the preview in the 9 seconds gives the real settings back", s === "Real,3,0", s); await h.browser.close();
+}, async () => {   // the preview opened in the 9 seconds with a slow reload: the timers of the real deletion still run
+  let hold = false; const h = await open({ now: NOW, hash: "#me/gyms", token: true, sheet: true, settings: { gymSkip: "2099-01-01", gymMain: "g1", name: "Real", gyms: G3() }, route: p => p.route(u => u.hostname === "gn.test" && u.pathname === "/", async r => { if (hold) await new Promise(x => setTimeout(x, 3500)); return r.fallback(); }) });
+  await h.page.waitForTimeout(4000); await del(h, "g2"); hold = true; await h.ev("(previewStart(), 0)"); await h.page.waitForTimeout(5500); hold = false;
+  const s = await h.page.evaluate(() => [localStorage["gl.preview"], JSON.parse(localStorage["gl.settings"] || "{}").name || "", /Real/.test(localStorage["glpreview.backup"] || "")].join());
+  check("the preview starts empty, and the backup keeps the real settings", s === "true,,true", s); await h.browser.close();
 }, async () => {   // End practice with a slow reload: the timers of the practice change still run
   let hold = false; const h = await open({ now: NOW, hash: "#me/gyms", token: true, sheet: true, settings: { gymSkip: "2099-01-01", gymMain: "g1", name: "Real", gyms: G3() }, route: p => p.route(u => u.hostname === "gn.test" && u.pathname === "/", async r => { if (hold) await new Promise(x => setTimeout(x, 3500)); return r.fallback(); }) });
   await h.page.waitForTimeout(4000); const sheet = () => (h.sheet.read("Gyms!A2:H60") || []).filter(r => r && r[0]).map(r => r[1]).join(), was = sheet();

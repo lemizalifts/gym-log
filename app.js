@@ -8307,7 +8307,7 @@ function previewStart() {
   const bak = {}; for (const k of glKeys()) bak[k] = localStorage.getItem(k);
   localStorage.setItem(PV_BAK, JSON.stringify(bak));
   for (const k of glKeys()) localStorage.removeItem(k);
-  ls.set("gl.preview", true); location.hash = ""; location.reload();
+  ls.set("gl.preview", true); ls.off = true; location.hash = ""; location.reload();
 }
 function previewExit() {
   gymDropNo();
