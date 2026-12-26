@@ -14,7 +14,7 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
 
 6. A tested and reviewed pull request merges by itself (`.github/workflows/merge.yml`, rules in `tools/merge-gate.js`). It needs:
    - `test`, `secrets`, `coach-replay` and `break-it` green on the exact head;
-   - a comment that only gives the reviewer's result and starts with `REVIEW <full sha of the head> VERIFIED data:no sheet:no look:no` (or `look:yes`); a review with a fault is `REVIEW <full sha> CONCERN`, and the newest one counts (write a new comment, do not edit an old one);
+   - a comment that only gives the reviewer's result and starts with `REVIEW <full sha of the head> VERIFIED data:no sheet:no look:no` (or `look:yes`); a review with a fault is `REVIEW <full sha> CONCERN`, and it must be the newest comment of our account: any later comment stops the merge until a new review;
    - in the pull request text, on a line of its own, `Kyle's yes: <link>` or `Safe fix: tools/test/cases/<file>.js`.
 
    The lock holds a change to code that writes saved data or the sheet, and a change to these rules. It cannot see each number that the app saves later, so the reviewer writes `data:yes` or `sheet:yes` when the change alters what is saved. The lead looks at a held change and merges it by hand; saved data and the sheet layout only after Kyle's own yes. The label `hold` stops one pull request. An open issue with the label `merge-stop` stops them all.
