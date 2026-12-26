@@ -6,7 +6,8 @@ on:
   workflow_run:
     workflows: [Tests, Break-it, Deploy, Live check]
     types: [completed]
-  status:
+  issue_comment:   # the review
+    types: [created, edited]
   schedule:   # a changed text or label starts nothing
     - cron: "17,47 * * * *"
   workflow_dispatch:
@@ -15,17 +16,16 @@ permissions:
   pull-requests: write
   actions: write
   checks: read
-  statuses: read
   issues: read
 concurrency:
   # one at a time. An event that the job skips gets its own group, so it cannot take the place of a run that waits
-  group: merge-${{ (github.event_name == 'status' && github.event.context != 'review') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') }}
+  group: merge-${{ (github.event_name == 'issue_comment' && !(github.event.issue.pull_request && startsWith(github.event.comment.body, 'REVIEW ') && github.event.comment.user.login == 'lemizalifts')) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') }}
   cancel-in-progress: false
 jobs:
   merge:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
-      (github.event_name == 'status' && github.event.context == 'review') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'REVIEW ') && github.event.comment.user.login == 'lemizalifts') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15

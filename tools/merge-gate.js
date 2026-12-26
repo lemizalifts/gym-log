@@ -89,10 +89,12 @@ const decide = async n => {
     // filter=all, or a red one that ran again and was then cancelled is not in the answer
     const c = (await api(`commits/${sha}/check-runs?check_name=${name}&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs.filter(x => x.name === name && x.app && x.app.slug === "github-actions" && !(name === "break-it" && x.conclusion === "skipped")).sort((a, b) => b.id - a.id)[0];
     if (!c || c.status !== "completed" || c.conclusion !== "success") return is("WAIT", `${name} is ${c ? c.conclusion || c.status : "missing"}`); }
-  const v = (await api(`commits/${sha}/statuses?per_page=100`, Array.isArray)).filter(s => s.context === "review").sort((a, b) => b.id - a.id)[0], text = v && v.description || "";
-  if (!v || v.state === "pending") return is("WAIT", "no review of this version yet");
-  const ok = v.state === "success" && /^VERIFIED data:no sheet:no look:(no|yes)$/.exec(text), hold = why => is("HOLD", why, v.state === "success" && /^VERIFIED\b/.test(text) || /\b(data|sheet):yes\b/.test(text));
-  if (!ok) return hold(v.state !== "success" ? "the review is not green" : /data:yes/.test(text) ? "the review says that it changes saved data" : /sheet:yes/.test(text) ? "the review says that it changes the sheet" : "the review text is not in the agreed form");
+  // the review = the newest comment of OWNER that starts with REVIEW and this version: threads cannot set a commit status. The last page has the newest
+  const v = (await api(`issues/${n}/comments?per_page=100&page=${Math.ceil(p.comments / 100) || 1}`, Array.isArray)).filter(c => c.user && c.user.login === OWNER).sort((a, b) => b.id - a.id).map(c => /^REVIEW ([0-9a-f]{40})\b *(.*)/.exec(c.body || "")).find(m => m && m[1] === sha);
+  if (!v) return is("WAIT", "no review of this version yet");
+  const text = v[2].trim();
+  const ok = /^VERIFIED data:no sheet:no look:(no|yes)$/.exec(text), hold = why => is("HOLD", why, /^VERIFIED\b/.test(text) || /\b(data|sheet):yes\b/.test(text));
+  if (!ok) return hold(/^CONCERN\b/.test(text) ? "the review found a fault" : /data:yes/.test(text) ? "the review says that it changes saved data" : /sheet:yes/.test(text) ? "the review says that it changes the sheet" : "the review text is not in the agreed form");
   if (!Array.isArray(p.labels) || p.labels.some(l => l.name === "hold")) return hold("it has the label hold");
   if (/^batch\b/i.test(p.title)) return hold("a joined group needs a merge commit");
   if (/^chore\(version\)/.test(p.title)) return hold("only Deploy uses the title chore(version)");
