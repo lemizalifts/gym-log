@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.381.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.381.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -419,7 +419,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (a === "vnmic") { if (rec) { rec.stop(); return; } const ta = $("exvtext"); rec = new SR(); rec.lang = "en-GB"; rec.interimResults = false;
       rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value = (ta.value ? ta.value + " " : "") + e.results[i][0].transcript.trim(); };
       rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); }; rec.onerror = () => { ta.placeholder = "The microphone is not available here. Type the note instead."; };
-      try { rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; } return; }
+      try { if (navigator.audioSession) navigator.audioSession.type = "auto"; rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; } return; }
     if (a === "vnsave" && vn) { const t = ($("exvtext")?.value || "").trim().replace(/\s*·\s*/g, " ").slice(0, 120); rec?.stop(); if (t) { const o = vn.x, R = G().rows, y = R.includes(o) ? o : R.find(q => q.week === o.week && q.day === o.day && q.plain === o.plain && q.r === o.r) || R.find(q => q.week === o.week && q.day === o.day && q.plain === o.plain);   // a read of the sheet replaces the rows while the window is open
         if (!y) { A.quickMsg("This exercise is no longer in the session, so the note is not saved. Copy it first if you need it."); return; } y.notes = [y.notes, `Set ${vn.k + 1}: ${t}`].filter(Boolean).join(" · "); writeLog(y, "flags"); }
       $("exvoice")?.classList.remove("on"); vn = null; render(); return; }

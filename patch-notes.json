@@ -1,4 +1,5 @@
 [
+  ["1.381.1", "2026-12-26", "The rest timer beep no longer stops music from another app."],
   ["1.381.0", "2026-12-26", "On a phone, the line on Train is always orange with a marker for your saved sets, and the top turns blue while you are at another gym."],
   ["1.380.0", "2026-12-26", "Clearing a set no longer saves a mistyped weight, such as -20 or abc, to your sheet."],
   ["1.379.0", "2026-12-26", "Setup now starts height and weight near the gender you pick, so a value you leave alone is closer to you."],
