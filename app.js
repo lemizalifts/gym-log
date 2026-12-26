@@ -7579,7 +7579,8 @@ function nutshell() {
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn alt" data-act="exshare">More</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   // the numbers count up when the sheet has arrived; new bests get a small burst (motion lab H1)
-  setTimeout(() => { if (!el.classList.contains("on")) return; countUp(el); if (prs.length) celebrate(el.querySelector(".prs b"), 24); }, 430);
+  clearTimeout(nutshell.t);   // drawn again before the count starts (facts.js arrives): a second count would take a half-counted number as its end
+  nutshell.t = setTimeout(() => { if (!el.classList.contains("on")) return; countUp(el); if (prs.length) celebrate(el.querySelector(".prs b"), 24); }, 430);
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=nutclose]")) { $("nutshell")?.classList.remove("on"); } });
 /* first-set calibration: if a set was clearly easier or harder than planned, offer a new load for the next sets */

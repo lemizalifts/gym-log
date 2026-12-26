@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (obApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_SETUP_V = "1.381.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SETUP_V = "1.381.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SIZE = (ob, g) => {   // height and weight start near the chosen gender, until the person sets them (phone and PC setup)
   const b = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72]; if (ob.hAuto) ob.hcm = b[0]; if (ob.wAuto) ob.wkg = b[1]; };
 window.GN_SETUP = G_ => {
