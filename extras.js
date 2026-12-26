@@ -419,7 +419,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     if (a === "vnmic") { if (rec) { rec.stop(); return; } const ta = $("exvtext"); rec = new SR(); rec.lang = "en-GB"; rec.interimResults = false;
       rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value = (ta.value ? ta.value + " " : "") + e.results[i][0].transcript.trim(); };
       rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); }; rec.onerror = () => { ta.placeholder = "The microphone is not available here. Type the note instead."; };
-      try { rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; } return; }
+      try { if (navigator.audioSession) navigator.audioSession.type = "auto"; rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; } return; }
     if (a === "vnsave" && vn) { const t = ($("exvtext")?.value || "").trim().replace(/\s*·\s*/g, " ").slice(0, 120); rec?.stop(); if (t) { const o = vn.x, R = G().rows, y = R.includes(o) ? o : R.find(q => q.week === o.week && q.day === o.day && q.plain === o.plain && q.r === o.r) || R.find(q => q.week === o.week && q.day === o.day && q.plain === o.plain);   // a read of the sheet replaces the rows while the window is open
         if (!y) { A.quickMsg("This exercise is no longer in the session, so the note is not saved. Copy it first if you need it."); return; } y.notes = [y.notes, `Set ${vn.k + 1}: ${t}`].filter(Boolean).join(" · "); writeLog(y, "flags"); }
       $("exvoice")?.classList.remove("on"); vn = null; render(); return; }

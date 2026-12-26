@@ -1722,7 +1722,7 @@ function fbListen(el) {
   r.onaudiostart = () => ls.del("gl.micDenied");
   r.onend = () => { if (fbRec && fbRec !== r) return; fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
     if (box.value.trim() && !/blocked|did not work|No speech|stopped/.test(say.textContent)) say.textContent = `Check the text, then ${tapWord()} Send. You can edit it.`; };
-  try { if (navigator.audioSession) navigator.audioSession.type = "auto"; r.start(); } catch (_) { r.onend(); }   // the microphone does not work with "ambient"
+  try { audioKind("auto"); r.start(); } catch (_) { r.onend(); }
 }
 /* Me hunt (Kyle 22 Dec): a note is cut at FB_MAX characters (Google refuses a cell over 50,000, and that note then blocked every
    later one), is kept as a draft until it is sent, and a note of only invisible marks is not sent. */
@@ -4953,9 +4953,12 @@ const planOf = x => { const p = prog[x.plain] || {}; if (!(x.week >= 1)) return 
   const v = (D.prog || []).find(v => v && v[0] === x.day && v[16] === x.orig), o = x.orig !== x.plain && prog[x.orig], rest = v ? v[13] || "90 s" : o ? o.rest : p.rest;
   return rest === p.rest ? p : { ...p, rest }; };
 function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
-// "ambient": on an iPhone the beep mixes with the music of another app and does not stop it. Sound off = no audio at all.
-function audioInit() { if (!settings.sound) return; try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
-function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
+// iPhone: "ambient" mixes the beep with another app's music, and audio that stays open can hold the music off: it sleeps between beeps. The microphone needs "auto".
+const audioKind = t => { try { navigator.audioSession.type = t; } catch (_) {} };
+let acT = 0;
+const audioWake = () => { ac.resume().catch(() => {}); clearTimeout(acT); acT = setTimeout(() => ac.suspend().catch(() => {}), 1000); };
+function audioInit() { if (!settings.sound) return; audioKind("ambient"); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); audioWake(); } catch (_) {} }
+function beep() { if (!settings.sound || !ac) return; try { audioWake(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
 /* Smart rest (1.44.0, roadmap item 5; Hypertrophy Encyclopedia 2026.1 rest rules): the plan's rest is the base. The set just
    logged can move it: a compound lift at 0-1 RIR gets at least 3 min; an isolation lift at 2+ RIR gets 90-120 s. Inside a
    superset (partner still to do) the plan's rest stays. The timer keeps -15 / +15 / Done, so one tap overrides it. */
@@ -9610,7 +9613,7 @@ document.addEventListener("click", ev => {
       why = blocked ? MIC_HELP : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} Start talking and try again.` : e.error === "aborted" || e.error === "audio-capture" ? `The microphone stopped, for example for a call. Your text is kept. ${tapWord(1)} Start talking to go on.` : "Speech did not work here. Type your note, or use the microphone on your keyboard.";
       if (!/did not start/.test(say.textContent)) say.innerHTML = `<span class="hint">${why}</span>`; off(); };
     r.onend = off;
-    try { r.start(); b.textContent = "■ Stop"; b.classList.add("on"); say.textContent = ""; } catch (_) { off(); }
+    try { audioKind("auto"); r.start(); b.textContent = "■ Stop"; b.classList.add("on"); say.textContent = ""; } catch (_) { off(); }
     return;
   }
   if (a === "voicesave") {
