@@ -1495,7 +1495,7 @@ function render() {
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("cp", isDsk() ? route === "today" : route === "progress" ? dskSub() === "overview" : route === "plan" ? dskSub() === "week" : route !== "me" || !mePage());   // compact.css: only these pages; on a PC only Today (Kyle 25 Dec)
-  document.documentElement.classList.remove("gband");   // gymSlot() sets it again; the Strength section has no gym band, so its line stays in the top bar
+  document.documentElement.classList.remove("gaway");   // gymSlot() sets it again; the Strength section shows no gym
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
@@ -2620,7 +2620,7 @@ let trPick = false;
 function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
   const m = ls.get("gl.mode", {})[week + "|" + day] || {}, dl = week === 0 ? INTRO[day][0] : wdName(day, week);
   $("top").innerHTML = `<div class="wrap trtop"><div class="trrow"><div class="ttl"><h1>${esc(nm)}</h1><button type="button" class="trwk" data-act="trpick" aria-expanded="${trPick}">${week === 0 ? "Intro" : `Wk ${week}`} · ${esc(dl)} ▾</button></div>${trChipHtml()}<div class="trr"><button type="button" class="toolsbtn trtools ${m.time || (m.energy || 100) < 100 ? "on" : ""}" data-act="tools">Tools ⋯</button>${avatarBtn()}</div>
-    <div class="trpl"><div class="sub"><b>${skipped(week, day) ? offTxt(week, day) : `${done} of ${tot} sets`}</b>${week && isDl(week) ? " · Deload" : ""}${focus ? ` · <span class="focus">${esc(focus)}</span>` : ""}</div><div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div></div></div>
+    <div class="trpl"><div class="sub"><b>${skipped(week, day) ? offTxt(week, day) : `${done} of ${tot} sets`}</b>${week && isDl(week) ? " · Deload" : ""}${focus ? `<span class="fsp"> · <span class="focus">${esc(focus)}</span></span>` : ""}</div><div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div></div></div>
     <div class="trpick"${trPick ? "" : " hidden"}><div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}</div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : skipped(week, c) ? "skip" : ""}">${week === 0 ? INTRO[c][0] : wdName(c, week)}</button>`).join("")}</div></div>
     ${(e => e && e.warn ? `<div class="finline"><div class="finwarn" role="status">${e.warn}</div></div>` : "")(finishEst(week, day))}${moGstBar()}</div>`;
@@ -2648,16 +2648,13 @@ function trLines() {
 /* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
 function gymSlot() {
-  const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : ""; let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
-  document.documentElement.classList.toggle("gband", h.includes('"gymat hg'));
+  const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : "", sub = $("top").querySelector(".trpl .sub"), aw = !!sub && /^<div class="gymat hg a/.test(h); let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
+  // HG8 (Kyle 26 Dec): away from the usual gym the whole top is blue and names the gym. Other themes show the band below the top instead.
+  document.documentElement.classList.toggle("gaway", aw); $("top").querySelector(".trgym")?.remove(); if (aw) sub.insertAdjacentHTML("afterend", h.replace("gymat hg away", "trgym"));
   if (!h) { if (s) s.remove(); return; }
-  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; s.innerHTML = '<div></div><div class="gln" aria-hidden="true"><i></i></div>'; v.prepend(s); }
-  const ln = s.querySelector(".gln"), bar = ln.previousSibling;   // no bar: the gym setting is off and hideOff() took it out
-  if (!bar || bar.outerHTML !== h) { if (bar) bar.remove(); s.insertAdjacentHTML("afterbegin", h); }
-  ln.firstChild.style.width = $("top").querySelector(".trpl .prog i")?.style.width || "0%";   // the saved sets fill the line, also when it is under the band
-  if (!topRO && window.ResizeObserver) { topRO = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--toph", (e.borderBoxSize?.[0]?.blockSize ?? $("top").offsetHeight) + "px")); topRO.observe($("top"), { box: "border-box" }); }
+  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
+  if (s.h !== h) s.innerHTML = s.h = h;
 }
-let topRO = null;
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
@@ -4032,7 +4029,7 @@ document.addEventListener("click", async ev => {
   if (a === "find") { b.textContent = "Finding…"; const pos = await getPos(); geoOn(pos); gymQ = { k: "name", pos, first: true }; trainHeader(); return; }
   if (a === "type") { gymQ = { k: "name", first: true }; trainHeader(); return; }
   if (a === "yes") { gymPicked(gymQ.g); return; }
-  if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); return; }
+  if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); scrollTo({ top: 0, behavior: "instant" }); return; }
   if (a === "name") { gymQ = { k: "name", pos: gymQ && gymQ.pos }; trainHeader(); return; }
   if (a === "here") { const g = gymNow(); if (gymQ && gymQ.pos) { g.pts = [...(g.pts || []), gymQ.pos].slice(-5); saveSettings(); } gymPicked(g); return; }
   if (a === "at") { gymPicked(gymBy(b.dataset.id)); return; }
@@ -4644,7 +4641,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom) - (document.querySelector(".gln")?.offsetHeight || 0)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").getBoundingClientRect().height - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
