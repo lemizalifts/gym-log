@@ -85,7 +85,8 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   for (const move of [false, true]) {
     let go, wait = false; const gate = new Promise(r => { go = r; });
     h = await open({ now: '2027-01-08T12:00:00', hash: '#progress/review', token: true, mut: build({ 1: 1, 2: 1.02, 3: 1.04, 4: 1.06 }), route: page => page.route('**/review-sets.js*', async r => { if (wait) await gate; await r.fallback(); }) });
-    for (let k = 0; k < 40 && wr().length < 4; k++) await h.page.waitForTimeout(250); wait = true; const n0 = wr().length;   // first the 04:00 decisions of week 3 await h.ev('setTab = true; rsApi = null; rsLoad.p = null; pWeek = 3; render(); 1');
+    await h.ev('setTab = true; render(); 1'); for (let k = 0; k < 40 && wr().length < 4; k++) await h.page.waitForTimeout(250);   // first the 04:00 decisions of week 3
+    wait = true; const n0 = wr().length; await h.ev('rsApi = null; rsLoad.p = null; pWeek = 3; render(); 1');
     await h.page.evaluate(() => { const b = document.querySelector('[data-act=acceptall]'); b.click(); b.click(); });
     if (move) await h.ev('pWeek = 2; render(); 1');
     go(); await h.page.waitForTimeout(1200);
