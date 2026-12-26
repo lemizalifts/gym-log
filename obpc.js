@@ -220,7 +220,7 @@ function obpWire(pg) {
     let f = ids[0], val = v.includes(null) ? null : f === "bd" ? obpDob(v) : f === "ft" ? (v[0] * 12 + v[1]) * 2.54 : f === "lb" ? v[0] * 0.45359237 : f === "st" ? (v[0] * 14 + v[1]) * 0.45359237 : v[0],
       lim = { bd: [AGE_MIN, 110], cm: [100, 250], ft: [100, 250], kg: [25, 350], lb: [25, 350], st: [25, 350] }[f], bad = val == null || (lim && (val < lim[0] || val > lim[1]));
     box.classList.toggle("bad", !!bad); box.dataset.why = f === "bd" && val != null && val < AGE_MIN ? "young" : ""; if (bad) return obpRefresh(pg);
-    if (f === "bd") { G.ob.age = val; G.ob.dob = obpDob.iso; } else if (f === "cm" || f === "ft") G.ob.hcm = val; else { G.ob.wTouched = true; G.ob.wkg = val; }
+    if (f === "bd") { G.ob.age = val; G.ob.dob = obpDob.iso; } else if (f === "cm" || f === "ft") { G.ob.hAuto = false; G.ob.hcm = val; } else { G.ob.wTouched = true; G.ob.wAuto = false; G.ob.wkg = val; }
     obpRefresh(pg); });
   const rk = pg.querySelector("#obpRank"); if (rk) { let drag = null;
     rk.addEventListener("dragstart", e => { const r = e.target.closest(".op-rk"); if (!r) return; drag = r.dataset.m; r.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag); });
@@ -272,7 +272,7 @@ function obpClick(b) {
     const sw = document.querySelector("#onboard .obthsw"); if (sw) sw.className = "obthsw th-" + G.ob.skin; if ($("obSkinN")) $("obSkinN").textContent = (SKINS[G.ob.skin] || [""])[0]; setTimeout(() => obThemeSheet(false), 380); return; }
   if (!pg) return;
   const mark = sel => pg.querySelectorAll(sel).forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); });
-  if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "start") G.ob.start = b.dataset.v; if (k === "wear") obpWearTip(pg); }
+  if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "gender") GN_SIZE(G.ob, b.dataset.v); if (k === "start") G.ob.start = b.dataset.v; if (k === "wear") obpWearTip(pg); }
   if (b.dataset.psty) { delete G.ob.styAuto; const v = b.dataset.psty, n = G.ob.styles.indexOf(v); if (n >= 0) { if (G.ob.styles.length > 1) G.ob.styles.splice(n, 1); } else { if (G.ob.styles.length >= 2) G.ob.styles.shift(); G.ob.styles.push(v); }
     $("obpSty").innerHTML = obpSty(); $("obpCd").innerHTML = obpCd(); return; }
   if (b.dataset.pcd) { G.ob.cardio = b.dataset.pcd === "1"; $("obpCd").innerHTML = obpCd(); return; }
