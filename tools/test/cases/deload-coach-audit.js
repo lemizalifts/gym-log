@@ -46,7 +46,7 @@ const SET = `const wide = r => { while (r.length < 70) r.push(""); return r; };
   check('a lift first done in the deload week: no added load the week after', v.only === 40, v.only);
 
   // ADD right before a deload week would raise the sets after it
-  const s = await h.ev(`(() => { ${SET} const r = wide(D.review[5] = D.review[5] || []); r[colIdx("BB")] = "ADD"; settings.goals = ["muscle"]; settings.deloadW = [6]; const a = sugOf(5, 0); settings.deloadW = []; const b = sugOf(5, 0); r[colIdx("BB")] = ""; const e = wide(D.review[5]); e[colIdx("BN")] = "ADD"; settings.deloadW = [6]; const c = sugOf(5, 3); settings.deloadW = []; e[colIdx("BN")] = ""; return [a, b, c]; })()`);
+  const s = await h.ev(`rsLoad().then(() => { ${SET} rsApi.sug = () => "ADD"; const r = wide(D.review[5] = D.review[5] || []); r[colIdx("BB")] = "ADD"; settings.goals = ["muscle"]; settings.deloadW = [6]; const a = sugOf(5, 0); settings.deloadW = []; const b = sugOf(5, 0); r[colIdx("BB")] = ""; const e = wide(D.review[5]); e[colIdx("BN")] = "ADD"; settings.deloadW = [6]; const c = sugOf(5, 3); settings.deloadW = []; e[colIdx("BN")] = ""; return [a, b, c]; })`);
   check('ADD becomes HOLD when the next week is a deload week, and stays ADD when it is not', /^HOLD/.test(s[0]) && s[1] === 'ADD' && /^HOLD/.test(s[2]), s);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 

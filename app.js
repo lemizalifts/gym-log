@@ -1652,6 +1652,7 @@ function rvAuto(site) {
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
   if (site === undefined) { if (performance.now() < rvAuto.next) return; rvAuto.busy = true;
     siteTime().then(t => { rvAuto.busy = false; if (t ? t < due : rvAuto.next) rvAuto.next = performance.now() + 18e5; else rvAuto(t); }); return; }
+  if (!rsApi) { rvAuto.busy = true; rsLoad().then(() => { rvAuto.busy = false; if (rsApi) rvAuto(site); }); return; }   // sugOf reads it
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -1834,7 +1835,7 @@ const F = {
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1 = very easy, 10 = max, whole session","scale",{min:1,max:10}],
     ["Workout (wearable)"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
-    ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
+    ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Same-machine change","","ro"]
   ],
   day: [
     ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
@@ -1886,12 +1887,13 @@ function hoursIn(v) {
 const NOTE_MAX = 2000;   // Google refuses a cell over 50,000 characters, and a refused write holds every write after it
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
+const roTxt = (i, col) => col === "BH" ? (rsApi || rsLoad(), rsApi ? rsApi.dayTxt(+dval(i, "C"), dval(i, "G")) : "–") : dval(i, col) || "–";
 function field(i, f) {
   let [col, label, unit, type, o = {}] = f;
   let v = dval(i, col);
   const id = "f_" + col;
   let ctl;
-  if (type === "ro") return `<div class="f tile" data-col="${col}"><label>${esc(label)}</label><div class="ro">${esc(v || "–")}</div></div>`;
+  if (type === "ro") return `<div class="f tile" data-col="${col}"><label>${esc(label)}${col === "BH" ? `<span class="u">${esc(rsApi ? rsApi.dayCov(+dval(i, "C"), dval(i, "G")) : "")}</span>` : ""}</label><div class="ro">${esc(roTxt(i, col))}</div></div>`;
   if (type === "scale" || type === "yn" || type === "session") {
     let opts;
     if (type === "scale") { opts = []; for (let k = o.min; k <= o.max; k++) opts.push(String(k)); }
@@ -2519,7 +2521,7 @@ async function refreshDailyRow(i) {
     for (const f of [...F.morning, ...F.training, ...F.day]) {
       if (f.length < 2) continue;
       const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
-      if (f[3] === "ro") el.querySelector(".ro").textContent = dval(i, f[0]) || "–";
+      if (f[3] === "ro") el.querySelector(".ro").textContent = roTxt(i, f[0]);
       else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = (f[0] === "AC" && num(dval(i, "AC")) === sleepAutoOf(i).AC ? esc(SLEEP_NOTE) + " · " : "") + `${f[4].autoL}: <b>${esc(a)}</b>`; }
     }
   } catch (_) {}
@@ -4504,7 +4506,7 @@ const isDlRow = y => isDl(y.week) || grpDl(y) || !y.arch && !!retW(y.week);   //
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, dayRows, skipped, esc, nice }); rsApi.sets(); if ((rows.some(x => x.setsPlan != null) || document.querySelector('.sunrv,[data-col="BH"]')) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function rvSets() { if (rsApi) rsApi.sets(); else if (D && ((ls.get("gl.setsfx", null) || {}).fixed || (settings.revSets || {}).aw)) rsLoad(); }
 function rvMark(app, fresh) {
@@ -5167,27 +5169,18 @@ function goalMode() {
   return gs.includes("fatloss") && !mu && !u18() && !(planHold && nutriAuto()) ? "cut" : gs.includes("strength") && !mu ? "strength" : "";   // under 18 the target is maintenance (Fuel 24A.19), so the maintenance rules apply
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
-// The sheet writes "Deload week" in week 9 of every block. When the plan has no deload there, this gives the sheet's own rule for the other weeks.
-function sug9(w, slot) {
-  const n = c => pctNum(rv(w, c)), ache = n("W") >= 6, tired = n("R") >= 4;
-  if (!slot) return ache ? "CUT" : tired || n("V") < 0 ? "HOLD" : "ADD";
-  if (n(slot.idx) == null) return "Log anchors";
-  const vs0 = pctNum(rv(w - 1, slot.vs)), v2 = n(slot.vs2);
-  return ache || (n(slot.vs) < -0.02 && vs0 < -0.02) ? "CUT" : tired || (v2 != null && v2 < 0.01) ? "HOLD" : "ADD";
-}
 function sugOf(w, k) {
   const [g, sug, dec] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "").trim();
   // blocks started before this rule (25 Dec 2026), and ages 13 to 17, keep the old HOLD
-  if (/^deload week/i.test(s) && !planDl() && !isDl(w) && !u18() && start && isoDay(start) >= "2026-12-25" && rv(w - 1, dec) !== "DELOAD") s = sug9(w, slot);
+  if (/^deload week/i.test(s) && !planDl() && !isDl(w) && !u18() && start && isoDay(start) >= "2026-12-25" && rv(w - 1, dec) !== "DELOAD") s = "HOLD";   // the sheet writes "Deload week" in week 9 of every block; this plan has no deload there
   // the review of a deload week (the plan's own, an accepted R7 week, or a group set to DELOAD last review): the sheet writes "Deload week" (the week that ended, not advice), and that week's lower
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
   if (s && (isDl(w) || retW(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : `HOLD (back to your normal sets after the ${retW(w) ? "Return" : "deload"} week)`;
+  if (s && w > 1) s = rsApi ? rsApi.sug(w, k) : "HOLD";   // the sheet compares two machines as if they were one (Kyle 26 Dec)
   if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
-  if (/^HOLD/i.test(s)) { const st = sc5(rv(w, "R")), so = sc5(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
-  if (/^ADD/i.test(s) && isDl(w + 1)) s = "HOLD (next week is a deload week, so keep your sets the same)";   // a HOLD that the line above turned into ADD
   if (/^ADD/i.test(s) && goalMode() === "cut") s = "HOLD (fat loss goal: no added sets)";
   if (/^ADD/i.test(s) && holdOn()) s = "HOLD (Hold progress is on)";
   return s;
@@ -5485,13 +5478,14 @@ function viewProgress0() {
   if (w >= 1 && !rvHasData(w)) h += `<section class="card sunrv"><h2>Sunday review</h2>${paL}<p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
   else if (w >= 1) {
     h += `<section class="card sunrv"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. A group you leave blank gets that suggestion at 04:00 on the first day of next week, or holds if it has none. Groups = your top 3 muscles from your setup ranking.</div></div></div>${paL}`;
+    if (rsApi) h += rsApi.work(w); else rsLoad();
     const r4 = r4Week(w);
     if (r4.length) h += `<div class="grp"><div class="tr"><b>First set under par, 2 sessions in a row</b></div><div class="sub">${r4.map(y => esc(nice(y.plain))).join(" · ")}. Hold the sets for ${r4.length > 1 ? "these lifts" : "this lift"} this week and look at your sleep and food before you add more.</div></div>`;
     h += recReviewHTML(w) + rvAutoLine(w);
-    for (const [k, [g, sug, dec, idx, vs]] of reviewGroups().entries()) {
-      const s = sugOf(w, k), d = decOf(rv(w, dec)), nv = c => /^\s*[-+]?\d[\d.,\s]*%?\s*$/.test(rv(w, c)) && num(rv(w, c)) != null ? String(rv(w, c)).trim() : "";   // #DIV/0!, NaN or words: no number to show
-      h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(nv(idx) || "–") + (nv(vs) ? " · " + esc(nv(vs)) + " vs last wk" : "") : ""}</span></div>
-        <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>
+    for (const [k, [g, , dec]] of reviewGroups().entries()) {
+      const s = sugOf(w, k), d = decOf(rv(w, dec));
+      h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${rsApi ? rsApi.line(w, k) : ""}</span></div>
+        <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>${rsApi ? rsApi.why(w, k) : ""}
         <div class="dec" data-dec="${dec}">${["ADD","HOLD","CUT","DELOAD"].map(o => `<button type="button" data-v="${o}" class="${d === o ? "on" : ""} ${String(s).toUpperCase().startsWith(o) ? "sug" : ""}">${o}</button>`).join("")}</div></div>`;
     }
     h += `<button type="button" class="btn alt full" data-act="acceptall" style="margin-top:12px">Accept all suggestions</button>`;

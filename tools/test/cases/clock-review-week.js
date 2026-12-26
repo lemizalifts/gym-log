@@ -5,7 +5,7 @@ const iso = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.get
 // a block that starts on `start`, with every session and weigh-in done up to `upto`, and a suggestion in the week 4 review
 const block = (start, upto) => { const D = JSON.parse(JSON.stringify(require("../seed.json"))); D.targets.find(r => String(r[0]).startsWith("Week 1 start"))[1] = start;
   for (const v of D.log) { const n = /^D(\d)$/.exec(v[1]); if (!n) continue; const d = iso(start, (v[0] - 1) * 7 + +n[1] - 1); if (d > upto) continue; while (v.length < 48) v.push("");
-    v[7] = "60"; for (let k = 0; k < Math.min(5, +v[3] || 3); k++) { v[8 + 2 * k] = "10"; v[9 + 2 * k] = "1"; v[29 + k] = "60"; } v[47] = d + "T18:05"; }
+    const kg = String(58 + 2 * +v[0]); v[7] = kg; for (let k = 0; k < Math.min(5, +v[3] || 3); k++) { v[8 + 2 * k] = "10"; v[9 + 2 * k] = "1"; v[29 + k] = kg; } v[47] = d + "T18:05"; }
   D.daily.forEach((r, i) => { if (iso(start, i - 4) > upto) return; while (r.length < 68) r.push(""); r[8] = "80"; });
   const w4 = D.review[4]; while (w4.length < 60) w4.push(""); w4[53] = "ADD"; w4[58] = "HOLD"; return D; };
 const phone = async (D, S, now, more) => { const n = S.reads.length, h = await open(Object.assign({ token: true, tz: "Europe/London", google: S.handler, now, hash: "#today", mut: X => { for (const k in X) delete X[k]; Object.assign(X, JSON.parse(JSON.stringify(D))); } }, more));
@@ -46,7 +46,7 @@ const early = async () => { const REAL = "2027-01-27T12:00:00Z", D = block("2027
   const open2 = async t => { await jump(h, t); await h.page.reload(); await h.page.waitForTimeout(3000); const r = S.get("Weekly Review", 11); return [r[54] || "", r[59] || ""].join(); };
   const a = await open2("2027-02-01T12:00:00Z"), b = await open2(REAL); check("clock ahead to Monday: the week 4 review is not applied on Wednesday, and nothing is left in the sheet", a === "," && b === ",", { a, b });
   site = null; await h.page.clock.setSystemTime(new Date("2027-02-01T12:00:00Z")); await h.ev("rvAuto.next = 1; render()"); await h.page.waitForTimeout(2000); const n = S.get("Weekly Review", 11); check("the site said too early, then gives no answer: still not applied", !n[54] && !n[59], n.slice(53, 60));
-  await h.page.clock.setSystemTime(new Date(REAL)); site = "2027-02-01T12:00:00Z"; const c = await open2(site); check("the true Monday: the suggestions are applied as before", c === "ADD,HOLD", c); await h.browser.close(); };
+  await h.page.clock.setSystemTime(new Date(REAL)); site = "2027-02-01T12:00:00Z"; const c = await open2(site); check("the true Monday: the suggestions are applied as before", c === "HOLD,ADD", c); await h.browser.close(); };
 // A coach has a lifter's sheet open when Monday comes. The lifter is in week 11, the coach in week 5: the coach's own review must still be applied
 const coachView = async () => { const mine = block("2027-03-01", "2027-03-28"), theirs = block("2027-01-18", "2027-03-28"), S = F.make(mine), L = F.make(theirs);
   const w10 = theirs.review[10]; while (w10.length < 60) w10.push(""); w10[53] = "CUT"; w10[58] = "CUT"; L.set("Weekly Review", 17, 53, "CUT"); L.set("Weekly Review", 17, 58, "CUT");
@@ -56,6 +56,6 @@ const coachView = async () => { const mine = block("2027-03-01", "2027-03-28"), 
   await jump(h, "2027-03-29T12:00:00Z"); await h.ev("render()"); await h.page.waitForTimeout(2500); const inView = [await h.ev("settings.rvAutoW || 0"), await h.ev("Object.keys(ls.get('gl.rvauto', {})).join()"), L.writes.length, S.writes.length - n, S.writes.slice(n).flat().map(d => d.range).join()];
   await h.ev("cvExit()"); await h.page.waitForTimeout(3500); const r = S.get("Weekly Review", 11);
   check("coach view on Monday: nothing is marked as reviewed and no sheet is written", wk === 10 && inView[0] === 3 && inView[2] === 0 && inView[3] === 0, { wk, inView });
-  check("back on the coach's own sheet: the coach's week 4 suggestions are applied", (r[54] || "") + "," + (r[59] || "") === "ADD,HOLD", r.slice(53, 60));
+  check("back on the coach's own sheet: the coach's week 4 suggestions are applied", (r[54] || "") + "," + (r[59] || "") === "ADD,ADD", r.slice(53, 60));
   check("coach view leaves the coach's badges alone", await badges() === b0, b0); await h.browser.close(); };
 (async () => { await Promise.all([coachView(), wayBack(), wayBack(true), early(), monday(), roll()]); })();
