@@ -5,12 +5,12 @@
    K. A skipped change is never shown as saved: a refused set and a refused body weight leave the screen, also after a reload.
    T. Two phones: phone A restores the sheet; phone B still waits with a set for the old sheet and does not write into the new one by itself.
    Uses the sheet kept in memory (tools/test/years.js). */
-const { open, check, logSet } = require("../lib.js"), Y = require("../years.js");
-const wait = (h, ms) => h.page.waitForTimeout(ms);
+const { open, check, logSet, pass } = require("../lib.js"), Y = require("../years.js");
+const wait = pass;
 const banner = h => h.page.evaluate(() => document.getElementById("banner").innerText.replace(/\s+/g, " ").trim());
 const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel);
-const until = async (h, f, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await f()) return true; } catch (_) {} await wait(h, 100); } return false; };
-const start = async (o = {}) => { let S; const h = await open({ token: true, hash: o.hash || "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 },
+const until = async (h, f, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await f()) return true; } catch (_) {} await h.page.waitForTimeout(25); } return false; };
+const start = async (o = {}) => { let S; const h = await open({ fast: true, token: true, hash: o.hash || "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 },
     mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; if (o.S) S = o.S; else { S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; } }, route: (page, ctx) => S.route(ctx) });
   h.said = []; h.page.on("dialog", d => { h.said.push(d.message()); d.accept().catch(() => {}); });
   await until(h, () => S.backups.length >= 1); await until(h, async () => !(await h.ev("queue.length || !!flushing"))); await wait(h, 1000); return { h, S }; };
@@ -29,7 +29,7 @@ const restore = async (at, how, other) => {
     await h.ev("refresh(true).catch(() => {})"); await until(h, () => h.page.$("#banner [data-act=bakpick]"), 5000);
     S.sid = "x"; S.gone = true; await tap(h, "#banner [data-act=bakpick]"); await until(h, () => h.page.$("#banner [data-act=bakuse]")); await tap(h, "#banner [data-act=bakuse]"); }
   await until(h, async () => !(await h.ev("queue.length || !!flushing")) && (await h.ev("settings.sheetId")) !== "x"); await h.ev("flush()"); await wait(h, 500);
-  let calm = 0; await until(h, async () => (calm = await h.ev("queue.length || !!flushing") ? 0 : calm + 1) > 10, 20000);   // empty for a second: on a slow machine the new sheet's own writes (settings, Library) start late
+  let calm = 0; await until(h, async () => (await wait(h, 100), calm = await h.ev("queue.length || !!flushing") ? 0 : calm + 1) > 10, 20000);   // empty for a second: on a slow machine the new sheet's own writes (settings, Library) start late
   const cell = (S.get("Log!I5:I5")[0] || [])[0], r = { hit, cell, queue: await h.ev("queue.length"), parked: await h.ev("parkedHere().length"), sid: await h.ev("settings.sheetId"), errs: h.errs.slice(0, 2) };
   await h.browser.close();
   return { ...r, ok: r.sid !== "x" && !r.errs.length && !r.queue && (other ? cell === "7" && r.parked === 1 : cell === "5" && !r.parked) };

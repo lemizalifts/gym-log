@@ -1,6 +1,6 @@
 // One exercise on two machines, the awkward cases (22 Dec review): a trip where the set-up is tapped before set 1, a session done on
 // another day, a gym typed as free text, the #quick link, a reload with no signal, two phones, a rename, and an earlier block.
-const { open, check, logSet } = require('../lib.js'), F = require('../fakesheet.js');
+const { open, check, logSet, pass } = require('../lib.js'), F = require('../fakesheet.js');
 const until = async (f, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
 const L = 'Converging chest press machine', J = JSON.stringify, gym = (id, name) => ({ id, name, pts: [], has: {}, swaps: {} });
 const HOME = { gyms: [gym('g1', 'Home Gym')], gymMain: 'g1' }, TRIP = { gyms: [gym('g1', 'Home Gym'), gym('g2', 'Trip Gym')], gymMain: 'g1', gymAt: { id: 'g2', day: '2026-12-24', until: '2027-01-03' } };
@@ -15,30 +15,30 @@ const make = (o = {}) => {
   if (o.quick) D.log.forEach((l, i) => { if (l[0] === '2' && l[1] === 'D4' && i < at(2, 'D4')) { while (l.length < 48) l.push(''); l[7] = '20'; [0, 1, 2, 3, 4].forEach(k => { l[8 + 2 * k] = '10'; l[9 + 2 * k] = '1'; }); } });
   return { S: F.make(D), at };
 };
-const errs = [], start = async (S, now, store, hash = '#train') => { const h = await open({ now, hash, token: true, google: S.handler, settings: store }); await until(() => S.reads.some(r => r.includes('Log!A5'))); await h.page.waitForTimeout(800); return h; };
-const stop = async h => { errs.push(...h.errs); await h.browser.close(); }, drain = async h => { await h.page.waitForTimeout(1200); await until(async () => !(await h.ev('queue.length'))); };
+const errs = [], start = async (S, now, store, hash = '#train') => { const h = await open({ fast: true, now, hash, token: true, google: S.handler, settings: store }); await until(() => S.reads.some(r => r.some(x => x.startsWith('Log!A5:')))); await pass(h, 10000); return h; };
+const stop = async h => { errs.push(...h.errs); await h.browser.close(); }, drain = async h => { await pass(h, 1200); await until(async () => !(await h.ev('queue.length'))); };
 const go = async (h, w, d) => +(await h.ev(`(() => { const x = rows.find(x => x.week === ${w} && x.day === "${d}" && x.plain === ${J(L)}); week = ${w}; day = "${d}"; curEx = slideIx(dayRows(week, day), x); render(); return rows.indexOf(x); })()`));
 const see = async (h, i) => JSON.parse(await h.ev(`(() => { const x = rows[${i}], t = document.createElement("div"); t.innerHTML = card(x, ${i}); const c = coach(x); return JSON.stringify({ vr: x.vr || "", load: c.none ? null : c.load, box: t.querySelector("[data-a=load]").value, last: t.querySelector(".last").textContent }); })()`));
 const pick = (h, i, v) => h.page.selectOption(`.card[data-i="${i}"] [data-a=variant]`, v);
 const all = {
   async trip() {
     const { S } = make({ tags: 'pin' }); let h = await start(S, '2026-12-24T09:00:00', TRIP), i = await go(h, 2, 'D4');
-    await h.ev(`document.querySelector('.card[data-i="${i}"] [data-a=munit][data-v=kg]').click(); 1`); await h.page.waitForTimeout(400); await logSet(h, i, 0, 10, 1, 35); await drain(h); await stop(h);
+    await h.ev(`document.querySelector('.card[data-i="${i}"] [data-a=munit][data-v=kg]').click(); 1`); await pass(h, 400); await logSet(h, i, 0, 10, 1, 35); await drain(h); await stop(h);
     const m = S.tabs.Machines.rows.filter(v => v && v[0] === L + ' @ Trip Gym'); check('set-up tapped before set 1 on a trip: the machine still belongs to that gym', m.length === 1 && m[0][11] === 'Trip Gym' && m[0][9] === 'kg', J(m));
     h = await start(S, '2027-01-07T09:00:00', TRIP); const a = await see(h, await go(h, 4, 'D4')); check('and it does not open at home', a.vr === 'Press B', J(a)); await stop(h);
   },
   async otherDay() {
     const { S } = make(), h = await start(S, '2026-12-24T09:00:00', TRIP), i = await go(h, 2, 'D2'), a = await see(h, i);
     check('a session done on another day of a trip: no home target', a.vr === 'Trip Gym' && a.load === null && a.box === '', J(a));
-    S.tabs.Machines.rows.push([L + ' @ Trip Gym', '1', '', '5', '', '', '', '', '', 'kg', 'plate', 'Trip Gym']); await logSet(h, i, 0, 10, 1, 35); await drain(h); await h.page.waitForTimeout(500);
+    S.tabs.Machines.rows.push([L + ' @ Trip Gym', '1', '', '5', '', '', '', '', '', 'kg', 'plate', 'Trip Gym']); await logSet(h, i, 0, 10, 1, 35); await drain(h); await pass(h, 500);
     const m = S.tabs.Machines.rows.filter(v => v && v[0] === L + ' @ Trip Gym'); check('the other phone saved that machine first: one row, its settings kept', m.length === 1 && m[0][3] === '5', J(m)); await stop(h);
   },
   async freeText() {
     const { S } = make({ gym: 'PureGym' }), h = await start(S, '2026-12-24T09:00:00', HOME, '#plan');
     let r = JSON.parse(await h.ev(`(() => { const x = rows.find(x => x.week === 2 && x.day === "D4" && x.plain === ${J(L)}), p = prevDone(x); return JSON.stringify([x.vr, p && p.load]); })()`));
     check('the Plan reads the machine before the card is opened, also when its gym is free text', J(r) === '["Press B","50"]', J(r));
-    const i = await go(h, 2, 'D4'); await h.ev('location.hash = "#train"; 1'); await h.page.waitForTimeout(500);
-    await h.page.fill(`.card[data-i="${i}"] [data-a=load]`, '60'); await h.page.dispatchEvent(`.card[data-i="${i}"] [data-a=load]`, 'change'); await pick(h, i, 'Press A'); await h.page.waitForTimeout(300);
+    const i = await go(h, 2, 'D4'); await h.ev('location.hash = "#train"; 1'); await pass(h, 500);
+    await h.page.fill(`.card[data-i="${i}"] [data-a=load]`, '60'); await h.page.dispatchEvent(`.card[data-i="${i}"] [data-a=load]`, 'change'); await pick(h, i, 'Press A'); await pass(h, 300);
     let a = await see(h, i); check('a load typed for one machine does not stay for the next', +a.box > 75, J(a));
     r = await h.ev(`(() => { setTag(${J(L + ' @ Press B')}, "ta"); setTag(${J(L + ' @ Press B')}, "pin"); setTag(${J(L + ' @ Press B')}, "plate"); return tagsOf(${J(L + ' @ Press B')}).join(); })()`); check('plates off takes the torque arm off', r === 'pin', r);
     r = JSON.parse(await h.ev(`(() => { settings.lastBlock = { n: 1, tops: { ${J(L)}: "90 kg x 8" } }; const x = rows[${i}], o = [lastBlockOf(x), lastBlockOf({ ...x, vr: "" })]; const y = { ...x, vr: "", ex: "" }, z = rows.find(q => q.week === 1 && q.day === "D4" && q.plain === ${J(L)}), was = [z.vr, z.ex], b = rows.find(q => q.week === 1 && q.day === "D2" && q.plain === ${J(L)}), bw = b.vr;
@@ -67,13 +67,13 @@ const all = {
     check('the records of a gym hold the sets on the machines saved for it', J(n) === '["g2",2]', J(n)); await stop(h);
   },
   async quick() {
-    const { S, at } = make({ quick: true }), h = await start(S, '2026-12-24T09:00:00', HOME, '#today'); await h.ev('location.hash = "#quick"; 1'); await h.page.waitForTimeout(1500); await drain(h);
+    const { S, at } = make({ quick: true }), h = await start(S, '2026-12-24T09:00:00', HOME, '#today'); await h.ev('location.hash = "#quick"; 1'); await pass(h, 1500); await drain(h);
     const l = S.get('Log', at(2, 'D4') + 5); check('the quick link logs on the machine of the day', l[7] === '52.5' && l[45] === 'Press B', J([l[7], l[45]]));
-    S.mode = 'offline'; await h.page.reload().catch(() => 0); await h.page.waitForTimeout(1500); const v = await h.ev(`rows.find(x => x.week === 2 && x.day === "D4" && x.plain === ${J(L)}).vr`); check('a reload with no signal keeps the machine', v === 'Press B', v); await h.browser.close();
+    S.mode = 'offline'; await h.page.reload().catch(() => 0); await pass(h, 1500); const v = await h.ev(`rows.find(x => x.week === 2 && x.day === "D4" && x.plain === ${J(L)}).vr`); check('a reload with no signal keeps the machine', v === 'Press B', v); await h.browser.close();
   },
   async phones() {
     const { S, at } = make(), a = await start(S, '2026-12-24T09:00:00', HOME), b = await start(S, '2026-12-24T09:00:00', HOME), i = await go(a, 2, 'D4'); await go(b, 2, 'D4');
-    await pick(a, i, 'Press A'); await a.page.waitForTimeout(300); await logSet(a, i, 0, 10, 1, 80); await drain(a);
+    await pick(a, i, 'Press A'); await pass(a, 300); await logSet(a, i, 0, 10, 1, 80); await drain(a);
     await logSet(b, i, 1, 9, 1, 80); await drain(b); const l = S.get('Log', at(2, 'D4') + 5), z = await see(b, i);
     check('two phones: the machine picked on the first phone stays', l[45] === 'Press A' && l[8] === '10' && l[10] === '9' && z.vr === 'Press A', J([l[45], l[8], l[10], z])); await stop(a); await stop(b);
   } };
