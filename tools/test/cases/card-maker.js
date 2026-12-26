@@ -1,7 +1,7 @@
 /* The card maker (cardmaker.js, Kyle's marks CS1-CS16 of 22 Dec): the pure rules, then one real session in the app against a
    fake sheet. Kyle's rules under test: the seed and card number fix rarity, misprint and art; one pack a day and no more a week
    than plan days; caps per 365 days; a card is a row in the sheet before anything else; an edit never changes a card; hidden. */
-const { open, check, logSet } = require('../lib.js'); const fs = require('fs'), path = require('path');
+const { open, check, logSet, pass } = require('../lib.js'); const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..', '..'), SEED = path.join(__dirname, '..', 'seed.json');
 global.window = {}; require(path.join(ROOT, 'cardmaker.js')); const R = window.GN_CM({ ls: {}, settings: {} }).rules;
 const near = (a, b, t) => Math.abs(a - b) <= t, iso = (d, from = '2027-01-04') => new Date(Date.parse(from) + d * 864e5).toISOString().slice(0, 10);
@@ -84,78 +84,76 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
 /* ---------- in the app ---------- */
 (async () => {
   const sheet = require('../fakesheet.js').make(JSON.parse(fs.readFileSync(SEED, 'utf8')));
-  const start = async (now, opt = {}) => { const h = await open({ token: true, hash: '#train', now, google: sheet.handler, ...opt }); await h.page.clock.runFor(3000); await h.page.waitForTimeout(500); return h; };
+  const start = async (now, opt = {}) => { const h = await open({ fast: true, token: true, hash: '#train', now, google: sheet.handler, ...opt }); await pass(h, 3500); return h; };
   const J = async (h, s) => JSON.parse(await h.ev(`JSON.stringify(${s})`));
   // log every planned set of today's session over about 50 minutes, on the app's own clock
   const train = async h => { const rs = await J(h, 'dayRows(week, day).map(x => [rows.indexOf(x), x.sets, x.r])'), n = rs.reduce((a, r) => a + r[1], 0);
     for (const [i, sets] of rs) for (let k = 0; k < sets; k++) { await h.ev(`{ const x = rows[${i}]; x.load = x.load || "50"; x.s[${k}] = { ...x.s[${k}], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }`); await h.page.clock.runFor(Math.round(50 * 60000 / n)); } return n; };
-  // the clock is a fake one, but reads and writes take real time: each step waits until the page has been quiet for 150 ms (5 s at most), so a loaded machine gets the time it needs
-  const quiet = async h => { if (!h.net) { const n = h.net = { open: new Set(), t: 0 }; h.page.on('request', r => { n.open.add(r); n.t = Date.now(); }); for (const e of ['requestfinished', 'requestfailed']) h.page.on(e, r => { n.open.delete(r); n.t = Date.now(); }); }
-    const t = Date.now(); do await h.page.waitForTimeout(80); while (Date.now() - t < 5000 && (h.net.open.size || Date.now() - h.net.t < 150)); };
-  const settle = async (h, ms) => { for (let i = 0; i < 6; i++) { await h.page.clock.runFor(ms / 6); await quiet(h); } };
+  // hours with the phone put away: the first hour and the last minute run in full; in between the page sleeps, as a locked phone does (a full day of 250 ms ticks took 10 s)
+  const away = async (h, hours) => { await h.page.clock.runFor(3600000); for (let m = (hours - 1) * 60 - 1; m > 0; m -= 30) await h.page.clock.fastForward(Math.min(m, 30) * 60000); await h.page.clock.runFor(60000); };
   const now = '2026-12-22T17:00:00'; let h = await start(now), pl = await J(h, '[week, day, dayRows(week, day).map(x => [x.sets, loggedSets(x)]), planFor(today0())]');
   await h.ev('dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })');
   check('cardmaker.js is not loaded at start', !(await h.page.evaluate(() => !!window.GN_CM)), pl);
   await train(h); check('no Cards tab while the session is under way', !sheet.tabs.Cards);
-  await h.ev('finishSess()'); await h.page.waitForTimeout(500);
+  await h.ev('finishSess()'); await pass(h, 500);
   const w = await J(h, 'ls.get("gl.cardWait", [])'); check('Finish keeps the facts on the phone first', w.length === 1 && w[0].date === '2026-12-22' && !w[0].base && w[0].text.min >= 40 && w[0].grade === 10, w[0] && [w[0].type, w[0].mods, w[0].causes, w[0].grade, w[0].text]);
-  await settle(h, 24000);
+  await pass(h, 24000);
   const T = () => (sheet.tabs.Cards || { rows: [] }).rows, row = () => T()[1];
   check('the tab holds the headers, the seed and one card', T().length === 2 && T()[0][0] === 'Card' && /^[0-9a-f]{32}$/.test(T()[0][20]) && row()[0] === '1' && row()[2] === '2026-12-22', row());
   check('the wait list is empty', (await J(h, 'ls.get("gl.cardWait", [])')).length === 0);
   check('the app shows nothing about cards', !/\b(card pack|sealed|holo|misprint|binder|rarity)\b/i.test(await h.page.evaluate(() => document.body.innerText)));
   const first = JSON.stringify(row());
-  await h.ev('{ const x = dayRows(week, day)[0]; x.s[0].reps = "20"; writeLog(x, "sets"); finishSess(); }'); await settle(h, 24000);
+  await h.ev('{ const x = dayRows(week, day)[0]; x.s[0].reps = "20"; writeLog(x, "sets"); finishSess(); }'); await pass(h, 24000);
   check('an edit and a second Finish change nothing', T().length === 2 && JSON.stringify(row()) === first);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // no signal at Finish: the facts wait, the next open makes the card
   delete sheet.tabs.Cards; h = await start(now); await h.ev('dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })'); await train(h);
-  sheet.mode = 'offline'; await h.ev('finishSess()'); await h.page.waitForTimeout(500); await settle(h, 24000);
+  sheet.mode = 'offline'; await h.ev('finishSess()'); await pass(h, 500); await pass(h, 24000);
   check('offline: no card, and the facts wait', !sheet.tabs.Cards && (await J(h, 'ls.get("gl.cardWait", [])')).length === 1);
-  sheet.mode = 'elevator'; await h.ev('cardsRun("sync")'); await settle(h, 6000); sheet.mode = 'ok';   // the sheet has it, the phone never heard back
-  await h.ev('cardsRun("sync")'); await settle(h, 6000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
+  sheet.mode = 'elevator'; await h.ev('cardsRun("sync")'); await pass(h, 6000); sheet.mode = 'ok';   // the sheet has it, the phone never heard back
+  await h.ev('cardsRun("sync")'); await pass(h, 6000); await h.ev('cardsRun("sync")'); await pass(h, 6000);
   check('a lost answer makes no second card', T().length === 2 && T()[1][0] === '1' && (await J(h, 'ls.get("gl.cardWait", [])')).length === 0, T().length);
   // the coach's view and practice never write
-  await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-23", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); ls.set("gl.cview", { sid: "other", name: "A" }); cmApi.sync()'); await settle(h, 3000);
+  await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-23", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); ls.set("gl.cview", { sid: "other", name: "A" }); cmApi.sync()'); await pass(h, 3000);
   check('coach view: the waiting card stays waiting', T().length === 2 && (await J(h, 'ls.get("gl.cardWait", [])')).length === 1); await h.ev('ls.del("gl.cview")');
   // someone's own tab with this name is left alone
-  sheet.tabs.Cards = { r0: 1, rows: [['My cards', 'x']] }; await h.ev('cmApi.sync()'); await settle(h, 3000);
+  sheet.tabs.Cards = { r0: 1, rows: [['My cards', 'x']] }; await h.ev('cmApi.sync()'); await pass(h, 3000);
   check('a tab of their own named Cards is not touched', JSON.stringify(T()) === '[["My cards","x"]]'); await h.browser.close();
 
   // typed in after the session: nothing the same evening (Finish can be tapped too soon), a base card the next day
   const CLEAR = 'dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })', TYPE = 'dayRows(week, day).forEach(x => { x.load = "50"; x.s.slice(0, x.sets).forEach(z => { z.reps = "8"; z.rir = "2"; z.load = "50"; }); stampSession(true); x.at = nowStamp(); })';
   const W = async () => (await J(h, 'ls.get("gl.cardWait", [])')).length, M = () => J(h, 'Object.keys(ls.get("gl.cardFin", {}))');
-  delete sheet.tabs.Cards; h = await start(now); await h.ev(CLEAR); await h.ev(TYPE + '; finishSess()'); await h.page.waitForTimeout(500); await settle(h, 24000);
+  delete sheet.tabs.Cards; h = await start(now); await h.ev(CLEAR); await h.ev(TYPE + '; finishSess()'); await pass(h, 500); await pass(h, 24000);
   check('typed in at once: no card yet, the session stays marked', !sheet.tabs.Cards && await W() === 0 && (await M()).length === 1);
-  await h.page.clock.runFor(25 * 60000); await h.ev('stampSession(false); finishSess()'); await settle(h, 24000);
+  await h.page.clock.runFor(25 * 60000); await h.ev('stampSession(false); finishSess()'); await pass(h, 24000);
   check('one edit 25 minutes later does not turn it into a timed session', !sheet.tabs.Cards && await W() === 0);
-  await h.page.clock.runFor(14 * 3600000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
+  await away(h, 14); await h.ev('cardsRun("sync")'); await pass(h, 6000);
   const L = row() || [], lt = JSON.parse(L[14] || '{}');
   check('the next day it is a paper base card with no sets, reps or weights', L[15] === 'late' && L[2] === '2026-12-22' && L[6] === 'paper' && L[4] === 'iron' && lt.sets === undefined && lt.lifts === undefined && lt.kg === undefined, L);
   await h.browser.close();
 
   // Finish tapped after 10 minutes, then the session goes on
   delete sheet.tabs.Cards; h = await start(now); await h.ev(CLEAR);
-  await h.ev('{ const x = dayRows(week, day)[0]; x.load = "50"; x.s.slice(0, 3).forEach(z => { z.reps = "8"; z.rir = "2"; z.load = "50"; }); stampSession(true); writeLog(x, "sets"); }'); await h.page.clock.runFor(600000); await h.ev('stampSession(true); finishSess()'); await h.page.waitForTimeout(500); await settle(h, 24000);
-  check('a Finish after 10 minutes locks nothing', !sheet.tabs.Cards); await train(h); await h.ev('finishSess()'); await settle(h, 24000);
+  await h.ev('{ const x = dayRows(week, day)[0]; x.load = "50"; x.s.slice(0, 3).forEach(z => { z.reps = "8"; z.rir = "2"; z.load = "50"; }); stampSession(true); writeLog(x, "sets"); }'); await h.page.clock.runFor(600000); await h.ev('stampSession(true); finishSess()'); await pass(h, 500); await pass(h, 24000);
+  check('a Finish after 10 minutes locks nothing', !sheet.tabs.Cards); await train(h); await h.ev('finishSess()'); await pass(h, 24000);
   check('the real Finish makes the full card', row() && row()[15] === '' && JSON.parse(row()[14]).min >= 50, row() && row()[15]); await h.browser.close();
 
   // the last set is saved and the phone is locked, no Finish; and midnight: the card gets the day the session belongs to
   for (const [from, key, day, hours, what] of [['2026-12-22T23:30:00', '2|D2', '2026-12-22', 0, 'the same night'], ['2026-12-22T23:30:00', '2|D2', '2026-12-22', 9, 'the next morning'], ['2026-12-23T00:30:00', '2|D3', '2026-12-23', 0, 'a session of the new day, started after midnight']]) {
     delete sheet.tabs.Cards; h = await start(from); await h.ev(CLEAR); await train(h);
-    check('no Finish: marked only: ' + what, await W() === 0 && (await M()).includes(key), await M()); if (hours) await h.page.clock.runFor(hours * 3600000);
-    await h.ev('cardsRun("sync")'); await h.page.waitForTimeout(500); await settle(h, 6000);
+    check('no Finish: marked only: ' + what, await W() === 0 && (await M()).includes(key), await M()); if (hours) await away(h, hours);
+    await h.ev('cardsRun("sync")'); await pass(h, 500); await pass(h, 6000);
     check('the next open makes the card, on the day the session belongs to: ' + what, row() && row()[2] === day && row()[15] === '', row() && [row()[2], row()[15]]); await h.browser.close(); }
 
   // a forgotten set, saved the next day: no card for it, and the real sessions of the week get theirs
   const FORGOT = '{ const x = dayRows(week, day).slice(-1)[0], k = x.sets - 1; x.s[k] = { ...x.s[k], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }';
   const reopen = async known => { delete sheet.tabs.Cards; h = await start('2026-12-21T17:00:00'); await h.ev('week = 2; day = "D1"; ' + CLEAR); await train(h);
     await h.ev('{ const x = dayRows(week, day).slice(-1)[0]; x.s[x.sets - 1] = { ...x.s[x.sets - 1], reps: "", rir: "" }; writeLog(x, "sets"); }');
-    if (known) { await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2; i++) await settle(h, 600); /* a loaded CI machine writes the row later */ } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
-    const was = Math.max(0, T().length - 1); await h.page.clock.runFor(24 * 3600000); await h.ev('week = 2; day = "D1"; ' + FORGOT + '; finishSess()'); await settle(h, 24000);
-    for (const [d, days] of [['D2', 1], ['D3', 2]]) { await h.page.clock.runFor(days * 24 * 3600000); await h.ev('cardsRun("sync")'); await settle(h, 6000);
-      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await settle(h, 24000); for (let i = 0; i < 20 && T().length < 2 + days + was - 1; i++) await settle(h, 600); }
+    if (known) { await h.ev('finishSess()'); await pass(h, 24000); for (let i = 0; i < 20 && T().length < 2; i++) await pass(h, 600); /* a loaded CI machine writes the row later */ } else await h.ev('ls.del("gl.cardFin"); ls.del("gl.sess")');   // not known: a session from before the update
+    const was = Math.max(0, T().length - 1); await away(h, 24); await h.ev('week = 2; day = "D1"; ' + FORGOT + '; finishSess()'); await pass(h, 24000);
+    for (const [d, days] of [['D2', 1], ['D3', 2]]) { await away(h, days * 24); await h.ev('cardsRun("sync")'); await pass(h, 6000);
+      await h.ev(`week = 2; day = "${d}"; ` + CLEAR); await train(h); await h.ev('finishSess()'); await pass(h, 24000); for (let i = 0; i < 20 && T().length < 2 + days + was - 1; i++) await pass(h, 600); }
     const all = T().slice(1).map(r => [r[2], r[3], r[15]].join(' ').trim()), errs = h.errs.slice(0, 3); await h.browser.close(); return { was, all, errs }; };
   const kn = await reopen(true), un = await reopen(false);
   check('a forgotten set the next day makes no second card, and the other two sessions of the week get theirs', kn.was === 1 && kn.all.join() === '2026-12-21 W2 D1,2026-12-23 W2 D2,2026-12-25 W2 D3' && !kn.errs.length, kn);
@@ -163,22 +161,22 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
 
   // a newer version went live during the workout: the done screen stays, the card waits for the next open
   delete sheet.tabs.Cards; h = await start(now); await h.ev(CLEAR); await train(h); await h.page.evaluate(() => { window.__same = 1; }); await h.page.route('**/cardmaker.js*', r => r.fulfill({ contentType: 'application/javascript', body: 'window.GN_CM_V = "99.0.0"; window.GN_CM = () => { throw new Error("must not run"); };' }));
-  await h.ev('finishSess()'); await h.page.waitForTimeout(800);
+  await h.ev('finishSess()'); await pass(h, 800);
   check('an update during the workout: no reload, the recap stays, the session stays marked', await h.page.evaluate(() => window.__same === 1 && document.getElementById('nutshell').classList.contains('on')) && (await M()).length === 1); await h.browser.close();
 
   // two phones write at the same time: both cards are kept
-  delete sheet.tabs.Cards; h = await start(now); await h.ev('cmLoad()'); await h.page.waitForTimeout(300); await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-20", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await settle(h, 3000);
+  delete sheet.tabs.Cards; h = await start(now); await h.ev('cmLoad()'); await pass(h, 300); await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-20", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await pass(h, 3000);
   sheet.onAppend = () => { sheet.onAppend = null; T().push(['2', '', '2026-12-21', '', 'iron', 'IR64', 'paper']); };
-  await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await settle(h, 3000);
+  await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await pass(h, 3000);
   check('a row another phone adds at the same moment is not written over', T().length === 4 && T().slice(1).map(r => r[2]).join() === '2026-12-20,2026-12-21,2026-12-22', T().slice(1).map(r => r.slice(0, 3)));
   // a tab of their own with an empty first cell
-  sheet.tabs.Cards = { r0: 1, rows: [['', 'My baseball cards'], ['', '1952']] }; await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await settle(h, 3000);
+  sheet.tabs.Cards = { r0: 1, rows: [['', 'My baseball cards'], ['', '1952']] }; await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await pass(h, 3000);
   check('a Cards tab of their own with an empty A1 is not touched', JSON.stringify(T()) === '[["","My baseball cards"],["","1952"]]');
-  sheet.tabs.Cards = { r0: 1, rows: [['Card', 'Year', 'Value'], ['Charizard', '1999', '50']] }; await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await settle(h, 3000);
+  sheet.tabs.Cards = { r0: 1, rows: [['Card', 'Year', 'Value'], ['Charizard', '1999', '50']] }; await h.ev('ls.set("gl.cardWait", [{ date: "2026-12-22", sid: settings.sheetId, days: 3, base: "late", block: 1, text: {} }]); cmApi.sync()'); await pass(h, 3000);
   check('a tab of their own that starts with "Card" is not touched', JSON.stringify(T()) === '[["Card","Year","Value"],["Charizard","1999","50"]]');
   check('Delete my data takes the hidden tab too', await h.imp('SC24_TABS.includes("Cards")'));
   // the switch
-  delete sheet.tabs.Cards; await h.ev('ls.del("gl.cardDay"); ls.del("gl.cardWait"); SW_ON = { cards: false }'); await h.ev(CLEAR); await train(h); await h.ev('finishSess()'); await h.page.waitForTimeout(300);
+  delete sheet.tabs.Cards; await h.ev('ls.del("gl.cardDay"); ls.del("gl.cardWait"); SW_ON = { cards: false }'); await h.ev(CLEAR); await train(h); await h.ev('finishSess()'); await pass(h, 300);
   check('"cards" in switches.json turns it off', (await J(h, 'ls.get("gl.cardWait", [])')).length === 0);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 

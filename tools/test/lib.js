@@ -18,6 +18,7 @@
         google ((route, url) => ...) answers every Google request instead (fakesheet.js),
         strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
         route (async (page, ctx) => {...}: adds page routes before the app opens; they win over the ones here),
+        fast (true = the app's timers and requests are counted, which pass(h, ms) below needs; it needs now too),
         sheet (true = a fake Google Sheet made from the seed answers the app's reads and writes, so a test can read back
                what reached the sheet: h.sheet.read("Log!A5:AV700"); pass the h.sheet of one phone to open a second phone
                on the same sheet; see monkey-sheet.js). Without it Google reads fail and the app runs from its phone copy. */
@@ -26,6 +27,15 @@ const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "s
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const topNames = s => [...s.matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]);
 const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"], ["meApiLoad", "me.js"]].filter(([, f]) => fs.existsSync(path.join(REPO, f))).map(([l, f]) => [l, new RegExp("\\b(" + topNames(fs.readFileSync(path.join(REPO, f), "utf8")).join("|") + ")\\b" + (f === "me.js" ? "|\"ms-|#ms-|\"#me\"" : ""))]);   // a check that goes to Me or reads a part of it needs me.js too
+// runs in the page (opt.fast): __due holds when each waiting timer fires, __busy counts requests whose answer the app has not read yet
+const COUNT = () => { const due = window.__due = new Map(), set = window.setTimeout, clear = window.clearTimeout; window.__busy = 0;
+  window.setTimeout = (f, ms, ...a) => { const id = set(() => { due.delete(id); return typeof f === "function" ? f(...a) : (0, eval)(f); }, ms); due.set(id, performance.now() + (+ms || 0)); return id; };
+  window.clearTimeout = id => { due.delete(id); clear(id); };
+  const every = window.setInterval, stop = window.clearInterval;
+  window.setInterval = (f, ms, ...a) => { const step = Math.max(1, +ms || 0), next = () => due.set(id, performance.now() + step), id = every(() => { next(); return typeof f === "function" ? f(...a) : (0, eval)(f); }, ms); next(); return id; };
+  window.clearInterval = id => { due.delete(id); stop(id); };
+  const count = (o, k) => { const f = o[k]; o[k] = function (...a) { window.__busy++; const p = f.apply(this, a), end = () => { window.__busy--; }; p.then(end, end); return p; }; };
+  count(window, "fetch"); for (const k of ["json", "text", "arrayBuffer", "blob"]) count(Response.prototype, k); };
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
@@ -86,8 +96,11 @@ exports.open = async (opt = {}) => {
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.route) await opt.route(page, ctx);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
-  await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await page.waitForTimeout(400);
-  return { browser, page, errs, writes, state, sheet, ev: s => { const need = LAZY.filter(([, re]) => re.test(s)).map(([f]) => f); return page.evaluate(async ([x, need]) => { for (const f of need) if (!await window.__ev(f + "()")) throw new Error(f + " failed"); return window.__ev(x); }, [s, need]); },
+  const net = opt.fast ? new Set() : null;
+  if (opt.fast) { await page.addInitScript(COUNT); page.on("request", r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) net.clear(); net.add(r); });   // a reload ends the requests of the page before it
+    for (const e of ["requestfinished", "requestfailed"]) page.on(e, r => net.delete(r)); }
+  await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await (net ? exports.pass({ page, net }, 400) : page.waitForTimeout(400));
+  return { browser, page, errs, writes, state, sheet, net, ev: s => { const need = LAZY.filter(([, re]) => re.test(s)).map(([f]) => f); return page.evaluate(async ([x, need]) => { for (const f of need) if (!await window.__ev(f + "()")) throw new Error(f + " failed"); return window.__ev(x); }, [s, need]); },
     plan: s => page.evaluate(async x => { if (!await window.__ev("plApiLoad()")) throw new Error("plan.js did not load"); return window.__plan(x); }, s),
     imp: s => page.evaluate(async x => { if (!await window.__ev("impApiLoad()")) throw new Error("import.js did not load"); return window.__imp(x); }, s),
     ob: s => page.evaluate(async x => { if (!await window.__ev("obApiLoad()")) throw new Error("setup.js did not load"); return window.__ev(x); }, s) };
@@ -107,6 +120,17 @@ exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.no
     last = sig; await page.waitForTimeout(60); }
   console.log("NOTE settle: \"" + sel + "\" was still moving after " + ms + " ms; measured as it was");
   return false; };
+/* pass(h, ms): use it in place of a fixed wait of ms. The same ms pass on the app's own clock, so every timer and interval of the
+   app that would have run in a real wait of ms runs here too, in the same order; a check that something does NOT happen stays as strict.
+   Only the real time is shorter: the clock jumps to the next timer as soon as no request is open and no answer is unread. A request that
+   gets no answer holds the jump for ms of real time, and at least 5 s, so a loaded machine gets the time it needs. CSS and element.animate() animations run in real time: use settle()
+   or a real wait before you measure a moving part, or check that a part stays or goes after its animation. Needs open({ fast: true, now: ... }). */
+exports.pass = async (h, ms) => { if (!h.net) throw new Error("pass needs open({ fast: true, now })");
+  const t0 = Date.now(), real = t0 + Math.max(ms, 5000), look = () => h.page.evaluate(() => window.__due ? { t: performance.now(), busy: window.__busy, due: [...window.__due.values()] } : null).catch(() => null);
+  // quiet = 2 reads 25 ms apart with no request open and none unread
+  const quiet = async () => { for (let same = 0, z;;) { z = await look(); same = z && !z.busy && !h.net.size ? same + 1 : 0; if (z && (same === 2 || Date.now() >= real)) return z; if (Date.now() > real + 30000) throw new Error("pass: the page does not answer"); await h.page.waitForTimeout(25); } };
+  let z = await quiet(); const end = z.t + ms - (Date.now() - t0);
+  while (z.t < end) { await h.page.clock.runFor(Math.max(1, Math.min(end, ...z.due.filter(d => d > z.t)) - z.t)); const was = z.t; z = await quiet(); if (z.t <= was) throw new Error("pass: the app's clock stands still"); } };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = async (h, i, k, reps, rir, load) => { await exports.lift(h, i); return h.page.evaluate(([i, k, reps, rir, load]) => {
