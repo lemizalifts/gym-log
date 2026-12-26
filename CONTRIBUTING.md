@@ -17,7 +17,7 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
    - the commit status `review` on that head, set only by the reviewer, with the text `VERIFIED data:no sheet:no look:no` (or `look:yes`);
    - in the pull request text, on a line of its own, `Kyle's yes: <link>` or `Safe fix: tools/test/cases/<file>.js`.
 
-   The lock holds a change that can touch saved data, the sheet or these rules. The lead looks at a held change and merges it by hand; saved data and the sheet layout only after Kyle's own yes. The label `hold` stops one pull request. An open issue with the label `merge-stop` stops them all.
+   The lock holds a change to code that writes saved data or the sheet, and a change to these rules. It cannot see each number that the app saves later, so the reviewer writes `data:yes` or `sheet:yes` when the change alters what is saved. The lead looks at a held change and merges it by hand; saved data and the sheet layout only after Kyle's own yes. The label `hold` stops one pull request. An open issue with the label `merge-stop` stops them all.
 
 ## Before a push
 

@@ -7,6 +7,8 @@ on:
     workflows: [Tests, Break-it, Deploy, Live check]
     types: [completed]
   status:
+  schedule:   # a changed text or label starts nothing
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,7 +24,7 @@ concurrency:
 jobs:
   merge:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event_name == 'status' && github.event.context == 'review') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
