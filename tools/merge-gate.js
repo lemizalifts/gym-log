@@ -15,7 +15,8 @@ const api = async (what, ok) => { let why; for (const s of [5, 15, 0]) { try { c
 
 /* ---- the lock ---- */
 // the rules, their tests, and the scripts that Deploy runs with write rights or that make the live app.js
-const RULES = /^(\.github\/|\.gitattributes$|CONTRIBUTING\.md$|tools\/(merge-gate|check-branch|release-gate|stamp|strip|coach-replay)\.js$|tools\/test\/(year\/)?[^/]+\.(js|sh)$|tools\/test\/cases\/(merge-gate|check-branch|release-gate|stamp-[\w-]+|live-wait|ci-pins)\.js$)/;
+// Also what can make a check green: hidden files (.gitleaks.toml), packages that Node finds before the real ones, all of tools/test but its cases
+const RULES = /^(\.github\/|(.*\/)?(\.[^/]+|package(-lock)?\.json)$|(.*\/)?node_modules\/|CONTRIBUTING\.md$|tools\/(merge-gate|check-branch|release-gate|stamp|strip|coach-replay|vendor-check)\.js$|tools\/ci\/|tools\/test\/(?!cases\/)|tools\/test\/cases\/(merge-gate|check-branch|release-gate|stamp-[\w-]+|live-wait|ci-pins)\.js$)/;
 /* The functions that build or write a sheet row or a saved value. A changed line that names one, or that is inside one, holds
    the change. "file:name" = the name is a common word, so only the lines inside it count. The test checks that each one exists.
    The lock does not see a changed number, such as a coach rule, that a writer saves later: the reviewer says "data:yes" for that. */
@@ -45,6 +46,8 @@ const lock = (main, head) => {
   const files = lines(git("diff", "--name-only", "--no-renames", main, tree)), hold = []; let look = false;
   if (!files.length) throw new Error("git found no change");
   const rules = files.filter(f => RULES.test(f)); if (rules.length) hold.push("it changes the merge rules or the release: " + rules.slice(0, 3).join(", "));
+  const gone = lines(git("diff", "--name-only", "--no-renames", "--diff-filter=D", main, tree)).filter(f => /^tools\/test\/cases\//.test(f)); if (gone.length) hold.push("it removes a test: " + gone.slice(0, 3).join(", "));
+  if (lines(git("diff", "--name-only", "--text", "-G", "gitleaks:allow", main, tree)).length) hold.push("it tells the secret scan to pass over a line");
   // each ASK or READ holds, except the two about the look: a new kind of line in check-branch.js then holds too
   touches(main, main, tree, (kind, text) => { if (/^the look: /.test(text)) look = true; else if (kind !== "OK" && !/ draw something on the screen$/.test(text)) hold.push(text.replace(/, for example: .*/s, "")); });
   const hits = [], fresh = lines(git("diff", "--name-only", "--no-renames", "--diff-filter=A", main, tree)).filter(f => /^[^/]+\.(js|mjs|html)$/.test(f)); if (fresh.length) hold.push("it adds a file to the app: " + fresh.join(", "));
