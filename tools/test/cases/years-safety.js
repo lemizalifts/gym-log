@@ -11,15 +11,15 @@
       says "done" for half a step. A step that moves data makes a backup copy first. The test adds two made-up steps and
       loses or drops every request in turn.
    Uses the sheet kept in memory (tools/test/years.js). */
-const { open, check, logSet } = require("../lib.js"), Y = require("../years.js");
-const wait = (h, ms) => h.page.waitForTimeout(ms);
+const { open, check, logSet, pass } = require("../lib.js"), Y = require("../years.js");
+const wait = pass;
 const banner = h => h.page.evaluate(() => document.getElementById("banner").innerText.replace(/\s+/g, " ").trim());
 const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel);
 
 (async () => {
   /* ---- P: a refused change is parked ---- */
   { let S, refuse = true;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     h.page.on("dialog", d => d.accept().catch(() => {}));
     await wait(h, 3000);
     S.fail = q => refuse && q.method === "POST" && /values:batchUpdate$/.test(q.path) && JSON.stringify(q.body).includes("REFUSED-NOTE") ? 400 : undefined;
@@ -51,7 +51,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
 
   /* ---- B1: which copies stay ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     // one copy a week for 80 weeks before today (the first load made today's copy)
     for (let w = 1; w <= 80; w++) { const d = new Date(Date.UTC(2026, 11, 16) - w * 7 * 864e5).toISOString(); S.backups.push({ id: "wk" + w, name: "Gym Nut backup " + d.slice(0, 10), createdTime: d, src: "x", tabs: null }); }
@@ -71,7 +71,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
   /* ---- B2: a copy before "Start the next block" ---- */
   { let S; const plan = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Group"]];
     for (let w = 1; w <= 4; w++) for (const [d, n] of [["D1", "Upper"], ["D2", "Lower"]]) for (const e of ["Bench press", "Lat pulldown", "Leg press"]) plan.push([String(w), d, n, e, "3", "8-10", "2", "120 s", ""]);
-    const h = await open({ token: true, hash: "#plan/build", now: "2026-12-16T09:00:00",
+    const h = await open({ fast: true, token: true, hash: "#plan/build", now: "2026-12-16T09:00:00",
       mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.batch([{ addSheet: { properties: { title: "Next block" } } }]); S.write([{ range: "'Next block'!A1:I" + plan.length, values: plan }]); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000); await h.ev("nbCheck()"); await wait(h, 1500);
     const before = S.backups.length;
@@ -83,7 +83,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
 
   /* ---- B3: the sheet is gone, a backup copy brings it back ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; }, route: (page, ctx) => S.route(ctx) });
     h.page.on("dialog", d => d.accept().catch(() => {}));
     await wait(h, 3000);
     check("B3 setup: the first load made a copy", S.backups.length === 1, S.backups.length);
@@ -106,7 +106,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
 
   /* ---- B4: no copy exists ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000); S.backups.length = 0; S.gone = true;
     await h.ev("refresh(true).catch(() => {})"); await wait(h, 2500);
     await tap(h, "#banner [data-act=bakpick]"); await wait(h, 1500);
@@ -119,7 +119,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     { name: "test step 2: a new header", run: async () => { const [v] = await getRanges(["Tape!Z1"]); return (v[0] || [])[0] === "New column" ? [] : [{ range: "Tape!Z1", values: [["New column"]] }]; } },
     { name: "test step 3: copy the weight of day 1", moves: true, run: async () => { const [a, b] = await getRanges(["Daily!I6", "Daily!BZ6"]); const w = (a[0] || [])[0] || ""; return (b[0] || [])[0] === w ? [] : [{ range: "Daily!BZ6", values: [[w]] }]; } })`;
   const openU = async lv => { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { D.daily[0][8] = "80.5"; S = Y.fake(D); if (lv > 1) { if (!S.tabs["App settings"]) S.batch([{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5 } } } }]); S.write([{ range: "'App settings'!E2", values: [[String(lv)]] }]); } }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { D.daily[0][8] = "80.5"; S = Y.fake(D); if (lv > 1) { if (!S.tabs["App settings"]) S.batch([{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5 } } } }]); S.write([{ range: "'App settings'!E2", values: [[String(lv)]] }]); } }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3500); return { h, S }; };
   const state = S => JSON.stringify([S.get("Tape!Z1:Z1"), S.get("Daily!BZ6:CA6"), S.get("Daily!I6:I6"), S.get("'App settings'!E2:E2"), S.get("Log!A5:J12")]);
   let clean;
@@ -169,7 +169,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
 
   /* ---- R: review findings (22 Dec), each failed first ---- */
   { let S;   // R1: "Send again" while a lifter's sheet is open (coach view) must not lose the parked change
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     h.page.on("dialog", d => d.accept().catch(() => {}));
     await wait(h, 3000);
     S.fail = q => q.method === "POST" && /values:batchUpdate$/.test(q.path) && JSON.stringify(q.body).includes("REFUSED-NOTE") ? 400 : undefined;
@@ -189,7 +189,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
 
   { let S; const plan = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Group"]];   // R3: a change made in a NEW block must not go into the rows of a copy that holds the OLD block
     for (let w = 1; w <= 4; w++) for (const [d, n] of [["D1", "Upper"], ["D2", "Lower"]]) for (const e of ["Bench press", "Lat pulldown", "Leg press"]) plan.push([String(w), d, n, e, "3", "8-10", "2", "120 s", ""]);
-    const h = await open({ token: true, hash: "#plan/build", now: "2026-12-16T09:00:00",
+    const h = await open({ fast: true, token: true, hash: "#plan/build", now: "2026-12-16T09:00:00",
       mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.clock = "2026-12-16T09:00:05Z"; S.batch([{ addSheet: { properties: { title: "Next block" } } }]); S.write([{ range: "'Next block'!A1:I" + plan.length, values: plan }]); }, route: (page, ctx) => S.route(ctx) });
     const said = []; h.page.on("dialog", d => { said.push(d.message()); d.accept().catch(() => {}); });
     await wait(h, 3000); await h.ev("nbCheck()"); await wait(h, 1500);
@@ -215,7 +215,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     await h.browser.close(); }
 
   { let S; const said = []; let yes = false;   // R8: "Send again" must not replace newer sets of the same row with no question
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     h.page.on("dialog", d => { said.push(d.message()); (yes ? d.accept() : d.dismiss()).catch(() => {}); });
     await wait(h, 3000);
     const old = ["40", "5", "1", "", "", "", "", "", "", "", ""], put = v => h.ev(`enqueue([{ range: "Log!H5:R5", values: [${JSON.stringify(v)}] }])`), row = () => (S.get("Log!H5:R5")[0] || []).map(String).join(",").replace(/,+$/, "");

@@ -8,15 +8,15 @@
       while the sheet held the new block, and it never recorded the block it had just archived.
    Q. A phone whose storage is full cannot keep a waiting change; the change was then lost on a reload with no word.
    Uses the sheet kept in memory (tools/test/years.js). */
-const { open, check, logSet } = require("../lib.js"), Y = require("../years.js");
-const wait = (h, ms) => h.page.waitForTimeout(ms);
+const { open, check, logSet, pass } = require("../lib.js"), Y = require("../years.js");
+const wait = pass;
 const draw = (h, hash) => h.page.evaluate(async hh => { location.hash = hh; await new Promise(r => setTimeout(r, 300)); let best = 1e9; for (let k = 0; k < 3; k++) { const t = performance.now(); window.__ev("render()"); best = Math.min(best, performance.now() - t); } return Math.round(best); }, hash);
 const WALKS = 1.5, PAGE_MS = 400;
 
 (async () => {
   /* ---- S: 26 past blocks ---- */
   { let S, Yd;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", settings: { lastBlock: { n: 26 } },
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", settings: { lastBlock: { n: 26 } },
       mut: D => { Yd = Y.years(D, { blocks: 26, cardio: 900 }); D.cardio = Yd.cardio; S = Y.fake(D, { blocks: Yd.hist }); }, route: (page, ctx) => S.route(ctx) });
     await h.page.waitForFunction(() => window.__ev("(D.hist || []).length") === 26, null, { timeout: 30000 }).catch(() => {});
     const n = await h.ev("hrows.length");
@@ -35,7 +35,7 @@ const WALKS = 1.5, PAGE_MS = 400;
 
   /* ---- H: blocks in the sheet that the settings do not list ---- */
   { let S, Yd;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", mut: D => { Yd = Y.years(D, { blocks: 3 }); S = Y.fake(D, { blocks: Yd.hist }); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", mut: D => { Yd = Y.years(D, { blocks: 3 }); S = Y.fake(D, { blocks: Yd.hist }); }, route: (page, ctx) => S.route(ctx) });
     await h.page.waitForFunction(() => window.__ev("(D.hist || []).length") === 3, null, { timeout: 12000 }).catch(() => {});
     check("H the 3 'Block N' tabs in the sheet are read with no list in the settings", (await h.ev("(D.hist || []).length")) === 3 && (await h.ev("hrows.length")) > 1000, [await h.ev("(D.hist || []).length"), await h.ev("hrows.length")]);
     check("H each block has its start date from its own Daily tab", JSON.stringify(await h.ev("(D.hist || []).map(b => b.start)")) === JSON.stringify(Yd.hist.map(b => b.start)), await h.ev("(D.hist || []).map(b => b.start)"));
@@ -45,7 +45,7 @@ const WALKS = 1.5, PAGE_MS = 400;
   const plan = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Group"]];
   for (let w = 1; w <= 4; w++) for (const [d, n] of [["D1", "Upper"], ["D2", "Lower"]]) for (const e of ["Bench press", "Lat pulldown", "Leg press"]) plan.push([String(w), d, n, e, "3", "8-10", "2", "120 s", ""]);
   const openNb = async () => { let S;
-    const h = await open({ token: true, hash: "#plan/build", now: "2026-12-16T09:00:00", ls: { "gl.sess": { old: { start: 1 } } },
+    const h = await open({ fast: true, token: true, hash: "#plan/build", now: "2026-12-16T09:00:00", ls: { "gl.sess": { old: { start: 1 } } },
       mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.batch([{ addSheet: { properties: { title: "Next block" } } }]); S.write([{ range: "'Next block'!A1:I" + plan.length, values: plan }]); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000); await h.ev("nbCheck()"); await wait(h, 1500); return { h, S }; };
   const isPlanWrite = q => q.method === "POST" && /values:batchUpdate$/.test(q.path) && (q.body.data || []).some(d => /^Program!A5/.test(d.range));
@@ -109,7 +109,7 @@ const WALKS = 1.5, PAGE_MS = 400;
 
   /* review: the new block starts on the same date as the old one (today is its Monday), the write never reaches Google */
   { let S;
-    const h = await open({ token: true, hash: "#plan/build", now: "2026-12-14T09:00:00", ls: { "gl.sess": { old: { start: 1 } } },
+    const h = await open({ fast: true, token: true, hash: "#plan/build", now: "2026-12-14T09:00:00", ls: { "gl.sess": { old: { start: 1 } } },
       mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D); S.batch([{ addSheet: { properties: { title: "Next block" } } }]); S.write([{ range: "'Next block'!A1:I" + plan.length, values: plan }]); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000); await h.ev("nbCheck()"); await wait(h, 1500); let gone = false;
     S.fail = q => { if (isPlanWrite(q)) { gone = true; return "abort"; } return gone ? "abort" : undefined; };
@@ -127,12 +127,12 @@ const WALKS = 1.5, PAGE_MS = 400;
     await h.browser.close(); }
   /* review: copy tabs of a block that was never started (same start date as the live block) are not a past block */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D, { blocks: [{ n: 1, start: "2026-12-14", log: D.log }] }); }, route: (page, ctx) => S.route(ctx) });
+    const h = await open({ fast: true, token: true, hash: "#today", now: "2026-12-16T09:00:00", mut: D => { D.log[0][7] = "50"; D.log[0][8] = "9"; D.log[0][9] = "1"; S = Y.fake(D, { blocks: [{ n: 1, start: "2026-12-14", log: D.log }] }); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 5000);
     check("H copy tabs with the live block's own start date are not counted as a past block", (await h.ev("(D.hist || []).length")) === 0 && (await h.ev("vrows().filter(loggedSets).length")) === 1, [await h.ev("(D.hist || []).length"), await h.ev("vrows().filter(loggedSets).length")]);
     await h.browser.close(); }
   /* review: the records kept for one draw are not used after a set is saved */
-  { const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.log.forEach(r => { if (r[0] === "0") { r[7] = "40"; r[8] = "8"; r[9] = "2"; } }); } });
+  { const h = await open({ fast: true, token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.log.forEach(r => { if (r[0] === "0") { r[7] = "40"; r[8] = "8"; r[9] = "2"; } }); } });
     await wait(h, 600);
     const i = await h.ev("rows.indexOf(dayRows(week, day)[0])");
     await h.ev("records().length"); await logSet(h, i, 0, 12, 0, 150); await wait(h, 800);
@@ -141,7 +141,7 @@ const WALKS = 1.5, PAGE_MS = 400;
     await h.browser.close(); }
 
   /* ---- Q: storage full, a waiting change cannot be kept ---- */
-  { const h = await open({ hash: "#train", now: "2026-12-16T09:00:00", mode: "offline", token: true });
+  { const h = await open({ fast: true, hash: "#train", now: "2026-12-16T09:00:00", mode: "offline", token: true });
     await h.page.evaluate(() => { for (const [p, n] of [["a", 100000], ["b", 20000], ["c", 500], ["d", 1]]) { const s = "x".repeat(n); try { for (let k = 0;; k++) localStorage.setItem("zz." + p + k, s); } catch (e) {} } });
     const i = await h.ev("rows.indexOf(dayRows(week, day)[0])");
     await logSet(h, i, 0, 9, 1, 50); await wait(h, 600);   // the phone copy moves to the larger store and frees room

@@ -1,20 +1,20 @@
 // New-user setup hunt, 22 Dec (1.274.0): bugs found by doing what new people do (odd names, "none" as a gym, skipping
 // setup) and by a first week that starts on a day other than Monday.
-const { open, check } = require('../lib.js');
+const { open, check, pass } = require('../lib.js');
 const { onboard, importPlan } = require('../friends.js');
 const FRIEND = { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true, ageOk: null };
 const OB_STEP = d => ["hello", "name", "gender"][d.step];
-const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true, settings: FRIEND, ls: { "gl.onboarded": false } }, o));
+const fresh = o => open(Object.assign({ fast: true, now: "2026-12-22T08:00:00", token: true, settings: FRIEND, ls: { "gl.onboarded": false } }, o));
 (async () => {
   // 1. Today opens on today after setup. Before: Today was drawn behind setup with the template's start date, setup moved
   //    Week 1 start, and Today kept the old row number, so it showed Thu 31 Dec "Week 2" and a weight typed there went to 31 Dec.
   { const h = await fresh(); await onboard(h, { wdays: [0, 2, 4], start: "2026-12-23", split: "own" });
-    await h.page.evaluate(() => location.hash = "#today"); await h.page.waitForTimeout(600);
+    await h.page.evaluate(() => location.hash = "#today"); await pass(h, 600);
     const t = await h.ev("({ shown: isoOf(dateForIndex(tDay)), today: isoOf(today0()) })");
     check("Today shows today's date after setup, not a later one", t.shown === t.today, t);
     check("no page errors (1)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
   // 2. "I have used it before" on the first page: the age question shows at once. Before: it showed only after a reload.
-  { const h = await fresh(); await h.page.evaluate(() => document.getElementById("obSkip").click()); await h.page.waitForTimeout(900);
+  { const h = await fresh(); await h.page.evaluate(() => document.getElementById("obSkip").click()); await pass(h, 900);
     check("skipping setup asks the age question in the same visit", await h.page.evaluate(() => !!document.getElementById("agegate")));
     await h.browser.close(); }
   // 3. "none", "N/A", "-" or an invisible character in the optional gym box is not saved as a gym called "none".
@@ -23,16 +23,16 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check(`gym box "${g === "\u200b" ? "zero-width space" : g}" makes no gym and counts as skipped`, !r.gyms.length && !!r.skip, r); await h.browser.close(); }
   // 4. A name made only of invisible characters (zero-width spaces, right-to-left marks) is not accepted, and control
   //    characters are taken out of a real name. Before: setup went on and the avatar circle was blank.
-  { const h = await fresh(); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
-    await h.page.fill("#obName", "\u200b\u200b\u202e"); await h.page.waitForTimeout(200);
+  { const h = await fresh(); await h.page.locator("#obGo").click(); await pass(h, 650);
+    await h.page.fill("#obName", "\u200b\u200b\u202e"); await pass(h, 200);
     check("an invisible name keeps Continue off", await h.ev("document.getElementById('obGo').disabled"));
     await h.browser.close(); }
   { const h = await fresh(); await onboard(h, { name: "\u202eSam\u200b", split: "own" });
     const n = await h.ev("settings.name"); check("control characters are taken out of the saved name", n === "Sam", n); await h.browser.close(); }
   // 4b. Every page turn keeps the answers on the phone. Before: only going to the background did, so a browser crash or a
   //     flat battery mid-setup sent the person back to an earlier page with older answers.
-  { const h = await fresh(); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
-    await h.page.fill("#obName", "Ria"); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
+  { const h = await fresh(); await h.page.locator("#obGo").click(); await pass(h, 650);
+    await h.page.fill("#obName", "Ria"); await h.page.locator("#obGo").click(); await pass(h, 650);
     const d = await h.ev("(ls.get('gl.obDraft') || {})"); check("the setup draft holds the name and the page just reached", d.name === "Ria" && OB_STEP(d) === "gender", { name: d.name, step: d.step });
     await h.browser.close(); }
   // 4c. The same on a PC, whose setup has its own pages. Before: a browser crash lost every answer.
@@ -55,11 +55,11 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     await h.page.clock.setSystemTime(new Date("2026-12-26T10:00:00"));
     const p = await h.ev(`({ d3past: sessPast(1, "D3"), d2past: sessPast(1, "D2") })`);
     check("on Sat 26 Fri's session is past and Mon's is not", p.d2past && !p.d3past, p);
-    await h.page.evaluate(() => location.hash = "#train"); await h.ev(`week = 1; day = "D1"; render(); 1`); await h.page.waitForTimeout(600);
+    await h.page.evaluate(() => location.hash = "#train"); await h.ev(`week = 1; day = "D1"; render(); 1`); await pass(h, 600);
     const sd = await h.page.evaluate(() => (document.querySelector(".sdnext") || {}).textContent || "");
     check("the done screen does not say every session this week is done while Mon's is still to come", !/Every session this week is done/.test(sd) && /Mon/.test(sd), sd);
     await h.page.clock.setSystemTime(new Date("2026-12-27T19:00:00"));
-    await h.page.evaluate(() => location.hash = "#progress/review"); await h.page.waitForTimeout(1500);
+    await h.page.evaluate(() => location.hash = "#progress/review"); await pass(h, 1500);
     const miss = await h.page.evaluate(() => [...document.querySelectorAll(".rimiss b")].map(b => b.textContent));
     check("Sunday review lists only Fri's session as missed, not Mon's that is still to come", miss.length === 1 && /^Fri/.test(miss[0]), miss);
     const lab = await h.page.evaluate(() => [...document.querySelectorAll(".riweek span")].map(s => s.textContent).join(" "));
@@ -73,8 +73,8 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check("the move waits while the sheet's settings tab is not read yet", await h.ev(`!settings.sessColFix && String(D.daily[5][colIdx("BO")]) === "18:40"`));
     const w0 = h.writes.length, moved = x => /Daily!BN/.test(x), whole = x => moved(x) && /'App settings'!A2/.test(x) && /sessColFix/.test(x);
     const one = await h.ev(`(() => { setTab = true; setTabFail = 0; const a = ls.get("gl.grid66", {}) || {}, b = ls.get("gl.grid68", {}) || {}; a[settings.sheetId] = 1; b[settings.sheetId] = 1; ls.set("gl.grid66", a); ls.set("gl.grid68", b); queue.length = 0; fixSessCols(); return queue.map(q => JSON.stringify(q.data)); })()`);   // read in the same step: the app sends a waiting write at once, and the queue was already empty on a busy runner (Deploy of #480)
-    const sent = () => h.writes.slice(w0).filter(moved); for (let k = 0; k < 30 && !sent().length; k++) await h.page.waitForTimeout(200);
-    await h.page.waitForTimeout(400);   // a second part would follow the first
+    const sent = () => h.writes.slice(w0).filter(moved); for (let k = 0; k < 30 && !sent().length; k++) await pass(h, 200);
+    await pass(h, 400);   // a second part would follow the first
     check("the moved cells and the done flag go to the sheet in one write", one.filter(moved).length === 1 && one.filter(moved).every(whole) && sent().length === 1 && whole(sent()[0]), { queued: one.map(x => x.slice(0, 120)), sent: sent().map(x => x.slice(0, 120)) });
     const mv = await h.ev(`["D2", "D3"].map(d => ({ d, end: lastSetOf(1, d), mins: sessMinOf(1, d) }))`);
     check("old session times move to their own day: Fri 18:40 52 min, Mon 19:45 61 min", mv[0].end === "18:40" && mv[0].mins === "52" && mv[1].end === "19:45" && mv[1].mins === "61", mv);
@@ -86,7 +86,7 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check("no page errors (6)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
   // 7. A value typed on Today is still waiting to save when a sync brings a new Week 1 start. It saves to the row that was
   //    on screen. Before the flush, the reset to today sent it to today's row, or to row 0 while no day was picked.
-  { const h = await open({ now: "2026-12-22T08:00:00" });
+  { const h = await open({ fast: true, now: "2026-12-22T08:00:00" });
     const r = await h.ev(`(() => { tDay = 10; queueCell("C", "80"); const t = D.targets.find(v => String(v[0] || "").startsWith("Week 1 start")); t[1] = "2026-12-21"; digest();
       return { row: String((D.daily[10] || [])[colIdx("C")] ?? ""), left: Object.keys(pending).length, tDay, q: JSON.stringify(queue) }; })()`);
     const w = r.q.match(/Daily!C\d+/g) || []; delete r.q;

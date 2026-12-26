@@ -1,7 +1,7 @@
 // Coach audit 22 Dec, second pass (thread "Audit coach: cardio and training types"): the Hybrid race window, the Sport and
 // Mobility week and the Calisthenics ladders, run on simulated users and checked against the Training Types Encyclopedia (TT)
 // and the Conditioning Encyclopedia (CE). Every check failed on main 1.280.1 unless it says CONTROL.
-const { open, check, lines } = require('../lib.js');
+const { open, check, lines, pass } = require('../lib.js');
 const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.test(document.querySelector('#view')?.innerText || ''), null, { timeout: 8000 }).catch(() => {});
 const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 (async () => {
@@ -10,9 +10,9 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
   const IR = (dist, d) => ({ styles: ['pump', 'iron'], trMode: 'iron', ttIron: { set: 1, prio: 'lift', days: 5, longDay: 5, run30: 'yes', start: '2026-11-02', prev: { km: 5, s: 1500, d: '2026-12-01' }, race: { dist, d, goal: 0 } } });
   const bad = [], seen = { up: 0, full: 0 };
   for (const day of [21, 23, 25]) for (const [dist, out] of [['5k', 2], ['10k', 3], ['half', 4], ['mar', 6], ['hyrox', 3], ['10k', -1], ['10k', 20]]) {   // Mon, Wed, Fri = the seed's 3 leg days
-    h = await open({ now: `2026-12-${day}T09:00:00`, hash: '#train', token: true, settings: IR(dist, iso(Date.UTC(2026, 11, day + out))), mut: D => { D.cardio = []; } }); await wait(h); await h.page.waitForTimeout(250);
+    h = await open({ fast: true, now: `2026-12-${day}T09:00:00`, hash: '#train', token: true, settings: IR(dist, iso(Date.UTC(2026, 11, day + out))), mut: D => { D.cardio = []; } }); await wait(h); await pass(h, 250);
     const card = await h.ev(`([...document.querySelectorAll('.tt-it')].find(e => /Lift:/.test(e.innerText)) || { innerText: "" }).innerText.replace(/\\s+/g, " ")`);
-    await h.page.evaluate(() => document.querySelector('[data-tt=lift]').click()); await h.page.waitForTimeout(400);
+    await h.page.evaluate(() => document.querySelector('[data-tt=lift]').click()); await pass(h, 400);
     const o = await h.ev(`(() => { const rs = dayRows(week, day), lg = rs.filter(legLift); return { legs: lg.length, skip: lg.filter(x => x.sets === 0 && x.lpd === "skip").length, upper: rs.filter(x => !legLift(x) && x.sets > 0).length, said: /upper body only: skip/i.test($("view").textContent) }; })()`);
     const up = /upper body/i.test(card);
     if (up) { seen.up++; if (!(o.legs && o.skip === o.legs && o.upper && o.said)) bad.push([dist, out, day, card, o]); }
@@ -23,45 +23,45 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
 
   // the state ends with its reason, and the other session tools keep it
   const lg = x => x.ev(`dayRows(week, day).filter(legLift).map(x => x.sets + (x.lpd || ""))`), start = x => x.page.evaluate(() => document.querySelector('[data-tt=lift]').click());
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, settings: IR('10k', '2026-12-24'), mut: D => { D.cardio = []; } }); await wait(h); await h.page.waitForTimeout(250); await start(h); await h.page.waitForTimeout(400);
+  h = await open({ fast: true, now: '2026-12-21T09:00:00', hash: '#train', token: true, settings: IR('10k', '2026-12-24'), mut: D => { D.cardio = []; } }); await wait(h); await pass(h, 250); await start(h); await pass(h, 400);
   const en0 = v => h.ev(`(() => { const a = ls.get("gl.mode", {}), k = week + "|" + day; a[k].energy = ${v}; ls.set("gl.mode", a); applyMode0(); })()`); await en0(80); const en = await lg(h); await en0(0); await h.ev(`(() => { const a = ls.get("gl.mode", {}); a[week + "|" + day].lpd = 1; ls.set("gl.mode", a); applyMode0(); })()`);
   const sh = await lg(h), shUp = await h.ev(`dayRows(week, day).filter(x => !legLift(x) && x.lpd === "keep" && x.sets > 0).length`); await h.ev(`(() => { const a = ls.get("gl.mode", {}); delete a[week + "|" + day].lpd; ls.set("gl.mode", a); applyMode0(); })()`);
   check('Hybrid upper body only: Short session keeps upper body lifts and brings no leg lift back', sh.every(x => x === '0skip') && shUp > 0, { sh, shUp });
-  await h.ev(`settings.trMode = "iron", render()`); await h.page.waitForTimeout(300);
-  const again = await h.ev(`(document.querySelector('[data-tt=lift]') || { dataset: {} }).dataset.up`); await start(h); await h.page.waitForTimeout(400); const two = await lg(h);
+  await h.ev(`settings.trMode = "iron", render()`); await pass(h, 300);
+  const again = await h.ev(`(document.querySelector('[data-tt=lift]') || { dataset: {} }).dataset.up`); await start(h); await pass(h, 400); const two = await lg(h);
   await h.page.clock.setFixedTime(new Date('2026-12-22T09:00:00')); await h.ev(`applyMode0()`); const next = await lg(h);
   check('Hybrid upper body only: Energy 80% does not bring the leg lifts back, a second Start keeps them out, and the next day the session is whole again', en.every(x => x === '0skip') && again === 'race soon' && two.every(x => x === '0skip') && next.every(x => parseInt(x) > 0), { en, again, two, next }); await h.browser.close();
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, settings: IR('10k', '2027-03-01'), mut: D => { D.cardio = [['2026-12-21', 'Run', 40, 'hard', '', '', '07:00']]; } }); await wait(h); await h.page.waitForTimeout(250);
-  const why = await h.ev(`(document.querySelector('[data-tt=lift]') || { dataset: {} }).dataset.up`); await start(h); await h.page.waitForTimeout(400); const h2 = await lg(h);
+  h = await open({ fast: true, now: '2026-12-21T09:00:00', hash: '#train', token: true, settings: IR('10k', '2027-03-01'), mut: D => { D.cardio = [['2026-12-21', 'Run', 40, 'hard', '', '', '07:00']]; } }); await wait(h); await pass(h, 250);
+  const why = await h.ev(`(document.querySelector('[data-tt=lift]') || { dataset: {} }).dataset.up`); await start(h); await pass(h, 400); const h2 = await lg(h);
   await h.page.clock.setFixedTime(new Date('2026-12-21T14:00:00')); await h.ev(`applyMode0()`); const h7 = await lg(h);
   check('Hybrid, hard run under 6 h ago: leg lifts set to skip, and back once the 6 h are over', why === 'hard run today' && h2.length && h2.every(x => x === '0skip') && h7.every(x => parseInt(x) > 0), { why, h2, h7 }); await h.browser.close();
 
   // ---------- Sport and Mobility (CE 14.2, 14.17, 23.2, 23.3) ----------
-  const mk = (s, rows = [], now = '2026-12-21T09:00:00', mut) => open({ now, hash: '#plan/week', token: true, settings: Object.assign({ goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false, age: '30' }, s), mut: D => { D.cardio = rows; if (mut) mut(D); } });
+  const mk = (s, rows = [], now = '2026-12-21T09:00:00', mut) => open({ fast: true, now, hash: '#plan/week', token: true, settings: Object.assign({ goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false, age: '30' }, s), mut: D => { D.cardio = rows; if (mut) mut(D); } });
   const wk = x => x.ev(`ttApi.weekPlan().map(d => d.n + ":" + (d.lift ? d.lift.legs ? "LEGS" : "lift" : "-") + (d.goal || []).map(g => " " + g.lab + (g.hard ? " HARD" : "")).join(" +"))`);
   const legs = (x, L) => x.ev(`(() => { for (let k = -14; k < 77; k++) { const d = addD(new Date(2026, 11, 21), k), p = planFor(d); if (p && p.code) dayRows(p.week, p.code).filter(legLift).forEach(x => x.sets = ${JSON.stringify(L)}.includes((d.getDay() + 6) % 7) ? 3 : 0); } })()`);
   const OLD = [['2026-12-05', 'Other', 60, 'hard', 'Football', '', '18:00']];   // a Hard session in the last 28 days: this person is not new to Hard work
-  h = await mk({}, OLD); await wait(h); await h.page.waitForTimeout(400); await legs(h, [3]); let w = await wk(h);
+  h = await mk({}, OLD); await wait(h); await pass(h, 400); await legs(h, [3]); let w = await wk(h);
   check('CONTROL Sport, a person with a Hard session logged this month: sprints and a sport session are planned as Hard', w.filter(x => /HARD/.test(x)).length === 2 && w.some(x => /Sprints/.test(x)), w); await h.browser.close();
   for (const [n, s, weeks] of [['30 years, no cardio logged', {}, 4], ['new to training', { exp: 'start' }, 8], ['64 years', { age: '64' }, 8], ['BMI 35', { height: 175, weight: 108 }, 8], ['BMI 35, height kept in metres', { height: 1.75, weight: 108 }, 8]]) {
-    h = await mk(s); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h);   // setTab: the sheet's settings are read, so the start date is kept
+    h = await mk(s); await wait(h); await pass(h, 400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h);   // setTab: the sheet's settings are read, so the start date is kept
     const left = await h.ev(`typeof sportWait === "function" ? sportWait() : -1`); await h.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 21 + weeks * 7, 9))); const after = [await h.ev(`typeof sportWait === "function" ? sportWait() : -1`), (await wk(h)).filter(x => /HARD/.test(x)).length];
     check(`Sport, ${n}: no planned Hard session and no sprints for ${weeks} weeks, then both start (CE 14.2, 23.3)`, !w.some(x => /HARD|Sprints|Sport or game/.test(x)) && w.filter(x => /Cardio, 20 min/.test(x)).length === 2 && left === weeks && after[0] === 0 && after[1] === 2, { w, left, after }); await h.browser.close(); }
-  h = await mk({}); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); const w0 = await h.ev(`sportWait()`); await h.page.clock.setFixedTime(new Date('2026-12-28T09:00:00')); await h.ev(`D.cardio.push(["2026-12-23", "Other", 60, "hard", "Football", "", "18:00"])`);
+  h = await mk({}); await wait(h); await pass(h, 400); await h.ev(`setTab = true`); const w0 = await h.ev(`sportWait()`); await h.page.clock.setFixedTime(new Date('2026-12-28T09:00:00')); await h.ev(`D.cardio.push(["2026-12-23", "Other", 60, "hard", "Football", "", "18:00"])`);
   check('Sport: a Hard session logged during the wait ends the wait', w0 === 4 && await h.ev(`sportWait()`) === 0, [w0, await h.ev(`sportWait()`)]); await h.browser.close();
   for (const [n, start] of [['damaged', 'abc'], ['in the future', '2027-12-01'], ['empty', '']]) {
-    h = await mk({ age: '64', sport: { start } }); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h); const left = await h.ev(`sportWait()`), kept = await h.ev(`settings.sport.start`);
+    h = await mk({ age: '64', sport: { start } }); await wait(h); await pass(h, 400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h); const left = await h.ev(`sportWait()`), kept = await h.ev(`settings.sport.start`);
     await h.ev(`D.cardio.push(["2026-12-21", "Other", 60, "hard", "Football", "", "07:00"])`);
     check(`Sport, 64 years, saved start date ${n}: it counts as no start (8 weeks from today, no sprints), and a logged Hard session ends the wait`, left === 8 && kept === '2026-12-21' && !w.some(x => /HARD|Sprints/.test(x)) && await h.ev(`sportWait()`) === 0, { left, kept, w }); await h.browser.close(); }
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['sport', 'muscle'], age: '64' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
+  h = await open({ fast: true, now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['sport', 'muscle'], age: '64' }, mut: D => { D.cardio = []; } }); await pass(h, 500); await lines(h);
   let t = await h.ev(`(document.querySelector('.cpl') || { innerText: "" }).innerText.replace(/\\s+/g, " ")`); check('Sport card in the first weeks: fast work "In 8 weeks", not "Sprints and jumps", and no "0 of 1" Hard session', /Fast work In 8 weeks/i.test(t) && !/Sprints and jumps Short/i.test(t) && !/of 1/.test(t), t.slice(0, 200)); await h.browser.close();
   for (const [n, row, span] of [['today', '2026-12-22', 3], ['yesterday', '2026-12-21', 2]]) {
-    h = await mk({}, OLD.concat([[row, 'Other', 60, 'hard', 'Football', '', '18:00']]), '2026-12-22T19:00:00'); await wait(h); await h.page.waitForTimeout(400); await legs(h, []); w = await wk(h);
+    h = await mk({}, OLD.concat([[row, 'Other', 60, 'hard', 'Football', '', '18:00']]), '2026-12-22T19:00:00'); await wait(h); await pass(h, 400); await legs(h, []); w = await wk(h);
     check(`Sport: a Hard game logged ${n}: no sprints and no Hard session on that day or the next (48 h, CE 14.2, 23.3)`, !w.slice(n === 'today' ? 1 : 0, span).some(x => /HARD|Sprints/.test(x)) && w.some(x => /Sprints/.test(x)), w); await h.browser.close(); }
-  h = await mk({}, OLD, undefined, D => D.prog.forEach(v => { if (v && v[0] === 'D5') v[1] = 'Sun'; })); await wait(h); await h.page.waitForTimeout(400); await legs(h, [6]); w = await wk(h);
+  h = await mk({}, OLD, undefined, D => D.prog.forEach(v => { if (v && v[0] === 'D5') v[1] = 'Sun'; })); await wait(h); await pass(h, 400); await legs(h, [6]); w = await wk(h);
   check('Sport: heavy legs on Sunday: no sprints on Monday (CE 14.17), and sprints still get a day', await h.ev(`ttApi.weekPlan(addD(today0(), -7))[6].lift.legs`) && !/Sprints/.test(w[0]) && w.some(x => /Sprints/.test(x)), w); await h.browser.close();
   // a reduced week sweep: layouts x day of the week x what was logged
-  h = await mk({ goals: ['sport'] }); await wait(h); await h.page.waitForTimeout(400); const sw = [];
+  h = await mk({ goals: ['sport'] }); await wait(h); await pass(h, 400); const sw = [];
   for (const L of [[], [0], [0, 3], [1, 4], [0, 2, 4]]) for (let d = 0; d < 7; d++) for (const did of ['none', 'hard1', 'hardY']) {
     await h.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 21 + d, 9))); await legs(h, L);
     const r = JSON.parse(await h.ev(`JSON.stringify((() => { const t = today0(), at = n => isoDay(addD(t, n)); settings.sport = { start: "2026-11-01" }; D.cardio = ${JSON.stringify(did)} === "none" ? [] : [[at(${did === 'hard1' ? 0 : -1}), "Other", 60, "hard", "", "", "07:00"]];
@@ -70,16 +70,16 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
       if (g.fast && (x.legs || y.legs)) sw.push(['sprints on or after heavy legs', L, d, did]); if ((g.hard || g.fast) && (r.hard.includes(x.iso) || r.hard.includes(y.iso))) sw.push(['Hard or sprints within a day of a logged Hard session', L, d, did, g.lab]); })); }
   check('Sport, 105 simulated weeks: sprints never on or the day after heavy legs, nothing Hard on or the day after a logged Hard session', !sw.length, sw.slice(0, 3)); await h.browser.close();
   for (const goals of [['mobility', 'fitness'], ['fitness', 'mobility'], ['muscle', 'mobility', 'cardio']]) {
-    h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
+    h = await open({ fast: true, now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals, age: '34' }, mut: D => { D.cardio = []; } }); await pass(h, 500); await lines(h);
     const c = await h.ev(`[...document.querySelectorAll('.cpl')].map(c => c.innerText.replace(/\\s+/g, " "))`), m = c.find(x => /mobility plan/i.test(x)) || '', p = (c.find(x => /Your cardio plan/i.test(x)) || '').match(/plan (.*?) · week/i);
     check(`${goals[0] === 'mobility' ? 'CONTROL ' : ''}Mobility card, goals ${goals.join(' + ')}: names the cardio plan that shows below it, and does not ask for a goal that is picked`, p && new RegExp('Cardio As ' + p[1], 'i').test(m) && !/Pick Get fitter/.test(m), [(m.match(/Cardio (As|At)[^.]*\./i) || [''])[0], p && p[1]]); await h.browser.close(); }
 
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['mobility', 'fitness'], cardioPlan: false, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
+  h = await open({ fast: true, now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['mobility', 'fitness'], cardioPlan: false, age: '34' }, mut: D => { D.cardio = []; } }); await pass(h, 500); await lines(h);
   t = await h.ev(`[...document.querySelectorAll('.cpl')].map(c => c.innerText.replace(/\\s+/g, " ")).find(x => /mobility plan/i.test(x)) || ""`); check('Mobility card with the cardio plan off: does not ask for a goal that is picked', /Your cardio plan is off/.test(t) && !/Pick Get fitter/.test(t), t.slice(0, 260)); await h.browser.close();
 
   // ---------- Calisthenics ladders (TT 1.3, 1.7, 1.8, 1.9, 4.2): sets typed into the real skill card ----------
-  const body = (st, x = {}) => open({ now: '2026-11-02T09:00:00', hash: '#train', token: true, settings: Object.assign({ styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: { set: 1, skills: Object.keys(st), eq: ['bar', 'dip', 'band', 'vest'], st: Object.fromEntries(Object.entries(st).map(([k, i]) => [k, { i, since: '2026-11-01', start: '2026-11-01', own: i - 1, tnext: '2027-12-01' }])), lg: {} } }, x) });
-  const goto = async (x, d) => { await x.page.clock.setFixedTime(new Date(d + 'T09:00:00')); await x.ev('render()'); await x.page.waitForTimeout(120); };
+  const body = (st, x = {}) => open({ fast: true, now: '2026-11-02T09:00:00', hash: '#train', token: true, settings: Object.assign({ styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: { set: 1, skills: Object.keys(st), eq: ['bar', 'dip', 'band', 'vest'], st: Object.fromEntries(Object.entries(st).map(([k, i]) => [k, { i, since: '2026-11-01', start: '2026-11-01', own: i - 1, tnext: '2027-12-01' }])), lg: {} } }, x) });
+  const goto = async (x, d) => { await x.page.clock.setFixedTime(new Date(d + 'T09:00:00')); await x.ev('render()'); await pass(x, 120); };
   const set = (x, id, v, o = {}) => x.page.evaluate(([id, v, o]) => { const q = s => document.querySelector(s); q('#tt-v-' + id).value = v; if (o.band) q('#tt-b-' + id).value = o.band; if (o.kg) q('#tt-k-' + id).value = o.kg; q(`[data-tt="bset"][data-id="${id}"]`).click(); }, [id, String(v), o]);
   const pos = (x, id) => x.ev(`ttApi.SK.find(z => z[0] === "${id}")[5][settings.ttBody.st["${id}"].i][0]`);
   const DS = ['2026-11-03', '2026-11-06', '2026-11-10', '2026-11-13', '2026-11-17', '2026-11-20', '2026-11-23'];
@@ -101,7 +101,7 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
   r = await run('push', 4, 12, 2); check('push-up: 2 sets of 12 in each session is not a step down', r.b === 'PU5', [r.a, r.b]);
   r = await run('push', 4, 2, 3, {}, {}, DS.slice(0, 2)); check('CONTROL push-up: 3 x 2 in 2 sessions in a row is a step down (TT 1.3)', r.b === 'PU4', [r.a, r.b]);
   r = await run('push', 4, 12, 3, {}, {}, DS.slice(0, 4)); check('2 passed sessions inside the first 2 weeks: the card says "2/2 sessions passed"', /2\/2 sessions passed/.test(r.card), r.card.slice(0, 80));
-  h = await body({ hs: 3, pl: 3, fl: 3, pull: 5 }); await wait(h); await goto(h, '2026-11-03'); await h.page.evaluate(() => document.querySelector('[data-tt=pain][data-id=hs]').click()); await h.page.waitForTimeout(200);
+  h = await body({ hs: 3, pl: 3, fl: 3, pull: 5 }); await wait(h); await goto(h, '2026-11-03'); await h.page.evaluate(() => document.querySelector('[data-tt=pain][data-id=hs]').click()); await pass(h, 200);
   const p = [await pos(h, 'hs'), await pos(h, 'pl'), await pos(h, 'fl'), await pos(h, 'pull')]; check('pain tapped on the handstand: the planche steps down too (both load the wrist, TT 1.3, 1.8); the front lever and pull-up stay', p.join() === 'HS3,PN3,FL4,PL6', p); await h.browser.close();
 
   // 14 ladders x 4 kinds of user x 30 weeks on the real bodyEval and painTap

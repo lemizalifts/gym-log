@@ -1,13 +1,13 @@
 /* A second phone or PC: "Start a new sheet" offers the Gym Nut sheet that is already in the person's Drive, so nobody ends up
    with two. Before: it always made a second file. The stand-in Google keeps every file that was really made. */
-const { open, check } = require('../lib.js');
+const { open, check, pass } = require('../lib.js');
 const NEED = ["Machines", "Log", "Program", "Targets", "Daily", "Weekly Review", "Library", "Tape", "Stages"];
 const HEAD = ["Exercise", "Sets", "Reps", "RIR", "Last week", "Load kg", "S1 reps", "S1 RIR"];
 const gym = (id, o = {}) => Object.assign({ id, name: 'Gym Nut training log', modifiedTime: '2026-12-22T18:00:00Z', tabs: NEED, filled: true, rows: [["Bench press", "3", "8", "2", "", "80", "8", "2"], ["Row", "3", "10", "2", "", "", "", ""]] }, o);
 const start = async (files, o = {}) => {
   const G = { made: 0, lists: [], fail: 0, files };
   const J = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-  const h = await open(Object.assign({ now: '2026-12-24T09:00:00', hash: '#today', token: true, settings: { sheetId: '', sheetMode: '', sheetReady: undefined }, ls: { 'gl.onboarded': false, 'gl.cache': null },
+  const h = await open(Object.assign({ fast: true, now: '2026-12-24T09:00:00', hash: '#today', token: true, settings: { sheetId: '', sheetMode: '', sheetReady: undefined }, ls: { 'gl.onboarded': false, 'gl.cache': null },
     google: (r, u) => {
       const m = r.request().method();
       if (u.pathname === '/drive/v3/files' && m === 'GET') { G.lists.push(u.searchParams.get('q')); return G.drive ? J(r, {}, G.drive) : J(r, { files: files.map(({ id, name, modifiedTime, appProperties }) => ({ id, name, modifiedTime, appProperties })) }); }
@@ -24,7 +24,7 @@ const start = async (files, o = {}) => {
       return J(r, { sheets: f.tabs.map((title, i) => ({ properties: { title, sheetId: i + 1 } })) });
     } }, o));
   await h.page.waitForSelector('[data-act=newsheet]', { timeout: 8000 });
-  h.G = G; h.tap = async (sel, ms = 1200) => { await h.page.evaluate(s => document.querySelector(s).click(), sel); await h.page.waitForTimeout(ms); };
+  h.G = G; h.tap = async (sel, ms = 1200) => { await h.page.evaluate(s => document.querySelector(s).click(), sel); await pass(h, ms); };
   h.text = () => h.page.evaluate(() => (document.querySelector('.splash') || {}).innerText || '');
   h.set = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('gl.settings') || '{}'));
   return h;
@@ -37,16 +37,16 @@ const NEW = '[data-act=newsheet]', HAS = '[data-act=hassheet]';
   check('the sheet they have is offered, with its last change and its lifts', /already have a sheet/i.test(t) && /22 Dec, 1 lift logged/.test(t), t);
   check('no second file is made', h.G.made === 0, h.G.made);
   check('only their own files are asked for, not a sheet shared by a lifter', /'me' in owners/.test(h.G.lists[0]), h.G.lists[0]);
-  if (await h.page.$(HAS)) { await h.page.evaluate(s => { for (let i = 0; i < 5; i++) document.querySelector(s).click(); }, HAS); await h.page.waitForTimeout(2500); }
+  if (await h.page.$(HAS)) { await h.page.evaluate(s => { for (let i = 0; i < 5; i++) document.querySelector(s).click(); }, HAS); await pass(h, 2500); }
   let st = await h.set();
   check('Open my sheet uses that sheet and makes no file', st.sheetId === 'SHEETA' && st.sheetReady === true && h.G.made === 0, { id: st.sheetId, made: h.G.made });
   check('a friend on a second phone is not taken for the owner', st.sheetMode === 'own', st.sheetMode);
   check('no errors (1)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. the owner's sheet keeps the owner's mode
   h = await start([]); const own = await h.ev('CFG.sheetId'); h.G.files.push(gym(own)); await h.tap(NEW); if (await h.page.$(HAS)) await h.tap(HAS, 2500);
-  for (let i = 0; i < 60 && !(st = await h.set()).sheetMode; i++) await h.page.waitForTimeout(250);   // slow machine: the sheet opens after more than 2.5 s
+  for (let i = 0; i < 60 && !(st = await h.set()).sheetMode; i++) await pass(h, 250);   // slow machine: the sheet opens after more than 2.5 s
   check("the owner's own sheet opens as the owner's", st.sheetId === own && st.sheetMode === 'linked', { mode: st.sheetMode }); await h.browser.close();
-  h = await start([gym('SHEETA')]); await h.ev('setupSheet("SHEETA")'); await h.page.reload(); await h.page.waitForTimeout(800);
+  h = await start([gym('SHEETA')]); await h.ev('setupSheet("SHEETA")'); await h.page.reload(); await pass(h, 800);
   st = await h.set(); check("Pick my sheet on a friend's second phone: a friend, not the owner", st.sheetId === 'SHEETA' && st.sheetMode === 'own', { mode: st.sheetMode }); await h.browser.close();
   // 3. they still want a new one: one new file
   h = await start([gym('SHEETA'), gym('SHEETB', { rows: [] })]); await h.tap(NEW); t = await h.text();
@@ -85,15 +85,15 @@ const NEW = '[data-act=newsheet]', HAS = '[data-act=hassheet]';
   for (const [vp, n] of [[[430, 932], 2], [[1440, 900], 3], [[390, 844], 3], [[390, 844], 1]]) for (const gap of [200, 500]) {
     h = await start(['A', 'B', 'C'].slice(0, n).map(x => gym('SHEET' + x)), { vp }); await h.page.locator(NEW).scrollIntoViewIfNeeded(); const b = await h.page.locator(NEW).boundingBox();
     for (let i = 0; i < 6; i++) { await h.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await h.page.waitForTimeout(gap); }
-    await h.page.waitForTimeout(1000); st = await h.set();
+    await pass(h, 1000); st = await h.set();
     check(`6 fast taps, ${gap} ms apart, ${n} sheet(s), ${vp[0]} wide: the offer stays, nothing opens`, h.G.made === 0 && !st.sheetId && await h.page.$$eval(HAS, x => x.length) === n, { made: h.G.made, id: st.sheetId });
-    if (gap === 200) { await h.page.locator(HAS).first().click(); await h.page.waitForTimeout(1500); st = await h.set(); check('one calm tap then opens the sheet', st.sheetId === 'SHEETA', st.sheetId); }
+    if (gap === 200) { await h.page.locator(HAS).first().click(); await pass(h, 1500); st = await h.set(); check('one calm tap then opens the sheet', st.sheetId === 'SHEETA', st.sheetId); }
     await h.browser.close(); }
   h = await start([gym('SHEETA')], { vp: [430, 932] }); h.G.drive = 500; const p = await h.page.locator(NEW).boundingBox();
   for (let i = 0; i < 8; i++) { await h.page.mouse.click(p.x + p.width / 2, p.y + p.height / 2); await h.page.waitForTimeout(200); }
-  await h.page.waitForTimeout(1000); check('fast taps while Drive does not answer: no new file', h.G.made === 0, h.G.made); await h.browser.close();
+  await pass(h, 1000); check('fast taps while Drive does not answer: no new file', h.G.made === 0, h.G.made); await h.browser.close();
   // 12. their sheet is older than 24 other files
   h = await start([...Array.from({ length: 24 }, (_, i) => gym('OTHER' + i, { head: ['Date', 'Lift'] })), gym('SHEETA')]); await h.tap(NEW, 2500); check('24 newer files that are not Gym Nut sheets: theirs is still offered', await h.page.$$eval(HAS, x => x.map(e => e.dataset.id).join()) === 'SHEETA' && h.G.made === 0, h.G.made); await h.browser.close();
   // 13. Drive never answers: the wait ends, with a way on
-  h = await start([gym('SHEETA')]); await h.page.context().route(/drive\/v3\/files/, () => {}); await h.tap(NEW, 21500); check('Drive never answers: after 20 s it says so and gives the buttons back', /could not check/i.test(await h.text()) && h.G.made === 0 && !!await h.page.$(NEW + '[data-sure]'), await h.text()); await h.browser.close();
+  h = await start([gym('SHEETA')]); await h.page.context().route(/drive\/v3\/files/, () => {}); await h.page.click(NEW); await h.page.waitForTimeout(300); await h.page.clock.runFor(21200); await h.page.waitForTimeout(100); check('Drive never answers: after 20 s it says so and gives the buttons back', /could not check/i.test(await h.text()) && h.G.made === 0 && !!await h.page.$(NEW + '[data-sure]'), await h.text()); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -33,7 +33,8 @@ exports.PROFILES = [
 exports.ROUTES = ["today", "train", "progress", "progress/strength", "progress/pl", "progress/body", "progress/review", "plan", "plan/program", "plan/machines", "plan/cardio", "plan/build", "me"];
 /* Put OWN_PLAN in with the app's own writePlan() (the "Import" route a friend's own tab or Excel file takes). The Sheets
    write is applied to the phone cache here, because the harness has no sheet to read it back from. Then log n weeks. */
-exports.importPlan = async (h, n = 2) => { for (let i = 0; i < 40 && await h.ev("queue.length || !!flushing"); i++) await h.page.waitForTimeout(200);   // setup's last write must be in: writePlan refuses to start before that
+const rest = (h, ms) => h.net ? require("./lib.js").pass(h, ms) : h.page.waitForTimeout(ms);
+exports.importPlan = async (h, n = 2) => { for (let i = 0; i < 40 && await h.ev("queue.length || !!flushing"); i++) await rest(h, 200);   // setup's last write must be in: writePlan refuses to start before that
   return h.ev(`(async () => { const real = api;
   const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily", Library: "lib" }[tab], off = { prog: 5, log: 5, daily: 6, lib: 5 }[k];
     vals.forEach((v, i) => { const row = D[k][r0 - off + i] || (D[k][r0 - off + i] = []); v.forEach((x, j) => { while (row.length <= c0 + j) row.push(""); row[c0 + j] = x === "" || x == null ? "" : String(x); }); }); };
@@ -50,5 +51,5 @@ exports.onboard = async (h, ans = {}) => { const seen = [];
     const on = await h.ev(`ob ? (Object.assign(ob, Object.assign({ kit: ob.kit || "full", hurt: ob.hurt || "no", name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }, ${JSON.stringify(ans)})), obFoot(), document.getElementById("obGo").click(), 1) : 0`); if (!on) break;   // setup ended during the wait
     // the answers, the footer and the tap are one page call: as three calls, a slow "Building your plan" could end setup
     // between them, and obFoot() then read ob.step of null (Deploy run 51180802771, 22 Dec). The app's own taps check ob first.
-    await h.page.waitForTimeout(500); }
-  await h.page.waitForTimeout(600); return seen; };
+    await rest(h, 500); }
+  await rest(h, 600); return seen; };

@@ -16,7 +16,7 @@
   10. Coverage cells with no result (T7, T9, C4): a family emoji stays one emoji and a cut never leaves half an
       emoji (Edit plan, plan file, machine text); "1O" reps is 10.
       Followed to the sheet, a reload and a second phone. */
-const fs = require("fs"), path = require("path"), { open, check } = require("../lib.js"), F = require("../friends.js");
+const fs = require("fs"), path = require("path"), { open, check, pass } = require("../lib.js"), F = require("../friends.js");
 const colN = s => s.split("").reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 const ORG = { Log: ["log", 5], Program: ["prog", 5], Daily: ["daily", 6], Targets: ["targets", 1], "Weekly Review": ["review", 7], Library: ["lib", 1] };
 // a fake sheet (as in import-new-block.js): reads come from it, writes go into it, tab copies are kept
@@ -55,7 +55,7 @@ const wipeLog = h => h.ev(`(() => { D.log = (D.log || []).map(r => (r || []).sli
 const p = F.PROFILES.find(x => x.name === "new-friend");
 (async () => {
   // ---------- 1 + 2. plan files ----------
-  let h = await open(Object.assign({}, p.opt, { now: "2026-12-22T10:00:00", hash: "#me" }));
+  let h = await open(Object.assign({ fast: true }, p.opt, { now: "2026-12-22T10:00:00", hash: "#me" }));
   await F.onboard(h, {}); await wipeLog(h);
   for (const [nm, txt] of [["plan.csv", "Day,Exercise,Sets,Reps\nPush,Bench press,3,6-8\n,Cable fly,3,12\nPull,Barbell row,3,8\n"],
     ["plan.tsv", "Day\tExercise\tSets\tReps\nPush\tBench press\t3\t6-8\nPull\tBarbell row\t3\t8\n"], ["plan semicolon.csv", "Day;Exercise;Sets;Reps\nPush;Bench press;3;6-8\nPull;Barbell row;3;8\n"]]) {
@@ -112,7 +112,7 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("a 25 MB file is refused with its size", /That file is 25 MB/.test(huge), huge);
   await h.browser.close();
   // ---------- 3. import into a block that started 11 weeks ago, nothing logged ----------
-  h = await open(Object.assign({}, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
+  h = await open(Object.assign({ fast: true }, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
   await F.onboard(h, {}); await wipeLog(h);
   const S = await sheet(h);
   const r3 = await file(h, "plan.csv", Buffer.from("Day,Exercise,Sets,Reps\nPush,Bench press,3,6-8\nPull,Barbell row,3,8\nLegs,Back squat,3,5\n"));
@@ -120,9 +120,9 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const v3 = await view(h);
   check("old block start: no plain Use this plan (its weeks would already be over)", !(await has(h, "impuse")), v3.slice(-300));
   check("old block start: says why and offers a new block", /Your block started on Mon 14 Dec, so this plan starts a new block/.test(v3) && await has(h, "impnb"));
-  await click(h, "impnb"); await h.page.waitForTimeout(1500);
-  await h.ev("nb.date = '2027-03-08'; render()"); await h.page.waitForTimeout(300);
-  await click(h, "nbgo"); await h.page.waitForTimeout(3000);
+  await click(h, "impnb"); await pass(h, 1500);
+  await h.ev("nb.date = '2027-03-08'; render()"); await pass(h, 300);
+  await click(h, "nbgo"); await pass(h, 3000);
   const t3 = JSON.parse(await h.ev(`JSON.stringify({ start: isoDay(start), mon: planFor(new Date(2027, 2, 8)), tue: planFor(new Date(2027, 2, 9)), wk: maxWeek(), ls: (ls.get("gl.cache") || {}).prog.filter(r => r && r[3]).map(r => r[3]) })`));
   check("screen: new block set, week 1 starts Mon 8 Mar, first session Tue 9 Mar", /is set/.test(await view(h)) && t3.start === "2027-03-08" && t3.mon && t3.mon.week === 1 && t3.tue && t3.tue.code === "D1", t3);
   check("phone copy holds the new plan", t3.ls.join() === "Bench press,Barbell row,Back squat", t3.ls);
@@ -130,46 +130,46 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("sheet: Week 1 start and the plan's 3 lifts are in the sheet", tr && tr[1] === "2027-03-08" && (S.D.prog || []).filter(r => r && r[3]).map(r => r[3]).join() === "Bench press,Barbell row,Back squat", tr);
   check("sheet: old block kept in Block 1 tabs", S.tabs.includes("Block 1 Log"));
   check("Plan › Build after it: a fresh block, Use as my plan is back", await h.ev("blockWeekNow()") <= 1);
-  await h.page.clock.setFixedTime(new Date("2027-03-09T10:00:00")); await h.page.reload(); await h.page.waitForTimeout(1500);
-  await h.ev("location.hash = '#train'"); await h.page.waitForTimeout(900);
+  await h.page.clock.setFixedTime(new Date("2027-03-09T10:00:00")); await h.page.reload(); await pass(h, 1500);
+  await h.ev("location.hash = '#train'"); await pass(h, 900);
   check("after a reload on Tue 9 Mar: Train opens on Bench press, week 1 day 1", /Bench press/.test(await view(h)) && await h.ev("JSON.stringify(planFor(today0()))") === '{"week":1,"code":"D1"}', (await view(h)).slice(0, 120));
   await h.browser.close();
   // Plan › Build in an expired block with nothing logged: the new-block button, not a Use button that can only fail
-  h = await open(Object.assign({}, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
+  h = await open(Object.assign({ fast: true }, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
   await F.onboard(h, {}); await wipeLog(h); await sheet(h);
-  await h.ev("location.hash = '#plan/build'"); await h.page.waitForTimeout(600);
-  await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(1200);
+  await h.ev("location.hash = '#plan/build'"); await pass(h, 600);
+  await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await pass(h, 1200);
   check("Build starts on the 3 days a week the person trains (not 6)", await h.ev("pb.plan.weeks[0].sessions.length") === 3, await h.ev("pb.plan.weeks[0].sessions.length"));
   check("Build in an expired block: no Use as my plan, a new-block button and the reason", !(await has(h, "pbuse")) && await has(h, "pbnb") && /so this block's weeks would already be over/.test(await view(h)));
-  await click(h, "pbnb"); await h.page.waitForTimeout(1500);
+  await click(h, "pbnb"); await pass(h, 1500);
   check("Build's new-block button opens the Start the next block card", await has(h, "nbgo"));
   await h.browser.close();
   // a second phone reads the same sheet
   const sheetD = S.D;
-  h = await open(Object.assign({}, p.opt, { now: "2027-03-09T10:00:00", hash: "#train", mut: D => Object.assign(D, JSON.parse(JSON.stringify(sheetD))), settings: Object.assign({}, p.opt.settings || {}, { wdays: [1, 3, 5], days: 3, planDays: 3 }) }));
-  await h.page.waitForTimeout(800);
+  h = await open(Object.assign({ fast: true }, p.opt, { now: "2027-03-09T10:00:00", hash: "#train", mut: D => Object.assign(D, JSON.parse(JSON.stringify(sheetD))), settings: Object.assign({}, p.opt.settings || {}, { wdays: [1, 3, 5], days: 3, planDays: 3 }) }));
+  await pass(h, 800);
   check("second phone: week 1, Train shows Bench press", await h.ev("planFor(today0()).week") === 1 && /Bench press/.test(await view(h)), (await view(h)).slice(0, 120));
   await h.browser.close();
 
   // ---------- 4 + 5. Edit plan names, Rest and Cue ----------
-  h = await open(Object.assign({}, p.opt, { now: "2026-12-22T10:00:00", hash: "#plan/program" }));
+  h = await open(Object.assign({ fast: true }, p.opt, { now: "2026-12-22T10:00:00", hash: "#plan/program" }));
   await F.onboard(h, {}); await wipeLog(h);
   const S4 = await sheet(h);
   await h.ev(`(async () => { await writePlan(planFromTabs([{ name: "Plan", rows: [["Day","Exercise","Sets","Reps"],["Push","Bench press","3","6-8"],["Pull","Barbell row","3","6-8"],["Legs","Back squat","3","5"]], map: { Day: "wo", Exercise: "ex", Sets: "set", Reps: "reps" } }])); })()`);
-  await h.ev("openPlanEditor()"); await h.page.waitForTimeout(300);
+  await h.ev("openPlanEditor()"); await pass(h, 300);
   const add = async n => { await h.ev("ped.pick = { s: 0, x: null }; drawPlanEditor()"); await h.page.evaluate(n => { document.getElementById("pedIn").value = n; document.querySelector("[data-ped=ok]").click(); }, n); return h.ev("ped.err"); };
   const e1 = await add("none"), e2 = await add("N/A");
   check('"none" and "N/A" are refused as exercise names, with a reason', /Type the name of an exercise/.test(e1) && /Type the name/.test(e2), e1);
   await add("\u200b"); await add("Lat pull down"); await add("  Leg   press \n"); await add("y".repeat(70000));
   const names = JSON.parse(await h.ev("JSON.stringify(ped.sessions[0].ex.map(x => x.name))"));
   check("zero-width name ignored, spaces tidied, 70,000 letters cut to 80", names.join("|") === "Bench press|Lat pull down|Leg press|" + "y".repeat(80), names.map(n => n.slice(0, 20)));
-  await click(h, "pedsave"); await h.page.waitForTimeout(2500);
+  await click(h, "pedsave"); await pass(h, 2500);
   const row = n => (S4.D.prog || []).find(r => r && r[3] === n) || [];
   check("sheet: autocorrected names still count for muscles", row("Lat pull down").slice(20).some(Boolean) && row("Leg press").slice(20).some(Boolean), [row("Lat pull down").slice(17, 30), row("Leg press").slice(17, 30)]);
   check("sheet: no cell longer than 80 letters in Program", (S4.D.prog || []).every(r => (r || []).every(c => String(c).length <= 80)));
   // a lift's Rest and Cue
-  await h.ev("location.hash = '#plan/program'"); await h.page.waitForTimeout(400);
-  await h.ev("openPlanEdit('D1', 'Bench press')"); await h.page.waitForTimeout(300);
+  await h.ev("location.hash = '#plan/program'"); await pass(h, 400);
+  await h.ev("openPlanEdit('D1', 'Bench press')"); await pass(h, 300);
   const pe = async (k, v) => h.page.evaluate(([k, v]) => { const el = document.querySelector(`#planedit [data-pk="${k}"]`); el.value = v; document.querySelector("#planedit [data-act=pesave]").click(); return document.querySelector("#planedit [data-peerr]").textContent; }, [k, v]);
   for (const v of ["99999 min", "-5 s", "forever", "1 hour"]) check(`Rest "${v}" is refused`, /Enter rest as seconds or minutes/.test(await pe(13, v)));
   await h.page.evaluate(() => document.querySelector('#planedit [data-pk="13"]').value = "2 min");
@@ -177,7 +177,7 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const before = S4.D.prog.findIndex(r => r && r[3] === "Bench press");
   await h.page.evaluate(() => document.querySelector('#planedit [data-pk="14"]').value = "Elbows in");
   check("Rest 90 s with a short cue saves", (await pe(13, "90 s")) === "");
-  await h.page.waitForTimeout(1500);
+  await pass(h, 1500);
   check("sheet: Rest and Cue written", S4.D.prog[before][13] === "90 s" && S4.D.prog[before][14] === "Elbows in", S4.D.prog[before].slice(11, 15));
   // ---------- 6. Film a demo (video files start with an MP4 "ftyp" box, the photo with JPEG bytes) ----------
   const demo = (type, size) => h.ev(`(async () => { window.__up = 0; uploadClip = async () => { window.__up++; await new Promise(r => setTimeout(r, 400)); return "clip1"; };
@@ -191,33 +191,33 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("demo: a 40 MB clip tapped three times uploads once", d3.up === 1, d3);
   await h.browser.close();
   // ---------- 7. Plan › Import after a reload ----------
-  h = await open(Object.assign({}, p.opt, { now: "2026-12-22T10:00:00", hash: "#plan/import" }));
-  await h.page.waitForTimeout(500);
+  h = await open(Object.assign({ fast: true }, p.opt, { now: "2026-12-22T10:00:00", hash: "#plan/import" }));
+  await pass(h, 500);
   const v7 = await view(h);
   check("Plan › Import after a reload points to Me › Import", /plan file \(\.xlsx, \.ods or \.csv\) in Me › Import/.test(v7) && await h.page.evaluate(() => !!document.querySelector('#view a[href="#me"]')), v7.slice(0, 200));
   await h.browser.close();
   // ---------- 8. Plan › Machines ----------
   const own = F.PROFILES.find(x => x.name === "owner");
-  h = await open(Object.assign({}, own.opt, { hash: "#plan/machines", mut: D => { (D.mach = D.mach || [])[40] = ["Old bad machine", "1", "", "-5", "", "", "", "", "", "", "", ""]; } }));
+  h = await open(Object.assign({ fast: true }, own.opt, { hash: "#plan/machines", mut: D => { (D.mach = D.mach || [])[40] = ["Old bad machine", "1", "", "-5", "", "", "", "", "", "", "", ""]; } }));
   let big = 0; await h.page.route(/sheets\.googleapis\.com/, route => { const rq = route.request(); if (rq.method() === "GET") return route.fallback();   // lib.js answers the read that a machine save makes first; other reads fail as before
     if ((rq.postData() || "").length > 50100) { big++; return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"code":400,"message":"Your input contains more than the maximum of 50000 characters in a single cell."}}' }); }
     h.writes.push(rq.postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
-  await h.page.waitForTimeout(500);
+  await pass(h, 500);
   const pf = (sel, v) => h.page.evaluate(([sel, v]) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [sel, v]);
-  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await h.page.waitForTimeout(400);
+  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await pass(h, 400);
   const nm = await h.page.evaluate(() => document.querySelector("#view [data-pf='3']").closest("[data-prof]").dataset.prof);
   const stepAt = () => h.ev(`JSON.stringify([machOf(${JSON.stringify(nm)}).step, (D.mach[machRow(${JSON.stringify(nm)})] || [])[3] ?? "", document.querySelector("#banner").innerText])`).then(JSON.parse);
   for (const v of ["-5", "2147483648", "NaN", "about 5 kg", "0"]) { await h.page.evaluate(() => { document.querySelector("#banner").innerHTML = ""; }); await pf("#view [data-pf='3']", v);
     await h.page.waitForFunction(() => /Enter the step/.test(document.querySelector("#banner").innerText), null, { timeout: 8000 }).catch(() => {}); const st = await stepAt();   // the app may read the sheet first
     check(`machine Step "${v}" is refused with a reason`, st[1] !== v && /Enter the step as a number/.test(st[2]) && (st[0] == null || st[0] > 0), st); }
-  await pf("#view [data-pf='3']", "2,5"); await h.page.waitForTimeout(300);
+  await pf("#view [data-pf='3']", "2,5"); await pass(h, 300);
   check('machine Step "2,5" saves as 2.5', (await stepAt())[0] === 2.5);
   if (await h.page.evaluate(() => !!document.querySelector("#view [data-pf='4']"))) {
-    await pf("#view [data-pf='4']", "45 lb"); await h.page.waitForTimeout(300);
+    await pf("#view [data-pf='4']", "45 lb"); await pass(h, 300);
     check('machine Bar "45 lb" is refused (the bar is kept in kg)', await h.ev(`(D.mach[machRow(${JSON.stringify(nm)})] || [])[4] ?? ""`) !== "45" && /bar or empty weight in kg/.test(await h.page.evaluate(() => document.querySelector("#banner").innerText)));
   } else check("machine Bar box is on the page", false);
   check("an old step of -5 in the sheet is ignored (+ goes up again)", await h.ev('machOf("Old bad machine").step') === null && await h.ev('stepFor({ plain: "Old bad machine", name: "Old bad machine" }, 50)') > 0);
-  await pf("#view [data-mach]", "\u200b" + "Seat 4 ".repeat(9000)); await h.page.waitForTimeout(400);
+  await pf("#view [data-mach]", "\u200b" + "Seat 4 ".repeat(9000)); await pass(h, 400);
   check("machine setup text is cut to 200 letters", await h.page.evaluate(() => document.querySelector("#view [data-mach]").value.length) === 200);
   h.writes.length = 0;
   const q = await h.ev(`(async () => { await enqueue([{ range: "Feedback!A2", values: [["x".repeat(60000)]] }]); await enqueue([{ range: "Feedback!A3", values: [["after"]] }]); return queue.length; })()`);
@@ -230,31 +230,31 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   // ---------- 10. cells with no result: emoji, letters for digits, duplicate names (fakesheet.js answers as the sheet) ----------
   const FS = require("../fakesheet.js"), w = ms => new Promise(r => setTimeout(r, ms));
   const seed0 = () => { const D = JSON.parse(JSON.stringify(require("../seed.json"))); D.log = (D.log || []).map(r => { r = (r || []).slice(); for (let i = 7; i < 19; i++) if (r[i] !== undefined) r[i] = ""; return r; }); return D; };   // no set logged yet
-  const st = async (S, hash) => { const g = await open({ now: "2026-12-21T09:00:00", hash, token: true, google: S.handler }); for (let i = 0; i < 40 && !S.reads.length; i++) await w(200); await w(1200); return g; };
+  const st = async (S, hash) => { const g = await open({ fast: true, now: "2026-12-21T09:00:00", hash, token: true, google: S.handler }); for (let i = 0; i < 40 && !S.reads.length; i++) await w(200); await pass(g, 1200); return g; };
   const half = t => /[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/.test(t);   // half of an emoji
   const ZAL = "B" + "\u0335\u0321\u0350".repeat(12) + "ench Z", ZAL4 = "B\u0335\u0321\u0350\u0335ench Z";   // a stack of 36 accents is cut to 4
   const FAM = "👨‍👩‍👧‍👦 press 💪🏽", CUT = "x".repeat(79) + "💪🏽 row", J = JSON.stringify;
   // Edit plan: swap the first lift for an emoji name, then for a name whose 80th letter is inside an emoji
   let S10 = FS.make(seed0()); h = await st(S10, "#plan/program");
-  const swap = async v => { await h.ev("openPlanEditor()"); await w(300); await h.ev("ped.pick = { s: 0, x: 0 }; drawPlanEditor()");
+  const swap = async v => { await h.ev("openPlanEditor()"); await pass(h, 300); await h.ev("ped.pick = { s: 0, x: 0 }; drawPlanEditor()");
     await h.page.evaluate(v => { document.getElementById("pedIn").value = v; document.querySelector("[data-ped=ok]").click(); }, v); const n = await h.ev("ped.sessions[0].ex[0].name");
-    await click(h, "pedsave"); await w(3000); return n; };
+    await click(h, "pedsave"); await pass(h, 3000); return n; };
   const n1 = await swap(FAM);
   check("Edit plan: a family emoji in a name stays one emoji", n1 === FAM, n1);
   check("Edit plan: the emoji name is in the sheet (Program and Log) and on the phone copy", S10.tabs.Program.rows.some(r => r && r[3] === FAM) && S10.tabs.Log.rows.some(r => r && r[2] === FAM) && await h.page.evaluate(n => JSON.parse(localStorage["gl.cache"]).prog.some(r => r && r[3] === n), FAM));
-  await h.ev("location.hash = '#train'"); await w(700);
+  await h.ev("location.hash = '#train'"); await pass(h, 700);
   check("Edit plan: Train shows the emoji lift, the coach answers, no sideways scroll", await h.ev(`(() => { const x = rows.find(x => x.plain === ${J(FAM)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && document.getElementById("view").innerText.includes(${J(FAM)}) && document.documentElement.scrollWidth <= innerWidth; })()`));
-  await h.page.reload(); await w(1500);
+  await h.page.reload(); await pass(h, 1500);
   check("Edit plan: the emoji lift is there after a reload", await h.ev(`!!prog[${J(FAM)}]`));
   let h2 = await st(S10, "#plan/program");
   check("Edit plan: a second phone reads the emoji lift from the sheet", await h2.ev(`!!prog[${J(FAM)}]`) && !h2.errs.length, h2.errs.slice(0, 2)); await h2.browser.close();
   const n2 = await swap(CUT);
   check("Edit plan: a name cut at 80 letters does not end in half an emoji", n2.length <= 80 && !half(n2) && S10.tabs.Program.rows.some(r => r && r[3] === n2), [n2.length, half(n2)]);
   // machine setup text
-  await h.ev("location.hash = '#plan/machines'"); await w(700);
-  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await w(400);
+  await h.ev("location.hash = '#plan/machines'"); await pass(h, 700);
+  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await pass(h, 400);
   const mn = await h.page.evaluate(() => document.querySelector("#view [data-mach]").dataset.mach);
-  const mset = async v => { await h.page.evaluate(n => { const d = [...document.querySelectorAll('.exm .mlite')].find(d => d.dataset.lite === n); if (d) d.open = true; }, mn); await w(150); await h.page.evaluate(([n, v]) => { const i = [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [mn, v]); await w(700); return (S10.tabs.Program.rows.find(r => r && r[16] === mn) || [])[15]; };
+  const mset = async v => { await h.page.evaluate(n => { const d = [...document.querySelectorAll('.exm .mlite')].find(d => d.dataset.lite === n); if (d) d.open = true; }, mn); await pass(h, 150); await h.page.evaluate(([n, v]) => { const i = [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [mn, v]); await pass(h, 700); return (S10.tabs.Program.rows.find(r => r && r[16] === mn) || [])[15]; };
   check("machine setup text: a family emoji stays one emoji in the sheet", await mset("Seat 4 " + FAM) === "Seat 4 " + FAM);
   const m2 = await mset("y".repeat(199) + "💪🏽");
   check("machine setup text: the 200-letter cut does not leave half an emoji", m2.length <= 200 && !half(m2), [m2 && m2.length, half(m2 || "")]);
@@ -264,59 +264,59 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const r10 = await file(h, "plan.csv", Buffer.from("Day,Exercise,Sets,Reps\nPush," + FAM + ",3,1O\n," + CUT + ",l,8-l2\nPull,Barbell row,3,AMRAP\n," + ZAL + ",3,8\n"));
   check("plan file: the family emoji name stays whole and the long one has no half emoji", r10.s && r10.s[0][1][0][0] === FAM && !half(r10.s[0][1][1][0]) && r10.s[0][1][1][0].length <= 80, r10.s && r10.s[0][1].map(x => x[0].length));
   check('plan file: reps "1O" is 10 and "8-l2" is 8-12 (a letter typed for a digit); AMRAP stays', r10.s && r10.s[0][1][0][2] === "10" && r10.s[0][1][1][2] === "8-12" && r10.s[1][1][0][2] === "AMRAP", r10.s && r10.s.map(s => s[1].map(x => x[2])));
-  await click(h, "impuse"); await w(3500);
+  await click(h, "impuse"); await pass(h, 3500);
   check("plan file: the emoji lift is in the sheet (Program, Log, Library)", ["Program", "Log", "Library"].every(t => S10.tabs[t].rows.some(r => r && r.includes(FAM))), await h.ev("histMsg + ' ' + location.hash"));
-  await h.ev("location.hash = '#train'"); await w(700);
+  await h.ev("location.hash = '#train'"); await pass(h, 700);
   for (const n of [FAM, ZAL4]) check(`plan file: Train shows ${n === FAM ? "the emoji" : "the Zalgo"} lift and the coach reads its history, no sideways scroll`, await h.ev(`(() => { const x = rows.find(x => x.plain === ${J(n)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && Array.isArray(sessionsOf(x)) && document.getElementById("view").innerText.includes(${J(n)}) && document.documentElement.scrollWidth <= innerWidth; })()`));
-  await h.page.reload(); await w(1500); h2 = await st(S10, "#plan/week");
+  await h.page.reload(); await pass(h, 1500); h2 = await st(S10, "#plan/week");
   check("plan file: after a reload and on a second phone the emoji lift is in the plan", await h.ev(`!!prog[${J(FAM)}]`) && await h2.ev(`!!prog[${J(FAM)}]`) && !h.errs.length && !h2.errs.length, [h.errs[0], h2.errs[0]]);
   await h2.browser.close(); await h.browser.close();
   // one string per cell (T5 zero-width, T6 blank, T8 right-to-left override, U3 spaces and line breaks, C39 autocorrect): screen, phone copy, sheet, Train, reload, second phone
   S10 = FS.make(seed0()); h = await st(S10, "#plan/machines");
   const lsProg = (c, v) => h.page.evaluate(([c, v]) => JSON.parse(localStorage["gl.cache"]).prog.some(r => r && r[c] === v), [c, v]);
-  const onTrain = async (g, n, txt) => { await g.ev("location.hash = '#train'"); await w(600); return g.ev(`(() => { const x = rows.find(x => x.plain === ${J(n)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && document.getElementById("view").innerText.includes(${J(txt)}); })()`); };
+  const onTrain = async (g, n, txt) => { await g.ev("location.hash = '#train'"); await pass(g, 600); return g.ev(`(() => { const x = rows.find(x => x.plain === ${J(n)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && document.getElementById("view").innerText.includes(${J(txt)}); })()`); };
   for (const [code, v, want] of [["T5", "Seat\u200b 4\ufeff, pin 6", "Seat 4, pin 6"], ["T8", "\u202eSeat 4, pin 9\u202c", "Seat 4, pin 9"], ["U3", "  Seat   4 \n pin 12\t ", "Seat 4 pin 12"]]) {
-    await h.ev("location.hash = '#plan/machines'"); await w(600);
+    await h.ev("location.hash = '#plan/machines'"); await pass(h, 600);
     const g = await mset(v), box = await h.page.evaluate(n => [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n).value, mn), p = await lsProg(15, want), l = await onTrain(h, mn, want);
-    await h.page.reload(); await w(1300); const r = await h.ev(`prog[${J(mn)}].machine`); h2 = await st(S10, "#train"); const d = await h2.ev(`prog[${J(mn)}].machine`); await h2.browser.close();
+    await h.page.reload(); await pass(h, 1300); const r = await h.ev(`prog[${J(mn)}].machine`); h2 = await st(S10, "#train"); const d = await h2.ev(`prog[${J(mn)}].machine`); await h2.browser.close();
     check(`${code} machine setup text ${J(v)} is ${J(want)} on screen, phone copy, sheet, Train, reload and second phone`, [box, g, r, d].every(z => z === want) && p && l, { box, g, p, l, r, d });
   }
   // Edit plan: a blank name changes nothing; a right-to-left override is taken out
-  await h.ev("location.hash = '#plan/program'"); await w(600);
-  const w0 = S10.writes.length, was10 = await h.ev("(openPlanEditor(), ped.sessions[0].ex[0].name)"); await w(300);
+  await h.ev("location.hash = '#plan/program'"); await pass(h, 600);
+  const w0 = S10.writes.length, was10 = await h.ev("(openPlanEditor(), ped.sessions[0].ex[0].name)"); await pass(h, 300);
   await h.ev("ped.pick = { s: 0, x: 0 }; drawPlanEditor()"); await h.page.evaluate(() => { document.getElementById("pedIn").value = "  \t  "; document.querySelector("[data-ped=ok]").click(); });
   check("T6 Edit plan: a blank name changes nothing (screen, phone copy, sheet: 0 writes)", await h.ev("ped.sessions[0].ex[0].name") === was10 && S10.writes.length === w0 && await lsProg(3, was10));
-  await click(h, "pedclose"); await w(200);
+  await click(h, "pedclose"); await pass(h, 200);
   const n8 = await swap("\u202eCable\u202c twist"), l8 = await onTrain(h, "Cable twist", "Cable twist");
-  await h.page.reload(); await w(1300); h2 = await st(S10, "#train");
+  await h.page.reload(); await pass(h, 1300); h2 = await st(S10, "#train");
   check("T8 Edit plan: a right-to-left override is taken out of the name (screen, phone copy, sheet, Train, reload, second phone)", n8 === "Cable twist" && await lsProg(3, "Cable twist") && S10.tabs.Program.rows.some(r => r && r[3] === "Cable twist") && S10.tabs.Log.rows.some(r => r && r[2] === "Cable twist") && l8 && await h.ev('!!prog["Cable twist"]') && await h2.ev('!!prog["Cable twist"]'), { n8, l8 });
   check("no page errors (one string per cell)", !h.errs.length && !h2.errs.length, [h.errs[0], h2.errs[0]]); await h2.browser.close(); await h.browser.close();
   // a plan file: a blank name row, a right-to-left override, an autocorrected name
   S10 = FS.make(seed0()); h = await st(S10, "#me");
   const r11 = await file(h, "plan.csv", Buffer.from("Day,Exercise,Sets,Reps\nPull,\u202eBarbell row\u202c,3,8\n,   ,3,8\n,Lat pull down,3,10\n"));
   check("T6 T8 plan file: the blank-name row is left out and the override is taken out", r11.s && r11.s[0][1].map(x => x[0]).join("|") === "Barbell row|Lat pull down", r11.s);
-  await click(h, "impuse"); await w(3500);
+  await click(h, "impuse"); await pass(h, 3500);
   const pr = n => S10.tabs.Program.rows.find(r => r && r[3] === n) || [], lb = n => S10.tabs.Library.rows.find(r => r && r[0] === n) || [];
   check("T8 plan file: Barbell row is in the sheet and the phone copy, with no hidden character", pr("Barbell row").length > 0 && S10.tabs.Log.rows.some(r => r && r[2] === "Barbell row") && await lsProg(3, "Barbell row") && !S10.tabs.Program.rows.some(r => r && /[\u202a-\u202e]/.test(String(r[3]))));
   check('C39 plan file: "Lat pull down" (autocorrect) counts for the lats in Program and Library', +pr("Lat pull down")[20 + 11] > 0 && +lb("Lat pull down")[1 + 11] > 0, [pr("Lat pull down").slice(17), lb("Lat pull down").slice(0, 20)]);
   const l11 = [await onTrain(h, "Barbell row", "Barbell row"), await onTrain(h, "Lat pull down", "Lat pull down")];
-  await h.page.reload(); await w(1300); h2 = await st(S10, "#train");
+  await h.page.reload(); await pass(h, 1300); h2 = await st(S10, "#train");
   check("T6 T8 C39 plan file: Train and the coach read both lifts; the same plan after a reload and on a second phone", l11.every(Boolean) && await h.ev('Object.keys(prog).sort().join()') === "Barbell row,Lat pull down" && await h2.ev('Object.keys(prog).sort().join()') === "Barbell row,Lat pull down" && !h.errs.length && !h2.errs.length, { l11, e: [h.errs[0], h2.errs[0]] });
   await h2.browser.close();
   // C8, C21, C22: nothing here may write
   const wr = S10.writes.length, essay = "the one where you sit down and pull the bar to your chest, my mate calls it something else ".repeat(25);
   const quiet = () => S10.writes.length === wr && !h.errs.length;
   for (const [hash, sel, nm] of [["#plan/program", "#pedIn", "Plan exercise search (the Edit plan exercise box, typed, not saved)"], ["#plan/machines", "#machSearch", "Machine search"]]) {
-    await h.ev(`location.hash = ${J(hash)}`); await w(700);
-    if (sel === "#pedIn") { await h.ev("openPlanEditor(); ped.pick = { s: 0, x: 0 }; drawPlanEditor()"); await w(300); }
-    const got = await h.page.evaluate(([sel, t]) => { const i = document.querySelector(sel); if (!i) return "no box"; i.value = t; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); return document.documentElement.scrollWidth <= innerWidth ? "ok" : "wide"; }, [sel, essay]); await w(500);
-    if (sel === "#pedIn") { await click(h, "pedclose"); await w(200); }
+    await h.ev(`location.hash = ${J(hash)}`); await pass(h, 700);
+    if (sel === "#pedIn") { await h.ev("openPlanEditor(); ped.pick = { s: 0, x: 0 }; drawPlanEditor()"); await pass(h, 300); }
+    const got = await h.page.evaluate(([sel, t]) => { const i = document.querySelector(sel); if (!i) return "no box"; i.value = t; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); return document.documentElement.scrollWidth <= innerWidth ? "ok" : "wide"; }, [sel, essay]); await pass(h, 500);
+    if (sel === "#pedIn") { await click(h, "pedclose"); await pass(h, 200); }
     check(`C8 ${nm}: a 2,300-letter essay gives no error, no sideways scroll and 0 writes`, got === "ok" && quiet(), { got, writes: S10.writes.length - wr, e: h.errs[0] });
   }
   let side = 0, taps = 0;
-  for (const sub of ["week", "program", "machines", "cardio", "build", "import"]) { await h.ev(`location.hash = "#plan/${sub}"`); await w(500);
+  for (const sub of ["week", "program", "machines", "cardio", "build", "import"]) { await h.ev(`location.hash = "#plan/${sub}"`); await pass(h, 500);
     await h.page.mouse.move(195, 400); await h.page.mouse.wheel(600, 0); await w(120); side += await h.page.evaluate(() => Math.abs(scrollX) + (document.documentElement.scrollWidth > innerWidth ? 1 : 0)); await h.page.evaluate(() => scrollTo(0, 0));
-    taps += await h.page.evaluate(() => { const els = [...document.querySelectorAll("#view h2, #view h3, #view p, #view .sub, #view section, #top h1")].filter(e => !e.closest("button,a,label,summary,input,select,[role=button]") && !e.querySelector("button,a,label,summary,input,select")).slice(0, 25); els.forEach(e => e.click()); return els.length; }); await w(150); }
+    taps += await h.page.evaluate(() => { const els = [...document.querySelectorAll("#view h2, #view h3, #view p, #view .sub, #view section, #top h1")].filter(e => !e.closest("button,a,label,summary,input,select,[role=button]") && !e.querySelector("button,a,label,summary,input,select")).slice(0, 25); els.forEach(e => e.click()); return els.length; }); await pass(h, 150); }
   check("C21 Plan: a sideways wheel on all 6 Plan pages moves nothing sideways, 0 writes", side === 0 && quiet(), { side, writes: S10.writes.length - wr });
   check("C22 Plan: taps on headings, text and cards (not buttons) on all 6 Plan pages do nothing: no error, 0 writes", taps > 20 && quiet(), { taps, writes: S10.writes.length - wr, e: h.errs[0] });
   await h.browser.close();

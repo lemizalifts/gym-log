@@ -1,11 +1,11 @@
 /* Train › Strength is a section of its own (Kyle 22 Dec, page SL2 = A): only the lifts the person adds, planned as % of max, kept in the
    sheet's "Strength" tab. Muscle numbers never see them; Progress › SBD does. For someone who does not use Strength, that page stays as it was. */
-const { open, check } = require("../lib.js"), { make } = require("../fakesheet.js"), fs = require("fs"), path = require("path");
+const { open, check, pass } = require("../lib.js"), { make } = require("../fakesheet.js"), fs = require("fs"), path = require("path");
 const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01" }, NOW = "2026-12-22T16:00:00";
 const SET = x => Object.assign({ styles: ["power"], goals: ["muscle"], exp: "3plus", trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, x);
 const row = (d, l, p, m, f, ...s) => [d, l, p, String(m), f, "", "", ...s.map(String)];
 const seed = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
-const wait = (h, t = 500) => h.page.waitForTimeout(t), txt = (h, q) => h.page.evaluate(q => (document.querySelector(q) || {}).innerText || "", q);
+const wait = (h, t = 500) => pass(h, t), txt = (h, q) => h.page.evaluate(q => (document.querySelector(q) || {}).innerText || "", q);
 const add = async (h, l, w) => { await h.page.click(".stw [data-st=open]"); await h.page.click(`[data-st=pl][data-v="${l}"]`); if (w) await h.page.click("[data-st=pw][data-v=every]"); await h.page.click("[data-st=add]"); await wait(h, 150); };
 const type = async (h, k, kg, rp) => { await h.page.fill(`[data-k="${k}"] [data-f=kg]`, kg); await h.page.fill(`[data-k="${k}"] [data-f=rp]`, rp); await h.page.click(`[data-k="${k}"] [data-st=save]`); await wait(h, 150); };
 const ONLY = process.argv[2];
@@ -14,7 +14,7 @@ const THIRD = +process.env.ST_PART || 0, STARTS = ["day", "miss", "top"]; let at
 const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY === n : THIRD === at3) await f(); };
 (async () => {
   await part("own", async () => {
-    const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET() }); await wait(h, 900);
+    const h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET() }); await wait(h, 900);
     check("Strength opens empty, with no exercise of the muscle plan", await h.page.evaluate(() => !document.querySelector("#deck, .card[data-i]")) && /No strength lifts today/i.test(await txt(h, "#view")), (await txt(h, "#view")).slice(0, 60));
     await add(h, "Bench press");
     const v = await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [r.querySelector(".st-pt").textContent, ...[...r.querySelectorAll("input")].map(i => i.value)].join(" ")));
@@ -24,14 +24,14 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     check("no page errors", !h.errs.length, h.errs); await h.browser.close();
   });
   await part("muscle", async () => {   // every muscle number is the same with and without strength rows
-    const read = async str => { const h = await open({ now: NOW, hash: "#today", ls: LS, settings: SET({ trMode: "lift" }), mut: D => { if (str) D.str = [row("2026-12-15", "Bench press", "yes", 150, "Hard", 140, 2, 150, 1), row("2026-12-22", "Squat", "", 170, "", 150, 3, 135, 5, 135, 5)]; } }); await wait(h, 700);
+    const read = async str => { const h = await open({ fast: true, now: NOW, hash: "#today", ls: LS, settings: SET({ trMode: "lift" }), mut: D => { if (str) D.str = [row("2026-12-15", "Bench press", "yes", 150, "Hard", 140, 2, 150, 1), row("2026-12-22", "Squat", "", 170, "", 150, 3, 135, 5, 135, 5)]; } }); await wait(h, 700);
       const o = {}; for (const r of ["#today", "#train", "#plan/week", "#progress/overview", "#progress/strength", "#progress/review"]) { await h.ev(`(location.hash = "${r}", 1)`); await wait(h, 700); o[r] = await h.page.evaluate(() => document.querySelector("#view").innerText.replace(/\d+:\d\d/g, "")); }
       o.coach = await h.ev('JSON.stringify(rows.filter(x => x.week === 2).map(x => { const c = coach(x); return [c.load, c.reps, c.why]; }))'); await h.browser.close(); return o; };
     const [a, b] = [await read(false), await read(true)];
     for (const k in a) check(`${k}: same with and without strength sets`, a[k] === b[k], a[k] === b[k] ? undefined : [...a[k]].findIndex((c, i) => c !== b[k][i]) + " " + b[k].slice(Math.max(0, [...a[k]].findIndex((c, i) => c !== b[k][i]) - 40), [...a[k]].findIndex((c, i) => c !== b[k][i]) + 60));
   });
   await part("sheet", async () => {
-    const sheet = make(seed()), h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(), google: sheet.handler }); await wait(h, 1500);
+    const sheet = make(seed()), h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, token: true, settings: SET(), google: sheet.handler }); await wait(h, 1500);
     await add(h, "Bench press");
     await h.page.click('[data-k="0"] [data-st=save]'); await h.page.click('[data-k="1"] [data-st=save]'); await h.page.click('[data-k="2"] [data-st=save]'); await h.page.click('[data-st=feel][data-v="Hard"]'); await wait(h, 2500);
     const T = () => (sheet.tabs["Strength log"] || { rows: [] }).rows.filter(r => r.some(v => v !== ""));
@@ -55,7 +55,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     check("no page errors", !h.errs.length, h.errs); await h.browser.close();
   });
   await part("sbd", async () => {
-    const wk = async (now, str) => { const h = await open({ now, hash: "#progress/pl", vp: [1280, 900], ls: LS, settings: SET(), mut: D => { D.str = str; } }); await wait(h, 1300); const t = [await txt(h, ".plhome .plnow"), await txt(h, ".plstr")]; check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t.map(x => x.replace(/\s+/g, " ")); };
+    const wk = async (now, str) => { const h = await open({ fast: true, now, hash: "#progress/pl", vp: [1280, 900], ls: LS, settings: SET(), mut: D => { D.str = str; } }); await wait(h, 1300); const t = [await txt(h, ".plhome .plnow"), await txt(h, ".plstr")]; check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t.map(x => x.replace(/\s+/g, " ")); };
     const B = d => row(d, "Bench press", "yes", 150, "As planned", 127.5, 5, 120, 5);
     const w1 = await wk("2026-12-22T16:00:00", []), w3 = await wk("2027-01-05T16:00:00", [B("2026-12-22"), B("2026-12-29")]), w5 = await wk("2027-01-19T16:00:00", ["2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"].map(B)), gap = await wk("2027-02-16T16:00:00", [B("2026-12-22"), B("2026-12-29")]);
     check("SBD: week 1 of 4 before any set", /week 1 of 4/i.test(w1[0]) && /127\.5 × 5/.test(w1[0]), w1);
@@ -67,20 +67,20 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     check("bench that was not paused does not", /not paused/.test(tng[1]), tng);
     const e = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Easy", 127.5, 5)]), m = await wk("2026-12-29T16:00:00", [row("2026-12-22", "Bench press", "yes", 150, "Missed", 145, 1, 155, 0)]);
     check("Easy: 2.5 kg more next week", /137\.5 × 3/.test(e[0]), e); check("a missed lift does not lower the max: 120 is 80% of 150", /120 × 5 80%/.test(m[0]), m);
-    const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ trMode: "lift" }) }); await wait(h, 1300); await h.page.click("[data-strgo]"); await wait(h, 900);
+    const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ trMode: "lift" }) }); await wait(h, 1300); await h.page.click("[data-strgo]"); await wait(h, 900);
     check("Train on Strength opens that lift with the same set", /bench press/i.test(await txt(h, ".st-c h2")) && await h.page.inputValue('[data-k="0"] [data-f=kg]') === "127.5"); await h.browser.close();
   });
   await part("who", async () => {
-    let h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET({ dob: "2011-05-05", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }) }); await wait(h, 900); await add(h, "Squat");
+    let h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET({ dob: "2011-05-05", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }) }); await wait(h, 900); await add(h, "Squat");
     check("under 18: 3 sets of 8 at about 70%, no heavy single", (await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=rp]")].map(i => i.value).join())) === "8,8,8" && /70%|69%|71%/.test(await txt(h, ".st-pt")), await txt(h, ".st-c")); await h.browser.close();
-    h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET({ goals: ["strength"] }) }); await wait(h, 900);
+    h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET({ goals: ["strength"] }) }); await wait(h, 900);
     check("a strength plan from setup stays on Strength", await h.page.evaluate(() => !document.querySelector(".stw") && !!document.querySelector("#deck, .sdone, .empty"))); await h.browser.close();
-    const sheet = make(seed()); h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET({ styles: ["pump"] }), google: sheet.handler }); await wait(h, 1500);
+    const sheet = make(seed()); h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, token: true, settings: SET({ styles: ["pump"] }), google: sheet.handler }); await wait(h, 1500);
     check("someone without Strength: the add card, and no read of a Strength tab", /not in your plan/i.test(await txt(h, "#top")) && !sheet.reads.flat().some(r => /Strength/.test(r)));
     await h.page.click("[data-act=tradd]"); await wait(h, 900); check("adding Strength opens the empty section, not a copy of the plan", /No strength lifts today/i.test(await txt(h, "#view"))); check("no page errors", !h.errs.length, h.errs); await h.browser.close();
   });
   await part("silly", async () => {
-    const h = await open({ now: NOW, hash: "#train", vp: [320, 640], ls: LS, settings: SET() }); await wait(h, 900); await add(h, "Snatch", true);
+    const h = await open({ fast: true, now: NOW, hash: "#train", vp: [320, 640], ls: LS, settings: SET() }); await wait(h, 900); await add(h, "Snatch", true);
     check("an Olympic lift with no max asks for a best and has empty sets", await h.page.isVisible("#stMax") && await h.page.inputValue('[data-k="0"] [data-f=kg]') === "");
     for (const [kg, rp] of [["", ""], ["abc", "3"], ["-50", "3"], ["99999", "3"], ["1e9", "3"], ["100", "abc"], ["100", "-1"], ["100", "2.5"], ["100", "999"], ["<img src=x onerror=alert(1)>", "1"], ["=1+1", "1"]]) { await type(h, 0, kg, rp); check(`refused: ${kg || "empty"} × ${rp || "empty"}`, !(await h.ev("strLive().length")) && !!(await txt(h, "#stmsg"))); }
     for (const v of ["", "0", "-5", "9999", "abc"]) { await h.page.fill("#stMax", v); await h.page.click("[data-st=max]"); await wait(h, 80); check(`best refused: ${v || "empty"}`, await h.page.isVisible("#stMax")); }
@@ -95,7 +95,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     check("a damaged setting or sheet row does not stop the page", !h.errs.length && !!(await txt(h, ".stw")), h.errs); await h.browser.close();
   });
   await part("fit", async () => {
-    for (const vp of [[320, 568], [330, 700], [390, 844], [1280, 800]]) { const h = await open({ now: NOW, hash: "#train", vp, ls: LS, settings: SET(), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 150, "", 150, 1)]; } }); await wait(h, 900);
+    for (const vp of [[320, 568], [330, 700], [390, 844], [1280, 800]]) { const h = await open({ fast: true, now: NOW, hash: "#train", vp, ls: LS, settings: SET(), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 150, "", 150, 1)]; } }); await wait(h, 900);
       const fit = async n => check(`${vp[0]} px ${n}: nothing runs off the side`, await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".stw *")].every(e => { const r = e.getBoundingClientRect(); return !r.width || r.right <= innerWidth + 1; }))); await fit("empty");
       await h.page.click(".stw [data-st=open]"); await fit("picker"); await h.page.click('[data-st=pl][data-v="Clean and jerk"]'); await h.page.click("[data-st=add]"); await wait(h, 100); await fit("no max"); await add(h, "Bench press"); await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 200); await fit("card with feel");
       check(`${vp[0]} px: the Save button is not cut by its card`, await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].every(r => r.scrollWidth <= r.clientWidth + 1)));
@@ -105,7 +105,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
   // found by review, 22 Dec: how a save can be lost or land on the wrong row, and what the plan says near a meet and in a deload
   const HEAD = ["Date", "Lift", "Paused", "Max kg", "Felt", "Notes", "Done at", ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`S${k} kg`, `S${k} reps`])], TAB = "Strength log", DAY = { str: { every: { 2: ["Bench press"], 3: ["Bench press"] } } };
   const rowsIn = s => (s.tabs[TAB] || { rows: [] }).rows.slice(1).filter(r => r.some(v => v !== "")).map(r => r.join("|").replace(/\|+$/, ""));
-  const live = async (rows, x = {}, wrap = g => g, more = {}, on = () => {}) => { const s = make(seed()); on(s); if (rows) s.tabs[TAB] = { r0: 1, rows: [HEAD, ...rows] }; const h = await open(Object.assign({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(Object.assign({}, DAY, x)), google: wrap(s.handler) }, more)); await wait(h, 1800); return [s, h]; };
+  const live = async (rows, x = {}, wrap = g => g, more = {}, on = () => {}) => { const s = make(seed()); on(s); if (rows) s.tabs[TAB] = { r0: 1, rows: [HEAD, ...rows] }; const h = await open(Object.assign({ fast: true, now: NOW, hash: "#train", ls: LS, token: true, settings: SET(Object.assign({}, DAY, x)), google: wrap(s.handler) }, more)); await wait(h, 1800); return [s, h]; };
   const tap = (h, k) => h.page.click(`[data-k="${k}"] [data-st=save]`), ban = h => txt(h, "#banner"), slowRead = on => g => async (r, u) => { if (on.v && /Strength/.test(decodeURIComponent(u.search))) await new Promise(z => setTimeout(z, 1200)); return g(r, u); };
   await part("reopen", async () => {
     const [s, h] = await live([]); s.mode = "offline"; await tap(h, 0); await wait(h, 700);
@@ -129,7 +129,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     check("a tab of that name that the person made is never written", o.tabs[TAB].rows.length === 2 && o.tabs[TAB].rows[0][0] === "Week" && /rename that tab/.test(await ban(b)), await ban(b)); await b.browser.close();
   });
   await part("switch", async () => {
-    for (const [n, js] of [["coach view", 'ls.set("gl.cview", { id: "other", name: "L", who: "L", at: 1 })'], ["another sheet", 'settings.sheetId = "y"']]) { const on = { v: false }, [s, h] = await live([], {}, slowRead(on)); on.v = true; await tap(h, 0); await wait(h, 200); await h.ev(`(${js}, 1)`); await wait(h, 1700);
+    for (const [n, js] of [["coach view", 'ls.set("gl.cview", { id: "other", name: "L", who: "L", at: 1 })'], ["another sheet", 'settings.sheetId = "y"']]) { const on = { v: false }, [s, h] = await live([], {}, slowRead(on)); on.v = true; await tap(h, 0); await h.page.waitForTimeout(200); await h.ev(`(${js}, 1)`); await wait(h, 1700);
       check(`${n} opened while a set saves: the set waits, nothing is written`, !rowsIn(s).length && /Bench/.test(await h.page.evaluate(() => localStorage.getItem("gl.strPend"))), rowsIn(s)); await h.browser.close(); }
     const [x, c] = await live([["2026-12-15", "Bench press", "yes", "150", "", "", "", "100", '5<img id=pwn src=x> <a href=https://evil.test>x</a>']]);
     check("text in a reps cell is never drawn as a page element", await c.page.evaluate(() => !document.querySelector("#view #pwn, #view a[href*=evil]"))); await c.browser.close();
@@ -140,44 +140,44 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     const [, d] = await live([]); await d.page.fill('[data-k="0"] [data-f=kg]', "131"); check("a typed set holds the page", await d.ev("typedUnsaved()")); await d.ev('(location.hash = "#today", 1)'); await wait(d, 500); check("but not after leaving Strength", !(await d.ev("typedUnsaved()")));
     await d.page.clock.setSystemTime(new Date("2026-12-23T09:00:00")); await d.ev('(location.hash = "#train", render(), 1)'); await wait(d, 500); check("the next day starts with the plan, not with yesterday's typing", await d.page.inputValue('[data-k="0"] [data-f=kg]') !== "131"); await d.browser.close();
   });
-  const both = async (now, x, str, k = "bench") => { const l = { bench: "Bench press", squat: "Squat" }[k], h = await open({ now, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: now.slice(0, 10), l: [l] } } }, x)), mut: D => { D.str = str; } }); await wait(h, 900);
+  const both = async (now, x, str, k = "bench") => { const l = { bench: "Bench press", squat: "Squat" }[k], h = await open({ fast: true, now, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: now.slice(0, 10), l: [l] } } }, x)), mut: D => { D.str = str; } }); await wait(h, 900);
     const o = { sets: await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [...r.querySelectorAll("input")].map(i => i.value).join("×")).filter(v => v !== "×")), wk: (await txt(h, ".st-wk")).replace(/\s+/g, " "), all: await txt(h, ".stw") };
     await h.ev(`(plLift = "${k}", location.hash = "#progress/pl", 1)`); await wait(h, 1100);
     o.cell = await h.page.evaluate(() => [...document.querySelectorAll(".pltri tr")].filter(r => /Top set/.test(r.cells[0].textContent)).map(r => (r.querySelector("td.on") || {}).innerText || "")[0] || ""); check("phone table on SBD: the same top set as Strength", o.cell === "" || (o.sets[0] ? o.cell.replace(/ × /, "×").startsWith(o.sets[0]) : /rest/.test(o.cell)), [o.cell, o.sets]);
     await h.page.setViewportSize({ width: 1280, height: 900 }); await h.ev("(render(), 1)"); await wait(h, 700); o.sbd = (await txt(h, ".plhome .plnow")).replace(/\s+/g, " "); o.card = (await txt(h, ".plstr")).replace(/\s+/g, " "); o.fat = await h.page.evaluate(() => (document.querySelector(".pltab") || {}).innerText || ""); o.view = await txt(h, "#view"); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return o; };
   await part("age", async () => {   // Rulebook G2 and OL10: under 18 and from 70 no heavy singles, no meet, no goal; no box for a 1-rep max
     for (const [n, x] of [["72 years", { age: 72, dob: "1954-01-01" }], ["16 years", { age: 16, dob: "2010-06-01", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }]]) {
-      const h = await open({ now: NOW, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: "2026-12-22", l: ["Bench press", "Snatch"] } } }, x)) }); await wait(h, 900); const t = await txt(h, ".stw");
+      const h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET(Object.assign({ str: { today: { d: "2026-12-22", l: ["Bench press", "Snatch"] } } }, x)) }); await wait(h, 900); const t = await txt(h, ".stw");
       check(`${n}: 3 sets of 8 at 70%, no goal`, /3 sets of 6 to 8/.test(t) && !/goal/i.test(t), t.slice(0, 200)); await h.page.click('.st-strip [data-v="Snatch"]'); await wait(h, 200);
       check(`${n}: no 1-rep max box`, !(await h.page.$("#stMax"))); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
   });
   await part("theirs", async () => {   // a tab of this name that is not in the app's shape: read by nobody, written by nobody
     const cut = r => r.filter((_, i) => i !== 5);
     for (const [n, rs] of [["the person's own table", [["Date", "Lift", "Weight", "Reps", "Sets", "RPE", "Mood"], ["2026-12-22", "Bench press", "100", "5", "3", "8", "good"]]], ["the Notes column deleted", [cut(HEAD), cut(row("2026-12-22", "Bench press", "yes", 150, "", 120, 5))]], ["an empty first row above data", [[], ["2026-12-22", "Bench press", "100", "5"]]]]) {
-      const s = make(seed()); s.tabs[TAB] = { r0: 1, rows: rs.map(r => r.slice()) }; const was = JSON.stringify(rs), h = await open({ now: NOW, hash: "#train", ls: LS, token: true, settings: SET(DAY), google: s.handler }); await wait(h, 1500);
+      const s = make(seed()); s.tabs[TAB] = { r0: 1, rows: rs.map(r => r.slice()) }; const was = JSON.stringify(rs), h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, token: true, settings: SET(DAY), google: s.handler }); await wait(h, 1500);
       const v = await h.page.inputValue('[data-k="0"] [data-f=kg]'); await tap(h, 0); await wait(h, 900); await h.page.click("[data-st=off]"); await h.page.click("[data-st=off]").catch(() => {}); await wait(h, 900);
       check(`${n}: not read, not written, and the app says so`, v === "127.5" && JSON.stringify(s.tabs[TAB].rows) === was && /does not have the columns/.test(await ban(h)) && !/refused|Skip/.test(await ban(h)), [v, await ban(h), JSON.stringify(s.tabs[TAB].rows).slice(0, 200)]); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); }
   });
   await part("others", async () => {   // Progress > SBD for someone who does not use Strength stays as it was: the 12-week plan, no waves, no link to Strength
-    const see = async (x, vp, mut) => { const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp }); await wait(h, 1300); const t = (await txt(h, "#view")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
+    const see = async (x, vp, mut) => { const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp }); await wait(h, 1300); const t = (await txt(h, "#view")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
     const old = t => /With no date it plans a 12-week run-in/.test(t) && /105 × 5/.test(t) && !/4-week|Heavy week|Train bench|Strength tab/i.test(t);
     for (const [n, x] of [["muscle plan", {}], ["new lifter", { exp: "lt1" }], ["plan itself on Strength", { styles: ["power"], goals: ["strength"] }]]) { const pc = await see(x, [1280, 900]), ph = await see(x, [390, 844]); check(`${n}: SBD keeps its own 12-week plan`, old(pc) && old(ph), [pc.slice(0, 500), ph.slice(0, 500)]); }
     const near = await see({ pl: { date: "2026-12-26", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, [1280, 900]); check("a meet in 4 days: one single at the opener, not two near the max", /This week · Taper Bench 137\.5 × 1 1 set/i.test(near), near.slice(0, 500));
   });
   await part("coach", async () => {   // a lifter's page in coach view never adds a lift to the coach's own settings
-    const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET() }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
+    const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET() }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
     await h.ev('(ls.set("gl.cview", { id: "x", name: "A lifter", who: "", at: Date.now() }), render(), 1)'); await wait(h, 300);
     const r = await h.page.evaluate(() => { const gone = !document.querySelector("[data-strgo]"), b = document.createElement("button"); b.dataset.strgo = "bench"; document.body.append(b); b.click(); return gone; }); await wait(h, 600); check("coach view: no Train button, and a tap does nothing", r && !(await h.ev("!!settings.str")) && await h.ev("route") === "progress", [r, await h.ev("JSON.stringify(settings.str || 0)")]); await h.browser.close();
   });
   await part("small", async () => {   // 320 px with the largest text
-    const h = await open({ now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(Object.assign({ ts: "xl", units: { w: "lb" } }, DAY)) }); await wait(h, 900);
+    const h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(Object.assign({ ts: "xl", units: { w: "lb" } }, DAY)) }); await wait(h, 900);
     const c = await h.page.evaluate(() => { const card = document.querySelector(".st-c").getBoundingClientRect(); return [...document.querySelectorAll(".st-se .st-b,.st-ft .linkbtn")].map(b => { const r = b.getBoundingClientRect(); return [b.textContent, b.scrollWidth <= b.clientWidth + 1, r.right <= card.right, Math.round(r.height)]; }); });
     check("Save and Add a set fit and are at least 44 px high", c.length >= 5 && c.every(x => x[1] && x[2] && x[3] >= 44), c); await h.browser.close();
-    const g = await open({ now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(DAY) }); await wait(g, 900); const m = await g.page.evaluate(() => [...document.querySelectorAll(".st-ft .linkbtn")].map(b => Math.round(b.getBoundingClientRect().height))); check("Add a set at 320 px is at least 44 px high", m.length && m.every(v => v >= 44), m); await g.browser.close();
+    const g = await open({ fast: true, now: NOW, hash: "#train", ls: LS, vp: [320, 640], settings: SET(DAY) }); await wait(g, 900); const m = await g.page.evaluate(() => [...document.querySelectorAll(".st-ft .linkbtn")].map(b => Math.round(b.getBoundingClientRect().height))); check("Add a set at 320 px is at least 44 px high", m.length && m.every(v => v >= 44), m); await g.browser.close();
   });
   await part("lb", async () => {   // Kyle 24 Dec: a person who picked pounds sees and types pounds. The sheet stays in kg
     const boxes = h => h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k]")].map(r => [r.querySelector(".st-pt").textContent, ...[...r.querySelectorAll("input")].map(i => i.value)].join(" ")).join());
-    const S = make(seed()), T = () => ((S.tabs["Strength log"] || {}).rows || [])[1] || [], LB = x => SET(Object.assign({ units: { w: "lb" } }, x)), h = await open({ now: NOW, hash: "#train", token: true, google: S.handler, ls: LS, settings: LB() }); await wait(h, 1200);
+    const S = make(seed()), T = () => ((S.tabs["Strength log"] || {}).rows || [])[1] || [], LB = x => SET(Object.assign({ units: { w: "lb" } }, x)), h = await open({ fast: true, now: NOW, hash: "#train", token: true, google: S.handler, ls: LS, settings: LB() }); await wait(h, 1200);
     await add(h, "Bench press"); let v = await boxes(h), t = await txt(h, ".stw");
     check("pounds: the plan is in loads that pound plates make", v === "85% 280 5,80% 265 5,80% 265 5", v); check("pounds: max, warm-up and SBD line in lb, no kg", /Max 331 lb/.test(t) && /Warm-up 125 lb × 5, 195 lb × 3, 240 lb × 2/.test(t) && /SBD: 331 lb now, goal \d+ lb/i.test(t) && !/kg/i.test(t), t.slice(0, 500));
     await h.page.click('[data-k="0"] [data-st=save]'); await wait(h, 900); check("pounds: 280 lb goes to the sheet as 127.01 kg", String(T()[7]) === "127.01" && String(T()[8]) === "5", T().slice(0, 9));
@@ -191,7 +191,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     await g.page.click('.st-strip [data-v="Snatch"]'); await wait(g, 200); await g.page.fill("#stMax", "225"); await g.page.click("[data-st=max]"); await wait(g, 300); check("pounds: a typed best of 225 lb is kept as 102.06 kg", await g.ev("settings.str.max.Snatch") === 102.06 && /Max 225 lb/.test(await txt(g, ".st-c")), await txt(g, ".st-c"));
     await g.ev('(D.mach = (D.mach || []).concat([["Snatch", "1", "0", "2.5", "20", "", "", "", "", "kg"]]), render(), 1)'); check("a lift set to kg stays in kg", /Max 102( |$|\n)/m.test(await txt(g, ".st-c")) && !/lb/.test(await txt(g, ".st-c")), await txt(g, ".st-c")); check("no page errors", !g.errs.length, g.errs); await g.browser.close();
     // after a miss the next top set is at least 5% lighter, in pounds too
-    const m = await open({ now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: LB({ str: { today: { d: "2026-12-29", l: ["Bench press"] } } }), mut: D => { D.str = [row("2026-12-22", "Bench press", "yes", 150, "Missed", 127.01, 0)]; } }); await wait(m, 900); const mk = +(await m.page.inputValue('[data-k="0"] [data-f=kg]')); check("pounds: after a miss at 280 the next top set is 265 or less", mk > 200 && mk <= 266 && mk % 5 === 0, mk); await m.browser.close();
+    const m = await open({ fast: true, now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: LB({ str: { today: { d: "2026-12-29", l: ["Bench press"] } } }), mut: D => { D.str = [row("2026-12-22", "Bench press", "yes", 150, "Missed", 127.01, 0)]; } }); await wait(m, 900); const mk = +(await m.page.inputValue('[data-k="0"] [data-f=kg]')); check("pounds: after a miss at 280 the next top set is 265 or less", mk > 200 && mk <= 266 && mk % 5 === 0, mk); await m.browser.close();
   });
   const meet = d => ({ pl: { date: d, name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }), DL = { deloadW: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
   await part("meet", async () => {
@@ -247,7 +247,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
     const e = await both(at, pl(100, "2027-01-11"), [b("2026-12-22", 100, "Easy", 95, 1)]); check("max 100, last week Easy, a meet in 13 days: 95% and 2.5 kg, on both pages", kg(e)[0] === 97.5 && kg(e).every(x => x <= 100) && /97\.5 × 1/.test(e.sbd), [e.sets, e.sbd]);
     const g = await both(at, pl(100, "2027-01-11", { bench: 115 }), []); check("a goal of 115 does not put 110 on the bar at a max of 100", kg(g)[0] === 95 && kg(g).every(x => x <= 100), g.sets);
     const s = await both(at, pl(39), [b("2026-12-15", 39, "", 32.5, 5), b("2026-12-22", 39, "Easy", 35, 3)]); check("Easy at a max of 39 stays at 37.5", kg(s)[0] === 37.5 && kg(s).every(x => x <= 37.5), s.sets);
-    for (const [n, x, rows] of [["a meet and a goal", pl(100, "2027-01-11", { bench: 115 }), []], ["a small max after Easy", pl(39), [b("2026-12-15", 39, "", 32.5, 5), b("2026-12-22", 39, "Easy", 35, 3)]]]) { const h = await open({ now: at, hash: "#train", ls: LS, settings: SET(Object.assign({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: ["Bench press"] } } }, x)), mut: D => { D.str = rows; } }); await wait(h, 900); const o = { sets: await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=kg]")].map(i => i.value)) }; await h.browser.close(); const mx = (n[2] === "m" ? 100 : 39) / 0.45359237; check(`pounds, ${n}: a multiple of 5 and not above the max`, kg(o).length > 0 && kg(o).every(v => v <= mx && v % 5 === 0) && kg(o)[0] > 80, [o.sets, mx]); }
+    for (const [n, x, rows] of [["a meet and a goal", pl(100, "2027-01-11", { bench: 115 }), []], ["a small max after Easy", pl(39), [b("2026-12-15", 39, "", 32.5, 5), b("2026-12-22", 39, "Easy", 35, 3)]]]) { const h = await open({ fast: true, now: at, hash: "#train", ls: LS, settings: SET(Object.assign({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: ["Bench press"] } } }, x)), mut: D => { D.str = rows; } }); await wait(h, 900); const o = { sets: await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=kg]")].map(i => i.value)) }; await h.browser.close(); const mx = (n[2] === "m" ? 100 : 39) / 0.45359237; check(`pounds, ${n}: a multiple of 5 and not above the max`, kg(o).length > 0 && kg(o).every(v => v <= mx && v % 5 === 0) && kg(o)[0] > 80, [o.sets, mx]); }
   });
   await part("missed", async () => {   // after Missed the bar never goes up
     const at = "2026-12-29T16:00:00", b = (d, f, ...s) => row(d, "Bench press", "yes", 150, f, ...s), top = async (rows, x = {}) => { const o = await both(at, x, rows); return parseFloat(o.sets[0]); };
@@ -287,12 +287,12 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
       on.v = false; await h.ev("(loadStr(), 1)"); await wait(h, 1800); check("and it is saved at the next good try, once", await h.ev("strPend().length") === 0 && raw(s).filter(r => /^2026-12-22\|Bench/.test(r)).length === 1, raw(s)); await h.browser.close(); }
   });
   await part("road", async () => {   // Strength user: "Road to" names no load above the max
-    const h = await open({ now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ str: { today: { d: "2026-12-22", l: ["Bench press"] } }, pl: { date: "2027-01-20", name: "", goal: { bench: 115 }, start: { squat: 170, bench: 100, deadlift: 240 } } }) }); await wait(h, 1300); await h.ev('(plLift = "bench", render(), 1)'); await wait(h, 500);
+    const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ str: { today: { d: "2026-12-22", l: ["Bench press"] } }, pl: { date: "2027-01-20", name: "", goal: { bench: 115 }, start: { squat: 170, bench: 100, deadlift: 240 } } }) }); await wait(h, 1300); await h.ev('(plLift = "bench", render(), 1)'); await wait(h, 500);
     const v = []; for (let i = 0; i < await h.page.evaluate(() => document.querySelectorAll(".plroad [data-pl=wk]").length); i++) { await h.page.evaluate(i => document.querySelectorAll(".plroad [data-pl=wk]")[i].click(), i); await wait(h, 200); v.push(await h.page.evaluate(() => document.querySelector(".plroad .plbox .plmid").textContent)); } check("Road to: no week above the max of 100", v.length > 2 && v.every(t => parseFloat(t) <= 100), v); await h.browser.close();
   });
   await part("lbclimb", async () => {   // pounds: the way back is the larger of 7.5% and 5 lb
-    { const kg = v => Math.round(v * 45.359237) / 100, h = await open({ now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: SET({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: ["Bench press"] } }, pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 105, deadlift: 240 } } }), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 105, "Missed", kg(200), 0), row("2026-12-22", "Bench press", "yes", 105, "", kg(180), 5, kg(175), 5, kg(175), 5)]; } }); await wait(h, 900); const v = await h.page.inputValue('[data-k="0"] [data-f=kg]'); await h.browser.close(); check("pounds: 180 × 5 when 185 is asked ends the miss, next is the 90% week", +v >= 205, v); }
-    const k = 0.45359237, r2 = v => Math.round(v * k * 100) / 100, D = ["2026-12-08", "2026-12-15", "2026-12-22"], next = async (max, a, b, c, l = "Bench press") => { const h = await open({ now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: SET({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: [l] } }, pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: r2(max), deadlift: 240 } } }), mut: D0 => { D0.str = [row(D[0], l, "yes", r2(max), "Missed", r2(a), 0), row(D[1], l, "yes", r2(max), "Missed", r2(b), 0), row(D[2], l, "yes", r2(max), "", r2(c), 5)]; } }); await wait(h, 900); const v = parseFloat(await h.page.inputValue('[data-k="0"] [data-f=kg]')); await h.browser.close(); return v; };
+    { const kg = v => Math.round(v * 45.359237) / 100, h = await open({ fast: true, now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: SET({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: ["Bench press"] } }, pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 105, deadlift: 240 } } }), mut: D => { D.str = [row("2026-12-15", "Bench press", "yes", 105, "Missed", kg(200), 0), row("2026-12-22", "Bench press", "yes", 105, "", kg(180), 5, kg(175), 5, kg(175), 5)]; } }); await wait(h, 900); const v = await h.page.inputValue('[data-k="0"] [data-f=kg]'); await h.browser.close(); check("pounds: 180 × 5 when 185 is asked ends the miss, next is the 90% week", +v >= 205, v); }
+    const k = 0.45359237, r2 = v => Math.round(v * k * 100) / 100, D = ["2026-12-08", "2026-12-15", "2026-12-22"], next = async (max, a, b, c, l = "Bench press") => { const h = await open({ fast: true, now: "2026-12-29T16:00:00", hash: "#train", ls: LS, settings: SET({ units: { w: "lb" }, str: { today: { d: "2026-12-29", l: [l] } }, pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: r2(max), deadlift: 240 } } }), mut: D0 => { D0.str = [row(D[0], l, "yes", r2(max), "Missed", r2(a), 0), row(D[1], l, "yes", r2(max), "Missed", r2(b), 0), row(D[2], l, "yes", r2(max), "", r2(c), 5)]; } }); await wait(h, 900); const v = parseFloat(await h.page.inputValue('[data-k="0"] [data-f=kg]')); await h.browser.close(); return v; };
     for (const [m, a, b, c, w] of [[80, 65, 50, 45, 50], [80, 65, 60, 50, 55], [225, 190, 180, 160, 170], [330, 280, 265, 225, 240]]) { const v = await next(m, a, b, c); check(`${c} lb done: next ${w} lb`, v === w, v); }
   });
 })();
