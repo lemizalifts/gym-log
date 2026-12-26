@@ -2908,7 +2908,7 @@ function prevNoLoad(x) {
 }
 document.addEventListener("change", async ev => {
   const el = ev.target; if (!el.dataset || el.dataset.pvload == null) return;
-  const y = rows[+el.dataset.pvload], v = y && lbv(mk(y)) ? boxKg(mk(y), el) : el.value.trim().replace(",", "."); if (!y || num(v) == null || num(v) <= 0) return;
+  const y = rows[+el.dataset.pvload], v = y && setNum(boxKg(mk(y), el), unitOf(mk(y))); if (!y || num(v) == null || num(v) <= 0) return;
   y.load = v; y.s.forEach(z => { if (z.reps !== "") z.load = v; });
   cacheLog(y); render();
   await enqueue([{ range: `Log!H${y.r}`, values: [[textSafe(v)]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y).map(textSafe)] }]);
@@ -4684,8 +4684,8 @@ function dayRoll() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayRoll(); });
 setInterval(dayRoll, 60000);
-// #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has
-const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || "";
+// #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has, or the load of a saved set
+const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || x.s.find(z => z.load)?.load || "";
 function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
@@ -7679,7 +7679,7 @@ async function setPlain(x, plain, note) {
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(lbv(mk(x)) ? lbKg(num(t)) : Math.round(num(t) * 0.4536 * 2) / 2);
-  if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
+  if (toKg) { x.load = kgOf(loadOut(x)); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
