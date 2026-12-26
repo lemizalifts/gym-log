@@ -151,3 +151,14 @@ jobs:
       - id: dep2
         if: steps.dep.outcome == 'failure'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+  live:
+    # The end of a Deploy that the merge job started wakes no other workflow (GitHub's rule for its own token): start the Live
+    # check here. A separate run, because this one holds the lock that an undo needs.
+    needs: deploy
+    if: always() && needs.deploy.result == 'success' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.run_id }}" }
+    steps:
+      - run: for i in 1 2 3; do gh workflow run live-check.yml -R "$R" --ref main -f deploy="$RUN" && exit 0; sleep 5; done; exit 1

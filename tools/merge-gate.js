@@ -70,7 +70,7 @@ const busy = async () => {
     const all = (await api(`actions/workflows/${file}/runs?branch=main&per_page=50`, v => RUNS(v) && v.workflow_runs.some(ours))).workflow_runs.filter(ours).sort((a, b) => b.id - a.id);
     if (all.some(r => r.status !== "completed")) return `${name} runs or waits`;
     const r = last[name] = all.find(r => !["cancelled", "skipped"].includes(r.conclusion)); if (!r || r.conclusion !== "success") return `the newest ${name} is ${r ? r.conclusion : "missing"}`; }
-  const dep = last.Deploy; if (!(Date.parse(last["Live check"].created_at) >= Date.parse(dep.updated_at))) return "the newest Deploy has no Live check yet";
+  const dep = last.Deploy, live = last["Live check"]; if (live.display_title !== "Live check of Deploy " + dep.id && !(Date.parse(live.created_at) >= Date.parse(dep.updated_at))) return "the newest Deploy has no Live check yet";
   // a merge right after a Rollback would put the bad version live again
   const undo = await api(`actions/workflows/rollback.yml/runs?created=%3E%3D${dep.created_at}&per_page=100`, v => RUNS(v) && v.total_count <= 100);
   if (undo.workflow_runs.some(r => r.conclusion !== "skipped")) return "a Rollback ran after the newest Deploy: the lead makes the next release";

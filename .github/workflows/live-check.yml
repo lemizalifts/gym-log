@@ -4,6 +4,7 @@
 # Rollback calls it too (undo): then only that exact version counts as live.
 # A failure turns the run red and opens one issue labelled "live-check" (or comments on the open one); the next pass closes it.
 name: Live check
+run-name: ${{ inputs.deploy && format('Live check of Deploy {0}', inputs.deploy) || 'Live check' }}   # tools/merge-gate.js reads this
 on:
   workflow_run:
     workflows: [Deploy]
@@ -11,6 +12,10 @@ on:
   schedule:
     - cron: "7 2 * * *"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Id of the Deploy run to check (deploy.yml sends it); empty = the last release
+        type: string
   workflow_call:
     inputs:
       undo:
@@ -38,8 +43,9 @@ jobs:
         # At night or by hand: the last release that went out, because a newer merge may still wait for its version or its Deploy.
         name: Find the release to check and the one before it
         if: ${{ !inputs.undo }}
-        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}", HEAD: "${{ github.event.workflow_run.head_sha }}" }
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id || inputs.deploy }}", HEAD: "${{ github.event.workflow_run.head_sha }}" }
         run: |
+          [ -n "$HEAD" ] || [ -z "$RUN" ] || HEAD=$(gh api "repos/$R/actions/runs/$RUN" --jq .head_sha)
           last=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" --jq "[.workflow_runs[] | select(.id < ${RUN:-9e18})][0].head_sha // empty" || true)
           echo "sha=$last" >> "$GITHUB_OUTPUT"; echo "release=${HEAD:-$last}" >> "$GITHUB_OUTPUT"
       - id: run

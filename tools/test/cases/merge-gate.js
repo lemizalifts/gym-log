@@ -82,6 +82,8 @@ try {
   for (const [n, k] of [["Deploy", D], ["Live check", LIVE]]) {
     no(n + " runs", gate({ [k]: runs(run(9, null, on), run(1)) }), new RegExp(n + " runs or waits")); no(n + " waits behind a newer one", gate({ [k]: runs(run(9), run(3, null, { status: "queued", conclusion: null })) }), /runs or waits/); no("the newest " + n + " is red", gate({ [k]: runs(run(9, "failure"), run(1)) }), new RegExp(`newest ${n} is failure`));
     yes(`a cancelled or skipped ${n} does not count`, gate({ [k]: runs(run(9, "cancelled"), run(8, "skipped"), run(1)) })); no(`no ${n} that finished`, gate({ [k]: runs(run(9, "cancelled")) }), /is missing/); no(`an empty list of ${n} runs`, gate({ [k]: runs() }), /FAIL no merge/); }
+  const own = id => gate({ [D]: runs(run(7, "success", { updated_at: "2026-01-01T11:00:00Z" })), [LIVE]: runs(run(8, "success", { display_title: "Live check of Deploy " + id })) });
+  yes("a Live check that its Deploy started just before its end counts", own(7)); no("... but not one of an older Deploy", own(6), /no Live check yet/);
   no("a Deploy that has no Live check yet", gate({ [D]: runs(run(1, "success", { updated_at: "2026-01-01T11:00:00Z" })) }), /no Live check yet/); no("after a Rollback the lead releases", gate({ [UNDO]: runs(run(3)) }), /Rollback/); no("also when its live check was red", gate({ [UNDO]: runs(run(3, "failure")) }), /Rollback/); yes("a Rollback that was skipped does not count", gate({ [UNDO]: runs(run(3, "skipped")) }));
 
   for (const n of NAMES) { const rest = checks().check_runs.filter(c => c.name !== n), w = new RegExp(`WAIT .*${n} is `);
