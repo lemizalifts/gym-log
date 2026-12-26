@@ -6,19 +6,23 @@ const ROOT = path.resolve(__dirname, "../../.."), GATE = path.join(ROOT, "tools/
 const check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  " + JSON.stringify(extra))); if (!ok) process.exitCode = 1; };
 const top = fs.mkdtempSync(path.join(os.tmpdir(), "merge-gate-")), far = path.join(top, "o/r.git"), dir = path.join(top, "work"), bin = path.join(top, "bin"), db = path.join(bin, "db.json");
 for (const d of [far, dir, bin]) fs.mkdirSync(d, { recursive: true });
-// answers from db.json; "bad" = calls whose text has it fail; it keeps each write. A merge moves nothing
-fs.writeFileSync(path.join(bin, "gh"), `#!${process.execPath}
-const fs = require("fs"), f = ${JSON.stringify(db)}, o = JSON.parse(fs.readFileSync(f)), a = process.argv.slice(2), all = a.join(" "), q = a.find(x => x.startsWith("repos/")).replace("repos/o/r/", ""), k = q.split("?")[0];
-const keep = () => fs.writeFileSync(f, JSON.stringify(o)), die = m => { keep(); console.error(m); process.exit(1); };
-o.calls.push(all); const b = o.bad.find(b => all.includes(b.on) && b.times > 0); if (b) { b.times--; if (b.merged) o.api["pulls/1"].merged_at = "2026-01-01"; if (b.empty) { keep(); process.exit(0); } die("HTTP 502"); }
-if (a.includes("-f")) { const body = a.filter((x, i) => a[i - 1] === "-f"); o.wrote.push({ q, how: a[a.indexOf("-X") + 1], body }); if (/comments$/.test(k)) o.api[k] = (o.api[k] || []).concat({ body: body[0].slice(5) }); keep(); process.exit(0); }
-let v = o.api[k]; if (v === undefined && /comments$/.test(k)) v = []; if (v === undefined) die("HTTP 404 " + k);
-if (v.check_runs) v = { check_runs: v.check_runs.filter(c => q.includes("check_name=" + c.name + "&")) };
-keep(); console.log(a.includes("--jq") ? v.map(c => c.body).join("\\n") : JSON.stringify(v));`, { mode: 0o755 });
-const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, R: "o/r", WAIT: "0", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@localhost", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@localhost" };
+// a stand-in for gh inside the process of the gate, because a new process for each call takes minutes. Answers from db.json;
+// "bad" = calls whose text has it fail; it keeps each write. A merge moves nothing
+fs.writeFileSync(path.join(bin, "gh.js"), `const cp = require("child_process"), fs = require("fs"), f = ${JSON.stringify(db)}, { execFileSync, spawnSync } = cp;
+const gh = args => { let err = "", out = ""; const o = JSON.parse(fs.readFileSync(f)), a = args, all = a.join(" "), q = a.find(x => x.startsWith("repos/")).replace("repos/o/r/", ""), k = q.split("?")[0]; o.calls.push(all);
+  const go = () => { const b = o.bad.find(b => all.includes(b.on) && b.times > 0); if (b) { b.times--; if (b.merged) o.api["pulls/1"].merged_at = "2026-01-01"; if (!b.empty) err = "HTTP 502"; return; }
+    if (a.includes("-f")) { const body = a.filter((x, i) => a[i - 1] === "-f"); o.wrote.push({ q, how: a[a.indexOf("-X") + 1], body }); if (/comments$/.test(k)) o.api[k] = (o.api[k] || []).concat({ body: body[0].slice(5) }); return; }
+    let v = o.api[k]; if (v === undefined && /comments$/.test(k)) v = []; if (v === undefined) { err = "HTTP 404 " + k; return; }
+    if (v.check_runs) v = { check_runs: v.check_runs.filter(c => q.includes("check_name=" + c.name + "&")) };
+    out = (a.includes("--jq") ? v.map(c => c.body).join("\\n") : JSON.stringify(v)) + "\\n"; };
+  go(); fs.writeFileSync(f, JSON.stringify(o)); return { status: err ? 1 : 0, stdout: out, stderr: err }; };
+cp.spawnSync = (c, a, x) => c === "gh" ? gh(a) : spawnSync(c, a, x);
+cp.execFileSync = (c, a, x) => { if (c !== "gh") return execFileSync(c, a, x); const r = gh(a); if (r.status) throw Object.assign(new Error(r.stderr), { stderr: r.stderr }); return r.stdout; };`);
+const env = { ...process.env, NODE_OPTIONS: "--require " + path.join(bin, "gh.js"), R: "o/r", WAIT: "0", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@localhost", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@localhost" };
 const git = (...a) => execFileSync("git", a, { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 const put = files => { for (const f in files) { const p = path.join(dir, f); if (files[f] === null) fs.rmSync(p); else { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, files[f]); } } };
-const branch = (name, files, from = "main") => { git("checkout", "-q", "-B", name, from); put(files); git("add", "-A"); git("commit", "-q", "-m", name); git("push", "-q", "-f", "origin", name); return git("rev-parse", "HEAD"); };
+// push = false for the lock: each branch on GitHub makes check-branch.js slower
+const branch = (name, files, from = "main", push = true) => { git("checkout", "-q", "-B", name, from); put(files); git("add", "-A"); git("commit", "-q", "-m", name); if (push) git("push", "-q", "-f", "origin", name); return git("rev-parse", "HEAD"); };
 const APP = ["const isOk = t => t > 0;", "", "", "function rowVals(x) {", "  const a = x.load;", "", "  return [a, x.reps];", "}", "", "", "function awOff(p) {", "  const left = p.rows;", "", "  awWrite(left);", "}", "", "", "const words = \"Hello\";",
   "", "", "function draw() {", "  const t = words;", "  return t;", "}", "", "", "const old = ls.get(\"gl.old\");", "", "", "const last = 9;", ""].join("\n");
 const T = "tools/test/cases/a.js";
@@ -28,7 +32,7 @@ try {
   const text = branch("text", { "app.js": APP.replace("Hello", "Hi"), [T]: "2;\n" }), look = branch("look", { "app.css": "a{color:red}\n", [T]: "2;\n" }), data = branch("data", { "app.js": APP + 'ls.set("gl.old", 1);\n' }), two = branch("two", { "guides.json": "[]\n" });
 
   /* ---- the lock, on two commits ---- */
-  process.chdir(dir); const L = (name, files, from) => lock(base, branch(name, files, from)), app = (a, b) => ({ "app.js": APP.replace(a, b) }), held = (what, r, re) => check("lock: " + what, r.hold.length > 0 && re.test(r.hold.join("; ")), r), free = (what, r) => check("no lock: " + what, r.hold.length === 0, r);
+  process.chdir(dir); const L = (name, files, from) => lock(base, branch(name, files, from, false)), app = (a, b) => ({ "app.js": APP.replace(a, b) }), held = (what, r, re) => check("lock: " + what, r.hold.length > 0 && re.test(r.hold.join("; ")), r), free = (what, r) => check("no lock: " + what, r.hold.length === 0, r);
   free("a text", lock(base, text)); free("a function that writes nothing", L("f1", app("  return t;", "  return t + 1;"))); free("a test and an outside tool", L("f2", { [T]: "3;\n", "tools/other.js": 'ls.set("gl.x", 1);\n' }));
   let r = lock(base, look); check("no lock: a look, and it says so", r.hold.length === 0 && r.look, r); check("a text is no look", !lock(base, text).look);
   held("new saved data", L("k1", { "app.js": APP + 'x = ls.get("gl.fresh");\n' }), /new saved data/); held("a new sheet cell", L("k2", { "app.js": APP + 'x = get("Log!BZ5");\n' }), /sheet: new cells/); held("the sheet's own files", L("k3", { "SHEET.md": "x\n" }), /sheet: SHEET/);
@@ -88,7 +92,7 @@ try {
   const css = body => ({ "pulls/1": pr(1, "look", look, { body }), [`commits/${look}/check-runs`]: checks(), [`commits/${look}/statuses`]: [status(NOTE)] }); no("a safe fix cannot change the look: the files", gate(css(SAFE)), /HOLD .*look/, 1); yes("a look with Kyle's yes", gate(css(KYLE)));
 
   const locked = { "pulls/1": pr(1, "data", data), [`commits/${data}/check-runs`]: checks(), [`commits/${data}/statuses`]: [status(NOTE)] }; r = gate(locked); no("saved data is held, also with Kyle's yes and a good review", r, /HOLD .*save or send data/, 1);
-  const note = (r.notes[0] || { body: [""] }).body[0]; check("the comment has the agreed words and the footer", /^body=\*\*Held: [^*]+\.\*\* The lead merges it after Kyle's own yes\.\n/.test(note) && note.endsWith("\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"), note);
+  const note = (r.notes[0] || { body: [""] }).body[0]; check("the comment has the agreed words and the footer", /^body=\*\*Held: [^*]+\.\*\* The lead checks it and merges it by hand\. A change to saved data or the sheet needs Kyle's own yes first\.\n/.test(note) && note.endsWith("\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"), note);
   no("one comment for each head", gate({ ...locked, "issues/1/comments": [{ body: note.slice(5) }] }), /HOLD/); no("a new head gets a new one", gate({ ...locked, "issues/1/comments": [{ body: note.slice(5).replace(data, text) }] }), /HOLD/, 1); no("--dry writes no comment", gate(locked, [], "--dry"), /HOLD/);
   const closed = { ...mine({ body: KYLE + "\nFixes #7" }), "issues/7": { state: "closed", title: "x" } }; no("check-branch.js says STOP", gate(closed), /HOLD .*check-branch\.js stops it: issue 7/, 1); no("check-branch.js says UNKNOWN", gate({}, [{ on: "state=closed", times: 9 }]), /WAIT .*no clear answer/);
 
