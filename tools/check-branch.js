@@ -4,17 +4,39 @@
    STOP = do not review or merge. ASK = Kyle must have said yes to this. READ = the reviewer looks at these lines.
    UNKNOWN = git or GitHub did not answer. Exit code: 0 = no STOP and no UNKNOWN, 1 = STOP, 2 = UNKNOWN. */
 const { spawnSync } = require("child_process");
-const run = (cmd, args, input) => spawnSync(cmd, args, { encoding: "utf8", input, maxBuffer: 1 << 28 });
-const git = (...a) => { const r = run("git", ["-c", "core.quotePath=false", ...a]); if (r.status) throw new Error("git " + a[0] + ": " + (r.stderr || "").trim().split("\n").pop()); return r.stdout.trim(); };
+const run = (cmd, args, input) => spawnSync(cmd, args, { encoding: "utf8", input, maxBuffer: 1 << 28, timeout: 60000 });
+const git = (...a) => { const r = run("git", ["-c", "core.quotePath=false", ...a]); if (r.status !== 0) throw new Error("git " + a[0] + ": " + (r.stderr || "").trim().split("\n").pop()); return r.stdout.trim(); };
 const lines = s => s.split("\n").filter(Boolean), uniq = a => [...new Set(a)], some = (a, n = 6) => a.slice(0, n).join(", ") + (a.length > n ? ` and ${a.length - n} more` : "");
 const MAIN = "refs/remotes/origin/main", DAY = 864e5, FRESH = 3 * DAY;
 const args = process.argv.slice(2), merging = args.includes("--merge"), arg = args.find(a => !a.startsWith("--"));
 const out = [], say = (kind, text) => { out.push(kind); console.log(kind.padEnd(8) + text); };
 const slug = () => (/[/:]([^/:]+\/[^/]+?)(?:\.git)?$/.exec(git("remote", "get-url", "origin")) || [])[1];
-const gh = path => { const r = run("gh", ["api", `repos/${slug()}/${path}`]); if (r.status) throw new Error("GitHub: " + (r.stderr || r.error || "no answer").toString().trim().split("\n").pop()); return JSON.parse(r.stdout); };
+const gh = path => { const r = run("gh", ["api", `repos/${slug()}/${path}`]); if (r.status !== 0) throw new Error("GitHub: " + (r.stderr || r.error || "no answer").toString().trim().split("\n").pop()); return JSON.parse(r.stdout); };
 /* the files that clash when b joins a, [] when they join */
 const clash = (a, b) => { const r = run("git", ["-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", a, b]); if (r.status > 1 || r.status === null) throw new Error("git merge-tree: " + r.stderr.trim()); const l = lines(r.stdout); return { tree: l[0], files: r.status ? uniq(l.slice(1)) : [] }; };
 
+/* what the change touches; the tools and tests are not the app. tools/merge-gate.js asks this too */
+const touches = (base, main, me, say) => {
+  const files = lines(git("diff", "--name-only", base, me)).filter(f => !/^(tools|tests|\.github)\//.test(f)), APP = ["--", "*.js", ":!tools", ":!tests"];
+  const diff = lines(git("diff", "-U0", "--text", "--no-renames", base, me, ...APP)).filter(l => /^[+-](?![+-]{2} )/.test(l)), added = diff.filter(l => l[0] === "+").join("\n");
+  /* the words of one kind in the added lines that main does not have */
+  const fresh = (re, clean = x => x.replace(/["'`]/g, "")) => { const r = run("git", ["grep", "-hoE", re, main, ...APP]); if (r.status > 1) throw new Error("git grep: " + r.stderr); const has = new Set(lines(r.stdout).map(clean)); return uniq((added.match(new RegExp(re, "g")) || []).map(clean)).filter(x => !has.has(x)); };
+  const keys = [...fresh("[\"'`]g[lk]\\.[A-Za-z0-9_.]+"), ...fresh("settings([?]?[.]|([?][.])?[[][\"'`])[A-Za-z_][A-Za-z0-9_]*", x => "settings." + /\w+$/.exec(x)[0]), ...fresh("(ls[.]set|setItem)[(][\"'`][A-Za-z0-9_.]+", x => /[\w.]+$/.exec(x)[0]).filter(x => !/^g[lk]\./.test(x)), ...fresh("Store\\.set\\([\"'`][A-Za-z0-9_]+")];
+  if (keys.length) say("ASK", "new saved data on the phone: " + some(keys, 12));
+  /* a cell address gives its tab with the first and the last column: Log!A5:AV700 is Log!A and Log!AV. A tab name from the code keeps the name of its variable: (NB_TAB)!A */
+  const TAB = "([A-Za-z_][A-Za-z0-9_.]*([(][^()]*[)]|[[][A-Za-z0-9_.]+\\])* *[+] *[\"'`]|([$][{][^}]*[}]|[A-Za-z0-9 ])+)'?!", ROW = "([$]?[0-9]+|[$][{][^}]*[}]|[\"'`]([^\"'`]{1,60}[\"'`])?)", END = ":([$]?[A-Z]{1,2}|[$][{][^}]*[}])";
+  const tabOf = x => x.slice(0, x.lastIndexOf("!")).replace(/^(.+?) *\+ *["'`]$/, "($1)").replace(/\$\{([^}]*)\}/g, "($1)").replace(/'$/, "").trim();
+  const cell = n => x => { const at = x.lastIndexOf("!"), m = /^!\$?([A-Z]{1,2}).*?(?::\$?([A-Z]{1,2}|\$\{.*))?$/.exec(x.slice(at)); return m && m[n] ? tabOf(x) + "!" + m[n] : ""; }, addr = `${TAB}[$]?[A-Z]{1,2}(${ROW}(${END})?|${END})`;
+  const cols = uniq([...fresh(addr, cell(1)), ...fresh(addr, cell(2)), ...fresh("[\"'`]:[$]?[A-Z]{1,2}[\"'`0-9$]", x => "(part)!" + /[A-Z]+/.exec(x)[0])].filter(Boolean)), sheet = files.filter(f => /^(template\.json|SHEET\.md)$/.test(f)), layout = diff.filter(l => /\b(UPGRADES|LAYOUT_BASE)\b/.test(l)).length;
+  if (cols.length || sheet.length || layout) say("ASK", "sheet: " + [cols.length && "new cells " + some(cols, 12), ...sheet, layout && "the list of layout steps"].filter(Boolean).join("; "));
+  const save = diff.filter(l => /\bls\.(set|del)\(|\b(enqueue\w*|saveSettings|flush|(set|gym)Sync(Soon)?)\(|\bapi\(\s*["'`](POST|PUT|PATCH|DELETE)\b|\bmethod:\s*["'`](POST|PUT|PATCH|DELETE)\b|\baddSheet\b|\bqueue\s*=|\bqueue\.(push|splice|shift|length\s*=)|\bindexedDB\b|\bsetItem\(|\blocalStorage(\[|\.(removeItem|clear)\()|\bsettings(\??\.\w+|(\?\.)?\[[^\]]*\])+\??\.(push|unshift|splice|pop|shift|sort|reverse|fill)\(|Object\.assign\(settings\b|\bsettings(\.\w+|\[[^\]]*\])+\s*((\?\?|\|\||&&|[-+*/%])?=[^=>]|\+\+|--)|(\bdelete\s+|\+\+|--)settings\b|Store\.(put|set)\(/.test(l));
+  if (save.length) say("READ", `${save.length} changed lines that save or send data, for example: ${save[0].slice(0, 140)}`);
+  const made = fresh("[A-Za-z0-9}\"'`]'?!([$][{][^}]*[}]|[\"'`] *[+] *[A-Za-z_][A-Za-z0-9_.]*[(]?)", x => x);
+  if (made.length) say("READ", "a sheet column that the code works out: " + some(made.map(x => x.slice(0, 60))));
+  const look = files.filter(f => /\.css$|^(icons|fonts|cards|pics)\/|\.svg$/.test(f)), html = diff.filter(l => /class="|style="|<svg/.test(l)).length + files.filter(f => /\.html$/.test(f)).length;
+  if (look.length) say("ASK", "the look: " + some(look)); if (html) say("READ", `${html} changed lines or pages draw something on the screen`);
+  if (!keys.length && !cols.length && !sheet.length && !layout && !save.length && !made.length && !look.length && !html) say("OK", "found no saved data change, no sheet cell and no look");
+};
 const check = () => {
   git("fetch", "--quiet", "--no-tags", "--prune", ...(git("rev-parse", "--is-shallow-repository") === "true" ? ["--unshallow"] : []), "origin", "+refs/heads/*:refs/remotes/origin/*");
   let open = null, closed = [];
@@ -51,28 +73,12 @@ const check = () => {
     if (old.length) say("OK", "not compared, because they do not join with main themselves: " + some(old)); }
   }
 
-  /* what the change touches; the tools and tests are not the app */
-  const files = lines(git("diff", "--name-only", base, me)).filter(f => !/^(tools|tests|\.github)\//.test(f)), APP = ["--", "*.js", ":!tools", ":!tests"];
-  const diff = lines(git("diff", "-U0", "--no-renames", base, me, ...APP)).filter(l => /^[+-](?![+-]{2} )/.test(l)), added = diff.filter(l => l[0] === "+").join("\n");
-  /* the words of one kind in the added lines that main does not have */
-  const fresh = (re, clean = x => x.replace(/["'`]/g, "")) => { const r = run("git", ["grep", "-hoE", re, main, ...APP]); if (r.status > 1) throw new Error("git grep: " + r.stderr); const has = new Set(lines(r.stdout).map(clean)); return uniq((added.match(new RegExp(re, "g")) || []).map(clean)).filter(x => !has.has(x)); };
-  const keys = [...fresh("[\"'`]g[lk]\\.[A-Za-z0-9_.]+"), ...fresh("settings([?]?[.]|([?][.])?[[][\"'`])[A-Za-z_][A-Za-z0-9_]*", x => "settings." + /\w+$/.exec(x)[0]), ...fresh("(ls[.]set|setItem)[(][\"'`][A-Za-z0-9_.]+", x => /[\w.]+$/.exec(x)[0]).filter(x => !/^g[lk]\./.test(x)), ...fresh("Store\\.set\\([\"'`][A-Za-z0-9_]+")];
-  if (keys.length) say("ASK", "new saved data on the phone: " + some(keys, 12));
-  /* a cell address gives its tab with the first and the last column: Log!A5:AV700 is Log!A and Log!AV. A tab name from the code keeps the name of its variable: (NB_TAB)!A */
-  const TAB = "([A-Za-z_][A-Za-z0-9_.]*([(][^()]*[)]|[[][A-Za-z0-9_.]+\\])* *[+] *[\"'`]|([$][{][^}]*[}]|[A-Za-z0-9 ])+)'?!", ROW = "([$]?[0-9]+|[$][{][^}]*[}]|[\"'`]([^\"'`]{1,60}[\"'`])?)", END = ":([$]?[A-Z]{1,2}|[$][{][^}]*[}])";
-  const tabOf = x => x.slice(0, x.lastIndexOf("!")).replace(/^(.+?) *\+ *["'`]$/, "($1)").replace(/\$\{([^}]*)\}/g, "($1)").replace(/'$/, "").trim();
-  const cell = n => x => { const at = x.lastIndexOf("!"), m = /^!\$?([A-Z]{1,2}).*?(?::\$?([A-Z]{1,2}|\$\{.*))?$/.exec(x.slice(at)); return m && m[n] ? tabOf(x) + "!" + m[n] : ""; }, addr = `${TAB}[$]?[A-Z]{1,2}(${ROW}(${END})?|${END})`;
-  const cols = uniq([...fresh(addr, cell(1)), ...fresh(addr, cell(2)), ...fresh("[\"'`]:[$]?[A-Z]{1,2}[\"'`0-9$]", x => "(part)!" + /[A-Z]+/.exec(x)[0])].filter(Boolean)), sheet = files.filter(f => /^(template\.json|SHEET\.md)$/.test(f)), layout = diff.filter(l => /\b(UPGRADES|LAYOUT_BASE)\b/.test(l)).length;
-  if (cols.length || sheet.length || layout) say("ASK", "sheet: " + [cols.length && "new cells " + some(cols, 12), ...sheet, layout && "the list of layout steps"].filter(Boolean).join("; "));
-  const save = diff.filter(l => /\bls\.(set|del)\(|\b(enqueue\w*|saveSettings|flush|(set|gym)Sync(Soon)?)\(|\bapi\(\s*["'`](POST|PUT|PATCH|DELETE)\b|\bmethod:\s*["'`](POST|PUT|PATCH|DELETE)\b|\baddSheet\b|\bqueue\s*=|\bqueue\.(push|splice|shift|length\s*=)|\bindexedDB\b|\bsetItem\(|\blocalStorage(\[|\.(removeItem|clear)\()|\bsettings(\??\.\w+|(\?\.)?\[[^\]]*\])+\??\.(push|unshift|splice|pop|shift|sort|reverse|fill)\(|Object\.assign\(settings\b|\bsettings(\.\w+|\[[^\]]*\])+\s*((\?\?|\|\||&&|[-+*/%])?=[^=>]|\+\+|--)|(\bdelete\s+|\+\+|--)settings\b|Store\.(put|set)\(/.test(l));
-  if (save.length) say("READ", `${save.length} changed lines that save or send data, for example: ${save[0].slice(0, 140)}`);
-  const made = fresh("[A-Za-z0-9}\"'`]'?!([$][{][^}]*[}]|[\"'`] *[+] *[A-Za-z_][A-Za-z0-9_.]*[(]?)", x => x);
-  if (made.length) say("READ", "a sheet column that the code works out: " + some(made.map(x => x.slice(0, 60))));
-  const look = files.filter(f => /\.css$|^(icons|fonts|cards|pics)\/|\.svg$/.test(f)), html = diff.filter(l => /class="|style="|<svg/.test(l)).length + files.filter(f => /\.html$/.test(f)).length;
-  if (look.length) say("ASK", "the look: " + some(look)); if (html) say("READ", `${html} changed lines or pages draw something on the screen`);
-  if (!keys.length && !cols.length && !sheet.length && !layout && !save.length && !made.length && !look.length && !html) say("OK", "found no saved data change, no sheet cell and no look");
+  touches(base, main, me, say);
 };
-try { check(); } catch (e) { say("UNKNOWN", e.message); }
-const code = out.includes("STOP") ? 1 : out.includes("UNKNOWN") ? 2 : 0;
-console.log(code === 1 ? "RESULT  STOP" : code ? "RESULT  UNKNOWN, run it again" : `RESULT  GO${out.includes("ASK") ? ", if Kyle said yes to each ASK line" : ""}`);
-process.exit(code);
+module.exports = { touches };
+if (require.main === module) {
+  try { check(); } catch (e) { say("UNKNOWN", e.message); }
+  const code = out.includes("STOP") ? 1 : out.includes("UNKNOWN") ? 2 : 0;
+  console.log(code === 1 ? "RESULT  STOP" : code ? "RESULT  UNKNOWN, run it again" : `RESULT  GO${out.includes("ASK") ? ", if Kyle said yes to each ASK line" : ""}`);
+  process.exit(code);
+}
