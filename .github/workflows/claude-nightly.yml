@@ -6,7 +6,7 @@
 #                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
 #   flaky  Tuesday night          job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
-#                                 pushes that branch and opens a pull request (Kyle merges)
+#                                 pushes that branch and opens a pull request (merge: CONTRIBUTING.md, rule 5)
 # Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to a PR.
 # Claude jobs get read-only repository access. Writes (spending ledger, the flaky branch) happen in separate jobs that
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
@@ -385,7 +385,7 @@ jobs:
           git commit -q -m "$(head -1 /tmp/handoff/pr.md)"
           git push origin "HEAD:refs/heads/$b"
           title=$(head -1 /tmp/handoff/pr.md); tail -n +2 /tmp/handoff/pr.md > /tmp/body.md
-          printf '\n\nMade by the weekly Claude flaky-test job (%s). Merge only with Kyle'"'"'s OK. Tests start on the next push to this branch.\n' "$RUN_URL" >> /tmp/body.md
+          printf '\n\nMade by the weekly Claude flaky-test job (%s). Merge only under rule 5 of CONTRIBUTING.md, after a separate review. Tests start on the next push to this branch.\n' "$RUN_URL" >> /tmp/body.md
           gh api "repos/$R/pulls" -f title="$title" -f head="$b" -f base=main -F body=@/tmp/body.md --jq .html_url \
             || gh api "repos/$R/issues" -f title="Flaky-test fix ready on branch $b" -F body=@/tmp/body.md -f "labels[]=flaky" --jq .html_url
 
