@@ -57,8 +57,8 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   s = await h.ev(`(async () => { const all = ${BACK}, out = [all.length]; for (const n of [3, Math.ceil(all.length / 2)]) { rows.forEach(x => { if (x.week === 4 && rvSlot(x) === 2) x.vr = all.indexOf(x.plain) >= n ? "Other gym" : ""; }); await new Promise(r => setTimeout(r)); out.push([rsApi.perf(4, 2).lifts.length, sugOf(4, 2)]); } return out; })()`);
   check('under half of the lifts compared: HOLD; half: ADD', s[0] > 6 && s[1][0] === 3 && /not enough/.test(s[1][1]) && s[2][1] === 'ADD', s);
   // a plan with only 2 lifts for a muscle needs both; one lift on two machines is one lift
-  s = await h.ev(`(async () => { const all = ${BACK}, keep = rows; const go = async f => { rows = keep.filter(x => rvSlot(x) !== 2 || f(x)); rows.forEach(x => { x.vr = ""; }); await new Promise(r => setTimeout(r)); return sugOf(4, 2); }; const a = await go(x => all.indexOf(x.plain) < 2), b = await go(x => all.indexOf(x.plain) < 1); const c = await go(x => all.indexOf(x.plain) < 2 && !(x.week === 4 && x.plain === all[1] && (x.s.forEach(z => { z.reps = ""; }), 0))); rows = keep; return [a, b, c]; })()`);
-  check('a plan with 2 lifts for a muscle: both = ADD; 1 lift, or 1 of the 2 = not enough', s[0] === 'ADD' && /not enough/.test(s[1]) && /not enough/.test(s[2]), s);
+  s = await h.ev(`(async () => { const all = ${BACK}, keep = rows; const go = async f => { rows = keep.filter(x => rvSlot(x) !== 2 || f(x)); rows.forEach(x => { x.vr = ""; }); await new Promise(r => setTimeout(r)); return sugOf(4, 2); }; const a = await go(x => all.indexOf(x.plain) < 2), b = await go(x => all.indexOf(x.plain) < 1); const d = await go(x => { const i = all.indexOf(x.plain); if (i === 2) { x.added = true; x.vr = "New"; } return i < 2 || (i === 2 && x.week === 4); }); const c = await go(x => all.indexOf(x.plain) < 2 && !(x.week === 4 && x.plain === all[1] && (x.s.forEach(z => { z.reps = ""; }), 0))); rows = keep; return [a, b, c, d]; })()`);
+  check('a plan with 2 lifts for a muscle: both = ADD, also with a lift added by hand; 1 lift, or 1 of the 2 = not enough', s[0] === 'ADD' && s[3] === 'ADD' && /not enough/.test(s[1]) && /not enough/.test(s[2]), s);
   await h.browser.close();
 
   // assisted machine: less help is progress; bodyweight lift: the body counts; RIR 99 is held to 5; an earlier block counts
@@ -66,8 +66,8 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   const one = n => `(() => { const x = rows.filter(r => r.week === 4 && r.plain === ${JSON.stringify(n)}).pop(); return rsApi.perf(4, rvSlot(x)).lifts.find(l => l.n === x.plain).d; })()`;
   s = await h.ev(one('Assisted pull-up machine')); check('assisted pull-up with less help each week goes up', s > 0.02, s);
   s = await h.ev(`(async () => { rows.filter(r => r.week === 4 && r.plain === "Pec deck").forEach(x => { x.s[0].rir = "99"; }); await new Promise(r => setTimeout(r)); return ${one('Pec deck')}; })()`); check('RIR 99 counts as 5', s > 0 && s < 0.12, s);
-  s = await h.ev(`(async () => { const w4 = rows.filter(r => r.week === 4); hrows = rows.filter(r => r.week > 0 && r.week < 4).map(r => ({ ...r, arch: 1, bw: r.week, week: r.week })); rows = w4; await new Promise(r => setTimeout(r)); const a = rsApi.perf(4, 0).lifts.length; hrows.forEach(y => { y.s = y.s.map(z => ({ ...z, rir: "4" })); }); await new Promise(r => setTimeout(r)); return [a, rsApi.perf(4, 0).lifts.length]; })()`);
-  check('uses in the block before count; its easy weeks do not', s[0] >= 3 && s[1] === 0, s); await h.browser.close();
+  s = await h.ev(`(async () => { const w4 = rows.filter(r => r.week === 4); hrows = rows.filter(r => r.week > 0 && r.week < 4).map(r => ({ ...r, arch: 1, bw: r.week, week: r.week - 3 })); rows = w4; await new Promise(r => setTimeout(r)); const a = rsApi.perf(4, 0).lifts.length; hrows.forEach(y => { y.s = y.s.map(z => ({ ...z, rir: "4" })); }); await new Promise(r => setTimeout(r)); const y = hrows.find(r => r.week === 0 && r.day === "D1"), z = hrows.find(r => r.week === -1 && r.day === "D1"); return [a, rsApi.perf(4, 0).lifts.length, dnum(y) - dnum(z)]; })()`);
+  check('uses in the block before count, 7 days a week; its easy weeks do not', s[0] >= 3 && s[1] === 0 && s[2] === 7, s); await h.browser.close();
   h = await ready(await at({ 1: 1, 2: 1, 3: 1, 4: 1 }, undefined, {}, D => D.log.forEach(r => { if (r[26] === 'Weighted pull-up' && +r[0] > 0 && +r[0] < 5) put(r, r[0] === '4' ? 5 : 2.5, 10, 1); })));
   s = await h.ev(one('Weighted pull-up')); check('weighted pull-up +2.5 to +5 kg: a few percent, not 100%', s > 0.01 && s < 0.06, s); await h.browser.close();
 
@@ -80,6 +80,17 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   check('no file: no suggestion shown and no decision saved', !wr().length && await h.page.evaluate(() => /Suggested: –/.test(document.querySelector('.sunrv').textContent) && /did not load/.test(document.querySelector('.sunrv').textContent)), wr());
   off = false; await h.ev('render(); 1'); await h.page.waitForTimeout(900);
   check('the file is there again: the 04:00 decisions are saved once', wr().length === 4, wr()); await h.browser.close();
+
+  // Accept all while the file still loads: two taps save once; another week on the screen = nothing is saved there
+  for (const move of [false, true]) {
+    let go, wait = false; const gate = new Promise(r => { go = r; });
+    h = await open({ now: '2027-01-08T12:00:00', hash: '#progress/review', token: true, mut: build({ 1: 1, 2: 1.02, 3: 1.04, 4: 1.06 }), route: page => page.route('**/review-sets.js*', async r => { if (wait) await gate; await r.fallback(); }) });
+    for (let k = 0; k < 40 && wr().length < 4; k++) await h.page.waitForTimeout(250); wait = true; const n0 = wr().length;   // first the 04:00 decisions of week 3 await h.ev('setTab = true; rsApi = null; rsLoad.p = null; pWeek = 3; render(); 1');
+    await h.page.evaluate(() => { const b = document.querySelector('[data-act=acceptall]'); b.click(); b.click(); });
+    if (move) await h.ev('pWeek = 2; render(); 1');
+    go(); await h.page.waitForTimeout(1200);
+    check(move ? 'Accept all, then another week before the file loads: nothing saved' : 'Accept all twice while the file loads: saved once', wr().length - n0 === (move ? 0 : 4), wr()); await h.browser.close();
+  }
 
   // joint pain 6+ still cuts without evidence
   h = await ready(await at({ 1: 1, 2: 1, 3: 1, 4: 1 }, w => w === 4 ? 'Holiday gym' : '', {}, D => { D.review[4][22] = '7'; }));

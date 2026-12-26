@@ -46,11 +46,11 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   await h.browser.close();
   // soreness: the 1-5 scale only
   h = await open({ now: '2026-12-20T18:00:00', hash: '#today' });
-  const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness
+  await h.ev('rsLoad().then(() => 1)'); const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness
     D.daily.forEach((r, i) => { while (r.length <= c) r.push(""); r[2] = ix.includes(i) ? "5" : ""; });
     for (let i = Math.max(0, ix[0] - 28); i < ix[0]; i++) { const r = D.daily[i]; while (r.length <= c) r.push(""); r[c] = "2"; }
     const set = v => ix.forEach(i => { const r = D.daily[i]; while (r.length <= c) r.push(""); r[c] = v; });
-    set("4 out of 5"); const a = soreAbove(5, "Chest"); set("4"); const b = soreAbove(5, "Chest"); set("2"); const d = soreAbove(5, "Chest"); return [a, b, d]; })()`);
+    set("4 out of 5"); const a = rsApi.soreAbove(5, "Chest"); set("4"); const b = rsApi.soreAbove(5, "Chest"); set("2"); const d = rsApi.soreAbove(5, "Chest"); return [a, b, d]; })()`);
   check('soreness "4 out of 5" is not read as 45 (the sheet average skips it too); 4 on a normal of 2 still counts', JSON.stringify(s) === '[false,true,false]', s);
   await h.browser.close();
 })();

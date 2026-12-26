@@ -20,7 +20,7 @@
 "use strict";
 window.GN_RS_V = "1.381.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
-const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty, retW, dayRows, esc, nice, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, assistK, bwLift, bwNow, bwAt, rirOf, setBad } = G;
+const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty, retW, dayRows, esc, nice, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, assistK, bwLift, bwNow, bwAt, rirOf, setBad, dval, soreCol } = G;
 const awFrom = () => { const a = (settings.revSets || {}).aw; return a && setsFxKey().endsWith("|" + a.b) ? +a.w || 0 : 0; };
 const rvOn = () => !CV() && (setsFixed() || awFrom() > 0) && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
 function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
@@ -87,7 +87,7 @@ function change(x) {   // null: nothing to compare this lift with
 function perf(list) {   // one line per lift and machine, also when it was trained twice
   const by = new Map(); for (const x of list) { if (!loggedSets(x)) continue; const k = x.plain + "|" + vk(x), o = by.get(k) || by.set(k, { n: x.plain, m: vk(x), c: [] }).get(k), c = change(x); if (c) o.c.push(c); }
   const lifts = [...by.values()].filter(o => o.c.length).map(o => ({ n: o.n, m: o.m, d: o.c.reduce((a, c) => a + c.d, 0) / o.c.length, ago: o.c[o.c.length - 1].ago })), of = by.size;
-  const need = Math.min(3, Math.max(2, new Set(list.map(x => x.plain)).size));   // a plan with only 2 lifts for a muscle needs both
+  const need = Math.min(3, Math.max(2, new Set(list.filter(x => !x.added).map(x => x.plain)).size));   // a plan with only 2 lifts for a muscle needs both
   return { lifts, of, ok: new Set(lifts.map(l => l.n)).size >= need && lifts.length * 2 >= of, pct: lifts.length ? lifts.reduce((a, l) => a + Math.max(-CAP, Math.min(CAP, l.d)), 0) / lifts.length : null };
 }
 const inSlot = (w, k) => G.rows.filter(x => x.week === w && rvSlot(x) === k), grp = (w, k) => perf(inSlot(w, k)), day = (w, c) => perf(G.rows.filter(x => x.week === w && x.day === c));
@@ -114,5 +114,17 @@ function work(w) {   // hard sets stand alone: a new machine or gym never change
   const all = v => [0, 1, 2, 3].reduce((a, k) => a + hard(v, k), 0), open = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"].filter(c => dayRows(w, c).length && !dayRows(w, c).some(loggedSets));
   return `<p class="sub" id="rvwork">Hard sets this week: <b>${sets(all(w))}</b>${w > 1 ? `, last week ${sets(all(w - 1))}` : ""}.${open.length ? ` Not done: ${open.join(", ")}.` : ""} Each lift is compared with its last 3 uses on the same machine. A muscle needs 3 compared lifts (2 if the plan has only 2) and half of its lifts, or its sets stay the same.</p>`;
 }
-return { sug, line, why, work, dayTxt, dayCov, perf: grp, sets: rvSets, of: rvSetsOf, on: rvOn, mode: loadSetsMode, again() { loadSetsMode.seen = null; }, fit };
+/* Weekly suggestion, rule R5 (Recovery Encyclopedia 24.3): HOLD sets for a muscle only when its soreness that week is
+   above the person's own baseline AND a lift of that muscle was under par 2 sessions in a row (R4). This replaces
+   "weekly soreness average 3 or more = HOLD".
+   Baseline = median of that muscle's ratings in the 28 days before the week (6 ratings or more); above = 1 point or more. */
+function soreAbove(w, g) {
+  const col = soreCol()[g]; if (!col || !G.D) return false;
+  const ix = G.D.daily.map((_, i) => i).filter(i => String(dval(i, "C")) === String(w)), wk = ix.map(i => sc5(dval(i, col))).filter(v => v != null); if (!wk.length) return false;
+  const base = []; for (let i = Math.max(0, ix[0] - 28); i < ix[0]; i++) { const v = sc5(dval(i, col)); if (v != null) base.push(v); }
+  if (base.length < 6) return false;
+  base.sort((a, b) => a - b); const med = (base[Math.floor((base.length - 1) / 2)] + base[Math.ceil((base.length - 1) / 2)]) / 2;
+  return wk.reduce((a, v) => a + v, 0) / wk.length >= med + 1;
+}
+return { sug, soreAbove, line, why, work, dayTxt, dayCov, perf: grp, sets: rvSets, of: rvSetsOf, on: rvOn, mode: loadSetsMode, again() { loadSetsMode.seen = null; }, fit };
 };
