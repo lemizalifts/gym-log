@@ -2513,6 +2513,7 @@ async function saveCells() {
   updateSecTicks();
   if (route === "today" && allIn(dayParts(i)) && !document.querySelector(".plancard.alldone")) render();
 }
+const bhTile = i => { const el = document.querySelector('.f[data-col="BH"]'); if (el && rsApi) { el.querySelector(".ro").textContent = roTxt(i, "BH"); el.querySelector(".u").textContent = rsApi.dayCov(+dval(i, "C"), dval(i, "G")); } };   // in place: a redraw of Today would cut its opening animations
 async function refreshDailyRow(i) {
   try {
     const at = performance.now(), [v] = await getRanges([`Daily!A${D0 + i}:BP${D0 + i}`]);   // to BP, as loadAll reads it: hunger is BL, session times BM to BP
@@ -2521,7 +2522,7 @@ async function refreshDailyRow(i) {
     for (const f of [...F.morning, ...F.training, ...F.day]) {
       if (f.length < 2) continue;
       const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
-      if (f[3] === "ro") { el.querySelector(".ro").textContent = roTxt(i, f[0]); if (f[0] === "BH" && rsApi) el.querySelector(".u").textContent = rsApi.dayCov(+dval(i, "C"), dval(i, "G")); }
+      if (f[0] === "BH") bhTile(i); else if (f[3] === "ro") el.querySelector(".ro").textContent = roTxt(i, f[0]);
       else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = (f[0] === "AC" && num(dval(i, "AC")) === sleepAutoOf(i).AC ? esc(SLEEP_NOTE) + " · " : "") + `${f[4].autoL}: <b>${esc(a)}</b>`; }
     }
   } catch (_) {}
@@ -4506,7 +4507,7 @@ const isDlRow = y => isDl(y.week) || grpDl(y) || !y.arch && !!retW(y.week);   //
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, dayRows, esc, nice, get hrows() { return hrows; }, assistK, bwLift, bwNow, bwAt, rirOf, setBad }); rsApi.sets(); if ((rows.some(x => x.setsPlan != null) || document.querySelector('.sunrv,[data-col="BH"]')) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, dayRows, esc, nice, get hrows() { return hrows; }, assistK, bwLift, bwNow, bwAt, rirOf, setBad }); rsApi.sets(); if (route === "today") bhTile(tDay); if ((rows.some(x => x.setsPlan != null) || document.querySelector(".sunrv")) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function rvSets() { if (rsApi) rsApi.sets(); else if (D && ((ls.get("gl.setsfx", null) || {}).fixed || (settings.revSets || {}).aw)) rsLoad(); }
 function rvMark(app, fresh) {
