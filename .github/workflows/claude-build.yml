@@ -5,13 +5,13 @@
 #   push   runs none of Claude's files: puts the patch on a new branch claude/build-<issue> and comments on the issue.
 # No job here opens or merges a pull request, sets a label "verified" or pushes to main. A thread opens the pull request
 # in its queue slot (tests do not start on one that GitHub's own token opens), and a checker grades it.
-# Brakes: one build at a time, nothing new while 4 builds wait for a merge, $8 a run, $16 a day,
-# $43 in all.
+# Brakes: one build at a time, nothing new while 8 builds wait for a merge (a branch of a closed issue does not
+# wait), $6 a run, $16 a day, $75 in all.
 # An issue line "Port-branch: claude/<name>" puts that branch's change on today's main first; Claude repairs the clashes.
 name: Claude build
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"
   pull_request:
     types: [labeled]
   workflow_dispatch:
@@ -43,8 +43,9 @@ jobs:
           pr() { gh api "repos/$R/pulls?state=all&head=${R%/*}:$1" --jq '.[0] | select(.) | [.head.ref, .state] | @tsv'; }
           while read -r b; do pr "$b"; done < /tmp/branches.txt > /tmp/prs.tsv
           open=$(grep -cE '^claude/build-[0-9]+[[:space:]]open$' /tmp/prs.tsv || true)
-          new=$(cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt | wc -l || true)
-          if [ $((open + new)) -ge 4 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt > /tmp/no-pr.txt || true
+          new=0; while read -r b; do s=$(gh api "repos/$R/issues/${b##*-}" --jq .state); [ "$s" = closed ] || new=$((new + 1)); done < /tmp/no-pr.txt
+          if [ $((open + new)) -ge 8 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api "repos/$R/issues?state=open&labels=build&creator=lemizalifts&sort=created&direction=asc&per_page=100" \
             --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' | sort -n > /tmp/queue.txt
           n=""; for i in $(cat /tmp/queue.txt); do
@@ -73,9 +74,9 @@ jobs:
         with:
           job: build
           model: claude-opus-5-5
-          budget_usd: "8"
+          budget_usd: "6"
           day_cap_usd: "16"
-          month_cap_usd: "43"
+          month_cap_usd: "75"
           max_turns: "200"
           minutes: "95"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(ls:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)"
