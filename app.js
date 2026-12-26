@@ -2813,7 +2813,7 @@ const kgAttr = (n, v) => lbv(n) ? ` data-kg="${esc(v)}"` : "";
 // what a box holds, in kg. A box nobody changed gives back the exact kg it came from, so a second save moves nothing
 function boxKg(n, el) {
   if (!lbv(n)) return el.value; const k = el.dataset.kg; if (k && boxTxt(n, k) === el.value.trim()) return k;
-  const t = setNum(el.value, "lb"); return /^(\d+\.?\d*|\.\d+)$/.test(t) && !/^\d{1,3}\.\d{3}$/.test(t) ? String(lbKg(+t)) : t;
+  const t = setNum(el.value, "lb"); return isNum(t) ? String(lbKg(+t)) : t;
 }
 function setBox(n, el, kg) { const t = kgTxt(n, kg); if (lbv(n)) el.dataset.kg = t; el.value = boxTxt(n, t); }
 const lbReal = (x, v) => { if (!(v > 0.05)) return 0; const a = v / LB, near = g => Math.abs(a - Math.round(a / g) * g) <= 0.012;   // the nearest load in lb that a gym has; a typed one stays
@@ -2908,7 +2908,7 @@ function prevNoLoad(x) {
 }
 document.addEventListener("change", async ev => {
   const el = ev.target; if (!el.dataset || el.dataset.pvload == null) return;
-  const y = rows[+el.dataset.pvload], v = y && lbv(mk(y)) ? boxKg(mk(y), el) : el.value.trim().replace(",", "."); if (!y || num(v) == null || num(v) <= 0) return;
+  const y = rows[+el.dataset.pvload], v = y && setNum(boxKg(mk(y), el), unitOf(mk(y))); if (!y || num(v) == null || num(v) <= 0) return;
   y.load = v; y.s.forEach(z => { if (z.reps !== "") z.load = v; });
   cacheLog(y); render();
   await enqueue([{ range: `Log!H${y.r}`, values: [[textSafe(v)]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y).map(textSafe)] }]);
@@ -4684,10 +4684,12 @@ function dayRoll() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayRoll(); });
 setInterval(dayRoll, 60000);
-function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
+// #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has, or the load of a saved set
+const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || x.s.find(z => z.load)?.load || "";
+function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
-const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
+const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || loadOut(x)));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
 /* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
    stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
@@ -4843,7 +4845,7 @@ function cacheLog(x, kind) {
   recMemo = null;
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
-  else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  else { [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
   while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || ""; }
   ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
@@ -6720,12 +6722,13 @@ new MutationObserver(ms => {
    zero-width space or other digit scripts were refused, "08" and "100." were saved as typed. Thousands commas go, one
    comma is a decimal point (82,5), "1.000,5" is European, the unit the card already shows is dropped, other digits are
    read as 0-9. Anything else (words, ~, ?) stays as typed, so the check after it still refuses it. */
+const isDot = t => /^\d{1,3}\.\d{3}$/.test(t), isNum = t => !isDot(t) && /^(\d+\.?\d*|\.\d+)$/.test(t);
 function setNum(v, u) {
   let t = String(v ?? "").normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g, c => String(c.charCodeAt(0) - (c < "\u06f0" ? 0x660 : c < "\u0966" ? 0x6f0 : 0x966))).trim();
   t = t.replace(/^[£$€]\s*/, "").replace(u === "lb" ? /\s*(lbs?|pounds?)\.?$/i : /\s*(kgs?|kilos?)\.?$/i, "").trim();
-  if (/^\d{1,3}\.\d{3}$/.test(t)) return t;   // "1.000" is 1 or 1000: refused, so it is typed again
+  if (isDot(t)) return t;   // "1.000" is 1 or 1000: refused, so it is typed again
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(",", ".");
-  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? String(+t) : t;
+  return isNum(t) ? String(+t) : t;
 }
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
@@ -7147,8 +7150,7 @@ document.addEventListener("click", async ev => {
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
     const lv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
-    if (lv !== "" && !/^(\d+\.?\d*|\.\d+)$/.test(lv)) { flash(setEl, "Load must be a number from 0 up, for example 22.5."); return; }
-    if (/^\d{1,3}\.\d{3}$/.test(lv)) { flash(setEl, `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.`); return; }   // "1.000" is 1 or 1000
+    if (lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
@@ -7677,7 +7679,7 @@ async function setPlain(x, plain, note) {
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(lbv(mk(x)) ? lbKg(num(t)) : Math.round(num(t) * 0.4536 * 2) / 2);
-  if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
+  if (toKg) { x.load = kgOf(loadOut(x)); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {

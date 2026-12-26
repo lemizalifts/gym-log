@@ -1,0 +1,1 @@
+Clearing a set no longer saves a mistyped weight, such as -20 or abc, to your sheet.
