@@ -22,7 +22,8 @@ function showOnboarding() {
     wear: settings.source || "", wearOther: settings.sourceName || "" };
   GN_SIZE(G_.ob, g);
   if (!G_.ob.wdays.length && G_.ob.days) G_.ob.wdays = (SPLIT_DAYS[G_.ob.days] || []).slice();
-  if (!ls.get("gl.onboarded")) Object.assign(G_.ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
+  const draft = ls.get("gl.obDraft");
+  if (!ls.get("gl.onboarded")) Object.assign(G_.ob, draft && { hAuto: false, wAuto: false }, draft, { t: 0, building: false });   // a reload mid-setup keeps the answers and the step; a draft from before hAuto may hold a size the person set
   if (G_.ob.start && G_.ob.start < isoDay(today0())) { const n = Array.isArray(G_.ob.wdays) && G_.ob.wdays.length ? obStarts()[0] : null; G_.ob.start = n ? isoDay(n) : ""; }   // U11: setup left half done for weeks: a start day picked then is in the past now
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.classList.remove("obpc");
