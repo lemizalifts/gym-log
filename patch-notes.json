@@ -1,4 +1,5 @@
 [
+  ["1.382.0", "2026-12-26", "Performance now compares each lift only with the same machine, so a new gym no longer shows a false drop. The Sunday review adds sets only when it has enough evidence."],
   ["1.381.3", "2026-12-26", "The session recap no longer stops at numbers that are too low."],
   ["1.381.2", "2026-12-26", "On Train, a closed superset no longer covers the words below it."],
   ["1.381.1", "2026-12-26", "The rest timer beep no longer stops music from another app."],

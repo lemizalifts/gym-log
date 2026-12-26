@@ -1,1 +1,0 @@
-Performance now compares each lift only with the same machine, so a new gym no longer shows a false drop. The Sunday review adds sets only when it has enough evidence.
