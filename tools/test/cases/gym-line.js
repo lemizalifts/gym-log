@@ -63,7 +63,8 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
   const own = await P.evaluate(() => { const r = document.querySelector("#deck > .tli").getBoundingClientRect(); return [2, 12, 30].map(y => !!document.elementFromPoint(80, r.top + y)?.closest(".tll")); }); check("a closed first lift gets every tap on its line", own.every(Boolean), own);
   await h.ev('(settings.goals = ["strength"], settings.styles = ["power"], settings.trMode = "str", saveSettings(), render(), 1)'); await P.waitForTimeout(500);
   const o = await P.evaluate(() => [document.querySelector("#view > :first-child").id, !!document.querySelector("#view > .sbdnow")]); const sl = await line(); check("Strength: one line, under the band", Math.abs(sl.band) < 1 && sl.one === "none", sl); check("Strength: the band comes before the squat, bench and deadlift card", o[0] === "gymslot" && o[1], o);
-  await h.ev('(settings.goals = ["muscle"], settings.trMode = "str", saveSettings(), render(), 1)'); await P.waitForTimeout(900);
+  // settings.str = {}: they tapped Strength once (#697: before that, Train opens on Muscle)
+  await h.ev('(settings.goals = ["muscle"], settings.trMode = "str", settings.str = {}, saveSettings(), render(), 1)'); await P.waitForTimeout(900);
   const so = await P.evaluate(() => [!!document.querySelector(".stw"), !!document.querySelector(".hg"), getComputedStyle(document.querySelector("#top")).boxShadow !== "none"]); check("the Strength section has no band, so the line stays in the top bar", so.join() === "true,false,true", so);
   await h.ev('(settings.trMode = "cardio", saveSettings(), render(), 1)'); await P.waitForTimeout(500);
   await P.evaluate(() => { document.querySelector(".gln i").style.width = "50%"; }); const cl = await line(); check("Cardio: one thin line under the band, with no strength sets", Math.abs(cl.band) < 1 && cl.h === 1 && cl.black === "1,0" && /^0,/.test(cl.fill), cl);

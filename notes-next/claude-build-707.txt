@@ -1,0 +1,1 @@
+If Strength is your main style but getting stronger is not your first goal, Train now opens on your planned session instead of an empty Strength page, and Strength opens once you tap it.

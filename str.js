@@ -132,7 +132,14 @@ window.GN_STR = A => {
   }
   function past() { const L = A.strLive().filter(r => isoOf(r[0]) < iso()).sort((a, b) => parseDay(b[0]) - parseDay(a[0])).slice(0, 6); return L.length ? `<section class="card st-c"><h3>Last strength days</h3>${L.map(r => `<div class="st-li"><span>${esc(fmtDate(parseDay(r[0])))}</span><span>${esc(lbl(r[1]))} ${setTx(r[1], best(r))}</span></div>`).join("")}</section>` : ""; }
   function sbdLink(l) { const k = STR_KEY[l], o = k && A.sbdNow()[k]; return `<a class="st-b st-w st-sbd" href="#progress/pl" data-st="sbd" data-v="${k || ""}"><span>${o ? `SBD: ${wt(l, o.e1)} now${A.noMax() ? "" : `, goal ${wt(l, A.plGoal(o))}`}` : "Open SBD"}</span><span aria-hidden="true">›</span></a>`; }
+  /* #697: setup makes Strength the training type when it is the main style, also when the first goal is not strength (then app.js
+     strPlan() is false and Train came here, to an empty section). Someone who never added anything here and never tapped Strength
+     opens on Muscle, their plan: the type changes on this phone only and is not saved. A tap on Strength puts an empty settings.str,
+     so their own tap wins, also after a reload. Coach view saves nothing. app.js is at its size limit, so this lives here. */
+  const unused = () => !settings.str && !((A.D() || {}).str || []).length && (settings.styles || [])[0] === "power" && (settings.goals || [])[0] !== "strength";
+  document.addEventListener("click", ev => { if (ev.target.closest("[data-trsw=str]") && unused() && !A.CV()) edit(() => {}); }, true);   // before app.js switches the type
   function train() {
+    if (unused()) { settings.trMode = "lift"; return queueMicrotask(A.render); }
     day = isoDay(today0());
     if (A.D().str === undefined && !A.PRACTICE()) A.loadStr();
     const L = lifts(); if (!L.includes(cur)) cur = L[0] || "";

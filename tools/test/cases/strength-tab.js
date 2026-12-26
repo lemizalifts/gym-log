@@ -2,7 +2,8 @@
    sheet's "Strength" tab. Muscle numbers never see them; Progress › SBD does. For someone who does not use Strength, that page stays as it was. */
 const { open, check, pass } = require("../lib.js"), { make } = require("../fakesheet.js"), fs = require("fs"), path = require("path");
 const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01" }, NOW = "2026-12-22T16:00:00";
-const SET = x => Object.assign({ styles: ["power"], goals: ["muscle"], exp: "3plus", trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, x);
+// str: {} = a person who tapped Strength once, so Train opens on the section (#697: someone who never did opens on Muscle, train-goal-not-strength.js)
+const SET = x => Object.assign({ styles: ["power"], goals: ["muscle"], exp: "3plus", trMode: "str", str: {}, gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, x);
 const row = (d, l, p, m, f, ...s) => [d, l, p, String(m), f, "", "", ...s.map(String)];
 const seed = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const wait = (h, t = 500) => pass(h, t), txt = (h, q) => h.page.evaluate(q => (document.querySelector(q) || {}).innerText || "", q);
@@ -73,7 +74,7 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
   await part("who", async () => {
     let h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET({ dob: "2011-05-05", ageOk: { band: "teen", guardian: true, at: "2026-12-18" } }) }); await wait(h, 900); await add(h, "Squat");
     check("under 18: 3 sets of 8 at about 70%, no heavy single", (await h.page.evaluate(() => [...document.querySelectorAll(".st-se[data-k] [data-f=rp]")].map(i => i.value).join())) === "8,8,8" && /70%|69%|71%/.test(await txt(h, ".st-pt")), await txt(h, ".st-c")); await h.browser.close();
-    h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET({ goals: ["strength"] }) }); await wait(h, 900);
+    h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, settings: SET({ goals: ["strength"], str: undefined }) }); await wait(h, 900);
     check("a strength plan from setup stays on Strength", await h.page.evaluate(() => !document.querySelector(".stw") && !!document.querySelector("#deck, .sdone, .empty"))); await h.browser.close();
     const sheet = make(seed()); h = await open({ fast: true, now: NOW, hash: "#train", ls: LS, token: true, settings: SET({ styles: ["pump"] }), google: sheet.handler }); await wait(h, 1500);
     check("someone without Strength: the add card, and no read of a Strength tab", /not in your plan/i.test(await txt(h, "#top")) && !sheet.reads.flat().some(r => /Strength/.test(r)));
@@ -161,11 +162,11 @@ const part = async (n, f) => { if (n === STARTS[at3]) at3++; if (ONLY ? ONLY ===
   await part("others", async () => {   // Progress > SBD for someone who does not use Strength stays as it was: the 12-week plan, no waves, no link to Strength
     const see = async (x, vp, mut) => { const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET(Object.assign({ styles: ["pump"], trMode: "lift" }, x)), mut, vp }); await wait(h, 1300); const t = (await txt(h, "#view")).replace(/\s+/g, " "); check("no page errors", !h.errs.length, h.errs); await h.browser.close(); return t; };
     const old = t => /With no date it plans a 12-week run-in/.test(t) && /105 × 5/.test(t) && !/4-week|Heavy week|Train bench|Strength tab/i.test(t);
-    for (const [n, x] of [["muscle plan", {}], ["new lifter", { exp: "lt1" }], ["plan itself on Strength", { styles: ["power"], goals: ["strength"] }]]) { const pc = await see(x, [1280, 900]), ph = await see(x, [390, 844]); check(`${n}: SBD keeps its own 12-week plan`, old(pc) && old(ph), [pc.slice(0, 500), ph.slice(0, 500)]); }
+    for (const [n, x] of [["muscle plan", {}], ["new lifter", { exp: "lt1" }], ["plan itself on Strength", { styles: ["power"], goals: ["strength"], str: undefined }]]) { const pc = await see(x, [1280, 900]), ph = await see(x, [390, 844]); check(`${n}: SBD keeps its own 12-week plan`, old(pc) && old(ph), [pc.slice(0, 500), ph.slice(0, 500)]); }
     const near = await see({ pl: { date: "2026-12-26", name: "", goal: {}, start: { squat: 170, bench: 150, deadlift: 240 } } }, [1280, 900]); check("a meet in 4 days: one single at the opener, not two near the max", /This week · Taper Bench 137\.5 × 1 1 set/i.test(near), near.slice(0, 500));
   });
   await part("coach", async () => {   // a lifter's page in coach view never adds a lift to the coach's own settings
-    const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET() }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
+    const h = await open({ fast: true, now: NOW, hash: "#progress/pl", ls: LS, settings: SET({ str: undefined }) }); await wait(h, 1300); check("the Train button is on your own SBD page", !!(await h.page.$("[data-strgo]")));
     await h.ev('(ls.set("gl.cview", { id: "x", name: "A lifter", who: "", at: Date.now() }), render(), 1)'); await wait(h, 300);
     const r = await h.page.evaluate(() => { const gone = !document.querySelector("[data-strgo]"), b = document.createElement("button"); b.dataset.strgo = "bench"; document.body.append(b); b.click(); return gone; }); await wait(h, 600); check("coach view: no Train button, and a tap does nothing", r && !(await h.ev("!!settings.str")) && await h.ev("route") === "progress", [r, await h.ev("JSON.stringify(settings.str || 0)")]); await h.browser.close();
   });
