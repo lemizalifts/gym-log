@@ -1,1 +1,0 @@
-On Train, a closed superset no longer covers the words below it.
