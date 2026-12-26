@@ -1,4 +1,5 @@
 [
+  ["1.380.0", "2026-12-26", "Clearing a set no longer saves a mistyped weight, such as -20 or abc, to your sheet."],
   ["1.379.0", "2026-12-26", "Setup now starts height and weight near the gender you pick, so a value you leave alone is closer to you."],
   ["1.378.0", "2026-12-25", "After a break from bench training, an overhead or shoulder pin press or a bench pull no longer counts as bench training."],
   ["1.377.0", "2026-12-25", "The line on the left of Today always runs down to the bottom bar."],
