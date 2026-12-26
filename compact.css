@@ -60,7 +60,8 @@ html.cp:not(.dsk) body #view .tc .cprev .morebtn{z-index:1}
 html.cp:not(.dsk) body #view .tc .tfoot{padding:13px 0 0}
 html.cp:not(.dsk) body #view .fdbox{margin-bottom:6px}
 html.cp:not(.dsk) body #view .tc .tfoot .fb{font-size:12.5px}
-html.cp:not(.dsk) body #view .tli .tll{height:44px;min-height:44px}
+html.cp:not(.dsk) body #view .tli .tll{min-height:44px}
+html.cp:not(.dsk) body #view .tli .tlr{min-height:42px}
 html.cp:not(.dsk) body #view .tli .tln{font-size:15px}
 html.cp:not(.dsk) body #view .tli .tlx{font-size:17px;line-height:19px}
 html.cp:not(.dsk) body #view .tli .tlv{font-size:14.5px;line-height:17px}
