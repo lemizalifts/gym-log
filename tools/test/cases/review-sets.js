@@ -79,12 +79,12 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
   check('tap ADD for Back on the review page: week 4 has 2 more Back sets', sum(b4, 2, 3) === sum(b4, 2, 4) + 2, [sum(b4, 2, 4), sum(b4, 2, 3)]);
   await tap(); await h.page.waitForTimeout(400); b4 = await h.ev(WEEK(4));
   check('tap ADD again to clear it: the sets go back', b4.every(v => v[3] === v[4]), b4.filter(v => v[3] !== v[4]));
-  await h.ev(`D.review[3][colIdx("BB")] = "ADD"; render(); 1`); await h.page.evaluate(() => document.querySelector('[data-act=acceptall]').click()); await h.page.waitForTimeout(400); b4 = await h.ev(WEEK(4));
+  await h.ev(`rsApi.sug = (w, k) => k ? "HOLD" : "ADD"; render(); 1`); await h.page.evaluate(() => document.querySelector('[data-act=acceptall]').click()); await h.page.waitForTimeout(400); b4 = await h.ev(WEEK(4));
   check('"Accept all suggestions" with ADD suggested for Chest: week 4 has 2 more Chest sets', sum(b4, 0, 3) === sum(b4, 0, 4) + 2 && sum(b4, 2, 3) === sum(b4, 2, 4), [sum(b4, 0, 4), sum(b4, 0, 3)]);
   check('no errors (review page)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // the 04:00 step: week 3's review was left blank with ADD suggested for Quads; on Monday 05:00 it is applied and counts at once
-  h = await open({ now: '2027-01-04T05:00:00', hash: '#today', token: true, ls: FIXED, settings: APP, mut: D => { while (D.review.length <= 3) D.review.push([]); const r = D.review[3]; while (r.length < 70) r.push(''); r[0] = '3'; r[58] = 'ADD'; D.log.forEach(v => { if (v[0] === '3') { v[7] = '40'; v[8] = '8'; v[9] = '1'; } }); } }); await h.ev('setTab = true; render(); 1'); await h.page.waitForTimeout(900);
+  h = await open({ now: '2027-01-04T05:00:00', hash: '#today', token: true, ls: FIXED, settings: APP, mut: D => { while (D.review.length <= 3) D.review.push([]); const r = D.review[3]; while (r.length < 70) r.push(''); r[0] = '3'; r[58] = 'ADD'; D.log.forEach(v => { if (+v[0] > 0 && +v[0] < 4) { v[7] = String(37 + +v[0]); v[8] = '8'; v[9] = '1'; } }); } }); await h.ev('setTab = true; render(); 1'); await h.page.waitForTimeout(900);
   const au = await h.ev(`[rv(3, "BH"), ${WEEK(4)}.filter(v => v[2] === 1).reduce((a, v) => a + v[3] - v[4], 0)]`);
   check('the 04:00 step applies the suggested ADD and week 4 has 2 more Quads sets', au[0] === 'ADD' && au[1] === 2, au); await h.browser.close();
 

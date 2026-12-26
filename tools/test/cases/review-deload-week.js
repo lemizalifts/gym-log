@@ -32,7 +32,7 @@ const wr = h => h.writes.map(w => { try { return JSON.parse(w); } catch (_) { re
   check('joint pain 6+ in the deload week: the 3 muscle groups and Everything else still get CUT', await h.ev(`reviewGroups().map((_, k) => sugOf(9, k)).filter(s => s === "CUT").length`) === 4, await h.ev(`reviewGroups().map((_, k) => sugOf(9, k))`));
   await h.browser.close();
   // a group set to DELOAD in the week 5 review = a Chest deload in week 6: its review must not CUT Chest for week 7
-  h = await ready(await open({ now: '2027-01-25T05:00:00', hash: '#today', token: true, mut: D => { D.log.forEach(r => { if (r[0] === '6') fill(r); }); while (D.review.length < 8) D.review.push([]); [5, 6].forEach(k => { const r = D.review[k]; while (r.length < 70) r.push(''); r[0] = String(k); }); D.review[5][54] = 'DELOAD'; D.review[6][53] = 'CUT'; D.review[6][58] = 'CUT'; } })); await h.page.waitForTimeout(800);
+  h = await ready(await open({ now: '2027-01-25T05:00:00', hash: '#today', token: true, mut: D => { D.log.forEach(r => { const w = +r[0]; if (w > 0 && w < 7) { fill(r); const kg = String([50, 50, 50, 50, 46, 42][w - 1]); r[7] = r[29] = r[30] = kg; } }); while (D.review.length < 8) D.review.push([]); [5, 6].forEach(k => { const r = D.review[k]; while (r.length < 70) r.push(''); r[0] = String(k); }); D.review[5][54] = 'DELOAD'; D.review[6][53] = 'CUT'; D.review[6][58] = 'CUT'; } })); await h.page.waitForTimeout(800);
   w = wr(h);
   check('a group deloaded from the review buttons gets HOLD after it, other groups keep their CUT', w.includes("'Weekly Review'!BC13=HOLD") && w.includes("'Weekly Review'!BH13=CUT"), w);
   await h.browser.close();

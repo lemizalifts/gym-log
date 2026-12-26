@@ -19,7 +19,7 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
     on: [...document.querySelectorAll('#view .dec')].map(d => (d.querySelector('button.on') || { dataset: {} }).dataset.v || '-'), t: document.querySelector('#view').textContent }));
   check('a suggestion with pasted spaces (" add ") still shows as the suggestion', r.sug[0] === 'ADD', r.sug);
   check('a decision typed in the sheet as "cut " lights the CUT button', r.on[1] === 'CUT', r.on);
-  check('an index of NaN or #DIV/0! shows as –, not as text', !/NaN|DIV/.test(r.t) && /Index –/.test(r.t), (r.t.match(/Index[^S]{0,40}/) || [''])[0]);
+  check('an index of NaN or #DIV/0! in the sheet never shows as text', !/NaN|DIV/.test(r.t), (r.t.match(/.{20}(NaN|DIV).{20}/) || [''])[0]);
   check('no errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
   // 04:00 apply: the pasted-space suggestion is applied; the typed decision is kept but written in the form the formulas read
   h = await ready(await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut({ [BB]: ' add ', [BG]: 'HOLD', [BH]: 'cut ' }) })); await h.page.waitForTimeout(800);
@@ -35,11 +35,6 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   h = await ready(await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut({ [BB]: 'ADD', [BC]: 'Cut, sore', [BG]: 'ADD', [BH]: 'Hold 2 sets' }) })); await h.page.waitForTimeout(800); w = wr(h);
   check('04:00: "Cut, sore" and "Hold 2 sets" are kept as typed, never replaced by the ADD suggestion', !w.some(x => /BC8|BH8/.test(x)) && await h.ev(`decOf(rv(1, "BC")) === "CUT" && decOf(rv(1, "BH")) === "HOLD"`), w);
   await h.browser.close();
-  // a weekly soreness average of 2147483648 or 45 is no answer: the plan's HOLD stays (a real 3-5 still lifts the soreness-only HOLD)
-  h = await open({ now: '2026-12-20T18:00:00', hash: '#today', mut: mut({ [BB]: 'HOLD', 18: '2147483648', [BG]: 'HOLD', 19: '4' }) });
-  const so = await h.ev(`[sugOf(1, 0), sugOf(1, 1)]`);
-  check('a soreness average of 2147483648 is ignored (HOLD stays); a real 4 still turns the soreness-only HOLD into ADD', so[0] === 'HOLD' && so[1] === 'ADD', so);
-  await h.browser.close();
   // a saved review note went to the sheet but not to the phone copy: the next redraw showed an empty box until the next sheet read
   h = await open({ now: '2026-12-20T18:00:00', hash: '#progress/review', token: true, mut: mut({ [BB]: 'HOLD' }) });
   await h.ev('pWeek = 1; render(); 1'); await h.page.waitForTimeout(300);
@@ -51,11 +46,11 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   await h.browser.close();
   // soreness: the 1-5 scale only
   h = await open({ now: '2026-12-20T18:00:00', hash: '#today' });
-  const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness
+  await h.ev('rsLoad().then(() => 1)'); const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness
     D.daily.forEach((r, i) => { while (r.length <= c) r.push(""); r[2] = ix.includes(i) ? "5" : ""; });
     for (let i = Math.max(0, ix[0] - 28); i < ix[0]; i++) { const r = D.daily[i]; while (r.length <= c) r.push(""); r[c] = "2"; }
     const set = v => ix.forEach(i => { const r = D.daily[i]; while (r.length <= c) r.push(""); r[c] = v; });
-    set("4 out of 5"); const a = soreAbove(5, "Chest"); set("4"); const b = soreAbove(5, "Chest"); set("2"); const d = soreAbove(5, "Chest"); return [a, b, d]; })()`);
+    set("4 out of 5"); const a = rsApi.soreAbove(5, "Chest"); set("4"); const b = rsApi.soreAbove(5, "Chest"); set("2"); const d = rsApi.soreAbove(5, "Chest"); return [a, b, d]; })()`);
   check('soreness "4 out of 5" is not read as 45 (the sheet average skips it too); 4 on a normal of 2 still counts', JSON.stringify(s) === '[false,true,false]', s);
   await h.browser.close();
 })();

@@ -65,7 +65,7 @@ let BASE;
     // as an older version (1.0.0) against today's tt.js: the page must reload into the newer version, with no error.
     const old = fs.mkdtempSync(path.join(os.tmpdir(), "gn-old-"));
     cp.execSync(`git -C "${REPO}" ls-files -z | xargs -0 -I{} cp --parents {} "${old}"`, { cwd: REPO });
-    for (const f of ["config.js", "index.html"]) fs.writeFileSync(path.join(old, f), fs.readFileSync(path.join(REPO, f), "utf8").replace(/version: "[\d.]+"/, 'version: "1.0.0"').replace(/\?v=[\d.]+/g, "?v=1.0.0"));
+    for (const f of ["config.js", "index.html", "review-sets.js"]) fs.writeFileSync(path.join(old, f), fs.readFileSync(path.join(REPO, f), "utf8").replace(/GN_RS_V = "[\d.]+"/, 'GN_RS_V = "1.0.0"').replace(/version: "[\d.]+"/, 'version: "1.0.0"').replace(/\?v=[\d.]+/g, "?v=1.0.0"));
     srv.root = old;
     const h = await start({ trMode: "iron", styles: ["iron", "lift"] });
     const v0 = await h.page.evaluate(() => window.GYM_CONFIG.version);
