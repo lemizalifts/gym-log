@@ -52,6 +52,12 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
     }
     check(`${tag}: no page errors`, !h.errs.length, h.errs); await h.browser.close();
   }));
+  // two columns on a tablet: the history stays beside the lifts when the top is blue
+  await Promise.all([[820, 1100], [844, 390]].map(async vp => {
+    const h = await open({ hash: "#train", now: "2026-12-24T16:09:00", token: true, vp, settings: { gyms: [{ id: "g1", name: "Home gym", swaps: {}, has: {} }, { id: "g2", name: "PureGym", swaps: {}, has: {} }], gymMain: "g1", gymAt: { id: "g2", until: "2027-01-03", day: "2026-12-24" } }, ls: { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.gymAsk": "2026-12-24" } }), P = h.page; await P.waitForTimeout(900);
+    const t = await P.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(), a = b("#exTab"), d = b("#deck"); return { away: document.documentElement.className.includes("gaway"), dy: a.top - d.top, beside: a.left >= d.right || a.right <= d.left, gap: d.top - b("#top").bottom }; });
+    check(`${vp.join("x")}, away: the history is beside the lifts, at the same height`, t.away && Math.abs(t.dy) < 40 && t.beside && t.gap < 40, t); await h.browser.close();
+  }));
   // TBAR57 (Kyle 26 Dec): the line is always full orange at the edge of the top bar, above any band; the marker shows the saved sets
   const h = await open({ hash: "#train", now: "2026-12-24T16:09:00", token: true, vp: [320, 844], settings: { gyms: [{ id: "g1", name: "Home gym", swaps: {}, has: {} }, { id: "g2", name: "PureGym", swaps: {}, has: {} }], gymMain: "g1", gymAt: { id: "g2", until: "2027-01-03", day: "2026-12-24" } }, ls: { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.gymAsk": "2026-12-24", "gl.cgpass": { g1: "x", g2: "x" } } }), P = h.page; await P.waitForTimeout(900);
   await P.evaluate(() => document.querySelectorAll(".sheet.on").forEach(e => { e.style.display = "none"; }));
@@ -59,7 +65,10 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
   const FULL = "true|0,5,true,true|true", NOMARK = "true|0,5,true,true|false";
   check("away: a full orange line with a marker", await line() === FULL, await line());
   check("away with an entry pass: the pass is in the top", await P.evaluate(() => { const e = document.querySelector("#top .trgym [data-cg=pass]"), r = e?.getBoundingClientRect(); return !!r && r.width > 40 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
+  await P.evaluate(() => scrollTo(0, 500)); await P.waitForTimeout(200); const down = await P.evaluate(() => scrollY);
   await P.evaluate(() => document.querySelector("#top .trgym [data-gym=pick]").click()); await P.waitForTimeout(200);
+  const seen = await P.evaluate(() => { const q = document.querySelector("#gymslot .gymq").getBoundingClientRect(); return [q.top - document.querySelector("#top").getBoundingClientRect().bottom, innerHeight - q.bottom]; }); check("a tap on the gym from lower on the page shows the question under the top", down > 100 && seen[0] >= -1 && seen[1] > 0, [down, seen]);
+  await h.ev('(gyms()[1].name = "Joe\'s gym", trainHeader(), 1)'); await P.fill("#gymName", "Typed"); await h.ev("(trainHeader(), 1)"); check("a redraw keeps the typed gym name, also with an apostrophe in a saved name", await P.evaluate(() => document.querySelector("#gymName").value) === "Typed"); await h.ev('(gyms()[1].name = "PureGym", trainHeader(), 1)');
   check("a tap on the gym in the top asks where you train; the top is not blue then", await P.evaluate(() => !!document.querySelector("#gymslot .gymq") && !document.documentElement.classList.contains("gaway")) && await line() === FULL, await line());
   await h.ev("(gymQ = null, settings.gymAt = null, trainHeader(), 1)"); const b = await P.evaluate(() => ({ h: document.querySelector(".hg").offsetHeight, name: document.querySelector(".hg b").offsetHeight, gap: document.querySelector(".hg").getBoundingClientRect().top - document.querySelector("#top").getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth }));
   check("usual gym with an entry pass at 320 px: one row, directly under the line", b.h <= 40 && b.name < 20 && b.over <= 0 && Math.abs(b.gap) < 1 && await line() === FULL, b);

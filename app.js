@@ -2653,7 +2653,7 @@ function gymSlot() {
   document.documentElement.classList.toggle("gaway", aw); $("top").querySelector(".trgym")?.remove(); if (aw) sub.insertAdjacentHTML("afterend", h.replace("gymat hg away", "trgym"));
   if (!h) { if (s) s.remove(); return; }
   if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
-  if (s.innerHTML !== h) s.innerHTML = h;
+  if (s.h !== h) s.innerHTML = s.h = h;
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
@@ -4029,7 +4029,7 @@ document.addEventListener("click", async ev => {
   if (a === "find") { b.textContent = "Finding…"; const pos = await getPos(); geoOn(pos); gymQ = { k: "name", pos, first: true }; trainHeader(); return; }
   if (a === "type") { gymQ = { k: "name", first: true }; trainHeader(); return; }
   if (a === "yes") { gymPicked(gymQ.g); return; }
-  if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); return; }
+  if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); scrollTo({ top: 0, behavior: "instant" }); return; }
   if (a === "name") { gymQ = { k: "name", pos: gymQ && gymQ.pos }; trainHeader(); return; }
   if (a === "here") { const g = gymNow(); if (gymQ && gymQ.pos) { g.pts = [...(g.pts || []), gymQ.pos].slice(-5); saveSettings(); } gymPicked(g); return; }
   if (a === "at") { gymPicked(gymBy(b.dataset.id)); return; }
