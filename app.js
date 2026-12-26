@@ -2813,7 +2813,7 @@ const kgAttr = (n, v) => lbv(n) ? ` data-kg="${esc(v)}"` : "";
 // what a box holds, in kg. A box nobody changed gives back the exact kg it came from, so a second save moves nothing
 function boxKg(n, el) {
   if (!lbv(n)) return el.value; const k = el.dataset.kg; if (k && boxTxt(n, k) === el.value.trim()) return k;
-  const t = setNum(el.value, "lb"); return /^(\d+\.?\d*|\.\d+)$/.test(t) && !/^\d{1,3}\.\d{3}$/.test(t) ? String(lbKg(+t)) : t;
+  const t = setNum(el.value, "lb"); return isNum(t) ? String(lbKg(+t)) : t;
 }
 function setBox(n, el, kg) { const t = kgTxt(n, kg); if (lbv(n)) el.dataset.kg = t; el.value = boxTxt(n, t); }
 const lbReal = (x, v) => { if (!(v > 0.05)) return 0; const a = v / LB, near = g => Math.abs(a - Math.round(a / g) * g) <= 0.012;   // the nearest load in lb that a gym has; a typed one stays
@@ -4684,10 +4684,12 @@ function dayRoll() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayRoll(); });
 setInterval(dayRoll, 60000);
-function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
+// #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has
+const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || "";
+function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
-const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
+const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || loadOut(x)));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
 /* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
    stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
@@ -4843,7 +4845,7 @@ function cacheLog(x, kind) {
   recMemo = null;
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
-  else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  else { [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
   while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || ""; }
   ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
@@ -6720,12 +6722,13 @@ new MutationObserver(ms => {
    zero-width space or other digit scripts were refused, "08" and "100." were saved as typed. Thousands commas go, one
    comma is a decimal point (82,5), "1.000,5" is European, the unit the card already shows is dropped, other digits are
    read as 0-9. Anything else (words, ~, ?) stays as typed, so the check after it still refuses it. */
+const isDot = t => /^\d{1,3}\.\d{3}$/.test(t), isNum = t => !isDot(t) && /^(\d+\.?\d*|\.\d+)$/.test(t);
 function setNum(v, u) {
   let t = String(v ?? "").normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g, c => String(c.charCodeAt(0) - (c < "\u06f0" ? 0x660 : c < "\u0966" ? 0x6f0 : 0x966))).trim();
   t = t.replace(/^[£$€]\s*/, "").replace(u === "lb" ? /\s*(lbs?|pounds?)\.?$/i : /\s*(kgs?|kilos?)\.?$/i, "").trim();
-  if (/^\d{1,3}\.\d{3}$/.test(t)) return t;   // "1.000" is 1 or 1000: refused, so it is typed again
+  if (isDot(t)) return t;   // "1.000" is 1 or 1000: refused, so it is typed again
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(",", ".");
-  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? String(+t) : t;
+  return isNum(t) ? String(+t) : t;
 }
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
@@ -7147,8 +7150,7 @@ document.addEventListener("click", async ev => {
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
     const lv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
-    if (lv !== "" && !/^(\d+\.?\d*|\.\d+)$/.test(lv)) { flash(setEl, "Load must be a number from 0 up, for example 22.5."); return; }
-    if (/^\d{1,3}\.\d{3}$/.test(lv)) { flash(setEl, `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.`); return; }   // "1.000" is 1 or 1000
+    if (lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
@@ -7959,9 +7961,8 @@ document.addEventListener("change", async ev => {
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
   if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
-  // #720: only a number from 0 up (or empty) becomes the row's load: Clear, partials and a waiting write sent "-20", "1e9" or "abc" to Log H
-  if (el.dataset.a === "load") { const t = setNum(boxKg(mk(x), el)); if (/^\d*(\.\d+)?$/.test(t)) x.load = t; ldMark(x);   // a load changed after the last set stays in the box when the card is drawn again (a slow save put the old load back)
-    if (lbv(mk(x))) el.dataset.kg = x.load; draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, t, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(t)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(t)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = boxKg(mk(x), el).trim(); ldMark(x);   // a load changed after the last set stays in the box when the card is drawn again (a slow save put the old load back)
+    if (lbv(mk(x))) el.dataset.kg = x.load; draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, x.load, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(x.load)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(x.load)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   // blur: a load still in its box is taken in first, so that the switch clears it
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); if (el.value === "__new" || el.closest(".eqbox")) eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; document.activeElement?.blur(); if (!CV()) pickSave(x, el.value); setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }

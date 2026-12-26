@@ -1,6 +1,6 @@
 const { open, check } = require('../lib.js');
 // #720: Clear wrote the load box as typed ("-20", "1e9", "abc") to Log H; Save cleans it (qa-r2-loads.js). Every write of a
-// row now sends a load that is a number from 0 up or empty: junk typed in the box never becomes the row's load.
+// row now sends a load that is a number from 0 up or empty; else the load the sheet already has. The box keeps what was typed.
 const NOW = '2026-12-14T18:00:00', W = ms => new Promise(z => setTimeout(z, ms));
 const inCard = (h, i, f, arg) => h.page.evaluate(async ([i, f, arg]) => { const c = () => document.querySelector('.card[data-i="' + i + '"]'), fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true })), w = ms => new Promise(z => setTimeout(z, ms)); return eval(f)(arg); }, [i, f, arg]);
 const typeLoad = (h, i, v) => inCard(h, i, `v => { const ld = c().querySelector('[data-a=load]'); ld.value = v; fire(ld, 'input'); fire(ld, 'change'); return 1; }`, v);
@@ -50,6 +50,13 @@ const AD = (h, r) => ((h.sheet.read(`Log!AD${r}:AH${r}`) || [])[0] || []).map(St
     await typeLoad(h, i, 'abc'); await clear(h, i, 0); await W(800);
     check('lb: Clear with "abc" keeps the kg load in H', H(h, r) === lb, [H(h, r), lb]); await h.browser.close();
   }
+  // set 2 is typed while set 1 is still being saved: the card is drawn again, and must keep the typed text (a first repair put 60 back)
+  for (const [unit, typed, want] of [['lb', '135 lb', '135'], ['', '-20', '']]) { const { h, i, r } = await start(); if (unit) { await h.ev(`(saveMach(mk(rows[${i}]), { 9: "lb" }), render(), 1)`); await W(1200); }
+    await h.page.route(/googleapis\.com/, async q => { await W(900); q.fallback(); });
+    await save(h, i, 0, '60'); await typeLoad(h, i, typed); await W(6000);
+    const box = () => inCard(h, i, `() => c().querySelector('[data-a=load]').value`), b1 = await box(); await save(h, i, 1, b1); await W(6000);
+    check(`"${typed}" typed during a slow save stays in the box`, b1 === typed, b1);
+    check(`"${typed}": set 2 is ${want ? 'saved as ' + want : 'refused'}, set 1 keeps 60`, AD(h, r)[0] === '60' && (AD(h, r)[1] || '') === want, AD(h, r)); await h.browser.close(); }
   { // a row that already holds a bad load in the sheet still opens and is not written by itself
     const { h } = await start({ mut: D => { const v = D.log[r0 - 5]; while (v.length < 8) v.push(''); v[7] = 'abc'; } }); await W(1500);
     check('a row with "abc" in H opens and is not written by itself', !h.writes.some(w => new RegExp(`Log!H${r0}[:"]`).test(w)) && H(h, r0) === 'abc' && !h.errs.length, [H(h, r0), h.errs.slice(0, 2)]);
