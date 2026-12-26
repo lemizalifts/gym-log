@@ -1,1 +1,0 @@
-The rest timer beep no longer stops music from another app.
