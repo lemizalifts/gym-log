@@ -31,5 +31,5 @@ artifact and run `openssl cms -decrypt -binary -inform DER -in audit.cms -inkey 
 the project files, "App fixes/_working/ci-report-key/"; it is never committed.
 
 Use it up (Kyle 21 and 23 Dec): the $200 is a promotional credit that ends on 15 Jan 2027 and does not renew, so the plan
-aims to spend $185 by 14 Jan. Shares since 26 Dec: build 43, deep 55, first check 25 (its own pull request), review 34,
-qa 14, fuzz 8, flaky 5, audit 4 (done), test-failure summary 2. Together 190: some shares will not be used up, and $185 in all stops every job.
+aims to spend $185 by 14 Jan. Shares since 26 Dec: build 75, deep 55, first check 25 (its own pull request), review 34,
+qa 14, fuzz 8, flaky 5, audit 4 (done), test-failure summary 2. Together 222: some shares will not be used up, and $185 in all stops every job.
