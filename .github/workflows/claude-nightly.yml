@@ -2,7 +2,7 @@
 #   qa     every night            jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
 #                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
 #   fuzz   Saturday night         job 5: Claude writes and runs edge-case and stress scripts, files issues
-#   deep   every night            Kyle 21 Dec: Claude drives the app through 3 less-known features a night, in turn
+#   deep   every night            Kyle 21 Dec: Claude drives the app through 2 less-known features a night, in turn
 #                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
 #   flaky  Tuesday night          job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
@@ -210,8 +210,8 @@ jobs:
         run: |
           n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
           d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
-          # 3 areas a night, in turn (an area costs about $0.20-0.50): most of the credit now goes to repairs (claude-build.yml).
-          PER_NIGHT=3; [ "$ALL" = true ] && PER_NIGHT=$n
+          # 2 areas a night, in turn (an area cost $0.70 to $0.96 on 25 Dec), so the share lasts to 14 Jan.
+          PER_NIGHT=2; [ "$ALL" = true ] && PER_NIGHT=$n
           a=$(for k in $(seq 0 $(( PER_NIGHT - 1 ))); do echo $(( (PER_NIGHT*d + k) % n + 1 )); done | sort -n | uniq | paste -sd,)
           echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
 
@@ -243,7 +243,7 @@ jobs:
         with:
           job: deep
           budget_usd: "2"
-          month_cap_usd: "43"
+          month_cap_usd: "55"
           max_turns: "150"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
