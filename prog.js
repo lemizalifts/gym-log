@@ -560,7 +560,7 @@ function ovPhone(V, w) {
   const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
   if (W || nut) {
     const L = el("section", "ovc", `<h2>${wkHead(w)}</h2>`), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
-    if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
+    if (W) { const hs = /All muscles (\S+)/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1]); }
     if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
     L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
   }

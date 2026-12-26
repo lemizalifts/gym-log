@@ -2586,7 +2586,7 @@ function statusCard(w) {
   const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st.weeks >= 2 ? st.weeks + " weeks on target" : st.back ? "Back on target" : ""].filter(Boolean).join(" · ");
   const grp = ([g, rs]) => { const pl = rs.reduce((a, r) => a + plan[r], 0); if (!pl) return ""; const d = rs.reduce((a, r) => a + done[r], 0), on = stOpen === g;
     return `<button type="button" class="stg${on ? " on" : ""}" data-stg="${esc(g)}" aria-expanded="${on}"><h4>${esc(g)}<em>${fmtKg(r1(d))}/${fmtKg(r1(pl))}</em></h4><div class="stbar"><i><b style="width:${pc(d, pl)}%"></b></i><em>${pc(d, pl)}%</em></div>${on ? `<div class="stmus">${rs.filter(r => plan[r] > 0).map(r => `<div><span>${esc(r.replace(" - ", ": "))}</span><em>${fmtKg(r1(done[r]))}/${fmtKg(r1(plan[r]))}</em></div>`).join("")}</div>` : ""}</button>`; };
-  return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · ${fmtKg(r1(dn))} of ${fmtKg(r1(tot))} hard sets</b><span>${esc(sub)}</span></div>
+  return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · All muscles ${fmtKg(r1(dn))}/${fmtKg(r1(tot))}</b><span>${esc(sub)}</span></div>
     <div class="stgrp">${STG.map(grp).join("")}</div><p class="sub">${tapWord(1)} a group to see each muscle in it.</p></section>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-stg]"); if (!b) return; stOpen = stOpen === b.dataset.stg ? "" : b.dataset.stg; haptic("tap"); render(); });
