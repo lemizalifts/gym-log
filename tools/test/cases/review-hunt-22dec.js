@@ -35,11 +35,6 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   h = await ready(await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut({ [BB]: 'ADD', [BC]: 'Cut, sore', [BG]: 'ADD', [BH]: 'Hold 2 sets' }) })); await h.page.waitForTimeout(800); w = wr(h);
   check('04:00: "Cut, sore" and "Hold 2 sets" are kept as typed, never replaced by the ADD suggestion', !w.some(x => /BC8|BH8/.test(x)) && await h.ev(`decOf(rv(1, "BC")) === "CUT" && decOf(rv(1, "BH")) === "HOLD"`), w);
   await h.browser.close();
-  // a weekly soreness average alone never holds the sets, whatever number is in the cell (26 Dec: the app works the suggestion out itself)
-  h = await open({ now: '2026-12-20T18:00:00', hash: '#today', mut: mut({ [BB]: 'HOLD', 18: '2147483648', [BG]: 'HOLD', 19: '4' }) });
-  const so = await h.ev(`rsLoad().then(() => { D.review[2] = [...D.review[1]]; rsApi.sug = () => "ADD"; return [sugOf(2, 0), sugOf(2, 1)]; })`);
-  check('a soreness average of 2147483648 or 4 does not turn ADD into HOLD', so[0] === 'ADD' && so[1] === 'ADD', so);
-  await h.browser.close();
   // a saved review note went to the sheet but not to the phone copy: the next redraw showed an empty box until the next sheet read
   h = await open({ now: '2026-12-20T18:00:00', hash: '#progress/review', token: true, mut: mut({ [BB]: 'HOLD' }) });
   await h.ev('pWeek = 1; render(); 1'); await h.page.waitForTimeout(300);

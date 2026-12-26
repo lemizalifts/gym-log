@@ -2521,7 +2521,7 @@ async function refreshDailyRow(i) {
     for (const f of [...F.morning, ...F.training, ...F.day]) {
       if (f.length < 2) continue;
       const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
-      if (f[3] === "ro") el.querySelector(".ro").textContent = roTxt(i, f[0]);
+      if (f[3] === "ro") { el.querySelector(".ro").textContent = roTxt(i, f[0]); if (f[0] === "BH" && rsApi) el.querySelector(".u").textContent = rsApi.dayCov(+dval(i, "C"), dval(i, "G")); }
       else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = (f[0] === "AC" && num(dval(i, "AC")) === sleepAutoOf(i).AC ? esc(SLEEP_NOTE) + " · " : "") + `${f[4].autoL}: <b>${esc(a)}</b>`; }
     }
   } catch (_) {}
@@ -4506,7 +4506,7 @@ const isDlRow = y => isDl(y.week) || grpDl(y) || !y.arch && !!retW(y.week);   //
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, dayRows, skipped, esc, nice }); rsApi.sets(); if ((rows.some(x => x.setsPlan != null) || document.querySelector('.sunrv,[data-col="BH"]')) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, retW, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, dayRows, esc, nice, get hrows() { return hrows; }, assistK, bwLift, bwNow, bwAt, rirOf, setBad }); rsApi.sets(); if ((rows.some(x => x.setsPlan != null) || document.querySelector('.sunrv,[data-col="BH"]')) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function rvSets() { if (rsApi) rsApi.sets(); else if (D && ((ls.get("gl.setsfx", null) || {}).fixed || (settings.revSets || {}).aw)) rsLoad(); }
 function rvMark(app, fresh) {
@@ -5037,10 +5037,8 @@ function reviewGroups() { const m = reviewMuscles(); return [...RV_SLOTS.map((s,
 function soreCol() { const m = reviewMuscles(); return Object.fromEntries(m.map((g, k) => [g, RV_SLOTS[k].sore])); }
 /* Weekly suggestion, rule R5 (Recovery Encyclopedia 24.3): HOLD sets for a muscle only when its soreness that week is
    above the person's own baseline AND a lift of that muscle was under par 2 sessions in a row (R4). This replaces
-   "weekly soreness average 3 or more = HOLD". Older sheets still hold that clause in their SUGGESTED formula, so the
-   app reads the sheet's answer, takes a soreness-only HOLD back out, and then adds R5.
+   "weekly soreness average 3 or more = HOLD". The suggestion itself comes from review-sets.js (sug), not from the sheet.
    Baseline = median of that muscle's ratings in the 28 days before the week (6 ratings or more); above = 1 point or more. */
-const pctNum = v => { const n = num(v); return n == null ? null : /%/.test(String(v)) ? n / 100 : n; };
 function soreAbove(w, g) {
   const col = soreCol()[g]; if (!col || !D) return false;
   const ix = D.daily.map((_, i) => i).filter(i => String(dval(i, "C")) === String(w)), wk = ix.map(i => sc5(dval(i, col))).filter(v => v != null); if (!wk.length) return false;
@@ -5177,7 +5175,7 @@ function sugOf(w, k) {
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
   if (s && (isDl(w) || retW(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : `HOLD (back to your normal sets after the ${retW(w) ? "Return" : "deload"} week)`;
-  if (s && w > 1) s = rsApi ? rsApi.sug(w, k) : "HOLD";   // the sheet compares two machines as if they were one (Kyle 26 Dec)
+  if (s && w > 1) s = rsApi ? rsApi.sug(w, k) : "–";   // the sheet compares two machines as if they were one (Kyle 26 Dec)
   if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
@@ -6972,6 +6970,7 @@ document.addEventListener("click", async ev => {
   if (act === "plw-" || act === "plw+") { const w0 = planWeek, d = act === "plw+" ? 1 : -1; planWeek = Math.min(maxWeek(), Math.max(planMinW(), planWeek + d)); if (planWeek === w0) { render(); return; } const gone = weekGhost(); render(); weekSlide(gone, d); return; }
   if (act === "pdown" || act === "pup") { rollFrom = [...document.querySelectorAll("#view .kpi .v")].map(kpiNum); rollDir = act === "pup" ? 1 : -1; pWeek = Math.min(24, Math.max(0, pWeek + rollDir)); render(); if (rollFrom) countUp($("view")); return; }
   if (act === "acceptall") {
+    if (!rsApi) await rsLoad(); if (!rsApi) { flash(b.parentElement, "The suggestions did not load. Try again when you are online."); return; }
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
     rvSets(); render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length) ls.set("gl.cache", D); if (data.length && await enqueue(data)) refresh(false); return;

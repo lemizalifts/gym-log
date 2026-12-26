@@ -20,7 +20,7 @@
 "use strict";
 window.GN_RS_V = "1.381.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
-const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty, retW, dayRows, skipped, esc, nice, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5 } = G;
+const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty, retW, dayRows, esc, nice, vk, tkey, dnum, rirT, num, sLoad, saneRow, painHi, illSess, isDlRow, sc5, assistK, bwLift, bwNow, bwAt, rirOf, setBad } = G;
 const awFrom = () => { const a = (settings.revSets || {}).aw; return a && setsFxKey().endsWith("|" + a.b) ? +a.w || 0 : 0; };
 const rvOn = () => !CV() && (setsFixed() || awFrom() > 0) && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
 function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
@@ -67,24 +67,30 @@ function fit(x, b) {
    A lift is compared only with itself on the same machine and execution: its first work set (load x (1 + (reps + RIR) / 30)) against
    the median of its last 3 uses in the 56 days before, and it needs 2. Two machines are never compared: the same number is another load.
    A total is the average of the lifts, each held to 10% so that one lift cannot decide it; the lift itself shows its real change.
-   A total counts only with 3 compared lifts and half of the lifts trained. Without it the review keeps the sets: no evidence is no reason to add. */
-const CAP = 0.1, first = y => { y = saneRow(y); const z = y.s.find(q => q.reps !== "" && !q.v); if (!z) return null; const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), l = sLoad(y, z); return r > 0 && l > 0 ? l * (1 + (r + (q || 0)) / 30) : null; };
-const fair = y => loggedSets(y) && !isDlRow(y) && !painHi(y) && !illSess(y);
+   A total counts only with 3 compared lifts (both, when the plan has only 2) and half of the lifts trained. Without it the review keeps the sets: no evidence is no reason to add. */
+const CAP = 0.1;
+function first(y) {   // assisted: less help is more work. Bodyweight lift: the body counts, so +2.5 to +5 kg is not +100%
+  const k = y.s.findIndex(q => q.reps !== "" && !q.v); if (k < 0 || setBad(y, y.s[k])) return null;
+  y = saneRow(y); const z = y.s[k], r = num(z.reps), K = assistK(y), w = num(sLoad(y, z)) || 0, l = K ? (w > 0 ? K - w : 0) : w + (bwLift(y) ? bwNow() || bwAt() : 0);
+  return r > 0 && l > 0 ? l * (1 + (r + (rirOf(z, rirT(y.rirBase ?? y.rir)) || 0)) / 30) : null;
+}
+const fair = y => loggedSets(y) && !painHi(y) && !illSess(y) && (y.arch ? y.s.some(z => z.reps !== "" && rirOf(z, 0) < 3) : !isDlRow(y));   // an earlier block does not name its deload week: easy sets only = left out
 let memo = null;
 function change(x) {   // null: nothing to compare this lift with
   if (!memo) { memo = new Map(); queueMicrotask(() => { memo = null; }); }
   if (memo.has(x)) return memo.get(x);
   const e = fair(x) ? first(x) : null, d = dnum(x);
-  const p = e ? G.rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && d - dnum(y) <= 56 && fair(y)).sort((a, b) => tkey(b) - tkey(a)).map(y => [first(y), dnum(y)]).filter(v => v[0]).slice(0, 3) : [];
+  const p = e ? G.hrows.concat(G.rows).filter(y => y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && d - dnum(y) <= 56 && fair(y)).sort((a, b) => tkey(b) - tkey(a)).map(y => [first(y), dnum(y)]).filter(v => v[0]).slice(0, 3) : [];
   const m = p.map(v => v[0]).sort((a, b) => a - b), out = m.length < 2 ? null : { d: e / (m.length === 3 ? m[1] : (m[0] + m[1]) / 2) - 1, ago: d - p[0][1] };
   memo.set(x, out); return out;
 }
 function perf(list) {   // one line per lift and machine, also when it was trained twice
   const by = new Map(); for (const x of list) { if (!loggedSets(x)) continue; const k = x.plain + "|" + vk(x), o = by.get(k) || by.set(k, { n: x.plain, m: vk(x), c: [] }).get(k), c = change(x); if (c) o.c.push(c); }
   const lifts = [...by.values()].filter(o => o.c.length).map(o => ({ n: o.n, m: o.m, d: o.c.reduce((a, c) => a + c.d, 0) / o.c.length, ago: o.c[o.c.length - 1].ago })), of = by.size;
-  return { lifts, of, ok: lifts.length >= 3 && lifts.length * 2 >= of, pct: lifts.length ? lifts.reduce((a, l) => a + Math.max(-CAP, Math.min(CAP, l.d)), 0) / lifts.length : null };
+  const need = Math.min(3, Math.max(2, new Set(list.map(x => x.plain)).size));   // a plan with only 2 lifts for a muscle needs both
+  return { lifts, of, ok: new Set(lifts.map(l => l.n)).size >= need && lifts.length * 2 >= of, pct: lifts.length ? lifts.reduce((a, l) => a + Math.max(-CAP, Math.min(CAP, l.d)), 0) / lifts.length : null };
 }
-const inSlot = (w, k) => G.rows.filter(x => x.week === w && !x.arch && rvSlot(x) === k), grp = (w, k) => perf(inSlot(w, k)), day = (w, c) => perf(G.rows.filter(x => x.week === w && !x.arch && x.day === c));
+const inSlot = (w, k) => G.rows.filter(x => x.week === w && rvSlot(x) === k), grp = (w, k) => perf(inSlot(w, k)), day = (w, c) => perf(G.rows.filter(x => x.week === w && x.day === c));
 const NOEV = "HOLD (not enough evidence)";
 function sug(w, k) {
   if ((num(rv(w, "W")) ?? 0) >= 6) return "CUT";
@@ -105,8 +111,8 @@ function why(w, k) {
   return `<div class="sub">Hard sets: ${sets(a)}${w > 1 ? `, last week ${sets(b)}` : ""}.</div>${l.length ? `<details class="cue rvlifts"><summary>See the lifts</summary>${l.map(o => `<div class="sub">${esc(nice(o.n))}${o.m ? " (" + esc(o.m) + ")" : ""}: <b>${pc(o.d)}</b>, last used ${o.ago} day${o.ago === 1 ? "" : "s"} before</div>`).join("")}</details>` : ""}`;
 }
 function work(w) {   // hard sets stand alone: a new machine or gym never changes them
-  const all = v => [0, 1, 2, 3].reduce((a, k) => a + hard(v, k), 0), open = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"].filter(c => dayRows(w, c).length && !skipped(w, c) && !dayRows(w, c).some(loggedSets));
-  return `<p class="sub" id="rvwork">Hard sets this week: <b>${sets(all(w))}</b>${w > 1 ? `, last week ${sets(all(w - 1))}` : ""}.${open.length ? ` Not done yet: ${open.join(", ")}.` : ""} Each lift is compared with its last 3 uses on the same machine. A muscle needs 3 compared lifts and half of its lifts, or its sets stay the same.</p>`;
+  const all = v => [0, 1, 2, 3].reduce((a, k) => a + hard(v, k), 0), open = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"].filter(c => dayRows(w, c).length && !dayRows(w, c).some(loggedSets));
+  return `<p class="sub" id="rvwork">Hard sets this week: <b>${sets(all(w))}</b>${w > 1 ? `, last week ${sets(all(w - 1))}` : ""}.${open.length ? ` Not done: ${open.join(", ")}.` : ""} Each lift is compared with its last 3 uses on the same machine. A muscle needs 3 compared lifts (2 if the plan has only 2) and half of its lifts, or its sets stay the same.</p>`;
 }
 return { sug, line, why, work, dayTxt, dayCov, perf: grp, sets: rvSets, of: rvSetsOf, on: rvOn, mode: loadSetsMode, again() { loadSetsMode.seen = null; }, fit };
 };

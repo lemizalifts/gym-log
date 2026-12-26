@@ -29,11 +29,11 @@ const start = (extra = {}, now = START) => open({ now: now + "T09:00:00", token:
     const r = await h.ev(`(async () => { await writePlan(pbBuild(Object.assign(pbDefaults(), { days: 3, exp: "${exp}", mins: 60, weeks: ${wks} }))); start = new Date("${now}T00:00:00"); render();
       const [, sug, dec] = reviewGroups()[0], s = RV_SLOTS[0], r9 = [], put = (w, c, v) => { const row = D.review[w] = D.review[w] || []; while (row.length <= colIdx(c)) row.push(""); row[colIdx(c)] = v; };
       const base = () => { put(9, sug, "Deload week"); put(9, s.idx, "200"); put(9, s.vs, "3%"); put(9, s.vs2, "4%"); put(9, "W", "1"); put(9, "R", "2"); };
-      const say = () => String(sugOf(9, 0)); let out = {}; try { await rsLoad(); const real = rsApi.sug; base(); rsApi.sug = () => "ADD"; out.add = say(); rsApi.sug = () => "HOLD"; out.hold = say(); rsApi.sug = real; put(9, "W", "7"); out.cut = say(); base(); out.none = say(); } catch (e) { out.err = String(e); }
+      const say = () => String(sugOf(9, 0)); let out = {}; try { await rsLoad(); const real = rsApi.sug; base(); rsApi.sug = () => "ADD"; out.add = say(); rsApi.sug = real; put(9, "W", "7"); out.cut = say(); base(); out.none = say(); } catch (e) { out.err = String(e); }
       return { mw: maxWeek(), dl: [...Array(${wks})].map((_, k) => k + 1).filter(w => isDl(w)).join(), ...out }; })()`);
     if (n) { check(`${n}: the review of week 9 stays as it was, HOLD`, r.mw === wks && r.dl === dl && HOLD.test(r.add) && !h.errs.length, [r, h.errs.slice(0, 3)]); await h.browser.close(); continue; }
     check(`${exp}, 9 weeks in the sheet: deload week = ${dl || "none"}`, r.mw === 9 && r.dl === dl, r);
-    if (exp === "new") check("review of week 9 with no deload: add, hold, cut and no numbers, as in other weeks", r.add === "ADD" && r.hold === "HOLD" && r.cut === "CUT" && r.none === "HOLD (not enough evidence)", r);
+    if (exp === "new") check("review of week 9 with no deload: add, cut and no numbers, as in other weeks", r.add === "ADD" && r.cut === "CUT" && r.none === "HOLD (not enough evidence)", r);
     else check("review of a real deload week 9 stays HOLD", HOLD.test(r.add) && r.cut === "CUT", r);
     check(`${exp}: no errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }

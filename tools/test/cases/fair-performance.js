@@ -20,8 +20,10 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   const day1 = w => h.ev(`(() => { const r = D.daily[4]; while (r.length < 65) r.push(""); r[2] = "${w}"; r[6] = "D1"; return field(4, F.training.find(f => f[0] === "BH")).replace(/<[^>]+>/g, "|"); })()`);
   let t = await day1(4);
   check('Today box: new machines give no percentage and say why', /0 of \d+ lifts compared, not enough/.test(t) && /\|–\|/.test(t) && !/%/.test(t), t);
+  await h.ev(`[18, 19, 20].forEach(c => { D.review[3][c] = "2147483648"; }); 1`);
   s = await sugAll(h, 3);
-  check('same machines, 2% up a week: ADD', s.every(x => x === 'ADD'), s);
+  check('same machines, 2% up a week: ADD, whatever the soreness average cells hold', s.every(x => x === 'ADD'), s);
+  await h.ev(`D.review[3][17] = "4"; 1`); s = await sugAll(h, 3); check('stress 4 of 5: HOLD', s.every(x => x === 'HOLD'), s); await h.ev(`D.review[3][17] = ""; 1`);
   t = await day1(3); check('Today box: the same machines give a percentage', /\|\+\d+(\.\d)?%\|/.test(t), t);
   const auto = h.writes.join(' '); check('the 04:00 apply after the holiday week writes HOLD, never ADD', /HOLD/.test(auto) && !/"ADD"/.test(auto), auto.slice(0, 300));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
@@ -48,6 +50,36 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   t = await h.page.evaluate(() => document.querySelector('.sunrv').textContent);
   check('the review shows coverage, hard sets, and no old index', /lifts compared/.test(t) && /Hard sets this week/.test(t) && !/Index/.test(t), t.slice(0, 500));
   check('no errors at the end', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+
+  // half of the lifts: 3 of 7 on known machines is not enough, 4 of 7 is
+  const BACK = `[...new Set(rows.filter(x => x.week === 4 && rvSlot(x) === 2).map(x => x.plain))]`;
+  h = await ready(await at({ 1: 1, 2: 1.02, 3: 1.04, 4: 1.06 }));
+  s = await h.ev(`(async () => { const all = ${BACK}, out = [all.length]; for (const n of [3, Math.ceil(all.length / 2)]) { rows.forEach(x => { if (x.week === 4 && rvSlot(x) === 2) x.vr = all.indexOf(x.plain) >= n ? "Other gym" : ""; }); await new Promise(r => setTimeout(r)); out.push([rsApi.perf(4, 2).lifts.length, sugOf(4, 2)]); } return out; })()`);
+  check('under half of the lifts compared: HOLD; half: ADD', s[0] > 6 && s[1][0] === 3 && /not enough/.test(s[1][1]) && s[2][1] === 'ADD', s);
+  // a plan with only 2 lifts for a muscle needs both; one lift on two machines is one lift
+  s = await h.ev(`(async () => { const all = ${BACK}, keep = rows; const go = async f => { rows = keep.filter(x => rvSlot(x) !== 2 || f(x)); rows.forEach(x => { x.vr = ""; }); await new Promise(r => setTimeout(r)); return sugOf(4, 2); }; const a = await go(x => all.indexOf(x.plain) < 2), b = await go(x => all.indexOf(x.plain) < 1); const c = await go(x => all.indexOf(x.plain) < 2 && !(x.week === 4 && x.plain === all[1] && (x.s.forEach(z => { z.reps = ""; }), 0))); rows = keep; return [a, b, c]; })()`);
+  check('a plan with 2 lifts for a muscle: both = ADD; 1 lift, or 1 of the 2 = not enough', s[0] === 'ADD' && /not enough/.test(s[1]) && /not enough/.test(s[2]), s);
+  await h.browser.close();
+
+  // assisted machine: less help is progress; bodyweight lift: the body counts; RIR 99 is held to 5; an earlier block counts
+  h = await ready(await at({ 1: 1, 2: 1, 3: 1, 4: 1 }, undefined, {}, D => { D.lib.forEach(v => { if (v[0] === 'Weighted pull-up') v[0] = 'Assisted pull-up machine'; }); D.log.forEach(r => { if (r[26] === 'Weighted pull-up') { r[2] = r[26] = 'Assisted pull-up machine'; if (+r[0] > 0 && +r[0] < 5) put(r, [60, 54, 46, 38][r[0] - 1], 10, 1); } }); }));
+  const one = n => `(() => { const x = rows.filter(r => r.week === 4 && r.plain === ${JSON.stringify(n)}).pop(); return rsApi.perf(4, rvSlot(x)).lifts.find(l => l.n === x.plain).d; })()`;
+  s = await h.ev(one('Assisted pull-up machine')); check('assisted pull-up with less help each week goes up', s > 0.02, s);
+  s = await h.ev(`(async () => { rows.filter(r => r.week === 4 && r.plain === "Pec deck").forEach(x => { x.s[0].rir = "99"; }); await new Promise(r => setTimeout(r)); return ${one('Pec deck')}; })()`); check('RIR 99 counts as 5', s > 0 && s < 0.12, s);
+  s = await h.ev(`(async () => { const w4 = rows.filter(r => r.week === 4); hrows = rows.filter(r => r.week > 0 && r.week < 4).map(r => ({ ...r, arch: 1, bw: r.week, week: r.week })); rows = w4; await new Promise(r => setTimeout(r)); const a = rsApi.perf(4, 0).lifts.length; hrows.forEach(y => { y.s = y.s.map(z => ({ ...z, rir: "4" })); }); await new Promise(r => setTimeout(r)); return [a, rsApi.perf(4, 0).lifts.length]; })()`);
+  check('uses in the block before count; its easy weeks do not', s[0] >= 3 && s[1] === 0, s); await h.browser.close();
+  h = await ready(await at({ 1: 1, 2: 1, 3: 1, 4: 1 }, undefined, {}, D => D.log.forEach(r => { if (r[26] === 'Weighted pull-up' && +r[0] > 0 && +r[0] < 5) put(r, r[0] === '4' ? 5 : 2.5, 10, 1); })));
+  s = await h.ev(one('Weighted pull-up')); check('weighted pull-up +2.5 to +5 kg: a few percent, not 100%', s > 0.01 && s < 0.06, s); await h.browser.close();
+
+  // the file that works out the suggestions cannot load: nothing is saved, by hand or at 04:00
+  let off = true;
+  h = await open({ now: '2027-01-11T05:00:00', hash: '#progress/review', token: true, mut: build({ 1: 1, 2: 1.02, 3: 1.04, 4: 1.06 }), route: page => page.route('**/review-sets.js*', r => off ? r.abort() : r.fallback()) });
+  await h.ev('setTab = true; pWeek = 4; render(); 1'); await h.page.waitForTimeout(900);
+  await h.page.evaluate(() => document.querySelector('[data-act=acceptall]').click()); await h.page.waitForTimeout(500);
+  const wr = () => h.writes.join(' ').match(/Weekly Review'!(BC|BH|BM|BO)\d+/g) || [];
+  check('no file: no suggestion shown and no decision saved', !wr().length && await h.page.evaluate(() => /Suggested: –/.test(document.querySelector('.sunrv').textContent) && /did not load/.test(document.querySelector('.sunrv').textContent)), wr());
+  off = false; await h.ev('render(); 1'); await h.page.waitForTimeout(900);
+  check('the file is there again: the 04:00 decisions are saved once', wr().length === 4, wr()); await h.browser.close();
 
   // joint pain 6+ still cuts without evidence
   h = await ready(await at({ 1: 1, 2: 1, 3: 1, 4: 1 }, w => w === 4 ? 'Holiday gym' : '', {}, D => { D.review[4][22] = '7'; }));
