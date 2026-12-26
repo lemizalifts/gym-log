@@ -90,7 +90,7 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
   const train = async h => { const rs = await J(h, 'dayRows(week, day).map(x => [rows.indexOf(x), x.sets, x.r])'), n = rs.reduce((a, r) => a + r[1], 0);
     for (const [i, sets] of rs) for (let k = 0; k < sets; k++) { await h.ev(`{ const x = rows[${i}]; x.load = x.load || "50"; x.s[${k}] = { ...x.s[${k}], reps: "8", rir: "2", load: x.load }; stampSession(true); writeLog(x, "sets"); }`); await h.page.clock.runFor(Math.round(50 * 60000 / n)); } return n; };
   // hours with the phone put away: the first hour and the last minute run in full; in between the page sleeps, as a locked phone does (a full day of 250 ms ticks took 10 s)
-  const away = async (h, hours) => { await h.page.clock.runFor(3600000); await h.page.clock.fastForward((hours - 1) * 3600000 - 60000); await h.page.clock.runFor(60000); };
+  const away = async (h, hours) => { await h.page.clock.runFor(3600000); for (let m = (hours - 1) * 60 - 1; m > 0; m -= 30) await h.page.clock.fastForward(Math.min(m, 30) * 60000); await h.page.clock.runFor(60000); };
   const now = '2026-12-22T17:00:00'; let h = await start(now), pl = await J(h, '[week, day, dayRows(week, day).map(x => [x.sets, loggedSets(x)]), planFor(today0())]');
   await h.ev('dayRows(week, day).forEach(x => { x.s = x.s.map(z => ({ ...z, reps: "", rir: "" })); x.at = ""; })');
   check('cardmaker.js is not loaded at start', !(await h.page.evaluate(() => !!window.GN_CM)), pl);

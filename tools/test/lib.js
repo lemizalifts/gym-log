@@ -31,6 +31,9 @@ const LAZY = [["plApiLoad", "plan.js"], ["cdApiLoad", "cardio.js"], ["meApiLoad"
 const COUNT = () => { const due = window.__due = new Map(), set = window.setTimeout, clear = window.clearTimeout; window.__busy = 0;
   window.setTimeout = (f, ms, ...a) => { const id = set(() => { due.delete(id); return typeof f === "function" ? f(...a) : (0, eval)(f); }, ms); due.set(id, performance.now() + (+ms || 0)); return id; };
   window.clearTimeout = id => { due.delete(id); clear(id); };
+  const every = window.setInterval, stop = window.clearInterval;
+  window.setInterval = (f, ms, ...a) => { const step = Math.max(1, +ms || 0), next = () => due.set(id, performance.now() + step), id = every(() => { next(); return typeof f === "function" ? f(...a) : (0, eval)(f); }, ms); next(); return id; };
+  window.clearInterval = id => { due.delete(id); stop(id); };
   const count = (o, k) => { const f = o[k]; o[k] = function (...a) { window.__busy++; const p = f.apply(this, a), end = () => { window.__busy--; }; p.then(end, end); return p; }; };
   count(window, "fetch"); for (const k of ["json", "text", "arrayBuffer", "blob"]) count(Response.prototype, k); };
 exports.open = async (opt = {}) => {
@@ -120,8 +123,8 @@ exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.no
 /* pass(h, ms): use it in place of a fixed wait of ms. The same ms pass on the app's own clock, so every timer and interval of the
    app that would have run in a real wait of ms runs here too, in the same order; a check that something does NOT happen stays as strict.
    Only the real time is shorter: the clock jumps to the next timer as soon as no request is open and no answer is unread. A request that
-   gets no answer holds the jump for ms of real time, and at least 5 s, so a loaded machine gets the time it needs. CSS animations run in real time: use settle()
-   before a measurement of a moving part. Needs open({ fast: true, now: ... }). */
+   gets no answer holds the jump for ms of real time, and at least 5 s, so a loaded machine gets the time it needs. CSS and element.animate() animations run in real time: use settle()
+   or a real wait before you measure a moving part, or check that a part stays or goes after its animation. Needs open({ fast: true, now: ... }). */
 exports.pass = async (h, ms) => { if (!h.net) throw new Error("pass needs open({ fast: true, now })");
   const t0 = Date.now(), real = t0 + Math.max(ms, 5000), look = () => h.page.evaluate(() => window.__due ? { t: performance.now(), busy: window.__busy, due: [...window.__due.values()] } : null).catch(() => null);
   // quiet = 2 reads 25 ms apart with no request open and none unread
