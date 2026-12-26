@@ -1,0 +1,36 @@
+# Merges a pull request that is tested, reviewed and approved (Kyle 26 Dec): tools/merge-gate.js has the rules, one merge
+# in a run. A change to saved data, the sheet or the merge rules is never merged here. To stop every merge: put the label
+# "merge-stop" on an open issue. Runs main's copy and nothing from a pull request.
+name: Merge
+on:
+  workflow_run:
+    workflows: [Tests, Break-it, Deploy, Live check]
+    types: [completed]
+  status:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+  issues: read
+concurrency:
+  # one at a time. An event that the job skips gets its own group, so it cannot take the place of a run that waits
+  group: merge-${{ (github.event_name == 'status' && github.event.context != 'review') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') }}
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'status' && github.event.context == 'review') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: node tools/merge-gate.js
