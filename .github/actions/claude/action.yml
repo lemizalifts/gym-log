@@ -13,6 +13,7 @@ inputs:
   job: { description: "Name in the ledger (review, qa, fuzz, flaky, audit, ci-summary)", required: true }
   prompt: { description: Instructions for Claude, required: true }
   model: { description: Model id, default: claude-sonnet-5-5 }
+  effort: { description: "low, medium, high, xhigh or max (empty = the model's own default)", default: "" }
   budget_usd: { description: "Most one run may spend (the run stops at this estimate)", default: "1" }
   month_cap_usd: { description: "This job's share of the month of credits", default: "10" }
   day_cap_usd: { description: "This job's most per day (empty = no day limit)", default: "" }
@@ -41,6 +42,7 @@ runs:
         ANTHROPIC_WORKSPACE_ID: wrkspc_012sAU6AWSX2vv4hvzBVtihw
         PROMPT: ${{ inputs.prompt }}
         MODEL: ${{ inputs.model }}
+        EFFORT: ${{ inputs.effort }}
         MAX_TURNS: ${{ inputs.max_turns }}
         BUDGET_USD: ${{ inputs.budget_usd }}
         MINUTES: ${{ inputs.minutes }}
@@ -49,7 +51,7 @@ runs:
         # Agent SDK, pinned. Its own Claude Code engine reads the workload identity variables above.
         export SDK_DIR="$RUNNER_TEMP/claude-sdk" OUT_FILE="$RUNNER_TEMP/claude-run.json"
         export ANTHROPIC_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/claude-oidc/token"
-        npm install --silent --no-save --no-audit --no-fund --prefix "$SDK_DIR" @anthropic-ai/claude-agent-sdk@0.3.353 >/dev/null
+        npm install --silent --no-save --no-audit --no-fund --prefix "$SDK_DIR" @anthropic-ai/claude-agent-sdk@0.3.354 >/dev/null
         mkdir -p "$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")"
         oidc() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
           | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }

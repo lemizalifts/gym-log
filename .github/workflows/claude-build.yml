@@ -1,6 +1,6 @@
 # Claude builds one owed item a run on the API credits (Kyle 23 Dec). Queue = open issues with the label "build" that
 # lemizalifts wrote, oldest first. The item is the issue's title and text; comments are never read.
-#   build  Claude (Opus 5.5) works on a copy of main with a read-only token. Its changes leave as a patch, with a table
+#   build  Claude (Opus 5.6, medium effort) works on a copy of main with a read-only token. Its changes leave as a patch, with a table
 #          of the changed tests before and with the change (run without AI).
 #   push   runs none of Claude's files: puts the patch on a new branch claude/build-<issue> and comments on the issue.
 # No job here opens or merges a pull request, sets a label "verified" or pushes to main. A thread opens the pull request
@@ -73,7 +73,8 @@ jobs:
         uses: ./.github/actions/claude
         with:
           job: build
-          model: claude-opus-5-5
+          model: claude-opus-5-6
+          effort: medium
           budget_usd: "6"
           day_cap_usd: "16"
           month_cap_usd: "75"

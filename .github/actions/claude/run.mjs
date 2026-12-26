@@ -24,6 +24,7 @@ try {
     prompt: e.PROMPT,
     options: {
       model: e.MODEL,
+      ...(e.EFFORT && { effort: e.EFFORT }),
       maxTurns: Number(e.MAX_TURNS),
       maxBudgetUsd: Number(e.BUDGET_USD),
       allowedTools: tools,

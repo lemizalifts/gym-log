@@ -24,4 +24,12 @@ check("open pull requests wait too", run({ b: { ...wait(5, ""), 11: "open", 12: 
 check("a branch whose issue is closed does not wait, nor one whose pull request is closed", run({ b: { ...wait(7, ""), 11: "", 12: "", 13: "closed" }, closed: [11, 12] }) === "50");
 check("an item that has a branch is not built again", run({ b: { 50: "" }, q: [50, 51] }) === "51" && run({ b: { 50: "" } }) === "none");
 check("no build when GitHub does not answer for a branch", /^stop/.test(run({ b: wait(1, ""), down: 1 })));
+// the model and the effort reach the Agent SDK; a job that names no effort sends none
+const sdk = path.join(tmp, "node_modules/@anthropic-ai/claude-agent-sdk"); fs.mkdirSync(sdk, { recursive: true });
+fs.writeFileSync(path.join(sdk, "sdk.mjs"), 'import fs from "node:fs"; export async function* query({ options: o }) { fs.writeFileSync(process.env.SEEN, JSON.stringify([o.model, o.effort ?? "none", "effort" in o])); yield { type: "result", total_cost_usd: 0 }; }');
+const val = k => (new RegExp("^ +" + k + ": (\\S+)$", "m").exec(yml) || [])[1] || "", sent = (MODEL, EFFORT) => { const SEEN = path.join(tmp, "seen"); fs.rmSync(SEEN, { force: true });
+  spawnSync(process.execPath, [path.join(__dirname, "../../../.github/actions/claude/run.mjs")], { env: { ...process.env, SDK_DIR: tmp, OUT_FILE: path.join(tmp, "out.json"), SEEN, MODEL, EFFORT, TOOLS: "Read", PROMPT: "x", MAX_TURNS: "1", BUDGET_USD: "1", MINUTES: "", GITHUB_WORKSPACE: tmp } });
+  return fs.existsSync(SEEN) ? fs.readFileSync(SEEN, "utf8") : "no run"; };
+check("a build runs on Opus 5.6 at medium effort", sent(val("model"), val("effort")) === '["claude-opus-5-6","medium",true]', sent(val("model"), val("effort")));
+check("a job with no effort sends none", sent("claude-sonnet-5-5", "") === '["claude-sonnet-5-5","none",false]');
 fs.rmSync(tmp, { recursive: true });
