@@ -89,10 +89,10 @@ const decide = async n => {
     // filter=all, or a red one that ran again and was then cancelled is not in the answer
     const c = (await api(`commits/${sha}/check-runs?check_name=${name}&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs.filter(x => x.name === name && x.app && x.app.slug === "github-actions" && !(name === "break-it" && x.conclusion === "skipped")).sort((a, b) => b.id - a.id)[0];
     if (!c || c.status !== "completed" || c.conclusion !== "success") return is("WAIT", `${name} is ${c ? c.conclusion || c.status : "missing"}`); }
-  // the review = the newest comment of OWNER that starts with "review" and does not name another version: threads cannot set a
-  // commit status. One that is not in the agreed form holds, so a badly written CONCERN never leaves an older VERIFIED in force
+  // the review = the newest comment of OWNER that looks like a review or names this version: threads cannot set a commit status.
+  // One that is not in the agreed form holds, so a badly written CONCERN never leaves an older VERIFIED in force
   const all = []; for (let k = 1, more = [1]; more.length; k++) all.push(...(more = await api(`issues/${n}/comments?per_page=100&page=${k}`, Array.isArray)));
-  const v = all.filter(c => c.user && c.user.login === OWNER && /^[\s*_`#]*review\b/i.test(c.body || "")).sort((a, b) => b.id - a.id).map(c => c.body).find(t => { const m = /\b[0-9a-f]{40}\b/.exec(t); return !m || m[0] === sha; });
+  const v = all.filter(c => c.user && c.user.login === OWNER && (/^\W*(review|concern)/i.test(c.body || "") || (c.body || "").includes(sha))).sort((a, b) => b.id - a.id).map(c => c.body).find(t => t.includes(sha) || !/^REVIEW [0-9a-f]{40} /.test(t));
   if (!v) return is("WAIT", "no review of this version yet");
   const text = v.startsWith(`REVIEW ${sha} `) ? v.split("\n")[0].slice(48).trim() : "";
   const ok = /^VERIFIED data:no sheet:no look:(no|yes)$/.exec(text), hold = why => is("HOLD", why, /^VERIFIED\b/.test(text) || /\b(data|sheet):yes\b/.test(text));
