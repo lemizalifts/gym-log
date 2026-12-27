@@ -13,10 +13,9 @@ const start = async (done, w, settings = {}) => { const h = await open({ now: ne
 const R = [10, 9, 8], TOP = [6, 6, 6];
 (async () => {
   let h = await start([[1, 'Press A', 80, R], [2, '', 0, 0, '80 kg x 10, 9, 8']], 2);
-  const glance = async () => { await h.ev(`sessApi.glanceOpen(${h.i})`); await h.page.waitForTimeout(400); const t = await h.ev('document.querySelector(".sline").innerText'); await h.ev('document.querySelector("[data-sess=gshut]").click()'); return t; };
-  await h.pick('Press A'); const gA = await glance(); await h.pick('Press C'); const gC = await glance();
-  check('glance view: the load of the machine on the card', /80 kg/.test(gA), gA);
-  check('glance view: no load on a machine never used', /Your load/.test(gC) && !/80/.test(gC), gC);
+  await h.pick('Press A'); const gA = await h.box(); await h.pick('Press C'); const gC = await h.box();
+  check('the load box has the load of the machine on the card', gA === '80', gA);
+  check('the load box is empty on a machine never used', !/80/.test(gC), gC);
   const px = await h.ev(`(() => { const rs = dayRows(week, day), o = rs.at(rs.indexOf(rows[${h.i}]) - 1), s = o.s.map(z => z.reps); o.s.forEach((z, k) => { if (k < o.sets) z.reps = "8"; }); sessApi.rest(o, 0, 90); o.s.forEach((z, k) => { z.reps = s[k]; }); return document.querySelector("#tNx")?.textContent || ""; })()`);
   check('rest timer: the next lift has no load from another machine', /^Next: /.test(px) && !/80/.test(px), px);
   await h.browser.close();

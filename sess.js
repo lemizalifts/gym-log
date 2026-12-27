@@ -6,7 +6,6 @@
    AF9  hold timer for planks, hangs, carries and other holds: the same approach as the Calisthenics hold timer in tt.js
         (10 s to get ready, then the clock runs, Stop writes the seconds into the next empty set). The sheet's reps
         columns are numbers that formulas read, so the seconds go in as a plain number and the column says "Seconds".
-   AF13 glance view: one huge line (lift, weight, reps, rest) for a phone on the floor; a tap anywhere closes it.
    AF16 next-lift preview: in the rest after the last set of a lift, one line on the timer names the next lift and its
         first weight.
    AF24 back-off sets from today's top set (App Feature Evidence 2026, Part 5, rule 5.6): back-off load =
@@ -66,7 +65,7 @@ window.GN_SESS = A => {
     nxLine(y ? `Next: ${A.shortName(y)}${w ? `, first set ${w}` : ""}.` : "");
   }
 
-  // The hold timer and the glance view run on a 250 ms clock. Their boxes are built once and only the words change: a redraw
+  // The hold timer runs on a 250 ms clock. Its box is built once and only the words change: a redraw
   // of the whole box between finger down and finger up removes the button and the press is lost.
   const put = (el, sel, v) => { const e = el.querySelector(sel); if (e.textContent !== v) e.textContent = v; };
 
@@ -101,28 +100,8 @@ window.GN_SESS = A => {
   }
   const holdLine = x => hold(x) ? `<div class="wu shl"><b>Hold</b> Log the seconds you held in each set. <button type="button" class="linkbtn" data-sess="hold" data-i="${A.rows.indexOf(x)}">Hold timer</button></div>` : "";
 
-  let G = null;
-  function glanceOpen(i) {
-    G = { i }; let el = $("sglance");
-    if (!el) { el = document.createElement("div"); el.id = "sglance"; el.className = "sfull"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Glance view"); el.tabIndex = -1; document.body.append(el);
-      el.innerHTML = `<div class="sbox"><p class="sline"><span></span><span class="num"></span><span class="num"></span><span class="num"></span></p><p class="ssub"></p></div><button type="button" class="sx" data-sess="gshut" aria-label="Close glance view">✕</button>`; }
-    el.hidden = false; glanceDraw(); G.iv = setInterval(glanceDraw, 250); el.focus();
-  }
-  function glanceShut() { if (!G) return; clearInterval(G.iv); G = null; const el = $("sglance"); if (el) el.hidden = true; }
   // the weight in the box of this lift's card, in kg: null = empty, undefined = the card is not on the screen
   const boxLoad = x => { const card = document.querySelector(`.card[data-i="${A.rows.indexOf(x)}"]`), b = card && card.querySelector("[data-a=load]"); return card ? b ? num(A.boxKg(A.mk(x), b)) : null : undefined; };
-  function glanceDraw() {
-    const el = $("sglance"); if (!el || !G) return;
-    let x = A.rows[G.i]; if (x && A.loggedSets(x) >= x.sets) { const y = nextOf(x); if (y) { x = y; G.i = A.rows.indexOf(y); } }
-    if (!x) return glanceShut();
-    const ld = boxLoad(x);
-    let co = null; try { co = A.coach(x); } catch (e) { co = null; }
-    const w = ld != null && ld > 0 ? A.fmtL(A.mk(x), ld) : firstLoad(x) || "Your load", bo = boOk(x) && boOn(x) && x.s[0] && x.s[0].reps !== "" && A.loggedSets(x) < x.sets ? backoff(x) : null, reps = bo && !bo.bad ? bo.bR : co && !co.none && co.reps ? A.setReps(x, co)[Math.min(A.loggedSets(x), x.sets - 1)] || co.reps : x.reps;   // the target of the next set, as on the card
-    const tm = $("timer"), on = tm.classList.contains("on"), n = Math.min(A.loggedSets(x) + 1, x.sets), done = A.loggedSets(x) >= x.sets;
-    el.dataset.k = !on ? "" : tm.classList.contains("over") ? "over" : tm.classList.contains("go") ? "go" : "rest";
-    [lift(x), w, `× ${reps}${hold(x) ? " s" : ""}`, on ? $("tT").textContent : "Go"].forEach((v, k) => put(el, `.sline span:nth-child(${k + 1})`, String(v)));
-    put(el, ".ssub", `${done ? "Every set of this lift is done." : `Set ${n} of ${x.sets}.`} ${on ? (el.dataset.k === "rest" ? "Rest left." : "Rest is over.") : "No rest running."} Tap anywhere to close.`);
-  }
   /* The rest alert (AF6, extras.js): the next set after row r, weight first. An iPhone cuts a title after about 34 characters,
      so the words that explain the number are in the body. It reads the card on the screen. No card, another lift on the row (the
      sheet was sorted), or rows read again and not drawn yet (no setsBase: today's changes are not on them): null. */
@@ -143,8 +122,6 @@ window.GN_SESS = A => {
     return { title: `Rest over: ${load ? `${load} × ${reps}${unit}` : reps + (unit || " reps")}`,
       body: `${y === x ? "" : "Next: "}${short}, set ${n + 1} of ${y.sets}${bw && w > 0 ? ", added weight" : A.isAssist(u) && w > 0 ? ", assisted" : ""}${A.isUni(y) ? ", each side" : ""}${y === x ? `. ${fail ? "To failure" : "RIR " + (rir === A.rirT(y.rir) && /\d/.test(y.rir) ? to(String(y.rir).match(/\d+(\s*[-–]\s*\d+)?/)[0]) : A.fmtRir(rir))}` : ""}` };
   }
-  const pill = x => `<button type="button" class="cpill sgl" data-sess="glance" data-i="${A.rows.indexOf(x)}" aria-label="Glance view of ${esc(lift(x))}">Glance</button>`;
-
   const boOk = x => !S().hold && x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
@@ -198,9 +175,7 @@ window.GN_SESS = A => {
   const card = safe(boUp), under = safe(x => (boUp(x) ? "" : boLine(x)) + holdLine(x) + restLine(x));
 
   document.addEventListener("click", ev => {
-    if (G && ev.target.closest("#sglance")) { glanceShut(); return; }
     const b = ev.target.closest("[data-sess]"); if (!b) return; const a = b.dataset.sess;
-    if (a === "glance") { ev.preventDefault(); glanceOpen(+b.dataset.i); return; }
     if (a === "hold") { holdOpen(+b.dataset.i); return; }
     if (a === "hgo") { if (H) { H.t0 = Date.now(); holdDraw(); } return; }
     if (a === "hstop") { if (H && Date.now() < H.t0) { clearInterval(H.iv); H = null; $("shold").hidden = true; return; }
@@ -210,7 +185,7 @@ window.GN_SESS = A => {
     if (a === "bouse") { const c = b.closest(".card"), ld = c && c.querySelector("[data-a=load]"); if (!ld) return;
       A.setBox(A.mk(A.rows[+c.dataset.i]), ld, +b.dataset.w); ld.dispatchEvent(new Event("input", { bubbles: true })); ld.dispatchEvent(new Event("change", { bubbles: true })); A.haptic("tap"); return; }
   });
-  const full0 = () => { if (G) glanceShut(); else if (H) { clearInterval(H.iv); H = null; $("shold").hidden = true; } };
+  const full0 = () => { if (H) { clearInterval(H.iv); H = null; $("shold").hidden = true; } };
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") full0(); });
   addEventListener("hashchange", () => { if (!/^#train/.test(location.hash)) full0(); });   // Back or a link: the full-screen box does not stay over the next page
 
@@ -218,16 +193,12 @@ window.GN_SESS = A => {
 .timer.over{background:#F2B33D;color:#0E0E0E}.timer.over .t{color:#0E0E0E}.timer.over button{color:#0E0E0E;border-color:#0E0E0E}
 .timer .snx{order:10;flex:1 0 100%;font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .wu .sbtn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:6px}.wu .sbtn .btn{min-height:44px}
-.cpill.sgl{background:#C9C3F5}.card:has(.sbo.act) .coach{display:none}
+.card:has(.sbo.act) .coach{display:none}
 .sfull{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
 .sfull[hidden]{display:none}.sfull[data-k=work]{background:color-mix(in srgb,var(--grn) 22%,var(--bg))}.sfull[data-k=over]{background:light-dark(color-mix(in srgb,#F2B33D 40%,var(--bg)),color-mix(in srgb,#F2B33D 16%,var(--bg)))}
 .sbox{width:100%;max-width:1100px;display:flex;flex-direction:column;gap:12px;text-align:center}
 .sbig{font-size:clamp(64px,26vw,140px);font-weight:700;line-height:1}.slab{font-size:20px;font-weight:600;overflow-wrap:anywhere}.ssub{font-size:16px;color:var(--mut);margin:0}
-.sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.sbtns .btn{min-height:56px;font-size:18px}.sbtns .btn[hidden]{display:none}
-.sline{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;font-size:64px;font-weight:700;line-height:1.08}.sline span{overflow-wrap:anywhere;min-width:0}.sline span:first-child{flex:1 0 100%;font-size:clamp(30px,9vw,64px)}
-#sglance[data-k=over] .sline span:last-child{color:light-dark(#8A5A00,#F2B33D)}
-@media (max-width:359px){.sline{font-size:52px}}
-.sx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:24px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:20px}`;
+.sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.sbtns .btn{min-height:56px;font-size:18px}.sbtns .btn[hidden]{display:none}`;
   document.head.append(css);
   /* Finished sets pair up, so after Save the next set's Save can move under the finger. More taps on the same spot, each within a
      second of the one before, belong to the set that was tapped first. detail 0 = a key or a script, which has no spot. */
@@ -238,5 +209,5 @@ window.GN_SESS = A => {
     if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el && sv.key !== key) ev.stopPropagation(); return; }
     sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
-  return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen, restAlert: safe(restAlert) };
+  return { card, under, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
 };

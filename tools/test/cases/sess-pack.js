@@ -1,5 +1,5 @@
 /* AF batch 2, the session pack in sess.js (loaded the first time Train opens): AF5 rest overtime and the real rest kept on the
-   phone, AF9 hold timer for planks and other holds, AF13 glance view, AF16 next lift on the last rest of a lift, AF24 back-off
+   phone, AF9 hold timer for planks and other holds, AF16 next lift on the last rest of a lift, AF24 back-off
    sets from today's top set (App Feature Evidence Part 5.6). Also: Train works before sess.js loads, and 320 px fits. */
 const { open, check, logSet } = require('../lib.js');
 // D1 lift 1 = Squat (a competition lift), D1 lift 7 = Plank (reps column = seconds); weeks 2-4 logged, today = week 5 D1 (Mon 11 Jan)
@@ -82,28 +82,9 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   check('AF9 a fast double tap on Start now does not end the hold', await h.ev(`(() => { sessApi.holdOpen(${sq}); const q = s => document.querySelector("#shold [data-sess=" + s + "]"); q("hgo").click(); q("hstop").click(); const on = !$("shold").hidden; document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return on && $("shold").hidden; })()`));
   check('AF9 hold names: plank, dead hang, farmer carry yes; plank shoulder tap, side plank hip dip no', await h.ev('["Plank", "Dead hang", "Farmer carry", "Side plank", "Bear plank hold"].every(n => sessApi.hold({ plain: n })) && !["Plank shoulder tap", "Side plank hip dip", "Body saw", "Leg press (feet low)"].some(n => sessApi.hold({ plain: n }))'));
 
-  // AF13: glance view from the card pill; a tap anywhere or Escape closes it
   const li = await h.ev('rows.indexOf(dayRows(week, day)[1])');
-  await P.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(), li); await P.waitForTimeout(300);
-  const g = await P.evaluate(() => { const e = document.querySelector('#sglance'), l = e.querySelector('.sline'); return { on: !e.hidden, t: l.innerText, fs: parseFloat(getComputedStyle(l.children[1]).fontSize) }; });
-  const gt = await P.evaluate(i => { const c = document.querySelector(`.card[data-i="${i}"]`), n = [...c.querySelectorAll('.set')].find(s => !s.classList.contains('saved')); return { card: n && n.querySelector('[data-a=reps]').placeholder, glance: document.querySelector('#sglance .sline span:nth-child(3)').textContent }; }, li);
-  check('AF13 glance view shows the target of the next set, as the card does', gt.glance === '× ' + gt.card, gt);
-  check('AF13 glance view: lift, weight, reps and rest on one huge line (64 px)', g.on && /Leg press/i.test(g.t) && /kg/.test(g.t) && /×/.test(g.t) && g.fs === 64, g);
-  // the rest clock changes between finger down and finger up, on the text and on the close button
-  for (const sel of ['#sglance .sline span:last-child', '#sglance .sx']) {
-    if (await P.evaluate(() => document.querySelector('#sglance').hidden)) await P.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(), li);
-    await h.ev('(tEnd = Date.now() + 60000, tTot = 60000, tLast = 0, $("timer").classList.remove("go", "over"), $("timer").classList.add("on"), clearInterval(tInt), tInt = setInterval(tick, 250), tick(), 1)');
-    await P.clock.runFor(300); await slow(sel);
-    check(`AF13 a slow press closes the glance view while a rest runs (${sel})`, await P.evaluate(() => document.querySelector('#sglance').hidden));
-  }
-  await P.evaluate(i => { if (document.querySelector('#sglance').hidden) document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(); }, li);
-  await P.mouse.click(200, 300); await P.waitForTimeout(150);
-  check('AF13 a tap anywhere closes it', await P.evaluate(() => document.querySelector('#sglance').hidden));
-  await P.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(), li); await P.evaluate(() => { location.hash = '#today'; }); await P.waitForTimeout(400);
-  check('AF13 a move to another page closes the glance view', await P.evaluate(() => document.querySelector('#sglance').hidden));
-  await P.evaluate(() => { location.hash = '#train'; }); await P.waitForTimeout(400);
-  await P.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(), li); await P.keyboard.press('Escape'); await P.waitForTimeout(150);
-  check('AF13 Escape closes it', await P.evaluate(() => document.querySelector('#sglance').hidden));
+  // Kyle 27 Dec: the Glance button gave no value and is gone
+  check("no Glance button on Train", await P.evaluate(() => !!document.querySelector(".card .mo-setab") && ![...document.querySelectorAll(".card button")].some(b => /glance/i.test(b.textContent))));
 
   // AF24 switch: Turn off keeps the choice in settings
   await h.ev(`rows[${sq}].s.forEach(z => { z.reps = ""; z.rir = ""; z.v = ""; }); render()`); await P.waitForTimeout(200);
@@ -163,13 +144,11 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   check('AF24 Turn on shows the back-off weight', await h.ev('settings.boff.Squat === 1') && /back-off sets? of \d+ reps at/.test(await card(h, sq)));
   await h.browser.close();
 
-  // 320 px: no sideways scroll on Train or in the glance view
+  // 320 px: no sideways scroll on Train
   h = await open({ now: NOW, hash: '#train', mut: mut(140), settings: POWER, vp: [320, 640] }); await h.page.waitForTimeout(900);
   await logSet(h, sq, 0, 3, 1, 140); await h.page.waitForTimeout(400);
-  const wide = () => h.ev(`[...document.querySelectorAll("#deck > *")[curEx].querySelectorAll(".sbo, .srest, .shl, .sgl, .sbo .btn"), document.querySelector("#tNx"), document.querySelector("#timer .wrap"), ...document.querySelectorAll("#sglance:not([hidden]) :is(.sbox, .sline span, .sx)")].filter(e => e && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className || e.id).concat(document.documentElement.scrollWidth > innerWidth ? ["page"] : [])`);
+  const wide = () => h.ev(`[...document.querySelectorAll("#deck > *")[curEx].querySelectorAll(".sbo, .srest, .shl, .sbo .btn"), document.querySelector("#tNx"), document.querySelector("#timer .wrap")].filter(e => e && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className || e.id).concat(document.documentElement.scrollWidth > innerWidth ? ["page"] : [])`);
   await logSet(h, sq, 1, 5, 2, 130); await h.page.waitForTimeout(300);
   check('320 px: the new lines on the card, the timer and the next-lift line fit', !(await wide()).length && await h.ev('document.querySelectorAll("#deck > *")[curEx].querySelectorAll(".sbo, .srest").length') >= 1, await wide());
-  await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-sess=glance]`).click(), sq); await h.page.waitForTimeout(200);
-  check('320 px: glance view fits', !(await wide()).length && await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await wide());
   check('no errors (320)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

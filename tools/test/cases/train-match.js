@@ -1,5 +1,5 @@
-/* Kyle 24 Dec: the open lift on the phone looks like the drawing. Coach box in short lines, a saved set is one line, Remove, Add and
-   Glance are links, and the rest opens with More (coach box) or More tools (under the sets). Nothing is lost; the PC card is as before. */
+/* Kyle 24 Dec: the open lift on the phone looks like the drawing. Coach box in short lines, a saved set is one line, Remove and Add
+   are links, and the rest opens with More (coach box) or More tools (under the sets). Nothing is lost; the PC card is as before. */
 const { open, check, logSet } = require("../lib.js");
 const NOW = "2026-12-23T09:00:00", LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.gymAsk": "2026-12-23" };
 (async () => {
