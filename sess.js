@@ -214,6 +214,9 @@ window.GN_SESS = A => {
     sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
   // a new "Heaviest": the load on the card and the load on offer, as they will be drawn, without taking a box or Save away
-  const newTop = (c, html) => { const d = document.createElement("div"), q = e => e.querySelectorAll("[data-a=load],[data-a=horn]"); d.innerHTML = html; q(c).forEach((e, n) => { e.value = q(d)[n].value; }); const o = c.querySelector(".bump:has([data-w])"), b = d.querySelector(".bump:has([data-w])"); if (o) b ? o.replaceWith(b) : o.remove(); };
-  return { card, under, newTop, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
+  const newTop = (c, html) => { const d = document.createElement("div"), L = "[data-a=load]"; d.innerHTML = html; c.querySelector(L).value = d.querySelector(L).value; const o = c.querySelector(".bump:has([data-w])"), b = d.querySelector(".bump:has([data-w])"); if (o) b ? o.replaceWith(b) : o.remove(); };
+  // the box on a Train card that has the cursor. Not when the sheet was read again and the card's place now holds another lift: that card must go at once
+  const typing = () => { const e = document.querySelector(".card[data-i] :is(input,select):focus"), c = e && e.closest(".card"), x = c && A.rows[c.dataset.i];
+    return x && +c.dataset.r === x.r && c.querySelector(".h2btn").textContent === A.nice(x.plain) ? e : null; };
+  return { card, under, newTop, typing, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
 };
