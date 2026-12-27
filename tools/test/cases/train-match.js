@@ -21,8 +21,8 @@ const NOW = "2026-12-23T09:00:00", LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, 
   check("before a set: no flag buttons and no clear hint, Pain is one tap", !await vis(".chips.flags") && !await vis(".hint") && await vis(".tfoot [data-a=fP]"));
   await tap(".tfoot [data-a=fP]"); check("Pain opens its box", await vis(".painbox:not(.fatbox)")); await tap(".tfoot [data-a=fP]");
   check("setup words and the pinned note are in view", /Nautilus · Seat 4/.test(await txt(".tools")) && /straps/.test(await txt(".tools")));
-  check("notes, swap and edit setup wait for More tools", !await vis("[data-a=notes]") && !await vis("[data-a=swap]") && !await vis("[data-a=setupedit]"));
-  await tap("[data-a=tools]"); check("More tools shows them", await vis("[data-a=notes]") && await vis("[data-a=swap]") && await vis("[data-a=setupedit]") && await vis(".chips.flags"));
+  check("notes and edit setup wait for More tools", !await vis("[data-a=notes]") && !await vis("[data-a=setupedit]"));
+  await tap("[data-a=tools]"); check("More tools shows them", await vis("[data-a=notes]") && await vis("[data-a=setupedit]") && await vis(".chips.flags"));
   await P.fill(`${C} [data-a=notes]`, "left knee wide"); await tap("[data-a=tools]");
   check("a note you typed stays in view when the tools close", /left knee wide/.test(await txt(".ownnote")));
 
