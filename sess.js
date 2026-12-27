@@ -168,9 +168,12 @@ window.GN_SESS = A => {
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
       if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); stop = k; note = `Your last back-off set was hard: ${K ? "more help" : "5% off"}, and the next set is the last one.`; break; }
-      if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "a little less help" : "2.5% on"} for the next one.`; }
+      if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = `Your last back-off set was easy: ${K ? K - W < A.sLoad(x, b) - 1e-6 ? "a little less help" : "keep this help" : "2.5% on"} for the next one.`; }
+      if (K) W = Math.max(W, work(x, b, K));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
     }
-    return { W: A.capTop(x, K ? +(K - W).toFixed(9) : Math.max(st, W)), K, bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
+    const top = num((S().mtop || {})[A.mk(x)]), help = K && Math.min(+(K - W).toFixed(9), top > 0 ? top : Infinity);
+    if (K && help >= K) return { bad: 1 };   // help for the whole body: no set is left
+    return { W: A.capTop(x, K ? help : Math.max(st, W)), K, bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
   }
   function boLine(x) {
     if (!boOk(x) || A.expLevel() === "new" && (S().boff || {})[x.plain] == null) return "";
@@ -179,7 +182,7 @@ window.GN_SESS = A => {
     const off = ` <button type="button" class="linkbtn" data-sess="booff" data-p="${id}">Turn off</button>`;
     if (!logged) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 is your top set. The weight of the sets after it comes from how set 1 went.${off}</div>`;
     const b = backoff(x), done = A.loggedSets(x);
-    if (b.bad) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 needs 1 to 10 reps at 0 to 3 reps in reserve to set the back-off weight. Your coach line is used instead.${off}</div>`;
+    if (b.bad) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 needs 1 to 10 reps at 0 to 3 reps in reserve${A.isAssist(A.mk(x)) ? ", with less help than your bodyweight," : ""} to set the back-off weight. Your coach line is used instead.${off}</div>`;
     if (done >= x.sets || (b.stop && done > b.stop + 1)) return "";
     x._bump = null;   // the back-off rule replaces the first-set "use more / less" box
     const W = A.fmtL(A.mk(x), b.W);

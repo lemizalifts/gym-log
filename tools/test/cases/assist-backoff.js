@@ -14,6 +14,11 @@ const mut = D => { D.log.filter(r => r[26] === "Leg press (feet low)" && (r[0] =
     const hard = await go(30, [["6", "1"], ["4", "0", a.W]]); check(`${what}: a hard back-off set: still more help`, hard.W > a.W && /hard: more help/.test(hard.line), hard);
     const easy = await go(30, [["6", "1"], ["8", "5", a.W]]); check(`${what}: an easy back-off set: never more help, never less than the top set`, easy.W <= a.W && easy.W >= 30, easy);
     const low = await go(40, [["6", "1"]]); check(`${what}: a weaker top set than last time (more help) = one set fewer`, low.down >= 5 && low.n === a.n - 1, low);
+    const t1 = await go(30, [["1", "0"]]), t2 = await go(30, [["1", "0"], ["8", "5", t1.W]]), t3 = await go(30, [["1", "0"], ["8", "2", t1.W]]);
+    check(`${what}: after a good or easy back-off set the help never goes up`, t2.W <= t1.W && t3.W <= t1.W && (t2.W < t1.W || /keep this help/.test(t2.line)), [t1, t2, t3]);
+    await h.ev(`settings.mtop = { [mk(rows.find(r => r.week === 2 && r.plain === ${N}))]: 32 }`); const cap = await go(30, [["1", "0"], ["4", "0", 32]]); await h.ev(`settings.mtop = {}`);
+    check(`${what}: never more help than the machine's heaviest setting (32)`, cap.W === 32, cap);
+    if (weight) { const all = await h.ev(`(() => { const x = rows.find(r => r.week === 2 && r.plain === ${N}); x.s.forEach((z, k) => { z.reps = k ? "" : "6"; z.rir = k ? "" : "1"; z.load = k ? "" : "79.9"; }); return { b: sessApi.backoff(x), line: sessApi.under(x) }; })()`); check(`${what}: help for the whole body gives no number`, all.b.bad && /less help than your bodyweight/.test(all.line), all); }
     if (weight && !unit) { const none = await go(0, [["6", "1"]]); check("top set with no help: the back-off sets get some", none.W > 0 && !none.bad, none); }
     if (!unit) { await h.ev(`setAssist(${N}, false)`); const n = await h.ev(`(() => { const x = rows.find(r => r.week === 2 && r.plain === ${N}); saveMach(mk(x), { 10: "unassist,pin" }); x.s.forEach((z, k) => { z.reps = k ? "" : "6"; z.rir = k ? "" : "1"; z.load = k ? "" : "30"; }); return { ...sessApi.backoff(x), K: assistK(x) }; })()`); check(`${what}: the same lift as a normal machine still goes lighter (control)`, !n.K && n.W < 30, n); }
     check(`${what}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
