@@ -88,7 +88,7 @@ window.GN_CG = A => {
       const { hist, cap, grow, off } = tr, K = A.assistK(x), b = A.rirBias();
       steps.push(["Your strength from each session", `<p>For every set the coach works out one strength number: weight × (1 + (reps + reps left) ÷ 30). Later sets count about 2.5% more each, because you were already tired. The best set is that session's number. It is close to the most you could lift once.${K ? " On an assisted machine more help means less work, so the coach uses your bodyweight minus the help." : ""}</p><div class="cg-sets">${hist.map(h => `<span>${esc(wk(h.y))}: ${K ? A.fmtKg(h.cap) : A.lbv(u) ? L(h.cap) : A.fmtKg(h.cap) + " kg"}</span>`).join("")}</div>${b.n && Math.abs(b.bias) >= 0.1 ? `<p>Your sets to failure show you tend to have about ${A.fmtKg(Math.abs(b.bias))} ${b.bias > 0 ? "more" : "fewer"} reps left than you log when you log 3 or more, so the coach corrects for that.</p>` : ""}`]);
       const twoLow = hist[2] && hist[0].cap < hist[1].cap * 0.97 && hist[1].cap < hist[2].cap * 0.97;
-      steps.push(["Comparing your last sessions", off ? `Your last session was more than 3% under the one before. One low session is usually an off day, so the coach uses the session before it, minus 1.5%.`
+      steps.push(["Comparing your last sessions", x._late ? `Last time you did 2 or more other sets for this muscle first. That makes this lift harder, so the coach starts from ${esc(A.sessDate(x._late))}.` : off ? `Your last session was more than 3% under the one before. One low session is usually an off day, so the coach uses the session before it, minus 1.5%.`
         : twoLow ? `Your last two sessions were each more than 3% under the one before, so the coach takes the lower number as your level now.`
         : hist.length > 1 ? `Your last session was not an off day, so its number is your level now.` : `This is your only earlier session, so its number is your level now.`]);
       const st = A.stepFor(x, A.num(p.load)), top = A.topOf(x);
@@ -106,6 +106,7 @@ window.GN_CG = A => {
     const w = String(co.why || ""), m = w.match(/[+−-]([\d.]+)/), by = () => esc(A.lbv(A.mk(x)) ? m[1] + " lb" : A.fmtL(A.mk(x), +m[1])), own = esc(w.replace(/ · Stalled .*$/, "")) + ".";   // own: the coach's line as it stands, for a rule with no longer text here
     const st = co.stalled ? " Your number has not moved for 3 weeks, so the coach also suggests a swap to a similar exercise or a new rep range." : "";
     if (co.top && !/^Heaviest/.test(w)) return `The heaviest setting of this machine is ${esc(A.fmtL(A.mk(x), co.load))}, so the weight stops there. ` + own;
+    if (x._late) return own + st;
     if (/^Deload · same/.test(w)) return "Deload week: an easier week so your body can recover. The coach keeps your heaviest weight from last time and asks you to stop 3 to 4 reps before failure, with no extra sets.";
     if (/^Pain last time · hold/.test(w)) return "You logged pain of 4 or more out of 10 last time, so the coach keeps the same weight. You can also use the first alternative exercise.";
     if (/gave out/.test(w)) return "Last time your form or range of motion gave out, so the weight does not go up until every rep is full and clean.";

@@ -3193,13 +3193,43 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
   return out;
 }
 const repsTxt = t => new Set(t).size > 1 ? t.join(", ") : t[0];   // "10, 9, 8", or one number when every set has the same target
+/* Exercise order (Kyle, 27 Dec: preacher curls after hammer curls). The same lift gives fewer reps later in the session (Simao 2005,
+   PMID 15705026; 2007, PMID 17313265; the size for one lift is not known, so nothing is converted). aheadN = sets done before it that
+   day on other lifts with the same main muscle: by the "Done at" stamps, and for a lift not started yet the sets logged so far plus the
+   planned ones above it. null = not known. */
+const mainMus = x => { const e = (D.lib || []).find(v => v && v[0] === x.plain); return e ? libCredOf(e).flatMap((c, k) => c >= 1 ? [k] : []) : []; };
+function aheadN(x) {
+  const m = mainMus(x), t = loggedSets(x) ? atMs(x) : 0; if (!m.length || t == null) return null;
+  const rs = dayRows(x.week, x.day), i = rs.indexOf(x); let n = 0;
+  for (const [k, y] of rs.entries()) {
+    if (y === x || y.plain === x.plain || y.lpd === "skip" || !mainMus(y).some(g => m.includes(g))) continue;
+    const d = loggedSets(y), u = atMs(y);
+    if (t) { if (d && u == null) return null; if (d && u < t && t - u < dayMs / 2) n += d; } else n += d || (k < i ? y.sets : 0);
+  }
+  return n;
+}
+/* Sessions that came after 2+ more of those sets than today's lift does are left out when they were weaker, at the same load, than the
+   newest session that did not (21 days at most). Another load, pain, a form or range flag, 0 reps, or a session back after illness or a break, on either side: the normal rules decide,
+   and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
+function sameOrder(x, ss, c) {
+  if (ss.length < 2 || holdOn()) return ss;
+  const n = aheadN(x), N = n == null ? [] : ss.map(aheadN), late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
+  const odd = y => /\bP\d/.test(y.flag) || techOf(y.flag).length || illSess(y) || gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0); if (!ok || odd(ok) || dnum(x) - dnum(ok) > 21) return ss;
+  const o = c(ok), kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || l.Lw !== o.Lw; });
+  if (odd(kept[0]) || c(kept[0]).cap < o.cap) return ss;
+  if (kept[0] !== ss[0]) x._late = kept[0]; return kept;
+}
 /* Normal progress the coach adds to the last session's strength (Rulebook P16): up to 1% a week for a new lifter, 0.4% at 1 to 3 years,
    0.25% from 3 years. Under 18 counts as new. Counted by the days between the two sessions, and never more than one week's worth.
    It starts at once in a running block (Kyle, 25 Dec), so COACH_V stays 1. */
 const GROW_WK = { new: 0.01, int: 0.004, adv: 0.0025 };
 const growOf = (x, p) => 1 + GROW_WK[u18() ? "new" : expLevel()] * Math.max(0, Math.min(1, (dnum(x) - dnum(p)) / 7));
 // nothing the coach gives is over the machine's heaviest setting, also when last time's load was (a maximum typed later, another gym). The reps stay: less load at the same reps is never harder
-function coach(x) { const co = coach1(x), w = capTop(x, co.load); return w === co.load ? co : { ...co, load: w, top: true }; }
+function coach(x) {
+  const co = coach1(x), w = capTop(x, co.load);
+  if (x._late && co.why) { const d = sessDate(x._late), y = co.why.replace("last time", d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first"; }
+  return w === co.load ? co : { ...co, load: w, top: true };
+}
 function coach1(x) {
   const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
@@ -3207,7 +3237,8 @@ function coach1(x) {
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x, raw) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)).map(lbRow);
+  x._late = null;
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sameOrder(x, sessionsOf(x).filter(y => !isDlRow(y)), y => capOf(y, t, bwLift(x) ? bwNow() || bwAt() : 0)).map(lbRow);
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
