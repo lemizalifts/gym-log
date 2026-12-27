@@ -22,5 +22,9 @@ const coachAt = async (wk, ren) => {   // week: [load, flag, loads and reps of e
   c = await coachAt({ 1: ['50'], 2: ['80', 'P5', [['80', '0'], ['30', '10'], ['30', '10']]] });
   check('a failed 80, then two sets at 30 with pain: never back to 50', c.load <= 32.5 && !c.typo, c);
   c = await coachAt({ 1: ['30'], 2: ['66', 'P10', [['66', '0'], ['66', '0'], ['66', '0']]] });
-  check('every set failed, with pain: not a typing error', !c.typo, c);
+  check('every set failed, with pain: never harder than 30', c.load <= 30, c);
+  for (const [what, first] of [['is empty', ''], ['has 0 reps', '0'], ['has 3 reps', '3']]) {
+    c = await coachAt({ 1: ['60'], 2: ['600', 'P5', [['600', first], ['600', '3'], ['600', '3']]] });
+    check(`60, then 600 with pain 5 where set 1 ${what}: 60 or less`, c.load <= 60 && c.load > 0, c);
+  }
 })();
