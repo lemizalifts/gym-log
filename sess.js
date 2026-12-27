@@ -141,14 +141,18 @@ window.GN_SESS = A => {
     const l0 = A.sLoad(x, z), st = A.stepFor(x, l0), snap = v => {
       if (K) { const s = A.snapFrom(K - v, l0, st, x); return K - (s < K - v - 1e-6 ? s + st : s); }   // rounded to more help
       const s = A.snapFrom(v, w, st, x); return s > v + 1e-6 ? s - st : s; };
-    W = A.capTop(x, snap(W)); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "";
+    W = A.capTop(x, snap(W)); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "", easy = 0;
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
       if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); if (K) W = Math.min(W, work(x, b, K) - st); stop = k; note = `Your last back-off set was hard: ${K ? "HELP" : "5% off"}, and the next set is the last one.`; break; }
-      if (q != null && q >= bQ + 2 && !note) { W = K ? Math.max(W, snap(W * 1.025)) : snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
+      if (q != null && q >= bQ + 2) easy = k;
+      if (easy && !note) { W = K ? Math.max(W, snap(W * 1.025)) : snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
       if (K) W = Math.max(W, Math.min(work(x, b, K), snap(w * 0.97)));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
     }
-    if (!K && note && !stop) { const d = A.capTop(x, Math.max(st, W)) - A.sLoad(x, x.s[A.loggedSets(x) - 1]); if (d < 0.06) note = d < -0.06 ? "" : note.replace("2.5% on", "keep this weight"); }
+    if (easy && !stop && easy < A.loggedSets(x) - 1) note = note.replace("Your last", "An earlier");
+    if (!K && note) { const d = A.capTop(x, Math.max(st, W)) - A.sLoad(x, x.s[A.loggedSets(x) - 1]);
+      if (stop) { if (d > -0.06) note = note.replace("5% off, and ", d < 0.06 ? "keep this weight, and " : ""); }
+      else if (d < 0.06) note = d < -0.06 ? "" : note.replace("2.5% on", "keep this weight"); }
     const top = num((S().mtop || {})[A.mk(x)]), help = K && Math.min(+(K - W).toFixed(9), top > 0 ? Math.max(top, l0) : Infinity);   // a maximum under the help already used is out of date
     if (K && help >= K) return { bad: 1 };   // help for the whole body: no set is left
     if (K && note) { const d = help - A.sLoad(x, x.s[A.loggedSets(x) - 1]); note = !stop && d > 0.06 ? "" : note.replace("HELP", d > 0.06 ? "more help" : d < -0.06 ? "a little less help" : "keep this help"); }

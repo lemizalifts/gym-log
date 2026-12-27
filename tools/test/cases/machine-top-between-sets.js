@@ -6,7 +6,8 @@ const EX = "Leg press (feet low)";
     const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, settings: { strict: "push" } });
     const i = await h.ev(`(() => { const x = dayRows(week, day).find(y => y.plain === ${JSON.stringify(EX)}); x.vr = "New press"; x.reps = "6-12"; if (${rir === 2}) x.rir = "1"; curEx = slideIx(dayRows(week, day), x); render(); return rows.indexOf(x); })()`);
     const type = async v => { await h.ev(`(() => { const x = rows[${i}]; x._setup = "load"; document.querySelector('.card[data-i="${i}"]').outerHTML = card(x, ${i}); })()`);
-      await h.page.fill(`.card[data-i="${i}"] [data-mtop]`, String(v)); await h.page.press(`.card[data-i="${i}"] [data-mtop]`, "Tab"); await h.page.waitForTimeout(200); };
+      // one page call: a redraw between the typing and the change event (a save that comes back late) would swap the box
+      await h.page.evaluate(([i, v]) => { const b = document.querySelector(`.card[data-i="${i}"] [data-mtop]`); b.focus(); b.value = v; for (const t of ["input", "change"]) b.dispatchEvent(new Event(t, { bubbles: true })); }, [i, String(v)]); await h.page.waitForTimeout(200); };
     const bump = () => h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .bump`)?.innerText || "", i);
     if (top && !late) await type(top);
     await logSet(h, i, 0, reps, rir, load); await h.page.waitForTimeout(400);
