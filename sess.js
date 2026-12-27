@@ -167,12 +167,13 @@ window.GN_SESS = A => {
     W = A.capTop(x, snap(W)); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "";
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
-      if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); stop = k; note = `Your last back-off set was hard: ${K ? "more help" : "5% off"}, and the next set is the last one.`; break; }
-      if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = `Your last back-off set was easy: ${K ? K - W < A.sLoad(x, b) - 1e-6 ? "a little less help" : "keep this help" : "2.5% on"} for the next one.`; }
-      if (K) W = Math.max(W, work(x, b, K));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
+      if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); if (K) W = Math.min(W, work(x, b, K) - st); stop = k; note = `Your last back-off set was hard: ${K ? "HELP" : "5% off"}, and the next set is the last one.`; break; }
+      if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
+      if (K) W = Math.max(W, Math.min(work(x, b, K), snap(w * 0.97)));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
     }
-    const top = num((S().mtop || {})[A.mk(x)]), help = K && Math.min(+(K - W).toFixed(9), top > 0 ? top : Infinity);
+    const top = num((S().mtop || {})[A.mk(x)]), help = K && Math.min(+(K - W).toFixed(9), top > 0 ? Math.max(top, l0) : Infinity);   // a maximum under the help already used is out of date
     if (K && help >= K) return { bad: 1 };   // help for the whole body: no set is left
+    if (K && note) { const d = help - A.sLoad(x, x.s[A.loggedSets(x) - 1]); note = !stop && d > 0.02 ? "" : note.replace("HELP", d > 0.02 ? "more help" : d < -0.02 ? "a little less help" : "keep this help"); }
     return { W: A.capTop(x, K ? help : Math.max(st, W)), K, bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
   }
   function boLine(x) {
