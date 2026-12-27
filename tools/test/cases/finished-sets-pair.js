@@ -17,19 +17,23 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   const lines = o => new Set(o.map(z => z.y)).size, // the equipment line above and the buttons below already reached a few px into the first and the last row
   ok44 = o => o.every((z, k) => z.tap.every(([a, b], j) => a >= 42 && b >= (k || j === 2 ? 41 : 33))), clean = o => o.every(z => !z.cut);
   const four = [S(250, 7), S(230, 9), S(230, 8, { part: "1" }), S(282.5, 12, { rir: "4", part: "2" })];
-  for (const w of [375, 390, 402, 430]) { const o = await put(four, w); check(`${w} px: four finished sets take two lines, nothing cut, 44 px taps`, lines(o) === 2 && o.every(z => z.h === 44) && clean(o) && ok44(o), o); }
-  for (const [w, ts] of [[320, ""], [360, ""], [402, "l"], [402, "xl"]]) { const o = await put(four, w, ts); check(`${w} px ${ts}: no room for two, one set on each line`, lines(o) === 4 && clean(o), o); }
-  for (const w of [320, 402]) { const o = await put([S(250, 7)], w); check(`${w} px: one finished set is a lower row with 44 px taps`, o[0].h === 34 && clean(o) && o[0].tap.slice(1).every(([a, b]) => b >= 43), o); }
+  for (const w of [390, 402, 430]) { const o = await put(four, w); check(`${w} px: four finished sets take two lines, nothing cut, 44 px taps`, lines(o) === 2 && o.every(z => z.h === 44) && clean(o) && ok44(o), o); }
+  for (const [w, ts] of [[320, ""], [375, ""], [402, "l"], [402, "xl"]]) { const o = await put(four, w, ts); check(`${w} px ${ts}: no room for two, one set on each line`, lines(o) === 4 && clean(o), o); }
+  for (const w of [320, 402]) { const o = await put([S(250, 7)], w); check(`${w} px: one finished set is a lower row with 44 px taps on the set and the tick`, o[0].h === 34 && clean(o) && o[0].tap.every(([a, b], j) => b >= (j ? 43 : 25)), o); }
   { const o = await put(four.slice(0, 3)); check("three finished sets: a pair, then one whole line", lines(o) === 2 && o[2].h === 44 && ok44(o.slice(0, 2)), o); }
   { const o = await put([S(250, 7), {}, S(230, 8), S(230, 8)]); check("a set skipped in between: no half line with a hole", lines(o) === 3, o); }
   // what a tap does is as before
   await put(four.slice(0, 2)); const row = k => `${C} .set[data-k="${k}"] `;
-  await P.waitForTimeout(1600); await P.tap(row(1) + ".save"); const arm = await P.evaluate(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return [e.textContent, e.scrollWidth <= e.clientWidth + 1, r.right <= innerWidth]; }, row(1) + ".save");
+  await P.waitForTimeout(1600);
+  const tk = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.right, r.y + r.height / 2]; }, row(0) + ".save");
+  for (const d of [-7, -2]) await P.touchscreen.tap(tk[0] + d, tk[1]);   // past the 44 px around the circle
+  check("a tap just beside the first tick does not add a partial to the next set", !(await P.getAttribute(row(1).trim(), "data-part")));
+  await P.tap(row(1) + ".save"); const arm = await P.evaluate(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return [e.textContent, e.scrollWidth <= e.clientWidth + 1, r.right <= innerWidth]; }, row(1) + ".save");
   check("the first tap on a tick only asks Clear, in full", arm[0] === "Clear" && arm[1] && arm[2], arm);
   check("and the set is kept", await P.evaluate(s => !!document.querySelector(s), row(1) + ".fsl"));
   if (process.env.SHOT) await P.screenshot({ path: process.env.SHOT });
   await P.tap(row(1) + ".fsl"); await P.waitForTimeout(200); const op = await P.evaluate(([a, b]) => [a, b].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.width, r.height]; }), [row(0), row(1) + ".rir"]);
   check("a tap on a set opens its boxes on a whole line", op[0][0] > 380 && op[1][0] > 200, op);
-  { const o = await put([S(40, 7, { side: "8/7" }), S(40, 7, { side: "8/7" })]); check("left and right reps are not cut", clean(o), o); }
+  await h.ev(`(setTag(mk(rows[+${JSON.stringify(C)}.match(/\\d+/)[0]]), "uni"), 1)`); await put([]); { const o = await put([S(40, 7, { side: "8/7" }), S(40, 7, { side: "8/7" })]); check("left and right reps: whole lines, not cut", lines(o) === 2 && o.every(z => z.tap[1][0] > 40) && clean(o), o); }
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();
