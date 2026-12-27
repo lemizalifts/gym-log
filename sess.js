@@ -20,7 +20,7 @@
         1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
         loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
-window.GN_SESS_V = "1.384.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SESS_V = "1.384.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
   const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -149,24 +149,32 @@ window.GN_SESS = A => {
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
-  const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
+  // K (assistK) = an assisted machine: the work of a set is K - the help, so a lighter set has more help. 0 = the load is the work
+  const work = (x, z, K) => { const w = A.sLoad(x, z); return K && w != null && w >= 0 ? K - w : w; };
+  const e1Of = (x, z, K) => { const w = work(x, z, K), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
-    const z = x.s[0], w = A.sLoad(x, z), r = +z.reps, e1 = e1Of(x, z), fam = A.e1Kind(x.plain);
+    const K = A.assistK(x), z = x.s[0], w = work(x, z, K), r = +z.reps, e1 = e1Of(x, z, K), fam = A.e1Kind(x.plain);
     if (!e1) return { bad: 1 };   // 5.6.1: not a valid top set (1-10 reps, RIR 0-3)
     const past = A.rows.filter(y => y !== x && A.mk(y) === A.mk(x) && A.tkey(y) < A.tkey(x) && A.loggedSets(y) && A.dIndexOf(x) - A.dIndexOf(y) <= 21)
-      .sort((a, b) => A.tkey(b) - A.tkey(a)).slice(0, 3).map(y => e1Of(y, y.s[0])).filter(Boolean);
+      .sort((a, b) => A.tkey(b) - A.tkey(a)).slice(0, 3).map(y => e1Of(y, y.s[0], K)).filter(Boolean);
     const base = past.length ? past.reduce((a, v) => a + v, 0) / past.length : 0, down = base && e1 <= base * 0.95;
     const [, hi] = A.range(x.reps), bR = Math.max(hi, r), bQ = Math.max(down ? 2 : 0, A.rirT(x.rir), qOf(z) + 1);
     let W = A.loadFor(e1, A.countedReps(bR, bQ), fam);
     W = Math.min(W, bR >= r ? w * 0.97 : W); W = Math.max(W, w * 0.75);   // 5.6.5 guards
-    const st = A.stepFor(x, w), snap = v => { const s = A.snapFrom(v, w, st, x); return s > v + 1e-6 ? s - st : s; };
+    const l0 = A.sLoad(x, z), st = A.stepFor(x, l0), snap = v => {
+      if (K) { const s = A.snapFrom(K - v, l0, st, x); return K - (s < K - v - 1e-6 ? s + st : s); }   // rounded to more help
+      const s = A.snapFrom(v, w, st, x); return s > v + 1e-6 ? s - st : s; };
     W = A.capTop(x, snap(W)); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "";
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
-      if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); stop = k; note = "Your last back-off set was hard: 5% off, and the next set is the last one."; break; }
-      if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = "Your last back-off set was easy: 2.5% on for the next one."; }
+      if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); if (K) W = Math.min(W, work(x, b, K) - st); stop = k; note = `Your last back-off set was hard: ${K ? "HELP" : "5% off"}, and the next set is the last one.`; break; }
+      if (q != null && q >= bQ + 2 && !note) { W = K ? Math.max(W, snap(W * 1.025)) : snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
+      if (K) W = Math.max(W, Math.min(work(x, b, K), snap(w * 0.97)));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
     }
-    return { W: A.capTop(x, Math.max(st, W)), bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
+    const top = num((S().mtop || {})[A.mk(x)]), help = K && Math.min(+(K - W).toFixed(9), top > 0 ? Math.max(top, l0) : Infinity);   // a maximum under the help already used is out of date
+    if (K && help >= K) return { bad: 1 };   // help for the whole body: no set is left
+    if (K && note) { const d = help - A.sLoad(x, x.s[A.loggedSets(x) - 1]); note = !stop && d > 0.06 ? "" : note.replace("HELP", d > 0.06 ? "more help" : d < -0.06 ? "a little less help" : "keep this help"); }
+    return { W: A.capTop(x, K ? help : Math.max(st, W)), K, bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
   }
   function boLine(x) {
     if (!boOk(x) || A.expLevel() === "new" && (S().boff || {})[x.plain] == null) return "";
@@ -175,11 +183,11 @@ window.GN_SESS = A => {
     const off = ` <button type="button" class="linkbtn" data-sess="booff" data-p="${id}">Turn off</button>`;
     if (!logged) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 is your top set. The weight of the sets after it comes from how set 1 went.${off}</div>`;
     const b = backoff(x), done = A.loggedSets(x);
-    if (b.bad) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 needs 1 to 10 reps at 0 to 3 reps in reserve to set the back-off weight. Your coach line is used instead.${off}</div>`;
+    if (b.bad) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 needs 1 to 10 reps at 0 to 3 reps in reserve${A.isAssist(A.mk(x)) ? ", with less help than your bodyweight," : ""} to set the back-off weight. Your coach line is used instead.${off}</div>`;
     if (done >= x.sets || (b.stop && done > b.stop + 1)) return "";
     x._bump = null;   // the back-off rule replaces the first-set "use more / less" box
     const W = A.fmtL(A.mk(x), b.W);
-    return `<div class="wu sbo act"><b>Back-off sets</b> Today's top set puts your estimated max at ${A.fmtL(A.mk(x), Math.round(b.e1 * 2) / 2)}, so do ${b.stop ? "1 more set" : `${b.n} back-off set${b.n > 1 ? "s" : ""}`} of ${b.bR} reps at ${W}, ${b.bQ} reps in reserve.${b.down ? ` The top set was ${b.down}% under your last sessions, so that is one set fewer than planned.` : ""}${b.note ? " " + b.note : ""}
+    return `<div class="wu sbo act"><b>Back-off sets</b> ${b.K ? "From today's top set:" : `Today's top set puts your estimated max at ${A.fmtL(A.mk(x), Math.round(b.e1 * 2) / 2)}, so`} do ${b.stop ? "1 more set" : `${b.n} back-off set${b.n > 1 ? "s" : ""}`} of ${b.bR} reps at ${W}${b.K ? " help" : ""}, ${b.bQ} reps in reserve.${b.down ? ` The top set was ${b.down}% under your last sessions, so that is one set fewer than planned.` : ""}${b.note ? " " + b.note : ""}
       <span class="sbtn"><button type="button" class="btn sm" data-sess="bouse" data-i="${A.rows.indexOf(x)}" data-w="${b.W}">Use ${esc(W)}</button>${off}</span></div>`;
   }
   // a slip in this file must never stop the Train screen from drawing: each part fails to an empty string
