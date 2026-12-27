@@ -14,6 +14,9 @@ const { open, check } = require("../lib.js");
     check(`${at}: 6 px or more between the lines of buttons and tags`, o.gap >= 6, o);
     if (w < 1000) check(`${at}: Added is as high as the buttons`, o.same < .6, o);
     if (w < 1000) check(`${at}: a picked machine has a ring, and it does not cover the equipment line`, o.ring != null && o.ring >= o.line - .5, o);
+    if (w < 1000) { await P.locator(C + " .eqbox>summary").click(); await P.waitForTimeout(250);
+      const gap = await P.evaluate(C => { const c = document.querySelector(C), r = e => e.getBoundingClientRect(), L = c.querySelector(".eqbox[open]+.vsel"); return (r(c.querySelector(".load .step")).top - r(L).bottom) / (r(c).width / c.offsetWidth) + parseFloat(getComputedStyle(L, "::before").bottom); }, C);
+      check(`${at}: with the equipment box open, the machine tag and its ring stay off the weight row`, gap >= 5, gap); }
     check(`${at}: no page errors`, !h.errs.length, h.errs); await h.browser.close();
   }
 })();
