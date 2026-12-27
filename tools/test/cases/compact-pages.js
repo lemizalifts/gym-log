@@ -1,9 +1,10 @@
 // Compact pages (Kyle 25 Dec): compact.css works on the five main pages only, and the open day on Plan is one card with one shadow.
+// The date is fixed: the open day and the plan card need a training day (a rest day has neither).
 const { open } = require("../lib.js");
 (async () => {
   let bad = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) bad++; };
   for (const vp of [[390, 844], [1440, 900]]) {
-    const h = await open({ hash: "#today", token: true, sheet: true, vp }), pc = vp[0] > 1000, n = pc ? "PC " : "phone ";
+    const h = await open({ hash: "#today", token: true, sheet: true, vp, now: "2026-12-21T09:00:00" }), pc = vp[0] > 1000, n = pc ? "PC " : "phone ";
     const go = async r => { await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(500); return h.page.evaluate(() => document.documentElement.classList.contains("cp")); };
     for (const r of ["today", "train", "progress", "progress/overview", "plan", "plan/week", "me"]) { const c = await go(r); ok(c === (!pc || r === "today"), n + r + (pc && r !== "today" ? " keeps its sizes" : " is compact")); }   // Kyle 25 Dec: on a PC only Today is compact
     for (const r of ["progress/strength", "progress/body", "plan/program", "plan/build"]) ok(!await go(r), n + r + " keeps its sizes");
