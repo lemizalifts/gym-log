@@ -57,7 +57,7 @@ window.GN_SESS = A => {
     let co = null; try { co = A.coach(y); } catch (e) { co = null; }
     // the card's own changes for today (app.js card()): a first set that came in low, or a muscle not trained for 14 days or more
     if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || (y.gap && !(co.back && !co.back.now)))) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
-    const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(A.lastOf(y) || "").split(" kg")[0]);
+    const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? A.capTop(y, num(String(A.lastOf(y) || "").split(" kg")[0]));
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
   function rest(x, k, sec) {
@@ -166,7 +166,7 @@ window.GN_SESS = A => {
       if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); stop = k; note = "Your last back-off set was hard: 5% off, and the next set is the last one."; break; }
       if (q != null && q >= bQ + 2 && !note) { W = snap(W * 1.025); note = "Your last back-off set was easy: 2.5% on for the next one."; }
     }
-    return { W: Math.max(st, W), bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
+    return { W: A.capTop(x, Math.max(st, W)), bR, bQ, n: Math.max(1, n), e1, down: down ? Math.round((1 - e1 / base) * 100) : 0, stop, note };
   }
   function boLine(x) {
     if (!boOk(x) || A.expLevel() === "new" && (S().boff || {})[x.plain] == null) return "";

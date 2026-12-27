@@ -3201,7 +3201,7 @@ function coach1(x) {
   const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
   const way = !b.now ? `↓ half of your last ${fmtL(u, b.last)} · ${b.days} days away` : (cut ? `Week ${b.wk + 1} back, up a little each week` : co.why);
-  return { ...(cut ? { t: co.t } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
+  return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)).map(lbRow);
@@ -3353,7 +3353,7 @@ function topCoach(x, top, hi) {
   return { load: top, reps: stage < 2 ? Math.min(30, lo) : hi, t: 1, why, top: true };   // stage 1 moves on when slow reps reach 30, so its target is up to 30 too (was the range top: 10 reps at RIR 1 after 30 to failure)
 }
 /* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
-const topLine = (x, co) => co.top ? `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="msetup">Change</button></div>` : "";
+const topLine = (x, co) => co.top ? `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), topOf(x)))}. <button type="button" class="linkbtn" data-a="msetup">Change</button></div>` : "";
 const topField = n => `<label>Heaviest<input inputmode="decimal" data-mtop="${esc(n)}" value="${boxTxt(n, (settings.mtop || {})[n] ?? "")}"${kgAttr(n, (settings.mtop || {})[n] ?? "")} placeholder="no limit"></label>`;
 // plan cells say "0, last set F": the screen spells it out (W8)
 const rirTxt = r => String(r).replace(/, last set F$/, ", last set to failure");
@@ -4195,7 +4195,7 @@ function card(x, i) {
   else if (x.gap && !(co.back && (!co.back.now || retW(x.week))) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${retW(x.week) ? "Return week after" : (exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle") + " last trained"} ${x.gap} days ${retW(x.week) ? "away" : "ago"}${holdBack() ? ". Pick the start load you want" : ""}` };
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null, swC = capTop(x, sw0);   // ptWW: found with Find my working weight
-  const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (v => v == null ? "" : kgTxt(mk(x), capTop(x, v)))(num(last.split(" kg")[0]) ?? sw0));
+  const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (v => num(v) > capTop(x, num(v)) ? kgTxt(mk(x), topOf(x)) : v)(last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), sw0) : "")));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   // Kyle 22 Dec (TC3 C): what a set needs is above the sets, the tools are under them. A setup box opened from the load row stays there.
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
@@ -4597,6 +4597,7 @@ const uiSave = () => ls.set("gl.ui", { week, day, ex: curEx, on: isoDay(today0()
 let sessApi = null;
 const sessLoad = () => sessLoad.p || (sessLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "sess.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_SESS_V)) { sessLoad.p = null; s.remove(); return res(); } try { sessApi = window.GN_SESS({ e1Min, $, esc, num, setReps, r3Load, gapLoad, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, boxKg, setBox, mk, lastOf, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, audioInit, beep, haptic, quickMsg, saveSettings, render,
+    capTop,
     get settings() { return settings; }, get rows() { return rows; }, get week() { return week; }, ssNext, isDlRow, isAssist, isUni, failDue, fmtRir, restKey }); if (route === "train" && !typedUnsaved()) render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { sessLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function viewTrain() {

@@ -15,6 +15,14 @@ const show = h => h.ev(`(() => { const x = ${X}; curEx = slideIx(dayRows(week, d
   }
   { const h = await start({}, mut(120, 12, 1)), low = top => h.ev(`(() => { const x = ${X}; settings.mtop = ${top ? `{ [mk(x)]: ${top} }` : "{}"}; return [r3Load(x, 120), r3Load(x, 100), coach(x).load]; })()`);
     const a = await low(0), b = await low(100); check("a low first set of 120 kg today: the rest of the sets are at most the maximum", a[0] > 100 && b[0] === 100 && b[1] === a[1] && a[1] < 100, [a, b]); await h.browser.close(); }
+  // last time only strength sets: the coach has no number, and the box fills in last week's load. Under the maximum it stays exactly as it was
+  { const h = await start({}, mut(62.25, 3, 1)), last = top => h.ev(`(() => { const x = ${X}; prevDone(x).s.forEach(z => { z.v = "str"; }); x.last = "${top ? "120" : "62.25"} kg x 3, 3, 3"; settings.mtop = ${top ? `{ [mk(x)]: ${top} }` : "{}"}; })()`);
+    await last(0); let r = await show(h); check("no maximum: last week's 62.25 kg is not rounded", r.box === "62.25", r);
+    await last(100); r = await show(h); check("last week's 120 kg stops at 100 in the box", r.box === "100", r); await h.browser.close(); }
+  // the back-off sets and the name of the next lift (sess.js) ask the same capTop
+  { const src = require("fs").readFileSync(require("path").join(__dirname, "../../../sess.js"), "utf8"), h = await start({}, mut(100, 12, 1));
+    const cap = await h.ev(`(() => { const x = ${X}; settings.mtop = { [mk(x)]: 100 }; const a = [capTop(x, 102.5), capTop(x, 97.5), capTop(x, null)]; settings.mtop = {}; return [...a, capTop(x, 102.5)]; })()`);
+    check("back-off sets and the next lift stop at the maximum", JSON.stringify(cap) === "[100,97.5,null,102.5]" && /W: A\.capTop\(x,/.test(src) && /A\.capTop\(y, num\(String\(A\.lastOf/.test(src), cap); await h.browser.close(); }
   // a saved working weight of 140 and Find my working weight, on a lift with no history
   const h = await start({}), S = f => h.ev(f), none = `rows.forEach(y => { if (y.plain === ${P} && y.week < week) y.s.forEach(z => { z.reps = ""; }); }); hrows.length = 0;`;
   await S(`(() => { const x = ${X}; ${none} settings.ptWW = { [mk(x)]: 140 }; })()`);
