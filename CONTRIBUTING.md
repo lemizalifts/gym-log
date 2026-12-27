@@ -19,6 +19,12 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
 
    The lock holds a change to code that writes saved data or the sheet, and a change to these rules. It cannot see each number that the app saves later, so the reviewer writes `data:yes` or `sheet:yes` when the change alters what is saved. The lead looks at a held change and merges it by hand; saved data and the sheet layout only after Kyle's own yes. The label `hold` stops one pull request. An open issue with the label `merge-stop` stops them all.
 
+## How much to test and check
+
+- A normal change: run the tests of the changed code once. GitHub runs all the others. Do not repeat a test that passed on the same version. Repeat and widen the tests only for a change with high risk: saved data, the sheet, sign-in, security, or numbers that the coach gives.
+- Stay inside the task. Do not repair another fault that you see: list it in the pull request text, and another person or thread takes it.
+- At most two review rounds for a normal change. Then the reviewer lists what is still weak. High risk has no limit. A fault that makes the grade CONCERN still stops the merge.
+
 ## Before a push
 
 One push costs about 55 machine-minutes on GitHub, and 20 machines are shared by every pull request.
