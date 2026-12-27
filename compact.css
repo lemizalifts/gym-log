@@ -78,7 +78,7 @@ html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .mo-setab:has(+.set) button
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .mo-setab:has(+.set) button+button{width:42px;padding:0}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)~.set.saved:not(.sopen,.edited,.nosave){max-width:100%}
 @media (max-width:359px){html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small{letter-spacing:-.4px}}
-@media (max-width:400px){html.cp:not(.dsk)[data-ts=xl] body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small{font-size:12px;letter-spacing:-.2px}}
+@media (max-width:400px){html.cp:not(.dsk)[data-ts=xl] body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small{font-size:12px;letter-spacing:-.2px}html.cp:not(.dsk)[data-ts=xl] body #view .tc:not(:has(.mo-gstc)) .mo-setab+.set.saved:not(.sopen,.edited,.nosave)>.fsl>b{font-size:17px!important}}
 /* a narrow phone with large text: Remove and Add take their own line, each set a whole one */
 @media (max-width:374px){html.cp:not(.dsk):is([data-ts=l],[data-ts=xl]) body #view .tc:not(:has(.mo-gstc)) .mo-setab:has(+.set){float:none;justify-content:flex-end}html.cp:not(.dsk):is([data-ts=l],[data-ts=xl]) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave){width:100%!important;max-width:100%}}
 html.cp:not(.dsk) body #view .tc{counter-reset:gs}
