@@ -40,6 +40,9 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   check("a tap on a set opens its boxes on a whole line", op[0][0] > 360 && op[1][0] > 200, op);
   await put([S(250, 7)]); await P.waitForTimeout(1200); await P.fill(row(1) + "[data-a=reps]", "9"); await P.tap(row(1) + '[data-a=rir][data-v="2"]'); const mv = s => P.evaluate(s => document.querySelector(s).getAnimations({ subtree: true }).length, s);
   await P.tap(row(1) + ".save"); await P.waitForTimeout(60); const m1 = await mv(row(1).trim()); await P.waitForTimeout(1100); check("Save plays the motion once and it ends within a second", m1 >= 4 && await mv(row(1).trim()) === 0, m1);
+  for (const w of [320, 390]) for (const n of [0, 1]) for (const gap of [90, 250]) { await put(four.slice(0, 2), w); const q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + 10, r.y + 22]; }, row(n) + ".fsl");
+    await P.touchscreen.tap(...q); await P.waitForTimeout(gap); await P.touchscreen.tap(...q); await P.waitForTimeout(300); const g = await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.part || "").join()`), o = await P.evaluate(s => document.querySelector(s).classList.contains("sopen"), row(n).trim());
+    check(`${w} px, double tap on set ${n + 1}, ${gap} ms apart: it opens and no partial is added`, !/\d/.test(g) && o, [g, o]); }
   // first check of PR 759: set 2 jumps up beside set 1 on Save, so the second tap of a double tap found Save of set 3 under it
   const count = () => h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].sets`);
   for (const gap of [120, 300, 700]) { await put([]); await P.waitForTimeout(1200); await P.fill(row(0) + "[data-a=reps]", "7"); await P.tap(row(0) + '[data-a=rir][data-v="0"]'); const n0 = await count(), q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, row(0) + ".save");

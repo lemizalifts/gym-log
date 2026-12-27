@@ -7081,7 +7081,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
   if (a === "setopen") {
-    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen"); if (setEl.dataset.k === "0") { const b = setEl.previousElementSibling; if (b?.matches(".mo-setab")) [...setEl.parentNode.querySelectorAll(":scope>.set")].pop().after(b); }
+    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen"); if (setEl.dataset.k === "0") { const b = setEl.previousElementSibling; if (b?.matches(".mo-setab")) { const l = [...cardEl.querySelectorAll(".set")].pop(); (l.closest(".mo-setw") || l).after(b); } }
     setEl.querySelector(".rir .on, .rir button")?.focus({ preventScroll: true }); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
