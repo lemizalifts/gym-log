@@ -1,4 +1,5 @@
 [
+  ["1.384.4", "2026-12-27", "Train: finished sets now stand two on a line, so your next set is closer."],
   ["1.384.3", "2026-12-27", "Assisted machines: one wrong number in an old session (300 for 30) no longer changes the help the coach suggests."],
   ["1.384.2", "2026-12-27", "On assisted machines, back-off sets now give you more help instead of less."],
   ["1.384.1", "2026-12-27", "The next rank tip in Progress now stays at or under your machine's heaviest setting."],

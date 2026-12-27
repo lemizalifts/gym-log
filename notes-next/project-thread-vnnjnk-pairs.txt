@@ -1,1 +1,0 @@
-Train: finished sets now stand two on a line, so your next set is closer.
