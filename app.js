@@ -3213,8 +3213,8 @@ function coach0(x) {
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
   // not a typo: a load back near the one two sessions ago (the typo was the session before), or a jump from the lighter intro week.
-  // With pain 3+ the session before must never be harder than the coach's own answer: only when every set is that far up and set 1 reached the range, and never on an assisted machine
-  const K = assistK(x), typo = full[1]?.week >= 1 && rowTypo(full[0], full[1], K) && (!painHi(p) || !K && repsOf(p.s[0]) >= lo && p.s.every(z => z.reps === "" || loadTypo(sLoad(p, z), num(full[1].load))))
+  // With pain 3+ the session before must never be harder than the coach's own answer: only when every set is that far up and set 1 reached the range (a strength set says nothing), and never on an assisted machine
+  const K = assistK(x), typo = full[1]?.week >= 1 && rowTypo(full[0], full[1], K) && (!painHi(p) || !K && !p.s[0].v && repsOf(p.s[0]) >= lo && p.s.every(z => z.reps === "" || loadTypo(sLoad(p, z), num(full[1].load))))
     && !(full[2] && !rowTypo(full[0], full[2], K));
   if (typo) p = full[1];
   const L = num(p.load), st = stepFor(x, L);
