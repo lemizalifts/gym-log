@@ -9160,18 +9160,20 @@ function strengthCard() {
 // e1RM as a range
 const e1Txt = e => { const a = Math.round(e.e1lo ?? e.e1), b = Math.round(e.e1hi ?? e.e1); return (b - a >= 2 ? fmtKg(a) + "–" + fmtKg(b) : fmtKg(Math.round(e.e1))) + " kg"; };
 function openMuscle(g) {
-  const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || (G.score == null && !(G.unscored || []).length)) return;
+  const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null && !G.unscored.length) return;
   const t = tierOf(G.score ?? 0);
   let tip = "";
-  if (G.score != null && t.next != null && G.parts.length && G.parts.some(q => !q.guard)) {   // what the top lift needs for the next rank (a capped machine lift can't move it)
+  if (t.next != null && G.parts.some(q => !q.guard)) {   // what the top lift needs for the next rank (a capped machine lift can't move it)
     // the weakest lift that can still close the gap on its own: most room to grow
-    const opts = G.parts.map(q => ({ q, need: q.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.q.ref != null && o.need > o.q.ref + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
-    const o = opts[0] || { q: G.parts.find(q => !q.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
-    const [lo, hi] = range((e.y || {}).reps || "8-12"), R = Math.max(e1Min() + 1, Math.round((lo + hi) / 2)), m = machOf(e.mkey);
-    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
-    if (m.unit === "lb" && m.cal !== "scale") w = w / 0.4536;   // the stack shows lb: say it in lb
-    const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
-    tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${noFail() ? `${R - 1}</b> with 1 good rep left` : `${R}</b> to failure`} gets you there.</div>`;
+    const opts = G.parts.map(q => ({ q, need: q.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(({ q, need }) => need <= 100 && need > q.e.score && !(q.e.sig >= 0.25 && q.ref != null && need > q.ref + 25)).sort((a, b) => a.q.e.score - b.q.e.score);
+    for (const { q: { e }, need } of opts[0] ? opts : [{ q: G.parts.find(q => !q.guard), need: 100 }]) {
+      const [lo, hi] = range(e.y.reps || "8-12"), m = machOf(e.mkey), stp = m.step || 2.5;
+      let R = Math.max(e1Min() + 1, Math.round((lo + hi) / 2)), w;
+      do { w = loadFor(e1For(e.st, need, e.bw), R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = (w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1) - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+      if (m.unit === "lb" && m.cal !== "scale") w /= 0.4536;   // the stack shows lb: say it in lb
+      w = Math.ceil(w / stp) * stp; } while (w > capTop(e.y, w) && R++ < 20);   // over the machine's heaviest setting: more reps, and past 20 reps the next lift
+      if (w <= capTop(e.y, w)) { tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${R - noFail()}</b> ${noFail() ? "with 1 good rep left" : "to failure"} gets you there.</div>`; break; }
+    }
   }
   let el = $("muscle"); if (!el) { el = document.createElement("div"); el.id = "muscle"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
