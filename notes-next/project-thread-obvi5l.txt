@@ -1,0 +1,1 @@
+On Train the machine box no longer covers the line above it, and the tags no longer touch the buttons.
