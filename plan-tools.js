@@ -266,7 +266,7 @@ window.GN_PT = G => {
   function wwBtn(x) {
     if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
     const sw = (settings.ptWW || {})[G.mk(x)];
-    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${kgL(x, sw)}. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}">${sw ? "Find again" : "Find my working weight"}</button></div>`;
+    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${kgL(x, G.capTop(x, sw))}. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}">${sw ? "Find again" : "Find my working weight"}</button></div>`;
   }
   let wwX = null, wwQ = 2;
   function wwOpen(x) {
@@ -289,9 +289,9 @@ window.GN_PT = G => {
     if (rt && !/^\d{1,3}$/.test(rt)) { out.textContent = "Enter the reps as a whole number, for example 8."; return; }
     if (!w || !(r > 0)) { out.textContent = "Enter the weight and the reps of your last ramp set."; return; }
     if (r > 12 || wwQ >= 4) { out.textContent = "That set was too light to read: more than 12 reps or 4 or more left. Add weight and do one more ramp set."; return; }
-    const [lo] = G.range(x.reps), t = G.rirT(x.rir), e1 = w * (1 + (r + G.effQ(wwQ)) / 30), st = G.stepFor(x, w), W = G.snapFrom(e1 / (1 + (lo + t) / 30), w, st, x);
-    out.innerHTML = `Your working weight: <b>${kgL(x, W)}</b> for ${lo} reps at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
-    const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${kgL(x, W)}`; b.dataset.pt = "wwuse"; b.dataset.w = W;
+    const [lo] = G.range(x.reps), t = G.rirT(x.rir), e1 = w * (1 + (r + G.effQ(wwQ)) / 30), st = G.stepFor(x, w), W = G.snapFrom(e1 / (1 + (lo + t) / 30), w, st, x), C = G.capTop(x, W);   // W is saved as measured; the card holds it to the heaviest setting, so a corrected maximum needs no new test
+    out.innerHTML = `Your working weight: <b>${kgL(x, C)}</b>${C < W ? ", your heaviest setting," : ""} for ${lo} reps${C < W ? " or more" : ""} at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
+    const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${kgL(x, C)}`; b.dataset.pt = "wwuse"; b.dataset.w = W;
   }
 
   // One idea each, about 30 seconds to read, from the research books. One card on a rest day, the same card all day; none
