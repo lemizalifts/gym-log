@@ -3343,6 +3343,8 @@ function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(
 document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(boxKg(k, ev.target))); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
 // the maximum is being typed: a redraw now takes the box away, and the browser saves the half-typed number (10 of 100)
 const onTop = () => document.querySelector("[data-mtop]:focus");
+// ends as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
+const offTop = async () => { for (let t; t = onTop();) await new Promise(r => { t.addEventListener("focusout", r); setTimeout(r, 400); }); };
 // the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
 const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
 const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
@@ -7029,7 +7031,7 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
-  const logged = async kind => { await writeLog(x, kind); const t = onTop(); if (t) await new Promise(r => { t.addEventListener("focusout", r); const i = setInterval(() => onTop() || r(clearInterval(i)), 400); }); };   // draw as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
+  const logged = async kind => { await writeLog(x, kind); await offTop(); };
   const rerender = (keep = true) => { if (route !== "train") return; onTop()?.blur(); trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
@@ -10795,7 +10797,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); await offTop(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;

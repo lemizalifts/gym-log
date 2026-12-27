@@ -1,9 +1,10 @@
 /* 27 Dec: "Heaviest" typed just after a set. The save drew the card again under the finger, and the browser saved the half-typed number: 1 or 10 of 100. */
-const { open, check, logSet, until } = require("../lib.js");
+const { open, check, logSet, until, rested } = require("../lib.js");
 const EX = "Leg press (feet low)";
 const run = async mode => {
   const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); let hold = null;
   await h.page.context().route(/googleapis/, async r => { if (hold) await hold; return r.fallback(); });
+  await rested(h);   // the second full read after the start makes new row objects: the sets put in below would be lost
   const i = await h.ev(`(() => { const x = dayRows(week, day).find(y => y.plain === ${JSON.stringify(EX)}); curEx = slideIx(dayRows(week, day), x); x._setup = "load"; render(); return rows.indexOf(x); })()`);
   const n = mode === "one" || mode === "clear" ? 0 : await h.ev(`rows[${i}].sets - 1`), save = `.card[data-i="${i}"] .set[data-k="0"] [data-a=save]`, box = `.card[data-i="${i}"] [data-mtop]`;
   // every set of the lift (or of the session) but the last one is done
@@ -44,4 +45,12 @@ const run = async mode => {
     await h.ev(`(() => { const f = trainHeader; window.__n = 0; trainHeader = () => { window.__n++; f(); }; })()`); await h.page.waitForTimeout(600); const wait = await h.ev("window.__n");
     await h.page.keyboard.press("Tab"); await h.page.waitForTimeout(1500); const r = { wait, after: await h.ev("window.__n"), top: await h.ev(`topOf(rows[${i}])`), errs: h.errs.slice(0, 2) }; await h.browser.close();
     check("no focusout from the browser: no redraw while typing, one after it, 100 saved", r.wait === 0 && r.after === 1 && r.top === 100 && !r.errs.length, r); }
+  // on a slow signal the cardio sessions arrive while the number is typed, and Train is drawn again for them
+  { const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await rested(h);
+    const i = await h.ev(`(() => { const x = dayRows(week, day).find(y => y.plain === ${JSON.stringify(EX)}); curEx = slideIx(dayRows(week, day), x); x._setup = "load"; render(); return rows.indexOf(x); })()`);
+    await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-mtop]`).focus(), i); await h.page.keyboard.type("10");
+    await h.ev(`(() => { const f = render; window.__n = 0; render = () => { window.__n++; f(); }; D.cardio = undefined; loadCardio(); })()`); await until(h, "D.cardio !== undefined"); await h.page.waitForTimeout(600);
+    const r = { mid: await h.ev(`topOf(rows[${i}])`), wait: await h.ev("window.__n") }; await h.page.keyboard.type("0"); await h.page.keyboard.press("Tab"); await until(h, "!cdLoading"); await h.page.waitForTimeout(500);
+    Object.assign(r, { after: await h.ev("window.__n"), top: await h.ev(`topOf(rows[${i}])`), errs: h.errs.slice(0, 2) }); await h.browser.close();
+    check("100 typed while the cardio sessions load: 100 is saved, and Train is drawn after it", r.mid === null && r.wait === 0 && r.after >= 1 && r.top === 100 && !r.errs.length, r); }
 })();
