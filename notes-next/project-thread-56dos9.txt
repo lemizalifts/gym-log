@@ -1,0 +1,1 @@
+The advice between sets no longer goes above the heaviest setting of your machine.
