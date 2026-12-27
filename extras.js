@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.388.4";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.389.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -114,7 +114,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   const starRow = x => { const n = mk(x), s = starsOf(n);
     return `<div class="exstars" role="group" aria-label="Your rating of ${esc(nice(x.plain))}"><span>Rate this machine</span>${[1, 2, 3, 4, 5].map(v => `<button type="button" data-xa="star" data-v="${v}" class="${v <= s ? "on" : ""}" aria-label="${pl(v, "star")}" aria-pressed="${v === s}">${v <= s ? "★" : "☆"}</button>`).join("")}</div>`; };
 
-  /* ===== AF17 voice note per set: hold a set number (or use the link under the sets) and say a short note. It goes into
+  /* ===== AF17 voice note per set: hold a finished set or its number (or use the link under the sets) and say a short note. It goes into
      the exercise's note column as "Set 3: left knee caved", the same column the voice note uses. */
   const SR = fbSR();
   let vn = null, rec = null;
@@ -127,12 +127,12 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       <button type="button" class="btn full" data-xa="vnsave" style="margin-top:10px">Save note</button></section>`);
   };
   let hold = null;
-  document.addEventListener("pointerdown", ev => { if (hold) { clearTimeout(hold.t); hold = null; } const n = ev.target.closest(".card[data-i] .set.saved .n"); if (!n) return;
+  document.addEventListener("pointerdown", ev => { if (hold) { clearTimeout(hold.t); hold = null; } const n = ev.target.closest(".card[data-i] .set.saved :is(.n,.fsl)"); if (!n) return;
     const c = n.closest(".card[data-i]"), k = +n.closest(".set").dataset.k;
     hold = { n, t: setTimeout(() => { hold.fired = true; haptic("ok"); vnOpen(G().rows[+c.dataset.i], k); }, 600) }; });
   ["pointerup", "pointercancel", "pointerleave"].forEach(t => document.addEventListener(t, () => { if (hold && !hold.fired) { clearTimeout(hold.t); hold = null; } }, true));
-  document.addEventListener("click", ev => { const h0 = hold; if (h0 && h0.fired) hold = null; if (h0 && h0.fired && ev.target.closest(".set .n")) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
-  document.addEventListener("contextmenu", ev => { if (ev.target.closest(".card[data-i] .set.saved .n")) ev.preventDefault(); });
+  document.addEventListener("click", ev => { const h0 = hold; if (h0 && h0.fired) hold = null; if (h0 && h0.fired && ev.target.closest(".set :is(.n,.fsl)")) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener("contextmenu", ev => { if (ev.target.closest(".card[data-i] .set.saved :is(.n,.fsl)")) ev.preventDefault(); });
 
   /* ===== AF154 your own tags (opt-in): training words such as "late coffee" or "early shift", put on a session day. After
      3 tagged sessions, Me › Your log compares your sets on those days with your other days (estimated max per lift,

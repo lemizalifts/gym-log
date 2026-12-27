@@ -19,7 +19,7 @@
         1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
         loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
-window.GN_SESS_V = "1.388.4";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SESS_V = "1.389.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
   const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -204,13 +204,17 @@ window.GN_SESS = A => {
 .sbig{font-size:clamp(64px,26vw,140px);font-weight:700;line-height:1}.slab{font-size:20px;font-weight:600;overflow-wrap:anywhere}.ssub{font-size:16px;color:var(--mut);margin:0}
 .sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.sbtns .btn{min-height:56px;font-size:18px}.sbtns .btn[hidden]{display:none}`;
   document.head.append(css);
-  /* Finished sets pair up, so after Save the next set's Save can move under the finger. More taps on the same spot, each within a
+  /* Finished sets pair up, so after Save the next set's Save, or Add a set, can move under the finger. More taps on the same spot, each within a
      second of the one before, belong to the set that was tapped first. detail 0 = a key or a script, which has no spot. */
-  let sv = null;
+  let sv = null, from = null, op = null;   // op: the tap that opened a set. A second one on the same spot does nothing: the number, or another set, can be there now
   addEventListener("click", ev => {
-    if (!ev.detail) return;
-    const el = ev.target.closest?.("#deck .set .save")?.closest(".set"), key = el && el.closest(".card").dataset.i + "|" + el.dataset.k, at = performance.now();
-    if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el && sv.key !== key) ev.stopPropagation(); return; }
+    if (!ev.detail) { from = null; return; }
+    const now = performance.now();
+    if (op && now - op.at < 450 && Math.hypot(ev.clientX - op.x, ev.clientY - op.y) < 25) { ev.stopPropagation(); return; }
+    op = ev.target.closest?.("#deck .fsl") ? { at: now, x: ev.clientX, y: ev.clientY } : null;
+    const el = ev.target.closest?.("#deck .set .save")?.closest(".set"), on = el && el.querySelector(".rir .on"); if (el) from = on && on.getBoundingClientRect();
+    const key = el && el.closest(".card").dataset.i + "|" + el.dataset.k, at = performance.now();
+    if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el ? sv.key !== key : ev.target.closest?.(".mo-setab")) ev.stopPropagation(); return; }
     sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
   // a new "Heaviest": the load on the card and the load on offer, as they will be drawn, without taking a box or Save away
@@ -218,5 +222,37 @@ window.GN_SESS = A => {
   // the box on a Train card that has the cursor. Not when the sheet was read again and the card's place now holds another lift: that card must go at once
   const typing = () => { const e = document.querySelector(".card[data-i] :is(input,select):focus"), c = e && e.closest(".card"), x = c && A.rows[c.dataset.i];
     return x && +c.dataset.r === x.r && c.querySelector(".h2btn").textContent === A.nice(x.plain) ? e : null; };
-  return { card, under, newTop, typing, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
+  /* The motion of a saved set, from Save at t0 (the card is drawn again in between). Phone (FS18): the chosen number jumps up into the line and
+     stamps, the load is typed beside it, then the tick. An open row and a PC: the tick lands like a stamp. */
+  function saved(i, k, t0) { try {
+    const dt = Date.now() - t0, el = dt < 800 && document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (!el) return;
+    const box = el.querySelector(".fsl>span");
+    if (!box || !box.offsetWidth || getComputedStyle(el).float === "none") { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); return; }
+    const go = (e, f, duration, delay, easing = "ease-out") => { e.animate(f, { duration, delay, easing, fill: "backwards" }).currentTime = dt; };
+    const r = box.getBoundingClientRect(), z = r.width / box.offsetWidth, dx = from ? (from.x + from.width / 2 - r.x - r.width / 2) / z : 0, dy = from ? (from.y + from.height / 2 - r.y - r.height / 2) / z : 0;
+    go(box, Array.from({ length: 11 }, (_, n) => { const q = n / 10; return { transform: `translate(${dx * (1 - q)}px,${dy * (1 - q) - 280 * q * (1 - q)}px) scale(${1.35 - .35 * q})` }; }), 300, 0, "linear");
+    go(box, [{ scale: "1" }, { scale: "1.45 .7", offset: .35 }, { scale: ".9 1.15", offset: .7 }, { scale: "1" }], 170, 300);
+    for (const t of el.querySelectorAll(".fsl>b,.fsl>small")) go(t, [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }], 220, 330, "steps(9)");
+    go(el.querySelector(".save"), [{ transform: "scale(0)" }, { transform: "scale(1.35)", offset: .6 }, { transform: "none" }], 240, 540);
+  } catch (e) { console.warn(e); } }
+  /* a set that makes a new best gets a sticker beside the Save button of that set, now a tick (Kyle 27 Dec), clear of the next set. The sticker sits above the page,
+   so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
+  function pb(i, k, now) {
+    const fold = () => { const e = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); return e && getComputedStyle(e).float !== "none"; };
+    if (!now && fold()) return void setTimeout(pb, 800, i, k, 1);   // FS18: after the motion of the set
+    const el = document.createElement("div"); el.hidden = true;
+    el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; A.haptic("pb");
+    document.body.append(el); A.haptic("ok");
+    const at = () => {   // each frame: the card is drawn again and moves up after the save
+      if (!el.isConnected) return; requestAnimationFrame(at);
+      const b = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"] .save`); if (!b || !b.offsetWidth) return;
+      const row = b.closest(".set"), r = b.getBoundingClientRect(), z = row.getBoundingClientRect().width / row.offsetWidth;   // z: larger text zooms the page
+      const first = el.hidden, side = fold(); el.hidden = false;   // side: a finished set on a phone has the tag right of its tick, so no number is covered
+      el.style.right = (document.documentElement.clientWidth - (side ? r.right : r.left + r.width / 2)) / z + (side ? -el.offsetWidth - 4 : b.offsetWidth / 2 + 6) + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - 14) + "px";
+      if (first) A.celebrate(el, 18);
+    };
+    requestAnimationFrame(at);
+    setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
+  }
+  return { saved, pb, card, under, newTop, typing, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
 };

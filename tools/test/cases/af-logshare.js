@@ -54,7 +54,7 @@ const wait = (h, ms = 500) => h.page.waitForTimeout(ms);
   // AF17: log a set, hold the set number, say (type) a note
   await h.page.evaluate(() => { const c = document.querySelector('.card[data-i]'), ld = c.querySelector('[data-a=load]'), s = c.querySelector('.set'), r = s.querySelector('[data-a=reps]'); if (ld) { ld.value = '60'; ld.dispatchEvent(new Event('input', { bubbles: true })); } r.value = '8'; r.dispatchEvent(new Event('input', { bubbles: true })); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector('[data-a=save]').click(); });
   await wait(h, 900); await h.ev('($("tSkip").click(), 1)');
-  const nb = await h.page.$('.card[data-i] .set.saved .n'); await nb.scrollIntoViewIfNeeded(); await wait(h, 600); const bb = await nb.boundingBox();
+  const nb = await h.page.$('.card[data-i] .set.saved .fsl'); await nb.scrollIntoViewIfNeeded(); await wait(h, 600); const bb = await nb.boundingBox();
   await h.page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await h.page.mouse.down(); await wait(h, 800); await h.page.mouse.up(); await wait(h, 400);
   const vo = await h.page.evaluate(() => ({ on: !!document.querySelector('#exvoice.on'), sets: document.querySelectorAll('#exvoice [data-xa=vnset]').length }));
   check('AF17 holding a saved set number opens the set note', vo.on && vo.sets >= 1, vo);
