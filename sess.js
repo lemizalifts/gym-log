@@ -232,10 +232,10 @@ window.GN_SESS = A => {
      second of the one before, belong to the set that was tapped first. detail 0 = a key or a script, which has no spot. */
   let sv = null;
   addEventListener("click", ev => {
-    const el = ev.detail && ev.target.closest?.("#deck .set .save")?.closest(".set"); if (!el) return;
-    const key = el.closest(".card").dataset.i + "|" + el.dataset.k, at = performance.now();
-    if (sv && sv.key !== key && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; ev.stopPropagation(); return; }
-    sv = { key, at, x: ev.clientX, y: ev.clientY };
+    if (!ev.detail) return;
+    const el = ev.target.closest?.("#deck .set .save")?.closest(".set"), key = el && el.closest(".card").dataset.i + "|" + el.dataset.k, at = performance.now();
+    if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el && sv.key !== key) ev.stopPropagation(); return; }
+    sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
   return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen, restAlert: safe(restAlert) };
 };

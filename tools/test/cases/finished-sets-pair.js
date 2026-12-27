@@ -44,6 +44,7 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
     for (let j = 0; j < taps; j++) { await P.touchscreen.tap(...q); await P.waitForTimeout(gap); }
     await P.waitForTimeout(400); const got = await reps(), err = await P.evaluate(c => document.querySelectorAll(c + " .set .err").length, C);
     check(`${taps} taps on Save, ${gap} ms apart: only that set is saved`, /^7,8,,/.test(got) && !err, [got, err]); }
-  await P.waitForTimeout(1000); await P.tap(row(2) + ".save"); await P.waitForTimeout(400); check("and the next set saves with its own tap", /^7,8,6,/.test(await reps()));
+  await P.tap(row(2) + '[data-a=rir][data-v="0"]');   // a new choice, then Save at once
+  await P.tap(row(2) + ".save"); await P.waitForTimeout(400); check("and the next set saves with its own tap", /^7,8,6,/.test(await reps()));
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();
