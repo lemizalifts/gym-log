@@ -1,0 +1,1 @@
+The coach and Find my working weight no longer suggest more than the heaviest setting of your machine.
