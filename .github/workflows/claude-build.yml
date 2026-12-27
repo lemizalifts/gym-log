@@ -91,8 +91,8 @@ jobs:
             2. Write or keep a test in tools/test/cases/ that fails on main and passes with your change. Run it on the
                code before you change the app, to see it fail.
             3. Make the smallest change that does the item. Look for every other place that calls what you change.
-            4. Run the new test 3 times, then every test in tools/test/cases/ that touches the same code
-               (node tools/test/all.js <name> <name>). Try the change with no signal, and with a fast double tap.
+            4. Run the new test once (3 times if the item touches saved data, the sheet, sign-in or coach numbers), then
+               once every test in tools/test/cases/ that touches the same code (node tools/test/all.js <name> <name>). Try the change with no signal, and with a fast double tap.
             Never: loosen, skip or delete a test; change the columns, tabs or stored values of the Google Sheet, or how a
             screen looks, when the item does not ask for it; touch .github/; edit version lines in config.js, index.html or
             sw.js; edit tools/test/README.md. An app change needs notes-next/claude-build-${{ steps.pick.outputs.n }}.txt
