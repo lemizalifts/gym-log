@@ -4226,9 +4226,8 @@ function card(x, i) {
   h += setAdj(x);
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
-  const topB = x._bump && x._bump.up && !assistK(x) ? topOf(x) : null;   // read at each draw: the maximum can be typed after the set
-  if (topB != null && x._bump.w > topB) x._bump = topB > num(loadVal) ? { ...x._bump, w: topB } : null;
-  if (x._bump && !r3h) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
+  const topB = assistK(x) ? null : topOf(x), bp = topB != null && x._bump && x._bump.w > topB ? { ...x._bump, w: topB } : x._bump;   // x._bump stays as it is: the maximum can be typed or corrected after the set
+  if (bp && !r3h && !(bp !== x._bump && bp.up && topB <= num(loadVal))) h += `<div class="bump ${bp.up ? "up" : "down"}"><span>${esc(bp.msg)}</span><button type="button" data-a="bump" data-w="${bp.w}">Use ${esc(fmtL(mk(x), bp.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
   if (x._pain) h += `<div class="bump down painstop"><span>Pain ${x._pain}/10. Stop this lift for today.</span>${loggedSets(x) || x.added ? "" : `<button type="button" data-a="painswap">Swap</button>`}</div>`;
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   // Kyle 22 Dec 23:05: what the packs add to the card goes under the sets, so the set row keeps its place
