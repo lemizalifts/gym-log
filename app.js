@@ -2822,6 +2822,11 @@ const lbRow = y => !lbv(mk(y)) ? y : Object.assign({}, y, { load: num(y.load) ==
 const barOf = n => { const b = machOf(n).bar; return b == null || !lbv(n) ? b : lbKg(Math.round(b / LB / 5) * 5); };   // a 20 kg bar is the 45 lb bar
 const uLbl = n => lbv(n) ? "lb" : ({ kg: "kg", lb: "lb", pin: "pin", num: "" })[unitOf(n)];
 const fmtL = (n, v) => { if (lbv(n)) return lbNum(v) + " lb"; const u = unitOf(n), t = fmtKg(v); return u === "pin" ? "pin " + t : u === "num" ? t : t + " " + u; };
+/* Progress and Plan: loadT = a load of a lift (lb: as Train; kg and st: kg). lbE, eMax, eU = an estimated max, which is real kg: lb for a
+   person with lb, but not for a machine marked kg or a pin number nobody measured */
+const loadT = (n, v) => wUnit() === "lb" ? fmtL(n, v) : fmtKg(v) + " kg";
+const lbE = n => lbv(n) || wUnit() === "lb" && unitOf(n) !== "kg" && (unitOf(n) === "lb" || machOf(n).cal === "scale");
+const eMax = (n, v) => lbE(n) ? String(Math.round(v / LB)) : fmtKg(Math.round(v * 2) / 2), eU = n => lbE(n) ? "lb" : "kg";
 const fmtD = (n, d) => { if (lbv(n)) return lbNum(d, 0.025) + " lb"; const u = unitOf(n), t = fmtKg(d); return u === "pin" ? t + (d === 1 ? " pin" : " pins") : u === "num" ? t + (d === 1 ? " step" : "") : t + " " + u; };
 const relabel = (n, str) => { const u = unitOf(n); str = String(str); if (lbv(n)) return str.replace(/(^|[^×\d.])(\d+(?:\.\d+)?)(?=×|·\d| ?kg\b)/g, (_, a, v) => a + lbNum(+v)).replace(/\bkg\b/g, "lb"); return u === "kg" ? str : u === "pin" ? str.replace(/(\d+(?:\.\d+)?) ?kg\b/g, "pin $1").replace(/ ?\bkg\b/g, "") : str.replace(/ ?\bkg\b/g, u === "lb" ? " lb" : ""); };
 /* equipment tags (Machines col K): how the person did this exercise, mixed and matched. One "Seated row" can be a
@@ -3553,7 +3558,7 @@ let histX = null;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-histm]"); if (b && histX) openHistory({ ...histX, _hm: b.dataset.histm }); });
 function openHistory(x) {
   const hk = x.key || histKey(x.plain), V = vrows(), every = V.filter(y => keyOf(y) === hk && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
-  const mkh = all0 => all0.length ? mk(all0[0]) : hk, lbh = t => lbv(mkh(all)) ? relabel(mkh(all), t) : t;
+  const mkh = all0 => all0.length ? mk(all0[0]) : hk, lbh = t => wUnit() === "lb" ? relabel(mkh(all), t) : t;
   // one line per machine: 80 kg on one press and 50 kg on another is not a loss
   const vr = y => y.vr || "", ms = [...new Set(every.map(vr))], mv = ms.length < 2 ? ms[0] : [x._hm, x.s && x.s.length ? vr(x) : null, vr(every[0])].find(v => v != null && ms.includes(v)), all = every.filter(y => vr(y) === mv); histX = x;
   const par = (vMeta[hk] || {}).parent || hk, sib = [...new Set(V.map(keyOf))].filter(k => k !== hk && (k === par || (vMeta[k] || {}).parent === par) && V.some(y => keyOf(y) === k && loggedSets(y)));
@@ -5428,7 +5433,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
-      BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
+      rowE1, sessE1, fmtDM, isDsk, moBand, records, unitOf, LB, lbE, eMax, eU, loadT, BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -5556,6 +5561,7 @@ function exPageHTML(n) {
   const e1 = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
   const wk = {}; all.forEach(y => { const k = Math.floor(dIndexOf(y) / 7), v = e1(y); const o = wk[k] = wk[k] || { e: 0, sets: 0, w: y.week }; o.e = Math.max(o.e, v); o.sets += loggedSets(y); });
   const ks = Object.keys(wk).map(Number).sort((a, b) => a - b).slice(-12), best = all.length ? Math.max(...all.map(e1)) : 0, last = all[all.length - 1];
+  const k0 = last ? mk(last) : n, lastT = last ? loadT(k0, num(last.load)) : " kg", lastU = (/ (kg|lb)$/.exec(lastT) || [""])[0], U = eU(k0), rd = v => U === "lb" ? Math.round(v / LB / 5) * 5 : plKg(plN25(v));
   const nowK = Math.floor(dailyIndexFor(today0()) / 7), old = ks.filter(k => k <= nowK - 4).pop(), ch = old != null && wk[old].e && ks.length ? (wk[ks[ks.length - 1]].e / wk[old].e - 1) * 100 : null;
   const lib = libList().find(e => e.name === n) || catList().find(e => e.name === n) || catOf(n) || {}, cred = lib.cred || MUSC.map(() => 0);
   const mus = Object.keys(PB_GROUPS).map(g => [g, pbGcred(cred, g)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -5567,17 +5573,17 @@ function exPageHTML(n) {
   if (ks.length >= 2) { const W = 380, H = 190, L = 22, R = 22, T = 18, B = 22, es = ks.map(k => wk[k].e), y0 = Math.min(...es) * 0.98, y1 = Math.max(...es) * 1.02, sm = Math.max(...ks.map(k => wk[k].sets));
     const X = i => L + i / (ks.length - 1) * (W - L - R), Y = v => T + (y1 - v) / ((y1 - y0) || 1) * (H - T - B), YB = v => H - B - v / sm * (H - T - B) * 0.45;
     chart = `<svg class="expc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Best estimated max by week">${ks.map((k, i) => `<rect x="${X(i) - 9}" y="${YB(wk[k].sets)}" width="18" height="${H - B - YB(wk[k].sets)}" fill="currentColor" opacity=".16"/>`).join("")}
-      <polyline fill="none" stroke="var(--grn)" stroke-width="2.5" points="${ks.map((k, i) => X(i) + "," + Y(wk[k].e)).join(" ")}"/>${ks.map((k, i) => `<circle cx="${X(i)}" cy="${Y(wk[k].e)}" r="4" fill="var(--card)" stroke="var(--grn)" stroke-width="2"/><text x="${X(i)}" y="${Y(wk[k].e) - 9}" text-anchor="middle" font-size="11">${fmtKg(Math.round(wk[k].e * 2) / 2)}</text><text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--mut)">${wk[k].w === 0 ? "Intro" : "Wk " + wk[k].w}</text>`).join("")}</svg>
-      <div class="hint"><span class="dyk" style="--k:var(--grn)"></span> Best estimated max that week, kg. Grey bars = sets logged.</div>`; }
-  const reps = [1, 3, 5, 8, 10, 12], rm = r => { try { return plN25(best * pctFor(r, fam) / 100); } catch (e) { return plN25(best / (1 + r / 30)); } };
-  const hist = [...all].reverse().slice(0, 10).map(y => `<tr><td>${y.week === 0 ? "Intro" : "Week " + y.week}</td><td>${esc(fmtKg(num(y.load)))} kg</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td><td class="n">${fmtKg(Math.round(e1(y) * 2) / 2)} kg</td></tr>`).join("");
+      <polyline fill="none" stroke="var(--grn)" stroke-width="2.5" points="${ks.map((k, i) => X(i) + "," + Y(wk[k].e)).join(" ")}"/>${ks.map((k, i) => `<circle cx="${X(i)}" cy="${Y(wk[k].e)}" r="4" fill="var(--card)" stroke="var(--grn)" stroke-width="2"/><text x="${X(i)}" y="${Y(wk[k].e) - 9}" text-anchor="middle" font-size="11">${eMax(k0, wk[k].e)}</text><text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--mut)">${wk[k].w === 0 ? "Intro" : "Wk " + wk[k].w}</text>`).join("")}</svg>
+      <div class="hint"><span class="dyk" style="--k:var(--grn)"></span> Best estimated max that week, ${U}. Grey bars = sets logged.</div>`; }
+  const reps = [1, 3, 5, 8, 10, 12], rm = r => { try { return best * pctFor(r, fam) / 100; } catch (e) { return best / (1 + r / 30); } };
+  const hist = [...all].reverse().slice(0, 10).map(y => `<tr><td>${y.week === 0 ? "Intro" : "Week " + y.week}</td><td>${esc(loadT(mk(y), num(y.load)))}</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td><td class="n">${eMax(mk(y), e1(y))} ${eU(mk(y))}</td></tr>`).join("");
   const setup = [M.setup && ["Setup", M.setup], M.pin && ["Pin", M.pin], M.gym && ["Gym", M.gym], pr.rest && ["Rest", pr.rest]].filter(Boolean);
   const swaps = [pr.alt1, pr.alt2].filter(Boolean);
   return `<div class="expage"><section class="card exmain"><div class="nutlabel">Exercise${mus.length ? " · " + esc(mus.slice(0, 2).map(m => m[0]).join(", ")) : ""}</div><h2>${esc(nice(n))}</h2>
       <p class="sub">${px ? `In your plan on ${inPlan.map(c => wdName(c)).join(", ")}: ${px.sets} × ${esc(px.reps)}, RIR ${esc(px.rir)}.` : "Not in this week's plan."}${pr.cue ? " Cue: " + esc(pr.cue) : ""}</p>
-      <div class="kpis expk">${kpi(best ? fmtKg(Math.round(best * 2) / 2) : "–", "Best estimated max, kg")}${kpi(ch == null ? "–" : (ch > 0 ? "+" : "") + ch.toFixed(1) + "%", "Change in 4 weeks")}${kpi(all.reduce((a, y) => a + loggedSets(y), 0), "Sets logged")}${kpi(last ? esc(fmtKg(num(last.load))) : "–", "Last load, kg")}</div>
+      <div class="kpis expk">${kpi(best ? eMax(k0, best) : "–", "Best estimated max, " + U)}${kpi(ch == null ? "–" : (ch > 0 ? "+" : "") + ch.toFixed(1) + "%", "Change in 4 weeks")}${kpi(all.reduce((a, y) => a + loggedSets(y), 0), "Sets logged")}${kpi(last ? esc(lastT.replace(lastU, "")) : "–", "Last load" + (lastU && "," + lastU))}</div>
       ${chart || `<p class="hint">The chart shows once you have 2 weeks with this lift logged.</p>`}<button type="button" class="btn alt" data-hist="${esc(n)}">Every session</button></section>
-    <div class="excol">${best ? `<section class="card"><div class="nutlabel">Rep maxes from your best estimate</div><table class="t"><tr><th>Reps</th>${reps.map(r => `<th class="n">${r}</th>`).join("")}</tr><tr><td>kg</td>${reps.map(r => `<td class="n">${plKg(rm(r))}</td>`).join("")}</tr></table><p class="hint">Estimates for a set taken close to failure. Your real numbers decide.</p><div class="nutlabel plgap">Percent of your best estimate</div><table class="t"><tr><th>%</th>${[50, 60, 70, 80, 90, 100].map(p => `<th class="n">${p}</th>`).join("")}</tr><tr><td>kg</td>${[50, 60, 70, 80, 90, 100].map(p => `<td class="n">${plKg(plN25(best * p / 100))}</td>`).join("")}</tr></table><p class="hint">Rounded to 2.5 kg.</p></section>` : ""}
+    <div class="excol">${best ? `<section class="card"><div class="nutlabel">Rep maxes from your best estimate</div><table class="t"><tr><th>Reps</th>${reps.map(r => `<th class="n">${r}</th>`).join("")}</tr><tr><td>${U}</td>${reps.map(r => `<td class="n">${rd(rm(r))}</td>`).join("")}</tr></table><p class="hint">Estimates for a set taken close to failure. Your real numbers decide.</p><div class="nutlabel plgap">Percent of your best estimate</div><table class="t"><tr><th>%</th>${[50, 60, 70, 80, 90, 100].map(p => `<th class="n">${p}</th>`).join("")}</tr><tr><td>${U}</td>${[50, 60, 70, 80, 90, 100].map(p => `<td class="n">${rd(best * p / 100)}</td>`).join("")}</tr></table><p class="hint">Rounded to ${U === "lb" ? "5 lb" : "2.5 kg"}.</p></section>` : ""}
       ${hist ? `<section class="card"><div class="nutlabel">History</div><table class="t"><tr><th>Week</th><th>Load</th><th>Reps</th><th class="n">Est. max</th></tr>${hist}</table></section>` : ""}
       <section class="card">${mus.length ? `<div class="nutlabel">Muscles worked</div><div class="exmus">${mus.map(([g, v]) => `<span>${esc(g)}</span><span class="exbar"><i style="width:${Math.min(100, v * 100)}%"></i></span><span class="n">${Math.round(Math.min(1, v) * 100)}%</span>`).join("")}</div>` : ""}
         ${setup.length ? `<div class="nutlabel plgap">Machine setup</div><div class="kpis expk">${setup.map(([l, v]) => kpi(esc(v), l)).join("")}</div>` : ""}
@@ -5589,59 +5595,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ex
 /* D16 (Kyle 16 Dec, web + phone tabs Lifts / Records / Compete / Totals): DS4 plateau finder, DS9 records calendar,
    DS11 forecast, DS13 lifetime totals, DS15 variants and gyms, DS16 anchor lifts from the log, DS17 competition place. */
 let stTab = "lifts";
-function strengthMore() {
-  const out = {}, done = rows.filter(y => loggedSets(y)), t0 = today0(), nowI = dailyIndexFor(t0), nowWk = Math.floor(nowI / 7);
-  const dOf = y => dateForIndex(dIndexOf(y)), dd = fmtDM;
-  const e1Row = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
-  // DS16 anchor lifts: the first lift of each plan day, best estimated max per week from the log
-  { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(isDsk() ? 4 : 6)].map((_, k, a) => w - a.length + 1 + k).filter(k => k >= 1);
-    const lines = codes.map(c => { const x = dayRows(w, c)[0] || dayRows(1, c)[0]; if (!x) return null;
-      const v = wks.map(k => { const ys = rows.filter(y => y.week === k && y.plain === x.plain && loggedSets(y) && num(y.load) != null); return ys.length ? Math.max(...ys.map(e1Row)) : null; });
-      const f = v.find(n => n), l = [...v].reverse().find(n => n); return { n: nice(x.plain), p: x.plain, c, v, ch: f && l && f !== l ? (l / f - 1) * 100 : null }; }).filter(Boolean);
-    const nm = [...new Set(lines.map(r => r.n))];   // W1: before any log, name the person's own anchor lifts, never a fixed list
-    if (lines.length && !lines.some(r => r.v.some(Boolean))) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><p class="sub">Anchor lifts are the first lift of each plan day: ${esc(nm.length > 1 ? nm.slice(0, -1).join(", ") + " and " + nm[nm.length - 1] : nm[0])}. Their estimated max shows here by week once you have logged them.</p></section>`;
-    else if (lines.length) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><div class="sub">Estimated max by week, from your log. The first lift of each plan day.</div><table class="t"><tr><th>Lift</th>${wks.map(k => `<th class="n">Wk ${k}</th>`).join("")}<th class="n">Change</th></tr>
-      ${lines.map(r => { const li = r.v.map(Boolean).lastIndexOf(true), B = li < 0 ? null : moBand(r.p, nowI); return `<tr data-p="${esc(r.p)}"><td>${esc(r.n)} <span class="sub">(${esc(r.c)})</span></td>${r.v.map((n, j) => `<td class="n">${n ? fmtKg(Math.round(n * 2) / 2) : "–"}${j === li && B ? `<i class="mo-band" style="--bw:${B.f.toFixed(3)}" title="Range ${fmtKg(Math.round(B.lo))} to ${fmtKg(Math.round(B.hi))} kg"></i>` : ""}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`; }).join("")}</table><p class="hint">The bar under the newest number shows the estimate's range. It is narrower when your sets end close to failure with few reps.</p></section>`; }
-  // DS4 plateau finder: no new best for 3 weeks or more, still trained in the last 14 days
-  let recs = []; try { recs = records(); } catch (e) {}
-  { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const k = keyOf(y) + "|" + vk(y); (by[k] = by[k] || { ys: [], best: null }).ys.push(y); }
-    recs.filter(r => r.kind === "best").forEach(r => { const k = keyOf(r.y) + "|" + vk(r.y); if (by[k] && (!by[k].best || dIndexOf(r.y) > dIndexOf(by[k].best))) by[k].best = r.y; });
-    const pl = Object.values(by).map(o => { const ys = o.ys.sort((a, b) => dIndexOf(a) - dIndexOf(b)), ref = o.best || ys[0], last = ys[ys.length - 1], after = ys.filter(y => dIndexOf(y) > dIndexOf(ref)).length;
-      return { ref, last, after, wks: Math.floor((nowI - dIndexOf(ref)) / 7), hasBest: !!o.best }; })
-      .filter(o => o.wks >= 3 && o.after >= 2 && nowI - dIndexOf(o.last) <= 14).sort((a, b) => b.wks - a.wks).slice(0, 5);
-    out.plateau = `<section class="card dsplat"><h2>Plateau finder</h2><div class="sub">Lifts with no new best for 3 weeks or more that you still train.</div>${pl.length ? pl.map(o => { const top = o.ref.s.filter(z => z.reps !== "").map(z => +z.reps), r = top.length ? Math.max(...top) : 10;
-      const tip = r >= 12 ? "Try 6 to 10 reps for 2 weeks." : r <= 6 ? "Try 10 to 15 reps for 2 weeks." : "Add one set for 2 weeks, or swap to a variant for one block.";
-      return `<div class="dsrow"><b>${esc(nice(o.ref.plain))}</b><span class="tag">${o.wks} weeks</span><span class="sub">${o.hasBest ? "Last best" : "First session"}: ${dd(dOf(o.ref))}, ${esc(fmtKg(num(o.ref.load)))} kg. ${o.after} sessions since. ${tip}</span></div>`; }).join("") : `<p class="sub">No plateau: every lift you trained in the last 14 days has a new best in the last 3 weeks, or too few sessions to tell.</p>`}</section>`; }
-  // DS9 records calendar: days with a new best, last 16 weeks
-  { const days = {}; recs.forEach(r => { const i = dIndexOf(r.y); days[i] = (days[i] || 0) + 1; });
-    const mon = nowI - ((t0.getDay() + 6) % 7), first = mon - 15 * 7, mx = Math.max(1, ...Object.values(days));
-    const cols = [...Array(16)].map((_, c) => `<div class="dscalc">${[...Array(7)].map((_, d) => { const i = first + c * 7 + d, n = days[i] || 0; return `<i class="${i > nowI ? "fut" : ""}" style="--a:${n ? 0.25 + 0.75 * n / mx : 0}" title="${dd(dateForIndex(i))}: ${n} record${n === 1 ? "" : "s"}"></i>`; }).join("")}</div>`).join("");
-    const inWin = Object.entries(days).filter(([i]) => +i >= first), tot = inWin.reduce((a, [, n]) => a + n, 0), top = inWin.sort((a, b) => b[1] - a[1])[0];
-    out.cal = `<section class="card dscal"><h2>Records calendar</h2><div class="sub">Days with a new best or a best on a hard day, last 16 weeks. Darker = more records.</div><div class="dscalg"><div class="dscald">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span>${d}</span>`).join("")}</div>${cols}</div><p class="hint">${tot ? `${tot} records on ${inWin.length} days.${top ? ` Most in one day: ${top[1]}, on ${dd(dateForIndex(+top[0]))}.` : ""}` : "No records in the last 16 weeks."}</p></section>`; }
-  // DS11 forecast + DS17 competition place: squat, bench, deadlift
-  let P = {}; try { P = plData(); } catch (e) {}
-  { const ks = PL_KEYS.filter(k => P[k] && !P[k].typed && P[k].series.length >= 3);
-    if (ks.length) out.fore = `<section class="card dsfore"><h2>Forecast</h2><div class="sub">Estimated max if the trend of the last 8 weeks holds. The weekly rate is held between −1% and +0.5% of your max, because early jumps do not last.</div><table class="t"><tr><th>Lift</th><th class="n">Now</th><th class="n">In 4 weeks</th><th class="n">In 8 weeks</th></tr>
-      ${ks.map(k => { const o = P[k], f = n => { const F = plForecast(o, nowWk + n, nowWk); if (!F) return "–"; const r = o.e1 * (0.01 + 0.005 * n); return `${plKg(plN25(F.at - r))}–${plKg(plN25(F.at + r))}`; }; return `<tr><td>${PL_NAME[k]}</td><td class="n">${plKg(o.e1)}</td><td class="n">${f(4)}</td><td class="n">${f(8)}</td></tr>`; }).join("")}</table><p class="hint">A forecast, not a promise. Lifts need 3 weeks with a logged set to show here.</p></section>`;
-    if (PL_KEYS.every(k => P[k]) && !u18()) { const tot = PL_KEYS.reduce((a, k) => a + P[k].e1, 0), bw = bwAt(), L = compLadder("pl_total", bw);
-      if (L) { const tiers = [[2, "Local"], [3, "Regional"], [4, "National"], [6, "Continental"]];
-        out.place = `<section class="card dsplace" data-needs="adult"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${plKg(plN25(tot))} kg</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
-          ${tiers.map(([i, n]) => { const v = L[2][i], gap = tot - v; return `<tr><td>${n}</td><td class="n">${plKg(v)}</td><td class="n ${gap >= 0 ? "up" : ""}">${gap >= 0 ? "Would win" : plKg(plN25(-gap)) + " kg short"}</td></tr>`; }).join("")}</table>
-          <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold.</p></section>`; } } }
-  // DS15 variants and gyms
-  { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const v = vk(y) || "Standard", e = e1Row(y); if (!e) continue; const o = by[y.plain] = by[y.plain] || {}; o[v] = Math.max(o[v] || 0, e); }
-    const ls = Object.entries(by).filter(([, o]) => Object.keys(o).length >= 2).sort((a, b) => Math.max(...Object.values(b[1])) - Math.max(...Object.values(a[1]))).slice(0, 8);
-    if (ls.length) out.vars = `<section class="card dsvar"><h2>Variants and gyms</h2><div class="sub">Best estimated max of the same lift on each machine, gym or variant.</div>${ls.map(([n, o]) => { const st = o.Standard || Math.max(...Object.values(o));
-      return `<div class="dsrow"><b>${esc(nice(n))}</b><span class="sub">${Object.entries(o).sort((a, b) => b[1] - a[1]).map(([v, e]) => `${esc(v)} ${fmtKg(Math.round(e * 2) / 2)}${v !== "Standard" && o.Standard ? ` (${Math.round(e / st * 100)}%)` : ""}`).join(" · ")}</span></div>`; }).join("")}<p class="hint">Machines differ between gyms, so their numbers are not compared with each other.</p></section>`; }
-  // DS13 lifetime totals
-  { let kg = 0, reps = 0; const per = {};
-    for (const y of done) for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue; const w = num(sLoad(y, z)) || 0; kg += w * +z.reps; reps += +z.reps; const p = per[y.plain] = per[y.plain] || { kg: 0, sets: 0 }; p.kg += w * +z.reps; p.sets++; }
-    const hard = done.reduce((a, y) => a + (num(y.hard) || 0), 0), sess = new Set(done.map(y => y.week + "|" + y.day)).size, best = recs.filter(r => r.kind === "best").length;
-    const nf = v => Math.round(v).toLocaleString("en-GB"), top = Object.entries(per).sort((a, b) => b[1].kg - a[1].kg).slice(0, 5);
-    out.tot = `<section class="card dstot"><h2>Lifetime totals</h2><div class="sub">Everything logged in this sheet.</div><div class="kpis dskp"><div class="kpi"><div class="v">${nf(kg)}</div><div class="l">kg lifted</div></div><div class="kpi"><div class="v">${nf(hard)}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${nf(reps)}</div><div class="l">Reps</div></div><div class="kpi"><div class="v">${sess}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${best}</div><div class="l">New bests</div></div></div>
-      ${top.length ? `<table class="t"><tr><th>Lift</th><th class="n">kg lifted</th><th class="n">Sets</th></tr>${top.map(([n, p]) => `<tr><td>${esc(nice(n))}</td><td class="n">${nf(p.kg)}</td><td class="n">${p.sets}</td></tr>`).join("")}</table>` : ""}</section>`; }
-  return out;
-}
+function strengthMore() { return progApi?.strengthMore?.() || {}; }   // prog.js; an older offline copy of it has no such name
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sttabs] button"); if (!b) return; stTab = b.dataset.v; render(); scrollTo(0, 0); });
 const stTag = (t, h) => h ? h.replace("<section ", `<section data-stt="${t}" `) : "";
 /* Motion on Progress (lab 2 and lab 3 picks, Kyle approved). Each part sits on an element the page already has; with reduced
@@ -5948,7 +5902,7 @@ function viewPlan() {
         <table class="t pgt"><tr><th>Exercise</th><th class="w">Muscles</th><th>Sets × reps</th><th class="w">RIR</th><th class="w">Rest</th><th>Last time</th><th class="w">Best estimated max</th><th>Next target</th><th></th></tr>
         ${rs.map(x => { const q = prevDone(x), co = (() => { try { return coach(x); } catch (_) { return null; } })(), hs = sessionsOf(x).slice(0, 3), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...hs.map(y => sessE1(y, { bw: false }, bw).e1 || 0));
           const last = q && num(q.load) != null ? (wUnit() === "lb" ? fmtL(mk(q), num(q.load)) : fmtKg(num(q.load)) + " kg") + " × " + q.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ") : "–", nx = co && !co.none && co.load != null ? (wUnit() === "lb" ? fmtL(mk(x), co.load) : fmtKg(co.load) + " kg") + " × " + repsTxt(setReps(x, co)) : "–";
-          return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(rirTxt(x.rir))}</span></td><td class="w">${esc(rirTxt(x.rir))}</td><td class="w">${esc(planOf(x).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? fmtKg(Math.round(best * 2) / 2) + " kg" : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
+          return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(rirTxt(x.rir))}</span></td><td class="w">${esc(rirTxt(x.rir))}</td><td class="w">${esc(planOf(x).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? eMax(mk(x), best) + " " + eU(mk(x)) : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
     }
     h += `<p class="hint" style="text-align:center">${tapWord(1)} Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
     h = pt("block") + `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
@@ -6089,7 +6043,7 @@ function records0(gymId) {
 /* ===== Records card (Kyle 16 Dec 20:27: 300+ records must not be one long list; F4 = A): the 3 newest records, then one row
    per exercise (best set, last record, count) in a fold per muscle, with a search box. */
 const recWhen = r => r.y.arch ? `Block ${r.y.arch} · ${r.y.bw === 0 ? "intro" : "week " + r.y.bw}` : r.y.week === 0 ? "Intro" : "Week " + r.y.week;
-const recTop = r => r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : "";
+const recTop = r => r.top ? loadT(mk(r.y), r.top.w) + " × " + r.top.r : "";
 const recName = r => nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : "");
 const recGroup = r => ({ Legs: "Adductors" })[exInfo(r.y).group] || exInfo(r.y).group || "Other";
 const recQ = s => esc(String(s).toLowerCase());
@@ -6100,7 +6054,7 @@ function recStrip(recs, w) {
   const top = all.filter(r => !r.y.arch && r.y.week === w).slice(0, 3), wk = w === 0 ? "Intro week" : "Week " + w;
   const lab = `<span class="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Records</span>`;
   if (!top.length) return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab} <span class="c"><em>${wk}</em> <b>No new records</b></span><span class="vh">. Show all records.</span><i aria-hidden="true">›</i></a>`;
-  return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab}<span class="vh"> ${wk} records: </span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em> <b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b><span class="vh">. </span></span>`).join("")}<span class="vh">Show all records.</span><i aria-hidden="true">›</i></a>`;
+  return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab}<span class="vh"> ${wk} records: </span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em> <b class="num">${(([a, u = ""]) => `${a}<small> ${u}`)(loadT(mk(r.y), r.top.w).split(" "))} × ${esc(r.top.r)}</small></b><span class="vh">. </span></span>`).join("")}<span class="vh">Show all records.</span><i aria-hidden="true">›</i></a>`;
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-recstrip]")) stTab = "records"; });
 const recBtn = r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(recName(r))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${recWhen(r)} · ${recTop(r)}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`;
@@ -6110,7 +6064,7 @@ function recByEx(recs) {   // one row per exercise (and variant): its newest rec
   for (const r of recs) { const k = keyOf(r.y) + "|" + vk(r.y); const e = m.get(k) || { r, n: 0, hard: 0, top: null }; e.n++; if (r.kind !== "best") e.hard++; if (r.top && (!e.top || r.top.w > e.top.w || (r.top.w === e.top.w && r.top.r > e.top.r))) e.top = r.top; m.set(k, e); }
   return [...m.values()];
 }
-const recExBtn = e => `<button type="button" data-hist="${esc(keyOf(e.r.y))}" data-q="${recQ(recName(e.r))}"><b>${esc(recName(e.r))}</b><span>Best set ${e.top ? fmtKg(e.top.w) + " kg × " + e.top.r : "–"} · last record ${recWhen(e.r).toLowerCase()} · ${e.n} record${e.n === 1 ? "" : "s"}${e.hard ? ` (${e.hard} on a hard day)` : ""}</span></button>`;
+const recExBtn = e => `<button type="button" data-hist="${esc(keyOf(e.r.y))}" data-q="${recQ(recName(e.r))}"><b>${esc(recName(e.r))}</b><span>Best set ${recTop({ y: e.r.y, top: e.top }) || "–"} · last record ${recWhen(e.r).toLowerCase()} · ${e.n} record${e.n === 1 ? "" : "s"}${e.hard ? ` (${e.hard} on a hard day)` : ""}</span></button>`;
 function recFolds(recs) {
   const by = {}; for (const e of recByEx(recs)) (by[recGroup(e.r)] = by[recGroup(e.r)] || []).push(e);
   return REC_GORD.filter(g => by[g]).map(g => { const es = by[g].sort((a, b) => recName(a.r).localeCompare(recName(b.r))), n = es.reduce((a, e) => a + e.n, 0);
@@ -8950,28 +8904,28 @@ function compCard() {
   if (u18()) return "";
   const L = compData(), sex = stdF() ? "women's" : "men's";
   if (!L.length) return `<section class="card comp" data-needs="adult"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
-  const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const lb = wUnit() === "lb", U = lb ? "lb" : "kg", kgT = v => lb ? Math.round(v / LB).toLocaleString() : plKg(v);
   const tots = L.filter(p => p.parts), T = tots[0], lifts = L.filter(p => !p.parts);
   const tag = p => ({ squat: "S", bench: "B", deadlift: "D", snatch: "Sn", cleanjerk: "C&J" })[p.key] || p.label;
   const togo = p => p.next != null && p.cut[p.next] ? Math.max(0, p.cut[p.next] - p.kg) : null;
   const bar = p => { const lo = p.cut[p.k] || 0, hi = p.next != null ? p.cut[p.next] : lo, pc = hi > lo ? Math.max(3, Math.min(100, (p.kg - lo) / (hi - lo) * 100)) : 100;
     return `<div class="cpbar"><i style="width:${pc}%;background:${p.k === 9 && !cvOn() ? COMP_PRISM : compBg(p.k)}"></i></div>`; };
-  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} kg</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
+  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} ${U}</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
   const lvl = p => `<span class="cpa-lv">${esc(COMP_LV[p.k][0])}${p.est[p.k] ? ' <i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}</span>`;
-  const att = p => [0.91, 0.96, 1].map(f => r25(p.kg * f));
+  const att = p => [0.91, 0.96, 1].map(f => lb ? Math.floor(p.kg * f / LB / 5 + 1e-9) * 5 * LB : r25(p.kg * f));
   const cls = (T || L[0]).open ? "open class" : esc((T || L[0]).cls) + " kg class";
   // RW1 (Kyle, powerlifting lab round 2): the ten-colour strip under the total with your marker; tap a block or a gem and the note names that level
   const strip = P => { const lo = P.cut[P.k] || 0, hi = P.next != null ? P.cut[P.next] : lo, f = hi > lo ? Math.max(0, Math.min(1, (P.kg - lo) / (hi - lo))) : 1, pos = Math.min(99.5, (P.k + f) * 10), sel = cpaSel == null ? P.k : cpaSel;
     return `<div class="cpa-strip"><div class="cpa-sg">${COMP_LV.map((l, k) => `<button type="button" data-cpk="${k}" aria-label="${esc(l[0])}" aria-pressed="${k === sel}" class="${k === sel ? "on" : ""}" style="background:${k === 9 && !cvOn() ? COMP_PRISM : compBg(k)}"></button>`).join("")}</div><i class="cpa-you" style="left:${pos}%"></i><span class="cpa-yt" style="left:${pos}%">You</span></div>
-      <div class="cpa-note">${compGem(sel, 2)}<div><b>${esc(COMP_LV[sel][0])}</b>${sel === P.k ? ' <span class="cpa-me">You</span>' : ""}<div class="sub">${sel ? (P.cut[sel] ? "Total from " + kgT(P.cut[sel]) + " kg" : "No meet data for this level") : "The start"}${sel > P.k && P.cut[sel] ? " · " + kgT(P.cut[sel] - P.kg) + " kg to go" : ""}</div></div></div>`; };
-  const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div><span data-cpk="${P.k}">${compGem(P.k, big ? 5 : 3)}</span></div>${lvl(P)}${big && P.key === "pl_total" ? strip(P) : bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
+      <div class="cpa-note">${compGem(sel, 2)}<div><b>${esc(COMP_LV[sel][0])}</b>${sel === P.k ? ' <span class="cpa-me">You</span>' : ""}<div class="sub">${sel ? (P.cut[sel] ? "Total from " + kgT(P.cut[sel]) + " " + U : "No meet data for this level") : "The start"}${sel > P.k && P.cut[sel] ? " · " + kgT(P.cut[sel] - P.kg) + ` ${U} to go` : ""}</div></div></div>`; };
+  const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>${U}${big ? "" : " " + esc(P.label.toLowerCase())}</small></div><span data-cpk="${P.k}">${compGem(P.k, big ? 5 : 3)}</span></div>${lvl(P)}${big && P.key === "pl_total" ? strip(P) : bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
   return `<section class="card comp cpa" data-needs="adult"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
     ${T ? hero(T, true) : ""}${tots.slice(1).map(P => hero(P, false)).join("")}
     <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span><span data-cpk="${p.k}">${compGem(p.k, 3)}</span></div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
       ${noMax() ? "" : `<div class="cpa-att">${att(p).map((a, i) => `<div><i>${["1st", "2nd", "3rd"][i]}</i><b>${kgT(a)}</b></div>`).join("")}</div>`}${p.b && p.b.tng ? `<small class="cpa-tng">From touch-and-go sets. Log a paused set for meet form.</small>` : ""}</div>`).join("")}</div>
     <details class="more cpa-key"><summary>Level key</summary><div class="cpa-keyg">${COMP_LV.map((l, i) => `<div>${compGem(i)}<span>${esc(l[0])}</span></div>`).join("")}</div>
       <p class="hint">Estimated 1-rep max from your best set of 10 reps or fewer, against ${sex} meet results in your class. Level 1 is under 80% of a typical local meet win and level 2 is 80% up to it. Levels 3 to 7 are typical winning (or podium) lifts at ${COMP_LV.slice(2, 7).map(l => esc(l[0])).join(", ")} meets. ${esc(COMP_LV[7][0])} is world top 10, ${esc(COMP_LV[8][0])} the best active lifter and ${esc(COMP_LV[9][0])} the world record. <b>est.</b> = our own estimate where meet results are thin.</p>
-      ${noMax() ? "" : `<p class="hint">Attempts: about 91%, 96% and 100% of the estimated max, rounded down to 2.5 kg. A plan, not a promise: adjust on the day.</p>`}</details></section>`;
+      ${noMax() ? "" : `<p class="hint">Attempts: about 91%, 96% and 100% of the estimated max, rounded down to ${lb ? "5 lb" : "2.5 kg"}. A plan, not a promise: adjust on the day.</p>`}</details></section>`;
 }
 /* Powerlifting section, parts 1 and 2: training tools (Progress > SBD). Picked by Kyle in the powerlifting lab, 15 Dec 2026:
    countdown home (HB1), today's top set (WS4), peaking blocks as a bar (PK1), trend chart with the goal line (RF2),
@@ -9159,7 +9113,7 @@ function strengthCard() {
     </section>`;
 }
 // e1RM as a range
-const e1Txt = e => { const a = Math.round(e.e1lo ?? e.e1), b = Math.round(e.e1hi ?? e.e1); return (b - a >= 2 ? fmtKg(a) + "–" + fmtKg(b) : fmtKg(Math.round(e.e1))) + " kg"; };
+const e1Txt = e => { const a = Math.round(e.e1lo ?? e.e1), b = Math.round(e.e1hi ?? e.e1), t = v => eMax(e.mkey, v); return (b - a >= 2 ? t(a) + "–" + t(b) : t(Math.round(e.e1))) + " " + eU(e.mkey); };
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || (G.score == null && !(G.unscored || []).length)) return;
   const t = tierOf(G.score ?? 0);

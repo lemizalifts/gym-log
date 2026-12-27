@@ -175,13 +175,13 @@ window.GN_PT = G => {
   // AF34: small plates only change the size of each step. The forecast uses the lift's own e1RM trend (Epley with RIR,
   // the app's coach formula), turned into a working load at the same reps, and counts the whole steps that fit.
   let spLift = null;
-  const STEPS = [[2.5, "1.25 kg"], [2, "1 kg"], [1, "0.5 kg"]];
+  const STEPS = { kg: [[2.5, "1.25 kg"], [2, "1 kg"], [1, "0.5 kg"]], lb: [[5, "2.5 lb"], [2.5, "1.25 lb"], [1, "0.5 lb"]] };
   function barLifts() {
     const by = {};
     G.rows.filter(x => x.week > 0 && G.loggedSets(x) && G.eqOf(x.plain) === "bar").forEach(x => {
       const e = x.s.filter(z => z.reps !== "" && +z.reps > 0 && +z.reps <= 12).map(z => { const w = G.sLoad(x, z), q = z.rir === "" ? 2 : Math.min(4, +z.rir); return w ? { w, r: +z.reps, e: w * (1 + (+z.reps + q) / 30) } : null; }).filter(Boolean);
       if (!e.length) return; const b = e.sort((a, c) => c.e - a.e)[0], L = by[x.plain] || (by[x.plain] = { n: x.plain, wk: {}, last: null });
-      L.wk[x.week] = Math.max(L.wk[x.week] || 0, b.e); if (!L.last || x.week >= L.last.week) L.last = { week: x.week, w: Math.max(...e.map(z => z.w)), r: b.r, reps: x.reps };
+      L.wk[x.week] = Math.max(L.wk[x.week] || 0, b.e); if (!L.last || x.week >= L.last.week) L.last = { k: G.mk(x), week: x.week, w: Math.max(...e.map(z => z.w)), r: b.r, reps: x.reps };
     });
     return Object.values(by).sort((a, b) => Object.keys(b.wk).length - Object.keys(a.wk).length).slice(0, 4);
   }
@@ -192,12 +192,13 @@ window.GN_PT = G => {
     if (ws.length >= 3) { const xs = ws, ys = ws.map(k => l.wk[k]), mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
       slope = xs.reduce((a, x, k) => a + (x - mx) * (ys[k] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0); }
     const gain = slope > 0 ? slope * 12 / (1 + (r + 2) / 30) : 0;   // 12 weeks of the e1RM trend, as working load at the same reps and RIR 2
+    const wLb = (settings.units || {}).w === "lb", con = G.lbv(l.last.k), U = con || wLb && G.unitOf(l.last.k) === "lb" ? "lb" : "kg", k = con ? 0.45359237 : 1;   // k: kg in one step unit; a bar marked lb is logged in lb
     return `<section class="card" id="ptplates"><h2>Small plates</h2><p class="sub">Small plates let a lift go up in smaller steps, so each jump costs fewer reps. They do not make you stronger faster; they let the bar follow your strength more closely.</p>
       ${L.length > 1 ? `<div class="chips sm" style="margin-top:8px">${L.map(v => `<button type="button" data-pt="sp" data-n="${esc(v.n)}" class="${v === l ? "on" : ""}" aria-pressed="${v === l}">${esc(nice(v.n))}</button>`).join("")}</div>` : ""}
-      <p class="sub" style="margin-top:8px"><b>${esc(nice(l.n))}</b>: your last top set was ${fmtKg(w)} kg × ${r}.${slope != null ? slope > 0 ? ` If your trend since week 3 holds, it adds about ${fmtKg(r1(gain))} kg to that working weight over 12 weeks.` : " Your trend since week 3 is flat, so the 12-week column assumes no gain." : " Log this lift in 3 weeks from week 3 on to see a 12-week forecast."}</p>
+      <p class="sub" style="margin-top:8px"><b>${esc(nice(l.n))}</b>: your last top set was ${esc(wLb ? G.fmtL(l.last.k, w) : fmtKg(w) + " kg")} × ${r}.${slope != null ? slope > 0 ? ` If your trend since week 3 holds, it adds about ${fmtKg(r1(gain / k))} ${U} to that working weight over 12 weeks.` : " Your trend since week 3 is flat, so the 12-week column assumes no gain." : " Log this lift in 3 weeks from week 3 on to see a 12-week forecast."}</p>
       <table class="pttab ptnw"><tr><th>Plates a side</th><th>Step</th><th>Reps lost</th>${slope != null ? "<th>12 weeks</th>" : ""}</tr>
-      ${STEPS.map(([s, pl]) => { const cost = s / w * (30 + r), n = Math.floor(gain / s + 1e-9); return `<tr><td>${pl}</td><td>+${fmtKg(s)} kg<br><span class="hint">${fmtKg(r1(100 * s / w))}%</span></td><td>about ${fmtKg(Math.max(0.5, Math.round(cost * 2) / 2))}</td>${slope != null ? `<td>+${fmtKg(n * s)} kg<br><span class="hint">${plural(n, "step")}</span></td>` : ""}</tr>`; }).join("")}</table>
-      <p class="hint">A pair of 0.5 kg plates adds 1 kg; a pair of 1.25 kg plates adds 2.5 kg. Reps lost: how many fewer reps the heavier bar allows, from the same estimate the coach uses for your loads.</p></section>`;
+      ${STEPS[U].map(([s, pl]) => { const cost = s * k / w * (30 + r), n = Math.floor(gain / k / s + 1e-9); return `<tr><td>${pl}</td><td>+${fmtKg(s)} ${U}<br><span class="hint">${fmtKg(r1(100 * s * k / w))}%</span></td><td>about ${fmtKg(Math.max(0.5, Math.round(cost * 2) / 2))}</td>${slope != null ? `<td>+${fmtKg(n * s)} ${U}<br><span class="hint">${plural(n, "step")}</span></td>` : ""}</tr>`; }).join("")}</table>
+      <p class="hint">A pair of 0.5 ${U} plates adds 1 ${U}; a pair of 1.25 ${U} plates adds 2.5 ${U}. Reps lost: how many fewer reps the heavier bar allows, from the same estimate the coach uses for your loads.</p></section>`;
   }
   // AF28 switch (App Feature Evidence 4.9, 4.V): opt-in; the switch only shows where the table lists a finisher for a goal
   const finFits = () => u18() ? hasGoal("sport") || (settings.styles || []).includes("body") : ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));

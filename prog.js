@@ -84,7 +84,7 @@ function riCards(w) {
   // RI2 next week's loads
   safe(2, () => { const seen = new Set(), list = [];
     for (const d of RI_DAYS) for (const x of dayRows(w + 1, d)) { if (seen.has(x.plain)) continue; seen.add(x.plain); const p = prevDone(x); if (!p) continue; const c = coach(x); if (!c || c.none || c.load == null) continue;
-      const f = p.s.find(z => z.reps !== ""), was = `${fmtKg(num(p.load))} × ${f ? f.reps : "–"}`, nx = `${fmtKg(c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
+      const f = p.s.find(z => z.reps !== ""), ld = (y, v) => wUnit() === "lb" ? loadT(mk(y), v) : fmtKg(v), was = `${ld(p, num(p.load))} × ${f ? f.reps : "–"}`, nx = `${ld(x, c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
     if (!list.length) return riCard(2, "Next week's loads", "", `<p class="rif">Next week's loads show here once week ${w + 1} has exercises you have done before.</p>`);
     const ch = list.filter(r => r.chg).length; list.sort((a, b) => b.chg - a.chg);
     return riCard(2, "Next week's loads", `${ch} of ${list.length} exercises change.`, `<table class="ritab"><tr><th>Exercise</th><th>Last time</th><th>Next week</th><th>Why</th></tr>${list.slice(0, 8).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.was)}</td><td${r.chg ? ' class="chg"' : ""}>${esc(r.nx)}</td><td>${esc(r.why)}</td></tr>`).join("")}</table>${list.length > 8 ? `<p class="rif">${list.length - 8} more in Plan.</p>` : ""}`); });
@@ -134,7 +134,7 @@ function riCards(w) {
   // RI8 goal progress
   safe(8, () => { if (u18()) return ""; const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = wAvg(Math.min(t0, i0 + 6)) ?? bwKg(rv(w, RV.bw)), list = [];
     if (bw != null && !calmMode()) list.push(`<div data-needs="body"><span>Body weight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
-    if (!noMax()) for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${plKg(o.e1)} of ${plKg(g)} kg</b></div>`); }
+    if (!noMax()) for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${wUnit() === "lb" ? `${Math.round(o.e1 / LB)} of ${Math.round(g / LB)} lb` : `${plKg(o.e1)} of ${plKg(g)} kg`}</b></div>`); }
     if (!list.length && !M) return "";
     return riCard(8, "Goal progress", !noMax() && (P.squat || P.bench || P.deadlift) ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : noMax() ? "" : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`, 'data-needs="adult"'); });
   // RI9 block progress
@@ -499,19 +499,76 @@ function blockVs() {
   if (ns.length < 2) return `<section class="card stbvs"><h2>Block against block</h2><p class="sub">Shows once you have finished a block and started the next one.</p></section>`;
   if (!ns.includes(bvA)) bvA = ns[ns.length - 2]; if (!ns.includes(bvB)) bvB = ns[ns.length - 1];
   const nm = n => n ? "Block " + n : "This block", of = n => all.filter(y => (y.arch || 0) === n);
-  const sum = ys => { const e = {}; ys.forEach(y => { const t = stTop(y); if (t) e[y.plain] = Math.max(e[y.plain] || 0, t.e); });
+  const key = {}, sum = ys => { const e = {}; ys.forEach(y => { const t = stTop(y); if (t) key[y.plain] = mk(y); if (t) e[y.plain] = Math.max(e[y.plain] || 0, t.e); });
     return { ses: new Set(ys.map(y => y.week + y.day)).size, sets: ys.reduce((a, y) => a + loggedSets(y), 0), hard: ys.reduce((a, y) => a + stHard(y), 0), e, n: ys.reduce((o, y) => (o[y.plain] = (o[y.plain] || 0) + loggedSets(y), o), {}) }; };
   const A = sum(of(bvA)), B = sum(of(bvB)), both = Object.keys(A.e).filter(n => B.e[n]).sort((a, b) => (B.n[b] + A.n[b]) - (B.n[a] + A.n[a])).slice(0, 8);
   const sel = (k, v) => `<select data-bvs="${k}" aria-label="${k === "a" ? "First" : "Second"} block">${ns.map(n => `<option value="${n}"${n === v ? " selected" : ""}>${nm(n)}</option>`).join("")}</select>`;
   const r = (l, a, b) => `<tr><td>${l}</td> <td class="n">${a}</td> <td class="n">${b}</td> </tr>`, pc = (a, b) => { const p = (b / a - 1) * 100; return `<span class="${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : ""}${p.toFixed(1)}%</span>`; };
   return `<section class="card stbvs"><h2>Block against block</h2><div class="stbsel">${sel("a", bvA)}<span>against</span>${sel("b", bvB)}</div>
     <table class="t"><tr><th></th> <th class="n">${nm(bvA)}</th> <th class="n">${nm(bvB)}</th> </tr>${r("Sessions", A.ses, B.ses)}${r("Sets logged", A.sets, B.sets)}${r("Hard sets", Math.round(A.hard), Math.round(B.hard))}</table>
-    ${both.length ? `<div class="nutlabel plgap">Best estimated max, kg</div><table class="t"><tr><th>Lift</th> <th class="n">${nm(bvA)}</th> <th class="n">${nm(bvB)}</th> <th class="n">Change</th> </tr>${both.map(n => `<tr><td>${esc(nice(n))}</td> <td class="n">${fmtKg(Math.round(A.e[n] * 2) / 2)}</td> <td class="n">${fmtKg(Math.round(B.e[n] * 2) / 2)}</td> <td class="n">${pc(A.e[n], B.e[n])}</td> </tr>`).join("")}</table>` : `<p class="sub">These blocks have no lift in common.</p>`}
+    ${both.length ? `<div class="nutlabel plgap">Best estimated max, ${wUnit() === "lb" ? "lb" : "kg"}</div><table class="t"><tr><th>Lift</th> <th class="n">${nm(bvA)}</th> <th class="n">${nm(bvB)}</th> <th class="n">Change</th> </tr>${both.map(n => `<tr><td>${esc(nice(n))}${kgMk(key[n]) ? " (kg)" : ""}</td> <td class="n">${eMax(key[n], A.e[n])}</td> <td class="n">${eMax(key[n], B.e[n])}</td> <td class="n">${pc(A.e[n], B.e[n])}</td> </tr>`).join("")}</table>` : `<p class="sub">These blocks have no lift in common.</p>`}
     ${bvB === 0 || bvA === 0 ? `<p class="hint">This block is not finished yet.</p>` : ""}</section>`;
 }
 document.addEventListener("change", ev => { const s = ev.target.closest("[data-bvs]"); if (!s) return; if (s.dataset.bvs === "a") bvA = +s.value; else bvB = +s.value; render(); });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=bestfrom]"); if (!b) return; if (b.dataset.v) settings.bestFrom = b.dataset.v; else delete settings.bestFrom; saveSettings(); render(); });
 const stCards = () => (stCr = new Map(), 0) || [["records", yearBest()], ["lifts", effort()], ["totals", monthSets()], ["totals", balance()], ["totals", blockVs()]];
+// the other cards of Progress › Strength (they were in app.js until the texts in lb, reports #699 and #694)
+const { rowE1, sessE1, fmtDM, isDsk, moBand, records, unitOf, LB, mk, lbE, eMax, eU, loadT } = G;
+const kgMk = k => wUnit() === "lb" && !lbE(k) && unitOf(k) === "kg";   // a machine marked kg in a table whose heading says lb
+function strengthMore() {
+  const out = {}, done = G.rows.filter(y => loggedSets(y)), t0 = today0(), nowI = dailyIndexFor(t0), nowWk = Math.floor(nowI / 7);
+  const lb = wUnit() === "lb", U = lb ? "lb" : "kg", wt = v => lb ? Math.round(v / LB).toLocaleString() : plKg(v), wt25 = v => wt(lb ? v : plN25(v));   // kg stays in 2.5 kg steps, lb in whole pounds
+  const dOf = y => dateForIndex(dIndexOf(y)), dd = fmtDM;
+  const e1Row = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
+  // DS16 anchor lifts: the first lift of each plan day, best estimated max per week from the log
+  { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(isDsk() ? 4 : 6)].map((_, k, a) => w - a.length + 1 + k).filter(k => k >= 1);
+    const lines = codes.map(c => { const x = dayRows(w, c)[0] || dayRows(1, c)[0]; if (!x) return null;
+      const v = wks.map(k => { const ys = G.rows.filter(y => y.week === k && y.plain === x.plain && loggedSets(y) && num(y.load) != null); return ys.length ? Math.max(...ys.map(e1Row)) : null; });
+      const f = v.find(n => n), l = [...v].reverse().find(n => n); return { n: nice(x.plain), p: x.plain, k: mk(done.filter(y => y.plain === x.plain).pop() || x), c, v, ch: f && l && f !== l ? (l / f - 1) * 100 : null }; }).filter(Boolean);
+    const nm = [...new Set(lines.map(r => r.n))];   // W1: before any log, name the person's own anchor lifts, never a fixed list
+    if (lines.length && !lines.some(r => r.v.some(Boolean))) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><p class="sub">Anchor lifts are the first lift of each plan day: ${esc(nm.length > 1 ? nm.slice(0, -1).join(", ") + " and " + nm[nm.length - 1] : nm[0])}. Their estimated max shows here by week once you have logged them.</p></section>`;
+    else if (lines.length) out.anchors = `<section class="card dsanch"><h2>Anchor lifts, ${U}</h2><div class="sub">Estimated max by week, from your log. The first lift of each plan day.</div><table class="t"><tr><th>Lift</th>${wks.map(k => `<th class="n">Wk ${k}</th>`).join("")}<th class="n">Change</th></tr>
+      ${lines.map(r => { const li = r.v.map(Boolean).lastIndexOf(true), B = li < 0 ? null : moBand(r.p, nowI); return `<tr data-p="${esc(r.p)}"><td>${esc(r.n)} <span class="sub">(${esc(r.c)}${kgMk(r.k) ? ", kg" : ""})</span></td>${r.v.map((n, j) => `<td class="n">${n ? eMax(r.k, n) : "–"}${j === li && B ? `<i class="mo-band" style="--bw:${B.f.toFixed(3)}" title="Range ${eMax(r.k, Math.round(B.lo))} to ${eMax(r.k, Math.round(B.hi))} ${eU(r.k)}"></i>` : ""}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`; }).join("")}</table><p class="hint">The bar under the newest number shows the estimate's range. It is narrower when your sets end close to failure with few reps.</p></section>`; }
+  // DS4 plateau finder: no new best for 3 weeks or more, still trained in the last 14 days
+  let recs = []; try { recs = records(); } catch (e) {}
+  { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const k = keyOf(y) + "|" + vk(y); (by[k] = by[k] || { ys: [], best: null }).ys.push(y); }
+    recs.filter(r => r.kind === "best").forEach(r => { const k = keyOf(r.y) + "|" + vk(r.y); if (by[k] && (!by[k].best || dIndexOf(r.y) > dIndexOf(by[k].best))) by[k].best = r.y; });
+    const pl = Object.values(by).map(o => { const ys = o.ys.sort((a, b) => dIndexOf(a) - dIndexOf(b)), ref = o.best || ys[0], last = ys[ys.length - 1], after = ys.filter(y => dIndexOf(y) > dIndexOf(ref)).length;
+      return { ref, last, after, wks: Math.floor((nowI - dIndexOf(ref)) / 7), hasBest: !!o.best }; })
+      .filter(o => o.wks >= 3 && o.after >= 2 && nowI - dIndexOf(o.last) <= 14).sort((a, b) => b.wks - a.wks).slice(0, 5);
+    out.plateau = `<section class="card dsplat"><h2>Plateau finder</h2><div class="sub">Lifts with no new best for 3 weeks or more that you still train.</div>${pl.length ? pl.map(o => { const top = o.ref.s.filter(z => z.reps !== "").map(z => +z.reps), r = top.length ? Math.max(...top) : 10;
+      const tip = r >= 12 ? "Try 6 to 10 reps for 2 weeks." : r <= 6 ? "Try 10 to 15 reps for 2 weeks." : "Add one set for 2 weeks, or swap to a variant for one block.";
+      return `<div class="dsrow"><b>${esc(nice(o.ref.plain))}</b><span class="tag">${o.wks} weeks</span><span class="sub">${o.hasBest ? "Last best" : "First session"}: ${dd(dOf(o.ref))}, ${esc(loadT(mk(o.ref), num(o.ref.load)))}. ${o.after} sessions since. ${tip}</span></div>`; }).join("") : `<p class="sub">No plateau: every lift you trained in the last 14 days has a new best in the last 3 weeks, or too few sessions to tell.</p>`}</section>`; }
+  // DS9 records calendar: days with a new best, last 16 weeks
+  { const days = {}; recs.forEach(r => { const i = dIndexOf(r.y); days[i] = (days[i] || 0) + 1; });
+    const mon = nowI - ((t0.getDay() + 6) % 7), first = mon - 15 * 7, mx = Math.max(1, ...Object.values(days));
+    const cols = [...Array(16)].map((_, c) => `<div class="dscalc">${[...Array(7)].map((_, d) => { const i = first + c * 7 + d, n = days[i] || 0; return `<i class="${i > nowI ? "fut" : ""}" style="--a:${n ? 0.25 + 0.75 * n / mx : 0}" title="${dd(dateForIndex(i))}: ${n} record${n === 1 ? "" : "s"}"></i>`; }).join("")}</div>`).join("");
+    const inWin = Object.entries(days).filter(([i]) => +i >= first), tot = inWin.reduce((a, [, n]) => a + n, 0), top = inWin.sort((a, b) => b[1] - a[1])[0];
+    out.cal = `<section class="card dscal"><h2>Records calendar</h2><div class="sub">Days with a new best or a best on a hard day, last 16 weeks. Darker = more records.</div><div class="dscalg"><div class="dscald">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span>${d}</span>`).join("")}</div>${cols}</div><p class="hint">${tot ? `${tot} records on ${inWin.length} days.${top ? ` Most in one day: ${top[1]}, on ${dd(dateForIndex(+top[0]))}.` : ""}` : "No records in the last 16 weeks."}</p></section>`; }
+  // DS11 forecast + DS17 competition place: squat, bench, deadlift
+  let P = {}; try { P = plData(); } catch (e) {}
+  { const ks = PL_KEYS.filter(k => P[k] && !P[k].typed && P[k].series.length >= 3);
+    if (ks.length) out.fore = `<section class="card dsfore"><h2>Forecast</h2><div class="sub">Estimated max${lb ? " in lb" : ""} if the trend of the last 8 weeks holds. The weekly rate is held between −1% and +0.5% of your max, because early jumps do not last.</div><table class="t"><tr><th>Lift</th><th class="n">Now</th><th class="n">In 4 weeks</th><th class="n">In 8 weeks</th></tr>
+      ${ks.map(k => { const o = P[k], f = n => { const F = plForecast(o, nowWk + n, nowWk); if (!F) return "–"; const r = o.e1 * (0.01 + 0.005 * n); return `${wt25(F.at - r)}–${wt25(F.at + r)}`; }; return `<tr><td>${PL_NAME[k]}</td><td class="n">${wt(o.e1)}</td><td class="n">${f(4)}</td><td class="n">${f(8)}</td></tr>`; }).join("")}</table><p class="hint">A forecast, not a promise. Lifts need 3 weeks with a logged set to show here.</p></section>`;
+    if (PL_KEYS.every(k => P[k]) && !u18()) { const tot = PL_KEYS.reduce((a, k) => a + P[k].e1, 0), bw = bwAt(), L = compLadder("pl_total", bw);
+      if (L) { const tiers = [[2, "Local"], [3, "Regional"], [4, "National"], [6, "Continental"]];
+        out.place = `<section class="card dsplace" data-needs="adult"><h2>Competition place</h2><div class="sub">${stdF() ? "Women" : "Men"}, ${esc(L[0])} kg class, raw. Your estimated total: <b>${wt25(tot)} ${U}</b>${PL_KEYS.some(k => P[k].typed) ? " (part typed in)" : ""}.</div><table class="t"><tr><th>Meet</th><th class="n">Typical winning total</th><th class="n">You</th></tr>
+          ${tiers.map(([i, n]) => { const v = L[2][i], gap = tot - v; return `<tr><td>${n}</td><td class="n">${wt(v)}</td><td class="n ${gap >= 0 ? "up" : ""}">${gap >= 0 ? "Would win" : wt25(-gap) + ` ${U} short`}</td></tr>`; }).join("")}</table>
+          <p class="hint">Typical winning total = the middle winner's total at meets of that level in your class, from open meet results. A full placing needs every lifter's total, which the app does not hold.</p></section>`; } } }
+  // DS15 variants and gyms
+  { const by = {}, key = {}; for (const y of done.filter(y => num(y.load) != null)) { const v = vk(y) || "Standard", e = e1Row(y); if (!e) continue; const o = by[y.plain] = by[y.plain] || {}; o[v] = Math.max(o[v] || 0, e); key[y.plain + "|" + v] = mk(y); }
+    const ls = Object.entries(by).filter(([, o]) => Object.keys(o).length >= 2).sort((a, b) => Math.max(...Object.values(b[1])) - Math.max(...Object.values(a[1]))).slice(0, 8);
+    if (ls.length) out.vars = `<section class="card dsvar"><h2>Variants and gyms</h2><div class="sub">Best estimated max of the same lift on each machine, gym or variant.</div>${ls.map(([n, o]) => { const st = o.Standard || Math.max(...Object.values(o));
+      return `<div class="dsrow"><b>${esc(nice(n))}</b><span class="sub">${Object.entries(o).sort((a, b) => b[1] - a[1]).map(([v, e]) => `${esc(v)} ${eMax(key[n + "|" + v], e)}${lb ? " " + eU(key[n + "|" + v]) : ""}${v !== "Standard" && o.Standard ? ` (${Math.round(e / st * 100)}%)` : ""}`).join(" · ")}</span></div>`; }).join("")}<p class="hint">Machines differ between gyms, so their numbers are not compared with each other.</p></section>`; }
+  // DS13 lifetime totals
+  { let kg = 0, reps = 0; const per = {};
+    for (const y of done) for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue; const w = (lb ? trueLoad(y, sLoad(y, z)) : num(sLoad(y, z))) || 0; kg += w * +z.reps; reps += +z.reps; const p = per[y.plain] = per[y.plain] || { kg: 0, sets: 0 }; p.kg += w * +z.reps; p.sets++; }
+    const hard = done.reduce((a, y) => a + (num(y.hard) || 0), 0), sess = new Set(done.map(y => y.week + "|" + y.day)).size, best = recs.filter(r => r.kind === "best").length;
+    const nf = v => Math.round(v).toLocaleString("en-GB"), vol = v => nf(lb ? v / LB : v), top = Object.entries(per).sort((a, b) => b[1].kg - a[1].kg).slice(0, 5);
+    out.tot = `<section class="card dstot"><h2>Lifetime totals</h2><div class="sub">Everything logged in this sheet.</div><div class="kpis dskp"><div class="kpi"><div class="v">${vol(kg)}</div><div class="l">${U} lifted</div></div><div class="kpi"><div class="v">${nf(hard)}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${nf(reps)}</div><div class="l">Reps</div></div><div class="kpi"><div class="v">${sess}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${best}</div><div class="l">New bests</div></div></div>
+      ${top.length ? `<table class="t"><tr><th>Lift</th><th class="n">${U} lifted</th><th class="n">Sets</th></tr>${top.map(([n, p]) => `<tr><td>${esc(nice(n))}</td><td class="n">${vol(p.kg)}</td><td class="n">${p.sets}</td></tr>`).join("")}</table>` : ""}</section>`; }
+  return out;
+}
 /* US16 (Kyle 24 Dec): Strength on the phone. The two week tables become colour grids and every other Lifts card becomes one line
    with its answer, which opens to the same card. The PC keeps the cards. */
 const stLine = (s, ans, h = s.querySelector("h2")) => { const d = document.createElement("details"), b = document.createElement("div");
@@ -628,5 +685,5 @@ function rePhone(V, w) {
   V.replaceChildren(sheet, two, sun, ...L);
 }
 const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
-return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder };
+return { riCards, plView, plPhone, stCards, strengthMore, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder };
 };

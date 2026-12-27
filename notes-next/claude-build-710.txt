@@ -1,0 +1,1 @@
+If you picked pounds, Progress and Plan now show the weights of your lifts, your totals and the small plates table in lb, and the Anchor lifts table names its unit.

@@ -14,6 +14,7 @@ const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sL
   records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
+const isLb = () => (settings.units || {}).w === "lb", uV = () => isLb() ? "lb" : "kg", vol = kg => n0(isLb() ? kg / 0.45359237 : kg);   // a total weight in the person's unit
 const dd = dateSay({ day: "numeric", month: "short" });
 const ddw = dateSay({ weekday: "short", day: "numeric", month: "short" });
 const hm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.round((h % 1) * 60) % 60).padStart(2, "0");
@@ -186,7 +187,7 @@ function yearPages() {
   const P = [{ id: "cover", c: "d", k: "Year in Iron", big: String(Y), u: sofar ? "so far" : "", l: st.n ? `You logged ${plural(st.n, "session")} in ${lbl}. ${tapWord(1)} the right side to go on.` : `No sessions are logged in ${Y} yet. Your recap fills in as you log.` }];
   if (!st.n) return { Y, st, P: P.concat(goalPages()) };
   const J = jumps(st), Q = quiz(st, J), qAt = id => Q.filter(q => q.at === id).map(q => ({ id: "q-" + id, c: "t", k: "Quick question", big: "", l: q.q, q }));
-  P.push({ id: "total", c: "o", k: "Total lifted", big: n0(st.ton), u: "kg", l: `You moved ${n0(st.ton / 1000)} tonnes over ${plural(st.sets, "set")} and ${plural(st.reps, "rep")}.` });
+  P.push({ id: "total", c: "o", k: "Total lifted", big: vol(st.ton), u: uV(), l: `You ${isLb() ? "did" : `moved ${n0(st.ton / 1000)} tonnes over`} ${plural(st.sets, "set")} and ${plural(st.reps, "rep")}.` });
   const hrs = st.minsT / 60, fav = st.dow.indexOf(Math.max(...st.dow));
   P.push({ id: "sessions", c: "t", k: "Sessions", big: n0(st.n), u: st.n === 1 ? "session" : "sessions", l: `You trained in ${plural(st.wks.length, "week")} of ${lbl}. ${DOW[fav]} was your most common day.`,
     list: [["Hours timed", st.nTimed ? (hrs < 10 ? fmtKg(hrs) : n0(hrs)) + " h over " + plural(st.nTimed, "session") : "No timed sessions"], ["New bests", n0(st.recs.length)], ["Exercises", n0(Object.keys(st.exSets).length)]] });
@@ -206,7 +207,7 @@ function yearPages() {
   if (pe) { P.push({ id: "type", c: "p", k: "Your training type", big: pe.name, u: pe.code.split("").join(" · "), l: pe.desc, ax: pe.ax });
     if (pe.tr.length) P.push({ id: "traits", c: "t", k: "Your traits", big: "", l: `${plural(pe.tr.length, "trait")} from how you trained in ${lbl}.`, list: pe.tr.map(t => [t.n, t.line]) }); }
   else P.push({ id: "type", c: "p", k: "Your training type", big: "Not yet", l: `Your training type needs 6 sessions in ${Y}. You have ${st.n}.` });
-  P.push({ id: "sum", c: "d", k: "Year in Iron " + lbl, big: n0(st.ton), u: "kg lifted", l: pe ? pe.name + "." : "", list: [["Sessions", n0(st.n)], ["Weeks with training", n0(st.wks.length)], ["New bests", n0(st.recs.length)], ...(J.length ? [["Biggest jump", liftName(J[0].li) + " +" + Math.round(J[0].p) + "%"]] : [])] });
+  P.push({ id: "sum", c: "d", k: "Year in Iron " + lbl, big: vol(st.ton), u: uV() + " lifted", l: pe ? pe.name + "." : "", list: [["Sessions", n0(st.n)], ["Weeks with training", n0(st.wks.length)], ["New bests", n0(st.recs.length)], ...(J.length ? [["Biggest jump", liftName(J[0].li) + " +" + Math.round(J[0].p) + "%"]] : [])] });
   return { Y, st, P: P.concat(goalPages()).filter(p => !p.needs || can(p.needs)) };
 }
 
@@ -220,14 +221,14 @@ function bestFive(mo) {
   const ng = Object.keys(st.gymN).filter(g => gymName(g) && st.gymFirst[g] >= a && st.gymFirst[g] < b);
   ng.slice(0, 1).forEach(g => C5.push({ s: 96, d: st.gymFirst[g], k: "New gym", big: gymName(g), u: "", l: `Your first session at ${gymName(g)}, on ${ddw(st.gymFirst[g])}.` }));
   const big = st.S.reduce((p, s) => !p || s.ton > p.ton ? s : p, null);
-  if (big && big.ton > 0) C5.push({ s: 95, d: big.d, k: "Biggest session", big: n0(big.ton), u: "kg", l: `Your biggest session of the month: ${plural(big.sets, "set")} on ${ddw(big.d)}.` });
+  if (big && big.ton > 0) C5.push({ s: 95, d: big.d, k: "Biggest session", big: vol(big.ton), u: uV(), l: `Your biggest session of the month: ${plural(big.sets, "set")} on ${ddw(big.d)}.` });
   const heavy = st.L.map(li => li.top).reduce((p, q) => !p || q.w > p.w || (q.w === p.w && q.r > p.r) ? q : p, null);
   if (heavy && !st.recs.some(r => keyOf(r.y) === keyOf(heavy.y))) C5.push({ s: 70, d: heavy.d, k: "Heaviest set", big: topTxt(heavy), u: nice(keyOf(heavy.y)), l: `Your heaviest set of the month, on ${ddw(heavy.d)}.` });
   const wk = {}; st.S.forEach(s => { const k = isoDay(monday(s.d)); wk[k] = (wk[k] || 0) + 1; }); const bw = Object.entries(wk).sort((x, y) => y[1] - x[1])[0];
   if (bw && bw[1] >= 3) C5.push({ s: 65, d: new Date(bw[0] + "T12:00:00"), k: "Busiest week", big: String(bw[1]), u: "sessions", l: `${bw[1]} sessions in the week of ${dd(new Date(bw[0] + "T12:00:00"))}.` });
   const fresh = st.L.filter(li => st.exFirst[li.k] >= a && st.exFirst[li.k] < b).sort((x, y) => y.top.e - x.top.e)[0];
   if (fresh) C5.push({ s: 60, d: st.exFirst[fresh.k], k: "First time", big: nice(fresh.k), u: "", l: `You tried ${nice(fresh.k)} for the first time on ${ddw(st.exFirst[fresh.k])}. Best set: ${topTxt(fresh.top)}.` });
-  if (st.reps) C5.push({ s: 50, d: b, k: "The month in reps", big: n0(st.reps), u: "reps", l: `${plural(st.n, "session")} and ${n0(st.ton)} kg in ${MON[a.getMonth()]}.` });
+  if (st.reps) C5.push({ s: 50, d: b, k: "The month in reps", big: n0(st.reps), u: "reps", l: `${plural(st.n, "session")} and ${vol(st.ton)} ${uV()} in ${MON[a.getMonth()]}.` });
   const five = C5.sort((x, y) => y.s - x.s).slice(0, 5).sort((x, y) => x.d - y.d);
   const P = [{ id: "bf-cover", c: "d", k: "Best five", big: MON[a.getMonth()], u: String(a.getFullYear()), l: st.n ? `The ${five.length === 5 ? "five" : five.length} best moments from ${plural(st.n, "session")} in ${M}.` : `No sessions are logged in ${M}.`, mo: true }];
   five.forEach((m, i) => P.push(Object.assign({ id: "bf-" + (i + 1), c: "ocpao"[i % 5] }, m, { k: (i + 1) + " of " + five.length + " · " + m.k })));
@@ -374,7 +375,7 @@ function entry(pos) {
   let gl = ""; if (gs.length && !sea) { const st = stats(new Date(gy, 0, 1), new Date(gy + 1, 0, 1), 1), d = gs.filter(g => gProg(g, gy, st).done).length; gl = `<p class="sub">${gy} goals: ${d} of ${gs.length} done.</p>`; }
   css();
   if (sea) { const st = stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1), 1);
-    return `<section class="card rc-entry"><h2>Your ${Y} in iron</h2><p class="sub">${st.n ? `${plural(st.n, "session")} and ${n0(st.ton)} kg logged in ${Y}. The story has your totals, best lifts, training type and a short quiz.` : `Log a session and your ${Y} recap starts to fill in.`}</p><div class="rc-row">${btns}</div></section>`; }
+    return `<section class="card rc-entry"><h2>Your ${Y} in iron</h2><p class="sub">${st.n ? `${plural(st.n, "session")} and ${vol(st.ton)} ${uV()} logged in ${Y}. The story has your totals, best lifts, training type and a short quiz.` : `Log a session and your ${Y} recap starts to fill in.`}</p><div class="rc-row">${btns}</div></section>`; }
   return `<section class="card rc-entry slim"><h2>Recaps</h2>${gl}<div class="rc-row">${btns}</div></section>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-recap]"); if (b) open(b.dataset.recap, b); });
