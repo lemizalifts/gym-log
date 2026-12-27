@@ -469,18 +469,20 @@ async function logPlace(first) {
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
   const slots = v => REPS.map((_, k) => at(v, k)), steps = [];   // steps: the row after each waiting write. One of them can be in the sheet already (its answer was lost)
   all.forEach(q => { qMerged.add(q); cells(q, (c, v) => { if (v != null) O[c] = txt(v); }); steps.push(slots(O)); });
-  const b = slots(B), o = slots(O), t = slots(T), M = o.slice(), eq = (a, c) => JSON.stringify(a) === JSON.stringify(c), theirs = [], toks = v => txt(v[18]).split(/\s+/).filter(Boolean); let flag = toks(O);
-  const hit = rows.filter(y => keyJoin([y.week, y.day, y.name]) === keyJoin(T.slice(0, 3))), x = hit.length === 1 ? hit[0] : null;
+  const t = slots(T), L = ptApi?.logLost(r, T) || [], b = slots(B).map((z, k) => L[k] === 1 ? at([], k) : z), o = slots(O), M = o.slice(), eq = (a, c) => JSON.stringify(a) === JSON.stringify(c), theirs = [], toks = v => txt(v[18]).split(/\s+/).filter(Boolean); let flag = toks(O);
+  const hit = rows.filter(y => keyJoin([y.week, y.day, y.name]) === keyJoin(T.slice(0, 3))), x = hit.length === 1 ? hit[0] : null, X = x && x.s.slice();   // L: sets of this phone that the other device just wrote over (1) or put back to an older value (2)
   t.forEach((z, k) => {
-    if (z.reps === "" || eq(z, b[k]) || steps.some(v => eq(z, v[k]))) return;
+    if (L[k] === 2 || z.reps === "" && (b[k].reps === "" || !T[26]) || eq(z, b[k]) || steps.some(v => eq(z, v[k]))) return;   // an empty place that had a set: the other device cleared it (a real row has its lift's name in AA)
     if (b[k].reps === "" && M[k].reps !== "") {
       if (M[k].reps === z.reps && M[k].rir === z.rir && num(M[k].load) === num(z.load)) return;   // the same set: its answer was lost, or it was logged on both
-      const j = M.findIndex((m, q) => q > k && m.reps === "" && t[q].reps === "" && !(x && x.s[q].reps !== "")); if (j < 0) return;
-      M[j] = M[k]; flag = flag.map(f => f.replace(new RegExp(`#${k + 1}$`), "#" + (j + 1))); if (x) x.s[j] = x.s[k];
+      const free = (m, q) => m.reps === "" && t[q].reps === "" && !(X && X[q].reps !== ""); let j = M.findIndex((m, q) => q > k && free(m, q)); if (j < 0) j = M.findIndex(free);
+      if (j < 0) throw { code: "moved", own: "moved", q: first, msg: `Another device saved a set on ${nice(T[2])}, and all 5 sets of that lift are used now. Your set is kept on this phone.` };   // never over the other device's set
+      M[j] = M[k]; flag = flag.map(f => f.replace(new RegExp(`#${k + 1}$`), "#" + (j + 1))); if (X) X[j] = X[k];
     } else if (!eq(M[k], b[k]) && !(b[k].reps === "" && M[k].reps === "")) return;
-    else if (x && x.s[k].reps !== o[k].reps) return;   // changed again on this phone, not in the queue yet
-    M[k] = z; if (x) x.s[k] = { ...z }; theirs.push(k); });
+    else if (X && X[k].reps !== o[k].reps) return;   // changed again on this phone, not in the queue yet
+    M[k] = z; if (X) X[k] = { ...z }; theirs.push(k); });
   if (!theirs.length) return;
+  if (x) x.s = X;
   const col = {}; M.forEach((z, k) => Object.assign(col, { [8 + 2 * k]: textSafe(z.reps), [9 + 2 * k]: textSafe(z.rir), [29 + k]: textSafe(z.load), [34 + k]: z.split && "'" + z.split, [39 + k]: textSafe(z.part) }));
   const J = { s: M }; col[44] = "'" + sideStr(J); col[46] = varStr(J);
   for (const c of [7, 19, 45, 47]) if (txt(T[c]) !== txt(B[c]) && (txt(O[c]) === txt(B[c]) || c > 19)) col[c] = null;   // load, notes, machine and time that only the other device changed: null leaves the cell
@@ -489,7 +491,10 @@ async function logPlace(first) {
   if (col[18] !== txt(T[18])) all[all.length - 1].data.push({ range: `Log!S${r}`, values: [[col[18]]] });
   all.forEach(q => { cells(q, (c, v, vs, j) => { if (c in col) vs[j] = col[c]; }); const v = q.u.v = (q.u.v || []).slice(); while (v.length < 48) v.push(""); theirs.forEach(k => [8 + 2 * k, 9 + 2 * k, 29 + k, 34 + k, 39 + k].forEach(c => v[c] = T[c] ?? "")); });
   rowsMoved = true; qKeep(); if (keyJoin((D?.log?.[r - 5] || []).slice(0, 3)) === keyJoin(T.slice(0, 3))) queueOnto(D);   // rowsMoved: the sheet is read again after the queue is sent. Not onto the copy when the tab was sorted: its row r is another lift
-  const bn = $("banner"); if (bn && x) bn.innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train" && x && !document.activeElement?.matches("input,select,textarea")) render();
+  if (x) bothKept(x, 1);
+}
+function bothKept(x, calm) {
+  $("banner").innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train" && !(calm && document.activeElement?.matches("input,select,textarea"))) render();
 }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -517,7 +522,7 @@ function flush() {
       const first = queue[0];
       try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); });
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -535,22 +540,7 @@ function flush() {
    the write names; where the write ends past the grid it adds the missing rows (plus GROW_ROWS spare) or columns and sends
    the same write again, once. A write that names a missing tab, or one that would need more than GROW_MAX rows, is not
    touched: that is another fault and shows as before. Both requests stop after 20 s, so a slow answer cannot hold the queue. */
-const GROW_ROWS = 1000, GROW_MAX = 5000;
-async function growFor(data) {
-  try {
-    const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)", null, 20000), need = {};
-    for (const w of data || []) { const g = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
-      const t = (g[1] || g[2]).replace(/''/g, "'"), vs = w.values || [], o = need[t] || (need[t] = { r: 0, c: 0 });
-      o.r = Math.max(o.r, +g[4] + Math.max(1, vs.length) - 1); o.c = Math.max(o.c, colIdx(g[3]) + Math.max(1, ...vs.map(v => (v || []).length))); }
-    const reqs = [];
-    for (const t in need) { const p = (m.sheets || []).find(z => z.properties.title === t)?.properties; if (!p) return false;
-      const r = need[t].r - p.gridProperties.rowCount, c = need[t].c - p.gridProperties.columnCount; if (r > GROW_MAX || c > 100) return false;
-      if (r > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "ROWS", length: r + GROW_ROWS } });
-      if (c > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "COLUMNS", length: c } }); }
-    if (!reqs.length) return false;
-    await api("POST", ":batchUpdate", { requests: reqs }, 20000); layoutP = null; return true;
-  } catch (_) { return null; }
-}
+const growFor = data => ptLoad().then(() => ptApi ? ptApi.growFor(data) : null);   // in plan-tools.js
 /* Per-set state (1.47.0, roadmap item 1): a Train card whose sets are still in the write queue says "On this phone", and
    says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
 const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Log![A-Z]+" + r + "(:|$)").test(d.range || "")));
@@ -4755,20 +4745,23 @@ async function mergeRemote(x) {
   let rv, lv, kv, xv; try { [rv, lv, kv, xv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`, `Log!A${x.r}:C${x.r}`, `Log!AI${x.r}:AU${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
   if (kv && keyJoin(kv[0]) !== keyJoin(base.slice(0, 3))) return false;   // SH1: the row holds another lift now (sorted tab); the queue finds this lift's row
   const R = (rv || [])[0] || [], L = (lv || [])[0] || [], X = (xv || [])[0] || [], xs = c => String(X[c] || "").split(",");   // AI:AU: split, partials, side reps, set variants (STR)
-  let changed = false; rowReadOk.set(x.r, performance.now());
+  const v = D.log[x.r - 5] || []; while (v.length < 48) v.push("");
+  let changed = false, again = false;   // again: the row needs the full comparison of logPlace
   for (let k = 0; k < x.s.length; k++) {
     const rr = String(R[1 + 2 * k] ?? ""), br = String(base[8 + 2 * k] ?? "");
-    if (rr === "" || br !== "") continue;   // nothing new from the other device in this slot
+    if (rr === "" || br !== "") { if (rr !== br) again = true; continue; }   // nothing new from the other device in this slot
     const remote = { reps: rr, rir: String(R[2 + 2 * k] ?? ""), load: String(L[k] || R[0] || ""), split: String(X[k] || ""), part: String(X[5 + k] || ""), side: xs(10)[k] || "", v: (xs(12)[k] || "").trim() }, mine = x.s[k];   // the other device's STR, side reps and partials come too
-    if (mine.reps !== "" && (mine.reps !== remote.reps || mine.rir !== remote.rir)) {
-      const j = x.s.findIndex((z, q) => q > k && z.reps === "" && String(R[1 + 2 * q] ?? "") === ""); if (j < 0) continue;
+    if (mine.reps !== "" && (mine.reps !== remote.reps || mine.rir !== remote.rir || num(loadOf(x, mine)) !== num(remote.load))) {
+      const j = x.s.findIndex((z, q) => q > k && z.reps === "" && String(R[1 + 2 * q] ?? "") === ""); if (j < 0) { again = true; continue; }
       x.s[j] = mine;
     } else if (mine.reps !== "") continue;
     x.s[k] = remote; changed = true;
+    v[8 + 2 * k] = rr; v[9 + 2 * k] = remote.rir; v[29 + k] = remote.load; v[34 + k] = remote.split; v[39 + k] = remote.part;   // the sheet has it already: it is not a change of this device
   }
+  if (!again) rowReadOk.set(x.r, performance.now());
   // the machine picked on the device that logged first wins: this one held only its own choice
-  if (R.some((c, q) => q % 2 && q < 10 && String(c ?? "") !== "") && String(X[11] || "") !== String(base[45] || "")) { x.vr = vrPart(X[11], 0); x.ex = vrPart(X[11], 1); x._vdef = null; const v = D.log[x.r - 5]; if (v) { while (v.length < 48) v.push(""); v[45] = String(X[11] || ""); } if (!changed && route === "train") render(); }
-  if (changed) { const bn = $("banner"); if (bn) bn.innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train") render(); }
+  if (R.some((c, q) => q % 2 && q < 10 && String(c ?? "") !== "") && String(X[11] || "") !== String(base[45] || "")) { x.vr = vrPart(X[11], 0); x.ex = vrPart(X[11], 1); x._vdef = null; v[45] = String(X[11] || ""); if (!changed && route === "train") render(); }
+  if (changed) bothKept(x);
   return changed;
 }
 /* SH17: a save waits for the sheet (mergeRemote, the queue). If the sheet copy is read again in that time (a row was
@@ -11030,7 +11023,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-st
 let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
-    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, awNow, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }
