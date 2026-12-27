@@ -20,7 +20,7 @@ const { open } = require("../lib.js");
     if (!pc) {   // each tap area on the open lift is 44 px high and no other button takes a part of it
       await h.ev("(rows.forEach(x => { trMore.add(x.r); trTools.add(x.r); }), render(), 1)"); await h.page.waitForTimeout(700);
       for (const w of [360, 390, 430]) { await h.page.setViewportSize({ width: w, height: 844 }); await h.page.waitForTimeout(400);
-      const low = await h.page.evaluate(() => [...document.querySelectorAll(".tli.on .ch .h2btn, .tli.on .cpill, .tli.on .flags button, .tli.on .mo-setab button, .tli.on .tfoot button, .tli.on .cprev .morebtn, .tli.on .cue > summary, .tli.on .vpick > summary")].map(e => { e.scrollIntoView({ block: "center" });
+      const low = await h.page.evaluate(() => [...document.querySelectorAll(".tli.on .ch .h2btn, .tli.on .cpill, .tli.on .flags button, .tli.on .mo-setab button, .tli.on .tfoot button, .tli.on .cprev .morebtn, .tli.on .cue > summary, .tli.on .vpick > summary")].filter(e => e.offsetWidth).map(e => { e.scrollIntoView({ block: "center" });
         const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => e.contains(document.elementFromPoint(x, y)); let a = r.top + r.height / 2, b = a; while (hit(a - 1) && b - a < 60) a--; while (hit(b + 1) && b - a < 60) b++; return [e.textContent.trim(), Math.round(b - a + 1)]; }).filter(x => x[1] < 43));
       ok(!low.length, n + "Train, " + w + ": tap areas are 44 px high " + JSON.stringify(low)); }
       await h.page.setViewportSize({ width: 390, height: 844 });
