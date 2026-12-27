@@ -42,6 +42,20 @@ const HARD = /^(weighted |neutral-grip )?(pull|chin)-up|^weighted dip|parallel b
   for (const [inj, re] of [["shoulder", /shoulder press|overhead|\bdip/i], ["back", /romanian|deadlift|back extension|bent-over/i], ["elbow", /skull|overhead.*extension/i]]) {
     n = await h.ev(names({ exp: "adv", days: 5, inj: [inj] })); check(`${inj} pain: no lift that loads it`, !n.some(x => re.test(x)), n); }
 
+  // setup says the plan "leaves out lifts that load a sore place": 192 plans, also for a person who has these lifts in the Library (27 Dec)
+  const sore = await h.ev(`(() => { const R = {}; settings.issueType = {}; for (const inj of ["back", "shoulder"]) { const S = new Set(); settings.issues = [inj]; for (const kit of ["full", "db", "mc", "bw"]) for (const exp of ["new", "int", "adv"]) for (const style of ["", "power"]) for (const days of [2, 3, 4, 6])
+    pbBuild(Object.assign(pbDefaults(), { exp, days, mins: 75, kit, style, pri: [], inj: [inj], weeks: 9 })).ses.forEach(s => { if (!s.ex.length) S.add("EMPTY " + [kit, exp, style, days]); s.ex.forEach(x => S.add(x.name)); }); R[inj] = [...S]; }
+    R.said = pbBuild(Object.assign(pbDefaults(), { exp: "int", days: 3, mins: 75, kit: "db", pri: [], inj: ["shoulder"], weeks: 9 })).warn;
+    settings.issues = []; return R; })()`);
+  const soreBad = { back: /barbell squat|back squat|low-bar|high-bar|EMPTY/i, shoulder: /pullover|incline DB curl|paused bench|barbell bench|wide overhand|wide push|EMPTY/i };
+  for (const k in soreBad) check(`${k} pain, 96 plans: no lift that the Equipment book tells to swap, and no empty session`, !sore[k].some(x => soreBad[k].test(x)), sore[k].filter(x => soreBad[k].test(x)));
+  check("shoulder pain, dumbbells: the plan says that pain, not time, leaves out the pulldown", sore.said.some(w => /pulldown.*pain you marked/i.test(w)) && !sore.said.some(w => /pulldown.*no room/i.test(w)), sore.said);
+  const typed = await h.ev(`(() => { const out = {}; settings.issueType = {};
+    for (const [inj, ns] of Object.entries({ back: ["Squat", "BB squat", "Paused squat", "Safety bar squat", "Meadows row", "Reverse-band squat", "Bulgarian squat", "Front squat", "DB box squat", "Bodyweight box squat", "Smith machine squat", "Belt squat"], shoulder: ["Bench", "Flat bench", "Wide grip pulldown", "Spoto press", "Incline hammer curl", "Incline DB press (45 deg)", "Neutral grip bench press", "Dumbell bench press", "Smith bench press", "Lying ham curl", "Incline DB press (30 deg)", "Leg press (45 deg)", "EZ-bar skull crusher"] })) { settings.issues = [inj]; const f = plApi.pbFits({ kit: "full", inj: [inj] }); out[inj] = ns.filter(n => !f({ name: n })); }
+    settings.issues = []; return out; })()`);
+  check("typed names: the same lifts go, the ones the book advises stay", typed.back.join() === "Squat,BB squat,Paused squat,Safety bar squat,Meadows row,Reverse-band squat" && typed.shoulder.join() === "Bench,Flat bench,Wide grip pulldown,Spoto press,Incline hammer curl,Incline DB press (45 deg)", typed);
+  check("back pain keeps leg press and goblet squat; shoulder pain keeps the dumbbell bench and 30 degree incline press", ["Leg press (feet mid)", "Goblet squat"].every(x => sore.back.includes(x)) && ["DB bench press", "Incline DB press (30 deg)"].every(x => sore.shoulder.includes(x)), sore);
+
   // the gates
   n = await h.ev(`(settings.avoid = ["Machine chest press", "Hack squat", "Leg press (feet mid)"], ${names({})})`);
   check('"Not available" stays out of a new plan', !n.some(x => ["Machine chest press", "Hack squat", "Leg press (feet mid)"].includes(x)), n);
