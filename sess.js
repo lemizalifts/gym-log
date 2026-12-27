@@ -145,7 +145,8 @@ window.GN_SESS = A => {
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
       if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); if (K) W = Math.min(W, work(x, b, K) - st); stop = k; note = `Your last back-off set was hard: ${K ? "HELP" : "5% off"}, and the next set is the last one.`; break; }
-      if (q != null && q >= bQ + 2 && !note) { easy = k; W = K ? Math.max(W, snap(W * 1.025)) : snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
+      if (q != null && q >= bQ + 2) easy = k;
+      if (easy && !note) { W = K ? Math.max(W, snap(W * 1.025)) : snap(W * 1.025); note = `Your last back-off set was easy: ${K ? "HELP" : "2.5% on"} for the next one.`; }
       if (K) W = Math.max(W, Math.min(work(x, b, K), snap(w * 0.97)));   // a set that went well never asks for more help (with no bodyweight, K grows with the help logged)
     }
     if (easy && !stop && easy < A.loggedSets(x) - 1) note = note.replace("Your last", "An earlier");

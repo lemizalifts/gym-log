@@ -34,5 +34,6 @@ const go = async (name, weight, other) => {
   b = await bo([[6, 1, 4], [5, 0, 2]]); check("a hard set, and the next weight is the same: keep this weight", b.W === 2 && /was hard: keep this weight, and the next/.test(b.note), b);
   b = await bo([T, [20, 5, w0]]); check("the last set was easy: your last", /^Your last back-off set was easy/.test(b.note), b);
   b = await bo([T, [20, 5, w0], [15, 1, w0]]); check("an older set was easy: an earlier", /^An earlier back-off set was easy/.test(b.note), b);
+  b = await bo([T, [20, 5, w0], [20, 5, w0]]); check("two easy sets in a row: your last", /^Your last back-off set was easy/.test(b.note), b);
   check("no page errors", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();
