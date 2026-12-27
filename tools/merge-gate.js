@@ -20,7 +20,7 @@ const RULES = /^(\.github\/|(.*\/)?(\.[^/]+|package(-lock)?\.json)$|(.*\/)?node_
 /* The functions that build or write a sheet row or a saved value. A changed line that names one, or that is inside one, holds
    the change. "file:name" = the name is a common word, so only the lines inside it count. The test checks that each one exists.
    The lock does not see a changed number, such as a coach rule, that a writer saves later: the reviewer says "data:yes" for that. */
-const WRITERS = `app.js:ls bigPut bigTooBig saveSettings qKeep qMerge qClear qSent parkAdd parkOf strPut enqueue enqueueOnce rowKeys rowsCheck logPlace machPlace
+const WRITERS = `app.js:ls bigPut bigTooBig saveSettings qKeep qMerge qClear qSent parkAdd parkOf strPut enqueue enqueueOnce rowKeys rowsCheck logPlace logSent logLost logCheck machPlace
   cardioPlace awPlace setFresh app.js:flush growFor queueOnto dataSafe cellSafe textSafe app.js:colIdx runUpgrades UPGRADES LAYOUT_BASE SET1IX HARDW migVW migHunger
   ensureGrid ensureEq5Cols ensureEnjoyCol ensureLastSetCol ensureMarksCol setNum boxKg lbKg loadOut rowVals setLoads sideStr varStr vrJoin nowStamp cacheLog writeLog
   writeLog1 mergeRemote markSessionDone unmarkSessionDone lastSetWrite enjoySet marksWrite marksSync setMark queueCell saveCells saveMach saveTapeLocal setTodayWeight

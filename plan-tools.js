@@ -570,5 +570,67 @@ window.GN_PT = G => {
   }
   document.addEventListener("input", ev => { if (/^ptaw/.test(ev.target.id)) return awShow(); if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
 
-  return { fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  /* Two devices can save a set on the same lift within a second. Each reads the row before the other has written, and a write holds
+     the whole row, so the last one goes over the first. So a moment after a set is in the sheet, its row is read again in the
+     background. A set of this phone that is gone, because the other device wrote from its older copy, goes to a free place. What
+     the person cleared or changed on the other device stays so: nobody can read, change and save a set there before the check.
+     Later than LOG_LATE it could be on purpose, so nothing is put back then (the phone slept). */
+  const LOG_LATE = 2e4, logs = new Map(), txt = v => String(v ?? "").replace(/^'/, ""), toks = v => txt(v).split(/\s+/).filter(Boolean);
+  const slotsOf = (v, r) => { const V = Array.from(v, txt); return G.parseRow(V, r - 5).s.map(z => ({ ...z, load: z.reps && (z.load || V[7] || "") })); };
+  // the sheet can show a number in another form ("2.0", or 61 for 61.235): the phone's own number, rounded to the decimals that are shown, is the same one
+  const sameNum = (mine, shown) => { if (mine === shown) return true; const p = num(mine), q = num(shown), n = /^\d+(?:[.,](\d+))?$/.exec(shown); if (!n || !/^\d+([.,]\d+)?$/.test(mine)) return false;
+    const f = 10 ** (n[1] || "").length; return Math.abs(p - q) < 0.005 || Math.abs(Math.round((p + 1e-9) * f) / f - q) < 1e-9; };
+  const same = (mine, shown) => ["reps", "rir", "load"].every(c => sameNum(mine[c], shown[c])), exact = (a, c) => a.reps === c.reps && a.rir === c.rir && num(a.load) === num(c.load);
+  // sets that were put back once. Never a second time: a form that sameNum does not know must not fill the row
+  const putBack = new Set(), backKey = (r, z) => [G.cvSid(), r, z.reps, z.rir, num(z.load)].join("|"), marked = e => (e?.back || []).forEach(k => putBack.add(k));
+  // after each write of a row's sets. b: the row before this phone's changes, o: as this phone wrote it, h: older values this phone had in each place
+  function logSent(q, r, ms) {
+    const O = Array.from(q.u.v || [], txt), was = slotsOf(O, r); let e = logs.get(r); marked(e);
+    for (const w of q.data) { const g = G.RANGE1.exec(w.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => { if (v != null) O[G.colIdx(g[2]) + j] = txt(v); }); }
+    const o = slotsOf(O, r);
+    if (!e || e.sid !== G.cvSid() || performance.now() - e.at > LOG_LATE) { if (e) clearTimeout(e.t); e = { sid: G.cvSid(), b: was, h: was.map(z => z.reps === "" ? [] : [z]) }; logs.set(r, e); }
+    else was.forEach((z, k) => { const p = e.o[k]; if (z.reps !== "" && !same(p, z)) { e.b[k] = z; e.h[k] = [z]; } else if (p.reps !== "" && !exact(p, o[k])) e.h[k].push(p); });   // a set taken in from the other device is not this phone's change
+    Object.assign(e, { o, back: null, at: performance.now(), d: Math.min(8000, 1500 + 2 * ms) }); logWait(r, e);
+  }
+  const logWait = (r, e) => { clearTimeout(e.t); e.t = setTimeout(() => logCheck(r, e).catch(() => { if (logs.get(r) === e) logWait(r, e); }), e.d); };
+  // T = the row in the sheet, failAt = when a write last could not go. For each place: 1 = this phone's new set is gone, 2 = this phone's change was put back to an older value
+  function logLost(r, T, failAt = 0) {
+    const e = logs.get(r), out = []; if (!e || e.sid !== G.cvSid() || failAt > e.at || performance.now() - e.at > LOG_LATE) return out;
+    const t = slotsOf(T, r), used = t.map((z, k) => same(e.o[k], z)), found = used.slice(), old = k => e.h[k].some(z => same(z, t[k]));
+    e.o.forEach((z, k) => { if (found[k] || z.reps === "") return; const j = t.findIndex((y, i) => !used[i] && y.reps !== "" && same(z, y)); if (j >= 0) used[j] = found[k] = true; });
+    const other = t.some((z, k) => !used[k] && z.reps !== "" && !old(k));   // a set that only the other device can have written
+    e.o.forEach((z, k) => { if (found[k] || exact(z, e.b[k]) || putBack.has(backKey(r, z))) return;
+      if (t[k].reps !== "" && !used[k] && old(k)) out[k] = 2;
+      else if (e.b[k].reps === "" && /^\d+$/.test(z.reps) && /^\d*$/.test(t[k].reps) && other) out[k] = 1; });   // an empty place and no new set: it was cleared on purpose
+    e.back = e.o.filter((_, k) => out[k]).map(z => backKey(r, z)); return out;
+  }
+  async function logCheck(r, e) {
+    const mine = () => logs.get(r) === e && e.sid === G.cvSid() && !G.noWrite() && performance.now() - e.at < LOG_LATE;
+    if (!mine()) { if (logs.get(r) === e) logs.delete(r); return; } if (G.logBusy(r)) return logWait(r, e);
+    const [v] = await G.getRanges([`Log!A${r}:AV${r}`], 10000), T = Array.from((v || [])[0] || [], txt); if (!mine()) return; if (G.logBusy(r)) return logWait(r, e);
+    const key = l => G.keyJoin((l || []).slice(0, 3)), x = G.rows.find(y => y.r === r), L = logLost(r, T);
+    logs.delete(r); if (!x || !L.length || key(T) !== key(G.D.log[r - 5])) return; marked(e);
+    // the row goes to the queue as if this phone had logged its set in an empty place: logPlace reads the row and gives the set, with its flag, a free place, or says that all are used
+    while (T.length < 48) T.push(""); const y = G.parseRow(T, r - 5), s = slotsOf(T, r), lost = f => L[f.split("#")[1] - 1] === 1;
+    L.forEach((how, k) => { s[k] = { ...e.o[k] }; if (how === 1) for (const c of [8 + 2 * k, 9 + 2 * k, 29 + k, 34 + k, 39 + k]) T[c] = ""; });
+    const flag = [...toks(T[18]).filter(f => !lost(f)), ...toks(x.flag).filter(lost)].join(" ");
+    G.D.log[r - 5] = T; Object.assign(x, { s, flag, notes: y.notes, at: y.at || x.at, vr: y.vr, ex: y.ex }); if (await G.writeLog(x, "all")) G.bothKept(x, 1);
+  }
+  const GROW_ROWS = 1000, GROW_MAX = 5000;
+  async function growFor(data) {
+    try {
+      const m = await G.api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)", null, 20000), need = {};
+      for (const w of data || []) { const g = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
+        const t = (g[1] || g[2]).replace(/''/g, "'"), vs = w.values || [], o = need[t] || (need[t] = { r: 0, c: 0 });
+        o.r = Math.max(o.r, +g[4] + Math.max(1, vs.length) - 1); o.c = Math.max(o.c, G.colIdx(g[3]) + Math.max(1, ...vs.map(v => (v || []).length))); }
+      const reqs = [];
+      for (const t in need) { const p = (m.sheets || []).find(z => z.properties.title === t)?.properties; if (!p) return false;
+        const r = need[t].r - p.gridProperties.rowCount, c = need[t].c - p.gridProperties.columnCount; if (r > GROW_MAX || c > 100) return false;
+        if (r > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "ROWS", length: r + GROW_ROWS } });
+        if (c > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "COLUMNS", length: c } }); }
+      if (!reqs.length) return false;
+      await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
+    } catch (_) { return null; }
+  }
+  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };
