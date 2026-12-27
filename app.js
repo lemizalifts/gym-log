@@ -7995,7 +7995,7 @@ function savedFx(i, k, t0) {
 /* ===== Pixel effects, game layer only (streaks, badges, cards, session end). pfx.js loads on first use.
    pfxPlay(canvas, name, options, cfg) draws one pixelfx effect; cfg: ramp (brand colour), scale (css px per effect px),
    smooth (soft look), loop, speed, onEnd. pfxAt(el, ...) plays a one-shot centred over an element and removes itself. ===== */
-const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], pink: ["#16020a", "#4a0626", "#a8124e", "#FF2E7E", "#ff8ab4", "#ffe0ec"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"], mono: ["#0e0e0e", "#3a3833", "#7a756c", "#b9b3a6", "#ECE8DF", "#ffffff"] };
+const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"] };
 let pfxWait = null;
 function pfxLoad() {
   return pfxWait || (pfxWait = new Promise((ok, no) => { if (window.GNPFX) return ok();
