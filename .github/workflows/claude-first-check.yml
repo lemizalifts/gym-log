@@ -6,8 +6,8 @@
 # When: a pull request opens (or is marked ready, or reopened). Again on demand: the label "first-check".
 # Compare test: the label "fc-<number>-<head sha>" on a pull request of this repository checks THAT pull request at
 # THAT head and posts the result on the labelled one (used to compare with grades the checkers already gave).
-# Runner room (22 Dec: about 7 jobs run at one time here): one job per pull request, two at a time at most (two
-# groups below; a third one waiting in a group is dropped by GitHub: use the label), and it does not start while a Deploy waits or runs; it says so and the label starts it again.
+# Runner room: one job per pull request, two at a time at most (two groups below; a third one waiting in a group is
+# dropped by GitHub: use the label).
 name: Claude first check
 on:
   pull_request:
@@ -28,7 +28,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      actions: read
       id-token: write        # workload identity sign-in
     outputs:
       lines: ${{ steps.c.outputs.line }}
@@ -39,13 +38,9 @@ jobs:
       LABEL: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
       FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79"
     steps:
-      - name: Room for a Deploy, and which pull request
+      - name: Which pull request
         id: t
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          busy=0; for s in queued in_progress waiting; do
-            n=$(gh api "repos/$R/actions/workflows/deploy.yml/runs?status=$s&per_page=1" --jq .total_count 2>/dev/null || echo 0); busy=$((busy + n)); done
-          if [ "$busy" -gt 0 ]; then echo "A Deploy waits or runs: no first check now. Add the label first-check to start it later." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           n=$PR; sha=$HEAD
           if [[ "$LABEL" =~ ^fc-([0-9]{1,5})-([0-9a-f]{7,40})$ ]]; then n=${BASH_REMATCH[1]}; sha=${BASH_REMATCH[2]}
           elif [[ "$LABEL" == fc-* ]]; then echo "Label not understood."; exit 0; fi
@@ -93,7 +88,7 @@ jobs:
           job: first-check
           model: claude-opus-5-5
           budget_usd: "5"
-          month_cap_usd: "25"
+          month_cap_usd: "55"
           max_turns: "150"
           minutes: "50"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(ls:*)"
