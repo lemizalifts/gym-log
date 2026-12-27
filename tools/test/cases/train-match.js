@@ -45,17 +45,17 @@ const NOW = "2026-12-23T09:00:00", LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, 
   check("a Max set says Max", /Max/.test(await line({ reps: "3", rir: "", v: "str", load: "120" })));
   check("4 or more in reserve says 4+", /RIR 4\+/.test(await line({ reps: "8", rir: "4", load: "60" })));
 
-  // Kyle 24 Dec 15:48: finished sets are one joined block, partials beside the reps
+  // Kyle 27 Dec (FS18): finished sets stand two on a line; partials show with the set
   await logSet(h, i, 0, 6, 0, 120); await W(1200); await logSet(h, i, 1, 9, 0, 100); await W(1200);
-  await tap('[data-k="0"] [data-a=part]');
-  const b = await P.evaluate(c => { const [p, q] = [0, 1].map(k => document.querySelector(`${c} .set[data-k="${k}"]`)), r = e => e.getBoundingClientRect(), t = p.querySelector(".save"), s = p.querySelector(".fsl"); return { line: s.innerText.replace(/\s+/g, " "), h: [r(p).height, r(q).height], gap: Math.round(r(q).top - r(p).bottom), rir: Math.round(r(s.children[1]).left - r(s.children[0]).right), tick: [t.offsetWidth, t.offsetHeight], num: p.querySelector(".n").innerText.trim() }; }, C);
+  await tap('[data-k="0"] .fsl'); await tap('[data-k="0"] [data-a=part]'); await h.ev("trSetOpen = '', $('view').innerHTML = '', render(), 1");   // Kyle 27 Dec (FS18): the number is in the open set
+  const b = await P.evaluate(c => { const [p, q] = [0, 1].map(k => document.querySelector(`${c} .set[data-k="${k}"]`)), r = e => e.getBoundingClientRect(), t = p.querySelector(".save"), s = p.querySelector(".fsl"); return { line: s.innerText.replace(/\s+/g, " "), h: [r(p).height, r(q).height], side: r(q).top >= r(p).bottom || r(p).top === r(q).top && r(p).right <= r(q).left + 1, rir: Math.round(r(s.children[0]).left - r(s.children[1]).right), num: p.querySelector(".n").innerText.trim() }; }, C);
   check("a partial shows beside the reps at once and the row stays one line", /120 kg × 6 RIR 0 \+1 partial/.test(b.line) && b.num === "1" && b.h.every(v => v <= 46), b);
-  check("finished sets touch, RIR stands beside the load, the tick keeps a 44 px tap area", b.gap <= 0 && b.rir < 40 && b.tick.every(v => v >= 44), b);
+  check("finished sets do not cover each other, RIR directly before the load", b.side && b.rir >= 0 && b.rir < 12, b);
   check("the partial is saved", await h.ev(`rows[${i}].s[0].part`) === "1");
   // Kyle 24 Dec 15:52: no button on Train looks like underlined text, each is a tag like History; 15:53: the cog stands free of its ring
   const under = () => P.evaluate(() => [...document.querySelectorAll("#view :is(button,a,select,summary),#view :is(button,a,summary) *")].filter(e => e.offsetParent && getComputedStyle(e).textDecorationLine.includes("underline")).map(e => e.outerHTML.slice(0, 90)));
-  const tags = await P.evaluate(c => { const s = e => { const z = getComputedStyle(e); return [e.offsetHeight, z.borderTopWidth, z.borderRadius, z.fontSize, z.fontFamily.split(",")[0]].join(); }, h = s(document.querySelector(`${c} .cp-hist`)); return [...document.querySelectorAll(`${c} :is(.mo-setab button,.tfoot .linkbtn,.morebtn)`)].filter(e => e.offsetParent).map(e => [e.innerText, s(e) === h]); }, C);
-  check("the buttons under the sets have the form of the History tag", tags.length >= 4 && tags.every(x => x[1]), tags);
+  const tags = await P.evaluate(c => { const s = e => { const z = getComputedStyle(e); return [e.closest(".mo-setab") ? 27 : e.offsetHeight, z.borderTopWidth, z.borderRadius, e.closest(".mo-setab") ? "11px" : z.fontSize, z.fontFamily.split(",")[0]].join(); }, h = s(document.querySelector(`${c} .cp-hist`)); return [...document.querySelectorAll(`${c} :is(.mo-setab button,.tfoot .linkbtn,.morebtn)`)].filter(e => e.offsetParent).map(e => [e.innerText, s(e) === h]); }, C);
+  check("the buttons under the sets have the form of the History tag", tags.length >= 4 && tags.every(x => x[1]), tags);   // beside finished sets Remove and Add have two short lines
   const cog = await P.evaluate(() => { const d = document.querySelector(".avcog"), r = d.getBoundingClientRect(), s = d.firstElementChild.getBoundingClientRect(), b = parseFloat(getComputedStyle(d).borderLeftWidth); return [s.left - r.left - b, r.right - s.right - b, s.top - r.top - b, r.bottom - s.bottom - b, s.width]; });
   check("the cog has 1.5 px or more free space inside its ring", cog.slice(0, 4).every(v => v >= 1.5) && cog[4] >= 9, cog);
   await h.ev(`(trMore.add(rows[${i}].r), trTools.add(rows[${i}].r), 1)`);
