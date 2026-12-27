@@ -3326,7 +3326,7 @@ document.addEventListener("change", async ev => { const k = ev.target.dataset?.m
   const i = +cardEl.dataset.i; sessApi?.newTop(cardEl, card(rows[i], i));   // the load and the offer at once: the next tap can be Save. The rest of the card waits for that tap
   await offTop(ev.target); if (cardEl.isConnected) keepTyped(cardEl, () => { cardEl.outerHTML = card(rows[i], i); }, rows[i]); }, true);
 // a redraw of the card takes away the box that is being typed in (the browser saves 10 of 100) and the button under a finger (the tap is lost)
-const onTop = () => sessApi?.typing();
+const onTop = () => sessApi ? sessApi.typing() : document.querySelector("[data-mtop]:focus");
 let tapT = 0;   // a tap lasts until its click, just after the finger is up; a press of over 1 s no longer counts
 const offTop = async el => { do await new Promise(r => setTimeout(r, 50)); while (tapT > Date.now() || onTop() && onTop() !== el); };   // el: Enter leaves the cursor in the box, and its number is complete
 // the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
