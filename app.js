@@ -624,7 +624,7 @@ const fbLost = () => fbAgain;
 const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok && fbLost()) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
-const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
+const REPS = ["I","K","M","O","Q"];
 const INTRO = { I1: ["Thu","Intro 1: Upper"], I2: ["Fri","Intro 2: Lower"], I3: ["Sat","Intro 3: Upper"] };
 const WD = { D1:"Mon", D2:"Tue", D3:"Wed", D4:"Thu", D5:"Fri", D6:"Sat" };
 const D0 = 6, DLAST = 177, WR0 = 7, ADD0 = 399, ADDN = 700, LIB0 = 5, LIBN = 400;
@@ -2990,7 +2990,7 @@ function backCalc(x, a) {
   return ew(w) >= ew(L0) ? null : { load: w, days: a.days, wk, now, best: best(used), last: L0 };
 }
 function gapLoad(x, w, days, f = days >= 28 ? 0.75 : 0.9) { const st = stepFor(x, w), W = snapFrom(w * f, w, st, x); return capTop(x, W < w ? W : Math.max(st, w - st)); }
-const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
+const painHi = y => /\bP([3-9]|10)\b/.test(y.flag);   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
   if (x.week < 3 || isDlRow(x) || painHi(x) || illSess(x) || gapOf(x)) return null;
@@ -3206,15 +3206,15 @@ function coach1(x) {
   const way = !b.now ? `↓ half of your last ${fmtL(u, b.last)} · ${b.days} days away` : (cut ? `Week ${b.wk + 1} back, up a little each week` : co.why);
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
-function coach0(x) {
+function coach0(x, raw) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)).map(lbRow);
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
   // not a typo: a load back near the one two sessions ago (the typo was the session before), or a jump from the lighter intro week.
-  // With pain 3+ the session before must never be harder than the coach's own answer: only when every set is that far up and set 1 reached the range (a strength set says nothing), and never on an assisted machine
-  const K = assistK(x), typo = full[1]?.week >= 1 && rowTypo(full[0], full[1], K) && (!painHi(p) || !K && !p.s[0].v && repsOf(p.s[0]) >= lo && p.s.every(z => z.reps === "" || loadTypo(sLoad(p, z), num(full[1].load))))
+  // With pain 3+ the session before must never be harder than the answer from the typed load (raw): the lighter of the two wins
+  const K = assistK(x), typo = !raw && full[1]?.week >= 1 && rowTypo(full[0], full[1], K)
     && !(full[2] && !rowTypo(full[0], full[2], K));
   if (typo) p = full[1];
   const L = num(p.load), st = stepFor(x, L);
@@ -3240,6 +3240,7 @@ function coach0(x) {
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
   const pain = /\bP([4-9]|10)\b/.test(p0.flag);
+  const o = typo && painHi(full[0]) && coach0(x, 1); if (K && o.none || ew(o.load) < ew(L)) return o;   // o = false, or no load: NaN, so no. Assisted with no load: never back to less help
   if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `${pain ? "Pain last time · hold, or use the first alternative" : "Hold"} · last time's ${fmtL(mk(x), num(full[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
   const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1], K) && rowTypo(y, hs[i - 1], K))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
@@ -7116,7 +7117,7 @@ document.addEventListener("click", async ev => {
   if (a === "save") {
     haptic("tap");
     if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
-    const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
+    const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k];
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [setNum(lrL.value), setNum(lrR.value)] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
