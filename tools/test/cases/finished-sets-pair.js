@@ -26,6 +26,8 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   { const o = await put([S(250, 7)]); check("one finished set says its number and its reps in reserve", /Set/.test(o.sets[0].say) && /RIR/.test(o.sets[0].box), o.sets); check("a finished set has no bar behind it", o.sets[0].bg === "rgba(0, 0, 0, 0)", o.sets[0].bg); }
   { const o = await put([S(250, 7), {}, S(230, 8), S(230, 8)]); check("a set skipped in between: nothing on top of another", clean(o), o); }
   { const o = await put([{}, S(230, 8)]); check("set 1 not done yet: Remove and Add stay under the sets", !o.beside && !o.over, o); }
+  { await put(four.slice(0, 2)); const at = () => P.evaluate(c => { const y = s => document.querySelector(c + s).getBoundingClientRect().y; return [y(' .set[data-k="0"]'), y(" .mo-setab"), Math.max(...[...document.querySelectorAll(c + ' .set')].map(e => e.getBoundingClientRect().y))]; }, C), a = await at(); await P.tap(`${C} .set[data-k="0"] .fsl`); await P.waitForTimeout(200); const b = await at(); await h.ev("render(), 1"); const d = await at();
+    check("set 1 opens in its own place, and Remove and Add go under the sets, also after a redraw", Math.abs(a[0] - b[0]) < 6 && b[1] > b[2] && d[1] > d[2], [a, b, d]); }
   const reps = () => h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.reps).join()`);
   // what a tap does is as before
   await put(four.slice(0, 2)); const row = k => `${C} .set[data-k="${k}"] `;
