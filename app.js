@@ -3068,7 +3068,7 @@ const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
 const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
-const loadTypo = (a, b, K) => b > 0 && a > b * (K ? 5 : 1.5) && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe. K = assisted: more help is lighter and can be on purpose, so only a slipped digit counts (over 5 times, as in cLoad)
+const loadTypo = (a, b, K) => b > 0 && a > b * (K ? 8 : 1.5) && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe. K = assisted: more help is lighter and can be on purpose, so only a slipped digit counts (over 8 times; 10 to 60 can be a real bad day)
 const rowTypo = (y, o, K) => loadTypo(num(y.load), num(o.load), K);
 /* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
    the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
@@ -3241,7 +3241,7 @@ function coach0(x) {
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
   if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(ses[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
-  const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1]) && rowTypo(y, hs[i - 1]))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
+  const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1], K) && rowTypo(y, hs[i - 1], K))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
   if (!hist.length && !miss) return few && (L > 0 || B > 0) ? { load: L, reps: lo, t, why: "Hold · your next set of 3 or more reps sets the load" } : { none: true, reps: lo, hi, t };
   let cap = hist.length ? hist[0].cap : Infinity, oneOff = false;
   // a load taken down by over 10% with no change to higher reps is the new start, not an off day; a light day that comes back every other session (heavy, light, heavy, light) is not
