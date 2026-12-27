@@ -285,7 +285,8 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
      as they are; these open from "More" on the session summary. */
   let stTpl = 0, photo = null, frPhoto = null;
   const TPL = ["Plain", "Card", "Big number", "Receipt", "Photo", "Dark"];
-  const weekTop = () => { const g = G(); let b = null; for (const y of done().filter(y => !y.arch && y.week === g.week)) for (const o of good(y)) if (o.e > 0 && (!b || o.e > b.o.e)) b = { y, o }; return b; };
+  // an assisted lift is the top lift only when it is the only kind this week: its work is not known with no bodyweight
+  const weekTop = () => { const g = G(), L = done().filter(y => !y.arch && y.week === g.week), R = L.filter(y => !A.assistK(y) && good(y).some(o => o.e > 0)); let b = null; for (const y of R.length ? R : L) for (const o of good(y)) if (o.e > 0 && (!b || o.e > b.o.e)) b = { y, o }; return b; };
   const blockNo = () => Math.max(0, ...((G().D || {}).hist || []).map(h => +h.n || 0)) + 1;
   const loadImg = f => new Promise((res, rej) => { const i = new Image(); const u = URL.createObjectURL(f); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(); }; i.src = u; });
   const cover = (g, im, x, y, w, h) => { const s = Math.max(w / im.width, h / im.height), sw = w / s, sh = h / s; g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, h); };

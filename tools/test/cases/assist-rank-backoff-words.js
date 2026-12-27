@@ -4,8 +4,8 @@ const { open, check } = require("../lib.js");
 const LP = "Leg press (feet low)", S = { std: "m", gender: "male", dob: "1996-06-01", ageOk: { band: "adult" }, goals: ["muscle"], gymSkip: "2099-01-01" };
 const put = (name, weeks) => D => D.log.forEach(r => { const L = weeks[r[0]]; if (!L) return; if (r[26] !== LP) { if (r[0] === "4") for (let k = 8; k < 18; k++) r[k] = ""; return; }
   while (r.length < 47) r.push(""); r[26] = name; r[7] = String(L[0]); L.forEach((w, k) => { r[29 + k] = String(w); r[8 + 2 * k] = "8"; r[9 + 2 * k] = "2"; }); });
-const go = async (name, weight) => {
-  const h = await open({ now: "2027-01-14T19:00:00", hash: "#me", settings: { ...S, weight, ex: { tags: ["late"] } }, mut: put(name, { 1: [40, 40], 2: [40, 40], 3: [40, 40], 4: [60, 20] }) });
+const go = async (name, weight, other) => {
+  const h = await open({ now: "2027-01-14T19:00:00", hash: "#me", settings: { ...S, weight, ex: { tags: ["late"] } }, mut: D => { put(name, { 1: [40, 40], 2: [40, 40], 3: [40, 40], 4: [60, 20] })(D); if (other) { const v = D.log.find(r => r[0] === "4" && r[26] !== name); while (v.length < 47) v.push(""); v[26] = "Leg press"; v[7] = v[29] = "90"; v[8] = "8"; v[9] = "2"; } } });
   await h.ev("exLoad()"); await h.page.waitForTimeout(800);
   const r = await h.ev(`(() => { const N = ${JSON.stringify(name)}, ask = exApi.ask("best " + N);
     return { ask }; })()`);
@@ -18,6 +18,7 @@ const go = async (name, weight) => {
     const r = await go("Assisted pull-up", weight);
     check(`assisted, ${weight || "no"} bodyweight: the best by estimated max and the week's top set are the set with the least help`, /Best by estimated max: 20 kg × 8/.test(r.ask) && /20 kg × 8/.test(r.top) && !r.errs.length, r);
   }
+  { const r = await go("Assisted pull-up", "", true); check("no bodyweight: a leg press at 90 kg is the week's top lift, not the assisted one", /Leg press 90 kg × 8/.test(r.top), r); }
   let r = await go("Leg press", "80"); check("a normal machine: the heaviest set is still the best", /Heaviest Leg press set: 60 kg × 8/.test(r.ask) && !/Best by/.test(r.ask), r);
   // the tag comparison: 3 days with less help than usual are better days, not worse
   { const h = await open({ now: "2027-01-28T19:00:00", hash: "#me", settings: { ...S, weight: "80", ex: { tags: ["late"] } }, mut: put("Assisted pull-up", { 1: [40, 40], 2: [40, 40], 3: [40, 40], 4: [20, 20], 5: [20, 20], 6: [20, 20] }) });
