@@ -2981,7 +2981,7 @@ function backCalc(x, a) {
   const top = kept(y => y.s.map(z => ({ w: cLoad(y, z), r: repsOf(z) })).filter(v => v.r > 0 && v.w != null).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0]);
   const best = l => l.map(v => top(v.y)).filter(Boolean).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
   const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x) && !retW(x.week))) return null;
-  const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => K || !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
+  const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w, K)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
   if (!(ew(L0) > 0) || !(L0 > 0) || (now && ew(now.w) >= ew(L0))) return null;
   const weeks = v => v ? Math.floor((new Date(ref).setHours(0, 0, 0, 0) - new Date(v.t).setHours(0, 0, 0, 0)) / dayMs / 7 + 0.01) : 0, up = w => { const st = stepFor(x, w), n = at(ew(w) * 1.1 - st / 2 + 1e-6, w); return ew(n) > ew(w) ? n : K ? w - st : snapFrom(w + st, w, st, x); };
   let w = at(ew(L0) / 2, L0); const wk = weeks(since[0]);
@@ -3050,13 +3050,15 @@ function rirBias() {
 const effQ = q => q >= 3 ? q + rirBias().bias : q >= 2 ? q + 0.6 * rirBias().bias : q;
 /* Assisted machines (assisted pull-up / dip): a bigger stack number is LESS work. assistK = bodyweight in the stack's own
    numbers; the work of a set is then K - stack. With no bodyweight or an unmeasured pin/number stack, K = twice the biggest
-   stack logged on that machine (our own stand-in: it keeps the order right, so less help is always progress). 0 = not assisted. */
+   stack logged on that machine (our own stand-in: it keeps the order right, so less help is always progress). 0 = not assisted.
+   One session far above all the others (300 typed for 30, loadTypo) is left out, until a second session comes near it. */
 function assistK(x) {
   if (!isAssist(mk(x))) return 0;
-  const bw = bwNow(), b = trueLoad(x, 0), a = b == null ? null : trueLoad(x, 1) - b;
-  if (bw && a > 0 && (bw - b) / a > 0) return (bw - b) / a;
-  const mx = Math.max(0, ...vrows().filter(y => mk(y) === mk(x)).flatMap(y => y.s.map(z => num(sLoad(y, z)) || 0)), num(x.load) || 0);
-  return mx > 0 ? 2 * mx : 100;
+  const bw = bwNow(), b = trueLoad(x, 0), a = b == null ? 0 : trueLoad(x, 1) - b, k = (bw - b) / a;
+  if (bw && a > 0 && k > 0) return k;
+  const m = hrows.concat(rows).filter(y => mk(y) === mk(x)).map(y0 => { const y = saneRow(y0); return Math.max(...y.s.map(z => sLoad(y, z) || 0)); }).sort((a, b) => b - a);
+  while (loadTypo(m[0], m[1], 1)) m.shift();
+  return 2 * (m[0] || 50);
 }
 /* Coach hunt 22 Dec: the sheet and imports can hold values the Train page never allows (reps 9999 or -5, RIR 99 or -3).
    The coach read them as they were and offered 12,665 kg. A set's reps count only from 0 to 100; RIR is held between 0 and
@@ -3066,7 +3068,8 @@ const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
 const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
-const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe
+const loadTypo = (a, b, K) => b > 0 && a > b * (K ? 5 : 1.5) && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe. K = assisted: more help is lighter and can be on purpose, so only a slipped digit counts (over 5 times, as in cLoad)
+const rowTypo = (y, o, K) => loadTypo(num(y.load), num(o.load), K);
 /* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
    the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
    only such set (20, 20, 20, 110, 110 are real heavy sets); and no set in the 3 sessions before comes near it (a squat at 140
@@ -3134,7 +3137,7 @@ function blockStart(x, lo, hi, t) {
   const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.bw) : a, -Infinity), nS = y => y.s.filter(z => repsOf(z) > 0).length, hard = y => y.s.some(z => repsOf(z) > 0 && rirOf(z, t) < 3);
   const dl = all[1] && all[0].bw === endW && (nS(all[0]) <= nS(all[1]) * 0.75 || (!hard(all[0]) && hard(all[1])));
   // a load typed wrong (1000 for 100) is not a base: the same test as inside a block (loadTypo), against the nearest other session
-  const typo = (y, i, A) => { const L = num(y.load), o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !K && !!o && !painHi(y) && loadTypo(L, num(o.load)) && !(A[i + 1] && o2 && !loadTypo(L, num(o2.load))); };
+  const typo = (y, i, A) => { const o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !!o && !painHi(y) && rowTypo(y, o, K) && !(o2 && !rowTypo(y, o2, K)); };
   const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
   const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
   if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
@@ -3211,14 +3214,14 @@ function coach0(x) {
   if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
   // not a typo: a load back near the one two sessions ago (the typo was the session before), a session with pain 3+ (a lighter
   // load is the pain rule's own advice), or a jump from the lighter intro week
-  const ses = full, typo = !assistK(x) && ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && loadTypo(num(ses[0].load), num(ses[1].load))
-    && !(ses[2] && !loadTypo(num(ses[0].load), num(ses[2].load))), bad = typo ? p : null;
+  const K = assistK(x), ses = full, typo = ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && rowTypo(ses[0], ses[1], K)
+    && !(ses[2] && !rowTypo(ses[0], ses[2], K));
   if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
   let sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
   const few = old70() && !sets.some(z => z.r >= 3); if (old70() && !few) sets = sets.filter(z => !z.r || z.r >= 3);   // OL10
-  const B = !assistK(x) && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0), K = assistK(x), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
+  const B = !K && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
   if (!sets.length) return { none: true, reps: lo, hi, t, miss: !!miss };
   if (isDlRow(x)) {   // the hardest load that went up; with none, about 10% under the failed one
     const up = sets.filter(z => z.r > 0 && !(miss && ew(z.w) >= miss.e)).map(z => z.w), hard = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w));
@@ -3236,9 +3239,9 @@ function coach0(x) {
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
-  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(bad.load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
+  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(ses[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
-  const nl = y => num(y.load), hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && loadTypo(nl(y), nl(hs[i + 1])) && loadTypo(nl(y), nl(hs[i - 1])))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
+  const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1]) && rowTypo(y, hs[i - 1]))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
   if (!hist.length && !miss) return few && (L > 0 || B > 0) ? { load: L, reps: lo, t, why: "Hold · your next set of 3 or more reps sets the load" } : { none: true, reps: lo, hi, t };
   let cap = hist.length ? hist[0].cap : Infinity, oneOff = false;
   // a load taken down by over 10% with no change to higher reps is the new start, not an off day; a light day that comes back every other session (heavy, light, heavy, light) is not
