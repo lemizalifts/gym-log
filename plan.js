@@ -581,7 +581,12 @@ const PB_HARD = /pull[- ]?up|chin[- ]?up|\bdips?\b|pistol|shrimp|nordic|sissy|go
 // small back lifts: they follow the rows and pulldowns, also when the person logs them
 const PB_SMALL = /face pull|pullover|straight-arm|raise|\bfly\b|rear delt|shrug|pull-apart/i;
 // lifts that load a sore joint and whose names PB_INJ does not hold (it was written for the shorter Library list)
-const PB_OHP = /shoulder press|arnold|pike push|javelin/i, PB_SORE = { shoulder: PB_OHP, neck: PB_OHP, collarbone: PB_OHP, knee: /pistol|shrimp|nordic/i, back: /back extension|hyperextension/i, elbow: /lying.*extension|(bodyweight|suspension|rolling|decline).*(triceps|skull)|tate|jm press|pjr|california|sphinx|katana/i };
+const PB_OHP = /shoulder press|arnold|pike push|javelin/i, PB_SORE = {
+  // Equipment book E02, E03, E05, E06: a straight bar, a wide grip, an arm fully overhead and an incline or lying curl go. Dumbbell presses at 0 to 30 deg and lying extensions stay
+  shoulder: /shoulder press|arnold|pike push|javelin|pullover|(incline|lying)(?!.*(leg|ham(?!mer))).*curl|wide (over|under)hand|wide[- ]grip|^wide push-up|wide.*chest press|incline.*press.*45|^(?!.*(\bdbs?\b|dumb+ell|machine|smith|football|close|neutral)).*(bench press|\bbench(\||$)|barbell.*press|larsen|spoto|floor press)/i,
+  neck: PB_OHP, collarbone: PB_OHP, knee: /pistol|shrimp|nordic/i,
+  // E04, E08: a bar on the back and free bent-over rows go. Front, goblet, belt and machine squats stay
+  back: /back extension|hyperextension|pendlay|yates|kroc|meadows|gorilla|^(?!.*(front|goblet|belt|hack|machine|smith|pendulum|split|bulgarian|pistol|shrimp|sissy|body ?weight|\bbw\b|air|\bdbs?\b|dumb+ell|v-squat|landmine|cossack|hindu|sumo|assist)).*squat/i, elbow: /lying.*extension|(bodyweight|suspension|rolling|decline).*(triceps|skull)|tate|jm press|pjr|california|sphinx|katana/i };
 /* The movements that each week has when equipment, pain and time let it: name, muscle, how the name reads. Before 24 Dec, 72 of 72 tested
    first-year plans had no pulldown and no overhead press: all back sets were rows, and no muscle here counts the front delts. */
 const PB_MOVES = [["squat or leg press", "Quads", /squat|leg press|lunge|step-up/i], ["hip hinge", "Hamstrings", /romanian|deadlift|good morning|back extension|pull-through|hamstring bridge/i], ["chest press", "Chest", /press|push-up|\bdip/i],
@@ -741,7 +746,7 @@ function pbBuild(o) {
   pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
     const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; const d = s.ex.filter(x => x.group === h && !x.sbd).sort((a, b) => only(b) - only(a)).pop(); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); } }));
   // a movement that the week still does not have is named, with the reason
-  const none = moves.filter(gone), noFit = none.filter(m => !pool[m[1]].some(e => m[2].test(pbKey(e.name)))), noTime = none.filter(m => !noFit.includes(m)), orJ = l => l.map(m => m[0]).join(" and no ");
+  const none = moves.filter(gone), noFit = none.filter(m => !pool[m[1]].some(e => m[2].test(pbKey(e.name)) && !(o.kit === "db" && /(pull|chin)[- ]?up/i.test(e.name)))), noTime = none.filter(m => !noFit.includes(m)), orJ = l => l.map(m => m[0]).join(" and no ");
   if (noFit.length) warn.push(`No ${orJ(noFit)}: none fits your equipment${painIssues(o.inj).length ? " and the pain you marked" : ""}.`);
   if (noTime.length) warn.push(`No ${orJ(noTime)}: the week has no room for ${noTime.length > 1 ? "them" : "it"}. Add a day or pick a longer session.`);
   // a day that took a ranked muscle from outside its split says so in its name, so Today, Train and Cardio describe the same day
@@ -1061,5 +1066,5 @@ async function nbGo() {
   }
   render();
 }
-return { exForm, exPhone, dayDeck, pbLine, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool };
+return { exForm, exPhone, dayDeck, pbLine, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool, pbFits };
 };
