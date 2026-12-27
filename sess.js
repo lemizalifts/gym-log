@@ -213,5 +213,7 @@ window.GN_SESS = A => {
     if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el && sv.key !== key) ev.stopPropagation(); return; }
     sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
-  return { card, under, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
+  // a new "Heaviest": the load on the card and the load on offer, as they will be drawn, without taking a box or Save away
+  const newTop = (c, html) => { const d = document.createElement("div"), q = e => e.querySelectorAll("[data-a=load],[data-a=horn]"); d.innerHTML = html; q(c).forEach((e, n) => { e.value = q(d)[n].value; }); const o = c.querySelector(".bump:has([data-w])"), b = d.querySelector(".bump:has([data-w])"); if (o) b ? o.replaceWith(b) : o.remove(); };
+  return { card, under, newTop, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
 };
