@@ -160,7 +160,7 @@ window.GN_SESS = A => {
     let W = A.loadFor(e1, A.countedReps(bR, bQ), fam);
     W = Math.min(W, bR >= r ? w * 0.97 : W); W = Math.max(W, w * 0.75);   // 5.6.5 guards
     const st = A.stepFor(x, w), snap = v => { const s = A.snapFrom(v, w, st, x); return s > v + 1e-6 ? s - st : s; };
-    W = snap(W); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "";
+    W = A.capTop(x, snap(W)); let n = x.sets - 1 - (down ? 1 : 0), stop = 0, note = "";
     for (let k = 1; k < x.sets && x.s[k] && x.s[k].reps !== ""; k++) {   // 5.6.6: adjust once from the back-off sets logged
       const b = x.s[k], q = qOf(b);
       if (+b.reps <= bR - 2 || (q === 0 && bQ >= 2)) { W = snap(W * 0.95); stop = k; note = "Your last back-off set was hard: 5% off, and the next set is the last one."; break; }
