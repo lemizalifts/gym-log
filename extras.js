@@ -20,7 +20,8 @@ window.GN_EX = A => {
   // the day a logged row was trained (earlier blocks are already shifted onto this block's day numbers)
   const rowDate = y => dateForIndex(y.arch ? (y.week - 1) * 7 + 4 + DAYI[y.day] : sessIdx(y.week, y.day));   // the days of that week: own training days, or a week with changed days
   const done = () => vrows().filter(y => loggedSets(y));
-  const sets = y => y.s.map((z, k) => ({ z, k, w: sLoad(y, z), r: +z.reps })).filter(o => o.z.reps !== "");
+  // e = the set's estimated max, for ranking only. On an assisted machine the load is the work: K - help. No load = 0
+  const sets = y => { const K = A.assistK(y); return y.s.map((z, k) => { const w = sLoad(y, z), r = +z.reps; return { z, k, w, r, e: e1(K && w != null ? K - w : w, r) }; }).filter(o => o.z.reps !== ""); };
   const good = y => sets(y).filter(o => o.r > 0);   // a set with 0 reps is a failed set: listed, never a best
   const e1 = (w, r) => (w || 0) * (1 + r / 30);
   const standalone = () => !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
@@ -142,7 +143,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     return `<div class="extags" role="group" aria-label="Tags for this session"><b>Tags</b>${t.length ? t.map(w => `<button type="button" class="${on.includes(w) ? "on" : ""}" data-xa="tagday" data-v="${esc(w)}" aria-pressed="${on.includes(w)}">${esc(w)}</button>`).join("") : `<span class="sub">Add your tags in Me › Extra tools.</span>`}</div>`; };
   const tagStats = () => {
     const dt = X().dt || {}, by = new Map();
-    for (const y of done()) { const best = Math.max(...good(y).map(o => e1(o.w, o.r))); if (!(best > 0)) continue; const k = keyOf(y); if (!by.has(k)) by.set(k, []); by.get(k).push({ d: isoDay(rowDate(y)), e: best }); }
+    for (const y of done()) { const best = Math.max(...good(y).map(o => o.e)); if (!(best > 0)) continue; const k = keyOf(y); if (!by.has(k)) by.set(k, []); by.get(k).push({ d: isoDay(rowDate(y)), e: best }); }
     const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
     return (X().tags || []).map(w => { const days = new Set(Object.keys(dt).filter(d => dt[d].includes(w))); let a = [], b = [];
       for (const [, L] of by) { if (L.length < 3) continue; const m = med(L.map(o => o.e)); for (const o of L) (days.has(o.d) ? a : b).push(o.e / m); }
@@ -229,7 +230,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       if (/most reps|max reps|reps/.test(q) && !/heaviest|best weight/.test(q)) { let b = null; for (const y of L) for (const o of good(y)) if ((W == null || (o.w || 0) >= conv2(y, W) - 1e-9) && (!b || o.r > b.o.r)) b = { y, o };
         return b ? `Most reps on ${nm}${W != null ? ` at ${Wt(W)} or more` : ""}${pIn}: ${setT(b.y, b.o)} on ${when(b.y)}.` : `No ${nm} set${W != null ? " that heavy" : ""}${pIn}.`; }
       let b = null; for (const y of L) for (const o of good(y)) if ((R == null || o.r >= R) && (!b || (o.w || 0) > (b.o.w || 0) || ((o.w || 0) === (b.o.w || 0) && o.r > b.o.r))) b = { y, o };
-      let e = null; for (const y of L) for (const o of good(y)) if (o.w > 0 && (!e || e1(o.w, o.r) > e1(e.o.w, e.o.r))) e = { y, o };
+      let e = null; for (const y of L) for (const o of good(y)) if (o.e > 0 && (!e || o.e > e.o.e)) e = { y, o };
       return b ? `Heaviest ${nm} set${R != null ? ` of ${R} reps or more` : ""}${pIn}: ${setT(b.y, b.o)} on ${when(b.y)}.` + (e && (e.y !== b.y || e.o.k !== b.o.k) && R == null ? `\nBest by estimated max: ${setT(e.y, e.o)} on ${when(e.y)}.` : "") : `No ${nm} set of ${R} reps or more${pIn}.`; }
     if (W != null || R != null) {
       for (const y of L) for (const o of good(y).slice().reverse()) if ((W == null || (o.w || 0) >= conv2(y, W) - 1e-9) && (R == null || o.r >= R)) return `You last did ${nm} at ${W != null ? Wt(W) + " or more" : ""}${R != null ? (W != null ? " for " : "") + pl(R, "rep") + " or more" : ""} on ${when(y)}: ${setT(y, o)}.`;
@@ -284,7 +285,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
      as they are; these open from "More" on the session summary. */
   let stTpl = 0, photo = null, frPhoto = null;
   const TPL = ["Plain", "Card", "Big number", "Receipt", "Photo", "Dark"];
-  const weekTop = () => { const g = G(); let b = null; for (const y of done().filter(y => !y.arch && y.week === g.week)) for (const o of good(y)) if (o.w > 0 && (!b || e1(o.w, o.r) > b.e)) b = { y, o, e: e1(o.w, o.r) }; return b; };
+  const weekTop = () => { const g = G(); let b = null; for (const y of done().filter(y => !y.arch && y.week === g.week)) for (const o of good(y)) if (o.e > 0 && (!b || o.e > b.o.e)) b = { y, o }; return b; };
   const blockNo = () => Math.max(0, ...((G().D || {}).hist || []).map(h => +h.n || 0)) + 1;
   const loadImg = f => new Promise((res, rej) => { const i = new Image(); const u = URL.createObjectURL(f); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(); }; i.src = u; });
   const cover = (g, im, x, y, w, h) => { const s = Math.max(w / im.width, h / im.height), sw = w / s, sh = h / s; g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, h); };
