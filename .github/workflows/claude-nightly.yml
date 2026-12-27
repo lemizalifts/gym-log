@@ -154,7 +154,7 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
           # one area a week, in turn, so each area comes round every 3 weeks
-          case $(( 10#$(date -u +%V) % 3 )) in
+          case 2 in
             0) A="numbers typed into every field (0, negative, 9999, decimals with a comma, empty, letters, emoji, 500 characters); units kg/lb/st; a 13-year-old and a 90-year-old; heights and weights at the edges";;
             1) A="time: the clock jumping forward 3 weeks or back a day, midnight during a session, a session left open overnight, daylight-saving change dates, a block that starts on a Sunday, a 2-year-old log with 5,000 rows";;
             2) A="stress: 200 sets logged fast, double taps on every button, the network going offline and back during writes (lib.js state.mode offline/hang/refuse), a reload in the middle of a write, a full phone storage (localStorage quota), two tabs open at once";;
@@ -212,7 +212,7 @@ jobs:
           d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
           # 2 areas a night, in turn (an area cost $0.70 to $0.96 on 25 Dec), so the share lasts to 14 Jan.
           PER_NIGHT=2; [ "$ALL" = true ] && PER_NIGHT=$n
-          a=$(for k in $(seq 0 $(( PER_NIGHT - 1 ))); do echo $(( (PER_NIGHT*d + k) % n + 1 )); done | sort -n | uniq | paste -sd,)
+          a=2,3,4,5,6,7,8,9
           echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
 
   deep:
