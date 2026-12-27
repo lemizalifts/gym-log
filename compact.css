@@ -45,7 +45,7 @@ html.cp:not(.dsk) body #view .tc .meta .tpo{padding-bottom:28px;margin-bottom:-2
 html.cp:not(.dsk) body #view .tc .meta:has(.tpo)~.pr{margin-top:30px}
 html.cp:not(.dsk) body #view .tc .load .step,html.cp:not(.dsk) body #view .tc .load>input{height:46px}
 html.cp:not(.dsk) body #view .tc .lbx label{font-size:13px;line-height:16px}
-html.cp:not(.dsk) body #view .tc .set.saved{height:44px;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
+html.cp:not(.dsk) body #view .tc .set.saved{min-height:44px;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
 html.cp:not(.dsk) body #view .tc .set.saved .fsl b,html.cp:not(.dsk) body #view .tc .set.saved .fsl span{font-size:17px;line-height:20px}
 /* Kyle 27 Dec (FS18): finished sets have no bar. Black box = reps in reserve, then the load, "Set 1" and the tick. Two stand on a line, beside Remove and Add a set.
    A long set takes more width and moves the next one down. A tap on a set opens it: its number, which adds partials, is in there. Hold a set for a note on it. */
