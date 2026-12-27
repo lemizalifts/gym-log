@@ -21,9 +21,11 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
 
 ## How much to test and check
 
-- A normal change: run the tests of the changed code once. GitHub runs all the others. Do not repeat a test that passed on the same version. Repeat and widen the tests only for a change with high risk: saved data, the sheet, sign-in, security, or numbers that the coach gives.
-- Stay inside the task. Do not repair another fault that you see: list it in the pull request text, and another person or thread takes it.
-- At most two review rounds for a normal change. Then the reviewer lists what is still weak. High risk has no limit. A fault that makes the grade CONCERN still stops the merge.
+Rules 1 to 6 stay as they are, the break-it pass of rule 4 too.
+
+- A normal change: run the tests of the changed code once. GitHub runs all the others. Do not repeat a test that passed on the same version. Repeat and widen the tests only for a change with high risk: saved data, the sheet, sign-in, security, the release and deploy files, what can stop the app for everyone, or numbers that the coach gives.
+- Stay inside the task. Do not repair another fault that you see: list it in the pull request text, and another person or thread takes it. A possible security hole never goes in public text: tell the lead in private.
+- At most two review rounds to improve a normal change. Then the reviewer lists what is still weak. High risk has no limit. A new commit always gets its new grade (rule 2), on the difference only, and a fault that makes the grade CONCERN still stops the merge.
 
 ## Before a push
 
