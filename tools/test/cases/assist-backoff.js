@@ -18,6 +18,7 @@ const mut = D => { D.log.filter(r => r[26] === "Leg press (feet low)" && (r[0] =
     check(`${what}: after a good or easy back-off set the help never goes up`, t2.W <= t1.W && t3.W <= t1.W && (t2.W < t1.W || /keep this help/.test(t2.line)), [t1, t2, t3]);
     await h.ev(`settings.mtop = { [mk(rows.find(r => r.week === 2 && r.plain === ${N}))]: 32 }`); const cap = await go(30, [["1", "0"], ["4", "0", 32]]); await h.ev(`settings.mtop = {}`);
     check(`${what}: never more help than the machine's heaviest setting (32)`, cap.W === 32 && /hard: keep this help/.test(cap.line), cap);
+    const neg = await go(30, [["6", "1", -10]]), neg2 = await go(30, [["6", "1"], ["8", "2", -10]]); check(`${what}: a damaged load of -10 gives no number for the top set, and never negative help`, neg.bad === 1 && neg2.W > 30, [neg, neg2]);
     await h.ev(`settings.mtop = { [mk(rows.find(r => r.week === 2 && r.plain === ${N}))]: 20 }`); const old = await go(30, [["6", "1"]]); await h.ev(`settings.mtop = {}`);
     check(`${what}: a maximum under the help already used never makes the next set harder`, old.W === 30, old);
     const own = await go(30, [["6", "1"], ["8", "2", 30]]), more = await go(30, [["6", "1"], ["4", "0", 45]]);

@@ -150,7 +150,7 @@ window.GN_SESS = A => {
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
   // K (assistK) = an assisted machine: the work of a set is K - the help, so a lighter set has more help. 0 = the load is the work
-  const work = (x, z, K) => { const w = A.sLoad(x, z); return K && w != null ? K - w : w; };
+  const work = (x, z, K) => { const w = A.sLoad(x, z); return K && w != null && w >= 0 ? K - w : w; };
   const e1Of = (x, z, K) => { const w = work(x, z, K), r = +z.reps, q = qOf(z); return w > 0 && r >= A.e1Min() && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
     const K = A.assistK(x), z = x.s[0], w = work(x, z, K), r = +z.reps, e1 = e1Of(x, z, K), fam = A.e1Kind(x.plain);
