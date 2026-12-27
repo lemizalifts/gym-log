@@ -3322,11 +3322,13 @@ function coach0(x, raw) {
 const topOf = x => { const n = num((settings.mtop || {})[mk(x)]); return n > 0 ? n : null; };
 const capTop = (x, w) => { const t = !assistK(x) && topOf(x); return t && w > t ? t : w; };
 function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
-document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(boxKg(k, ev.target))); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
-// the maximum is being typed: a redraw now takes the box away, and the browser saves the half-typed number (10 of 100)
-const onTop = () => document.querySelector("[data-mtop]:focus");
-// ends as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
-const offTop = async () => { while (onTop()) await new Promise(r => { onTop().addEventListener("focusout", r); setTimeout(r, 400); }); };
+document.addEventListener("change", async ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(boxKg(k, ev.target))); const cardEl = ev.target.closest(".card[data-i]"); if (!cardEl) return;
+  const i = +cardEl.dataset.i; sessApi?.newTop(cardEl, card(rows[i], i));   // the load and the offer at once: the next tap can be Save. The rest of the card waits for that tap
+  await offTop(ev.target); if (cardEl.isConnected) keepTyped(cardEl, () => { cardEl.outerHTML = card(rows[i], i); }, rows[i]); }, true);
+// a redraw of the card takes away the box that is being typed in (the browser saves 10 of 100) and the button under a finger (the tap is lost)
+const onTop = () => sessApi ? sessApi.typing() : document.querySelector("[data-mtop]:focus");
+let tapT = 0;   // a tap lasts until its click, just after the finger is up; a press of over 1 s no longer counts
+const offTop = async el => { do await new Promise(r => setTimeout(r, 50)); while (tapT > Date.now() || onTop() && onTop() !== el); };   // el: Enter leaves the cursor in the box, and its number is complete
 // the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
 const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
 const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
@@ -6438,8 +6440,8 @@ window.addEventListener("keydown", ev => { const el = dateBox(ev); if (!el || ev
   if (dateTyped !== el && /^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) { dateTyped = el; dateWas = el.value; } }, true);
 window.addEventListener("change", ev => { if (dateTyped && ev.target === dateTyped) ev.stopImmediatePropagation(); }, true);
 window.addEventListener("focusout", ev => { if (!dateTyped || ev.target !== dateTyped) return; if (datePress) dateLeft = true; else dateDone(); }, true);
-window.addEventListener("pointerdown", () => { datePress = true; }, true);
-for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { datePress = false; if (dateLeft) setTimeout(() => { if (dateLeft) dateDone(); }, 60); }, true);
+window.addEventListener("pointerdown", () => { datePress = true; tapT = Date.now() + 1000; }, true);
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { datePress = false; tapT = Date.now() + 100; if (dateLeft) setTimeout(() => { if (dateLeft) dateDone(); }, 60); }, true);
 window.addEventListener("click", ev => { if (dateLeft && dateDone()) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
 /* Me hunt (Kyle 22 Dec): what a person types or pastes in Me is cleaned, or refused with the reason under the field, never
    saved as typed. */
@@ -7015,8 +7017,8 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
-  const logged = async kind => { await writeLog(x, kind); await offTop(); };
-  const rerender = (keep = true) => { if (route !== "train") return; onTop()?.blur(); trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
+  cardEl.querySelector("[data-mtop]:focus")?.blur();   // an iPhone leaves the cursor in the box when a button is tapped
+  const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; x._ld = null; render(); return;
@@ -7036,7 +7038,7 @@ document.addEventListener("click", async ev => {
   if (a === "fresh") {   // first time on this lift, logged 4+: how many were left? The real number goes in the RIR cell
     const k = x._fresh, v = +b.dataset.v; x._fresh = null;
     if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓, then Clear), then try single reps with more load until one feels like a real set of 10–15."; }
-    rerender(); await logged("sets"); rerender(); return;
+    rerender(); await writeLog(x, "sets"); await offTop(); rerender(); return;
   }
   if (a === "msetup") { x._setup = x._setup === "load" ? false : "load"; rerender(); return; }
   if (a === "fwdyes") { await swapForward(x); return; }
@@ -7087,7 +7089,7 @@ document.addEventListener("click", async ev => {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
-    rerender(false); await logged("all"); rerender(false); return;
+    rerender(false); await writeLog(x, "all"); await offTop(); rerender(); return;
   }
   if (a === "remove") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
@@ -7115,7 +7117,7 @@ document.addEventListener("click", async ev => {
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
       stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
-      rerender(); await logged("sets"); rerender(); return;
+      rerender(); await writeLog(x, "sets"); await offTop(); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
@@ -7133,7 +7135,7 @@ document.addEventListener("click", async ev => {
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
-    await logged("sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
+    await writeLog(x, "sets"); await offTop(); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
     return;
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];

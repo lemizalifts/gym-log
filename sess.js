@@ -217,6 +217,11 @@ window.GN_SESS = A => {
     if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el ? sv.key !== key : ev.target.closest?.(".mo-setab")) ev.stopPropagation(); return; }
     sv = el && { key, at, x: ev.clientX, y: ev.clientY };   // a tap somewhere else, such as RIR, starts afresh
   }, true);
+  // a new "Heaviest": the load on the card and the load on offer, as they will be drawn, without taking a box or Save away
+  const newTop = (c, html) => { const d = document.createElement("div"), L = "[data-a=load]"; d.innerHTML = html; c.querySelector(L).value = d.querySelector(L).value; const o = c.querySelector(".bump:has([data-w])"), b = d.querySelector(".bump:has([data-w])"); if (o) b ? o.replaceWith(b) : o.remove(); };
+  // the box on a Train card that has the cursor. Not when the sheet was read again and the card's place now holds another lift: that card must go at once
+  const typing = () => { const e = document.querySelector(".card[data-i] :is(input,select):focus"), c = e && e.closest(".card"), x = c && A.rows[c.dataset.i];
+    return x && +c.dataset.r === x.r && c.querySelector(".h2btn").textContent === A.nice(x.plain) ? e : null; };
   /* The motion of a saved set, from Save at t0 (the card is drawn again in between). Phone (FS18): the chosen number jumps up into the line and
      stamps, the load is typed beside it, then the tick. An open row and a PC: the tick lands like a stamp. */
   function saved(i, k, t0) { try {
@@ -249,5 +254,5 @@ window.GN_SESS = A => {
     requestAnimationFrame(at);
     setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
   }
-  return { saved, pb, card, under, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
+  return { saved, pb, card, under, newTop, typing, rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, restAlert: safe(restAlert) };
 };
