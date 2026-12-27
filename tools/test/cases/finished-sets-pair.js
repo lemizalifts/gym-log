@@ -22,6 +22,7 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   for (const w of [320, 402]) { const o = await put([S(250, 7)], w); check(`${w} px: one finished set is a lower row with 44 px taps on the set and the tick`, o[0].h === 34 && clean(o) && o[0].tap.every(([a, b], j) => b >= (j ? 43 : 25)), o); }
   { const o = await put(four.slice(0, 3)); check("three finished sets: a pair, then one whole line", lines(o) === 2 && o[2].h === 44 && ok44(o.slice(0, 2)), o); }
   { const o = await put([S(250, 7), {}, S(230, 8), S(230, 8)]); check("a set skipped in between: no half line with a hole", lines(o) === 3, o); }
+  const reps = () => h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.reps).join()`);
   // what a tap does is as before
   await put(four.slice(0, 2)); const row = k => `${C} .set[data-k="${k}"] `;
   await P.waitForTimeout(1600);
@@ -37,12 +38,12 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   await h.ev(`(setTag(mk(rows[+${JSON.stringify(C)}.match(/\\d+/)[0]]), "uni"), 1)`); await put([]); { const o = await put([S(40, 7, { side: "8/7" }), S(40, 7, { side: "8/7" })]); check("left and right reps: whole lines, not cut", lines(o) === 2 && o.every(z => z.tap[1][0] > 40) && clean(o), o); }
   await h.ev(`(setTag(mk(rows[+${JSON.stringify(C)}.match(/\\d+/)[0]]), "uni"), 1)`);   // off again
   // first check of PR 759: set 2 jumps up beside set 1 on Save, so the second tap of a double tap found Save of set 3 under it
-  for (const gap of [120, 250]) { await put([S(250, 7)]); await P.waitForTimeout(1200);
+  for (const [taps, gap] of [[2, 120], [2, 250], [2, 700], [4, 180]]) { await put([S(250, 7)]); await P.waitForTimeout(1200);
     for (const [k, n] of [[2, "6"], [1, "8"]]) { await P.fill(row(k) + "[data-a=reps]", n); await P.tap(row(k) + '[data-a=rir][data-v="1"]'); }
     const q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, row(1) + ".save");
-    await P.touchscreen.tap(...q); await P.waitForTimeout(gap); await P.touchscreen.tap(...q); await P.waitForTimeout(700);
-    const got = await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.reps).join()`), err = await P.evaluate(c => document.querySelectorAll(c + " .set .err").length, C);
-    check(`a double tap on Save, ${gap} ms: only that set is saved`, /^7,8,,/.test(got) && !err, [got, err]);
-    if (gap === 250) { await P.tap(row(2) + ".save"); await P.waitForTimeout(500); check("and the next set saves with its own tap", (await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s[2].reps`)) === "6"); } }
+    for (let j = 0; j < taps; j++) { await P.touchscreen.tap(...q); await P.waitForTimeout(gap); }
+    await P.waitForTimeout(400); const got = await reps(), err = await P.evaluate(c => document.querySelectorAll(c + " .set .err").length, C);
+    check(`${taps} taps on Save, ${gap} ms apart: only that set is saved`, /^7,8,,/.test(got) && !err, [got, err]); }
+  await P.waitForTimeout(1000); await P.tap(row(2) + ".save"); await P.waitForTimeout(400); check("and the next set saves with its own tap", /^7,8,6,/.test(await reps()));
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();
