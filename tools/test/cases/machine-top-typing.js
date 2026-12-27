@@ -36,4 +36,12 @@ const run = async mode => {
   const [a, b, c] = await Promise.all([leave("100", true), leave("100", false), set2()]);
   for (const [t, r] of [["", a], [", the cursor still in the box", b]]) check(`100 typed, then Today${t}: Today keeps its own header`, r.route === "today" && r.top === 100 && /today/i.test(r.head) && !r.errs.length, r);
   check("100 typed, then Save on set 2 with the cursor still in the box: set 2 reaches the sheet", c.top === 100 && c.sheet[1] === "12" && c.sheet[3] === "11" && !c.errs.length, c);
+  // a browser that sends no focusout for a box that is already gone: the last redraw of the save still comes
+  { const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true });
+    const i = await h.ev(`(() => { const x = dayRows(week, day).find(y => y.plain === ${JSON.stringify(EX)}); curEx = slideIx(dayRows(week, day), x); x._setup = "load"; render(); return rows.indexOf(x); })()`);
+    await h.page.evaluate(() => { const f = HTMLInputElement.prototype.addEventListener; HTMLInputElement.prototype.addEventListener = function (t, ...a) { if (t !== "focusout") f.call(this, t, ...a); }; });
+    await logSet(h, i, 0, 12, 2, 100); await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-mtop]`).focus(), i); await h.page.keyboard.type("100"); await until(h, "!saving.size"); await h.page.waitForTimeout(300);
+    await h.ev(`(() => { const f = trainHeader; window.__n = 0; trainHeader = () => { window.__n++; f(); }; })()`); await h.page.waitForTimeout(600); const wait = await h.ev("window.__n");
+    await h.page.keyboard.press("Tab"); await h.page.waitForTimeout(1500); const r = { wait, after: await h.ev("window.__n"), top: await h.ev(`topOf(rows[${i}])`), errs: h.errs.slice(0, 2) }; await h.browser.close();
+    check("no focusout from the browser: no redraw while typing, one after it, 100 saved", r.wait === 0 && r.after === 1 && r.top === 100 && !r.errs.length, r); }
 })();

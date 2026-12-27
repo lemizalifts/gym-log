@@ -7029,7 +7029,7 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
-  const logged = async kind => { await writeLog(x, kind); const t = onTop(); if (t) await new Promise(r => t.addEventListener("focusout", r, { once: true })); };   // draw as soon as the person leaves the box, before their next tap lands
+  const logged = async kind => { await writeLog(x, kind); const t = onTop(); if (t) await new Promise(r => { t.addEventListener("focusout", r); const i = setInterval(() => onTop() || r(clearInterval(i)), 400); }); };   // draw as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
   const rerender = (keep = true) => { if (route !== "train") return; onTop()?.blur(); trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
