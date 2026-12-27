@@ -1,1 +1,0 @@
-Assisted machines: one wrong number in an old session (300 for 30) no longer changes the help the coach suggests.
