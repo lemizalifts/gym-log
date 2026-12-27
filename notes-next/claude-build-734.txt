@@ -1,1 +1,0 @@
-When you save a set of the same lift on two devices at almost the same moment, both sets are now kept.
