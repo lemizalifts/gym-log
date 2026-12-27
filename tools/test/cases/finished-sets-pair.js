@@ -35,5 +35,14 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
   await P.tap(row(1) + ".fsl"); await P.waitForTimeout(200); const op = await P.evaluate(([a, b]) => [a, b].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.width, r.height]; }), [row(0), row(1) + ".rir"]);
   check("a tap on a set opens its boxes on a whole line", op[0][0] > 380 && op[1][0] > 200, op);
   await h.ev(`(setTag(mk(rows[+${JSON.stringify(C)}.match(/\\d+/)[0]]), "uni"), 1)`); await put([]); { const o = await put([S(40, 7, { side: "8/7" }), S(40, 7, { side: "8/7" })]); check("left and right reps: whole lines, not cut", lines(o) === 2 && o.every(z => z.tap[1][0] > 40) && clean(o), o); }
+  await h.ev(`(setTag(mk(rows[+${JSON.stringify(C)}.match(/\\d+/)[0]]), "uni"), 1)`);   // off again
+  // first check of PR 759: set 2 jumps up beside set 1 on Save, so the second tap of a double tap found Save of set 3 under it
+  for (const gap of [120, 250]) { await put([S(250, 7)]); await P.waitForTimeout(1200);
+    for (const [k, n] of [[2, "6"], [1, "8"]]) { await P.fill(row(k) + "[data-a=reps]", n); await P.tap(row(k) + '[data-a=rir][data-v="1"]'); }
+    const q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, row(1) + ".save");
+    await P.touchscreen.tap(...q); await P.waitForTimeout(gap); await P.touchscreen.tap(...q); await P.waitForTimeout(700);
+    const got = await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.reps).join()`), err = await P.evaluate(c => document.querySelectorAll(c + " .set .err").length, C);
+    check(`a double tap on Save, ${gap} ms: only that set is saved`, /^7,8,,/.test(got) && !err, [got, err]);
+    if (gap === 250) { await P.tap(row(2) + ".save"); await P.waitForTimeout(500); check("and the next set saves with its own tap", (await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s[2].reps`)) === "6"); } }
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();
