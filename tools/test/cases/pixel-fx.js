@@ -1,5 +1,5 @@
 /* 1.219.0 (Kyle 19 Dec, FK3): a session with every planned set saved shows the recap only after Finish, so this test taps it (gl.fin). Deliberate spec change. */
-/* Pixel effects of the game layer (lab 2 picks): pfx.js loads on first use; streak fire (PX8, PX9), new-best slam (PX1). */
+/* Pixel effects of the game layer (lab 2 picks): pfx.js loads on first use; streak fire (PX8, PX9). The new-best slam (PX1) went on 27 Dec (Kyle): new-best-tag.js. */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); };
@@ -22,12 +22,6 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
 
   h = await open({ now: '2026-12-15T17:00:00', hash: '#train' });
   await h.ev('week = 1; day = "D1"; curEx = 0; render()'); await h.page.waitForTimeout(300);
-  const i = await h.ev('rows.indexOf(dayRows(1, "D1")[0])');
-  await h.ev(`pbFx(${i}); 1`); await h.page.waitForTimeout(700);
-  check('new best: the pixel slam plays over the card', await h.page.evaluate(inked, 'canvas.pfxfly') > 100);
-  if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-pb.png' });
-  await h.page.waitForTimeout(1600);
-  check('and removes itself', await h.page.evaluate(() => !document.querySelector('canvas.pfxfly')));
   // batch D2
   check('no orb, coin, fireflies or toast flourish (see in app first)', await h.ev('typeof orbFx === "undefined" && typeof fireflyFx === "undefined"'));
   check('aurora only from 100 sessions', await h.ev('auroraHead() === ""'));
