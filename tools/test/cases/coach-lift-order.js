@@ -11,7 +11,7 @@ const { open, check } = require("../lib.js");
     const T = (w, hh) => isoDay(new Date(start.getTime() + ((w - 1) * 7 + dayOff("D2", w)) * 864e5 + 432e5)) + "T" + hh; rows = [];
     o.hist.forEach((z, i) => { rows.push(mk(P, i + 1, z.sets, z.at === "" ? "" : T(i + 1, "17:30"), z.f)); if (z.other) rows.push(mk(z.other, i + 1, Array.from({ length: z.n || 3 }, () => [15, 10, 0]), z.at === "" ? "" : T(i + 1, z.after ? "17:50" : "17:10"))); });
     const w = o.hist.length + 1, x = mk(P, w, [], ""), y = mk(H, w, o.done ? [[15, 10, 0], [15, 9, 0], [15, 8, 0]] : [], o.done ? T(w, "17:10") : ""); rows.push(...(o.second ? [y, x] : [x, y]));
-    settings.ill = o.ill || null; settings.hold = o.hold ? "2026-12-20" : ""; biasCache = null; r3Memo = null; gapMemo = null; const c = coach(x); return { load: c.load, reps: c.reps, why: c.why, ahead: rows.filter(v => v.plain === P).map(v => typeof aheadN === "function" ? aheadN(v) : 0) }; }`);
+    settings.ill = o.ill || null; settings.hold = o.hold ? "2026-12-20" : ""; biasCache = null; r3Memo = null; gapMemo = null; const c = coach(x); return { load: c.load, reps: c.reps, why: c.why, ahead: rows.filter(v => v.plain === P).map(v => typeof ORD === "undefined" ? 0 : ORD.aheadN(v)) }; }`);
   const sim = o => h.ev(`JSON.stringify(SIM(${JSON.stringify(o)}))`).then(JSON.parse), H = "DB hammer curl";
   const S = (a, w = 50) => a.map(r => [w, r, 0]), first = { sets: S([15, 14, 12]) }, late = (a, o = {}) => ({ sets: S(a, o.w), other: H, ...o });
 
@@ -29,7 +29,7 @@ const { open, check } = require("../lib.js");
   check("a week that becomes a deload week keeps no order text", /^Deload/.test(dl) && !/other sets/.test(dl), dl);
 
   // what must stay as it was
-  const old = async o => { await h.ev(`window._so = sameOrder; sameOrder = (x, ss) => { x._late = null; return ss; }`); const v = await sim(o); await h.ev(`sameOrder = window._so`); return v; };
+  const old = async o => { await h.ev(`window._so = ORD.same; ORD.same = (x, ss) => { x._late = null; return ss; }`); const v = await sim(o); await h.ev(`ORD.same = window._so`); return v; };
   for (const [name, o] of Object.entries({
     "the lift is second today too": { second: true, hist: [first, late([10, 8, 7]), late([9, 8, 7])] },
     "hammer curls were done first today": { done: true, hist: [first, late([10, 8, 7]), late([9, 8, 7])] },

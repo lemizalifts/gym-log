@@ -1541,7 +1541,7 @@ addEventListener("hashchange", guideEnd);   // here, not in guide.js: it must ru
    never breaks inside a word, so its size steps down until every word fits on its line (to 18 px, then the buttons
    beside it move under it); a wide table
    scrolls sideways inside its card instead of being cut off (WCAG 1.4.10; a11y hunt 22 Dec). */
-let fitQ = 0, fitT = 0, fitKey = "";
+let fitQ = 0, fitT = 0;
 function fitTitle() {
   fitT = 0; const h = document.querySelector("#top h1"); if (!h) return;
   const key = h.textContent + "|" + innerWidth + "|" + (document.documentElement.dataset.ts || "") + "|" + document.fonts?.status;
@@ -3193,43 +3193,13 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
   return out;
 }
 const repsTxt = t => new Set(t).size > 1 ? t.join(", ") : t[0];   // "10, 9, 8", or one number when every set has the same target
-/* Exercise order (Kyle, 27 Dec: preacher curls after hammer curls). The same lift gives fewer reps later in the session (Simao 2005,
-   PMID 15705026; 2007, PMID 17313265; the size for one lift is not known, so nothing is converted). aheadN = sets done before it that
-   day on other lifts with the same main muscle: by the "Done at" stamps, and for a lift not started yet the sets logged so far plus the
-   planned ones above it. null = not known. */
-const mainMus = x => { const e = (D.lib || []).find(v => v && v[0] === x.plain); return e ? libCredOf(e).flatMap((c, k) => c >= 1 ? [k] : []) : []; };
-function aheadN(x) {
-  const m = mainMus(x), t = loggedSets(x) ? atMs(x) : 0; if (!m.length || t == null) return null;
-  const rs = dayRows(x.week, x.day), i = rs.indexOf(x); let n = 0;
-  for (const [k, y] of rs.entries()) {
-    if (y === x || y.plain === x.plain || y.lpd === "skip" || !mainMus(y).some(g => m.includes(g))) continue;
-    const d = loggedSets(y), u = atMs(y);
-    if (t) { if (d && u == null) return null; if (d && u < t && t - u < dayMs / 2) n += d; } else n += d || (k < i ? y.sets : 0);
-  }
-  return n;
-}
-/* Sessions that came after 2+ more of those sets than today's lift does are left out when they were weaker, at the same load, than the
-   newest session that did not (21 days at most). Another load, pain, a form or range flag, 0 reps, or a session back after illness or a break, on either side: the normal rules decide,
-   and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
-function sameOrder(x, ss, c) {
-  if (ss.length < 2 || holdOn()) return ss;
-  const n = aheadN(x), N = n == null ? [] : ss.map(aheadN), late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
-  const odd = y => /\bP\d/.test(y.flag) || techOf(y.flag).length || illSess(y) || gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0); if (!ok || odd(ok) || dnum(x) - dnum(ok) > 21) return ss;
-  const o = c(ok), kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || l.Lw !== o.Lw; });
-  if (odd(kept[0]) || c(kept[0]).cap < o.cap) return ss;
-  if (kept[0] !== ss[0]) x._late = kept[0]; return kept;
-}
 /* Normal progress the coach adds to the last session's strength (Rulebook P16): up to 1% a week for a new lifter, 0.4% at 1 to 3 years,
    0.25% from 3 years. Under 18 counts as new. Counted by the days between the two sessions, and never more than one week's worth.
    It starts at once in a running block (Kyle, 25 Dec), so COACH_V stays 1. */
 const GROW_WK = { new: 0.01, int: 0.004, adv: 0.0025 };
 const growOf = (x, p) => 1 + GROW_WK[u18() ? "new" : expLevel()] * Math.max(0, Math.min(1, (dnum(x) - dnum(p)) / 7));
 // nothing the coach gives is over the machine's heaviest setting, also when last time's load was (a maximum typed later, another gym). The reps stay: less load at the same reps is never harder
-function coach(x) {
-  const co = coach1(x), w = capTop(x, co.load);
-  if (x._late && co.why) { const d = sessDate(x._late), y = co.why.replace("last time", d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first"; }
-  return w === co.load ? co : { ...co, load: w, top: true };
-}
+function coach(x) { const co = coach1(x), w = capTop(x, co.load); ORD.say(x, co); return w === co.load ? co : { ...co, load: w, top: true }; }
 function coach1(x) {
   const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
@@ -3237,8 +3207,7 @@ function coach1(x) {
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x, raw) {
-  x._late = null;
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sameOrder(x, sessionsOf(x).filter(y => !isDlRow(y)), y => capOf(y, t, bwLift(x) ? bwNow() || bwAt() : 0)).map(lbRow);
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => capOf(y, t, bwLift(x) ? bwNow() || bwAt() : 0)).map(lbRow);
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
@@ -3769,7 +3738,7 @@ const machPick = x => `<label class="sides vsel"><span>Machine</span><select dat
 const machNew = x => x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
       <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : "";
 function eqBox(x) {
-  const k = mk(x), T = tagsOf(k), ta = isTA(x), sd = machOf(k).sides, plates = T.includes("plate");
+  const k = mk(x), T = tagsOf(k), ta = isTA(x), plates = T.includes("plate");
   return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr && !pickTop(x) ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
     <div class="chips sm eqtags">${EQTAGS.map(([t, l]) => `<button type="button" data-a="eqtag" data-v="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
@@ -4213,7 +4182,7 @@ function setLine(x, k) {
 }
 function card(x, i) {
   machSet(x);
-  const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsNow(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
+  const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsNow(x.name);
   const p = planOf(x), rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
   // 3 or more modifier badges show as icon tiles; morph = the fold or unfold animation after a drawer change crossed 3
   const nb = mods.length + (ss && !inSS ? 1 : 0), morph = modMorph && modMorph.r === x.r ? modMorph.dir : "";
@@ -4230,7 +4199,7 @@ function card(x, i) {
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null, swC = capTop(x, sw0);   // ptWW: found with Find my working weight
   const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (v => +v > capTop(x, +v) ? kgTxt(mk(x), topOf(x)) : v)(last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), swC) : "")));
-  const wu = warmup(x, num(loadVal)), uni = isUni(x);
+  const uni = isUni(x);
   // Kyle 22 Dec (TC3 C): what a set needs is above the sets, the tools are under them. A setup box opened from the load row stays there.
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
   const boxes = `${needsSetup(x) && (!(machOf(mk(x)).unit || lbv(mk(x)) && machOf(mk(x)).step) || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}`, boxTop = x._setup === "load";
@@ -6996,7 +6965,7 @@ document.addEventListener("click", async ev => {
     if (!rsApi) { if (rsLoad.tap) return; const w = pWeek; rsLoad.tap = true; await rsLoad(); rsLoad.tap = false; if (rsApi && pWeek !== w) return; }   // the week can change while the file loads
     if (!rsApi) { flash(b.parentElement, "The suggestions did not load. Try again when you are online."); return; }
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
-    for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
+    for (const [k, [, , dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
     rvSets(); render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length) ls.set("gl.cache", D); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
@@ -8801,6 +8770,8 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
   return { use: list.slice(0, 2), building: list.length < 2 };
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
+// exercise order (end of gates.js); an older saved page has none: then order changes nothing
+const ORD = window.GN_ORDER ? GN_ORDER({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate }) : { same: (x, ss) => ss, say() {} };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
@@ -9601,7 +9572,7 @@ function matchEx(sentence, rs) {
   return bs >= 0.6 ? best : null;
 }
 function voicePlan(text) {
-  const rs = dayRows(week, day), out = new Map(); let lastX = null; const rest = [];
+  const rs = dayRows(week, day), out = new Map(), rest = [];
   for (const sn of text.split(/[.!?]+\s*|\n+/).map(t => t.trim()).filter(Boolean)) { const x = matchEx(sn, rs); if (x) out.set(x, [...(out.get(x) || []), sn]); else rest.push(sn); }
   return { out, rest };
 }
@@ -10674,7 +10645,6 @@ const ISSUE_TYPES = [["pain", "Active pain"], ["past", "Past surgery or fracture
 /* 1.36.0: an area can have several kinds at once (e.g. active pain from stiffness = pain + asym). settings.issueType[area]
    is a list (older phones saved one kind as text: read as a list of one). "Other" kind and "Other" area each have a note. */
 const issueKinds = k => { const v = (settings.issueType || {})[k]; return Array.isArray(v) ? v : [v || "pain"]; };
-const issueType = k => issueKinds(k)[0];
 const painIssues = list => (list || []).filter(k => issueKinds(k).includes("pain"));
 const issOther = () => Object.assign({ type: settings.issueNote && !/collarbone/i.test(settings.issueNote) ? settings.issueNote : "", where: "" }, settings.issueOther || {});
 let issSel = new Set();   // kinds picked above "Where?" (select all that apply); empty = Where stays hidden
