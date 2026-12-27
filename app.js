@@ -3137,7 +3137,7 @@ function blockStart(x, lo, hi, t) {
   const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.bw) : a, -Infinity), nS = y => y.s.filter(z => repsOf(z) > 0).length, hard = y => y.s.some(z => repsOf(z) > 0 && rirOf(z, t) < 3);
   const dl = all[1] && all[0].bw === endW && (nS(all[0]) <= nS(all[1]) * 0.75 || (!hard(all[0]) && hard(all[1])));
   // a load typed wrong (1000 for 100) is not a base: the same test as inside a block (loadTypo), against the nearest other session
-  const typo = (y, i, A) => { const o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !!o && !painHi(y) && rowTypo(y, o, K) && !(o2 && !rowTypo(y, o2, K)); };
+  const typo = (y, i, A) => { const o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !!o && rowTypo(y, o, K) && !(o2 && !rowTypo(y, o2, K)); };
   const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
   const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
   if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
@@ -3212,10 +3212,11 @@ function coach0(x) {
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
-  // not a typo: a load back near the one two sessions ago (the typo was the session before), or a jump from the lighter intro week
-  const K = assistK(x), ses = full, typo = ses.length >= 2 && ses[1].week >= 1 && rowTypo(ses[0], ses[1], K)
-    && !(ses[2] && !rowTypo(ses[0], ses[2], K));
-  if (typo) p = ses[1];
+  // not a typo: a load back near the one two sessions ago (the typo was the session before), or a jump from the lighter intro week.
+  // With pain 3+ the session before must never be harder than the coach's own answer: only when every set is that far up and set 1 reached the range, and never on an assisted machine
+  const K = assistK(x), typo = full[1]?.week >= 1 && rowTypo(full[0], full[1], K) && (!painHi(p) || !K && repsOf(p.s[0]) >= lo && p.s.every(z => z.reps === "" || loadTypo(sLoad(p, z), num(full[1].load))))
+    && !(full[2] && !rowTypo(full[0], full[2], K));
+  if (typo) p = full[1];
   const L = num(p.load), st = stepFor(x, L);
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
   let sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
@@ -3238,8 +3239,8 @@ function coach0(x) {
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
-  const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
-  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `${pain ? "Pain last time · hold, or use the first alternative" : "Hold"} · last time's ${fmtL(mk(x), num(ses[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
+  const pain = /\bP([4-9]|10)\b/.test(p0.flag);
+  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `${pain ? "Pain last time · hold, or use the first alternative" : "Hold"} · last time's ${fmtL(mk(x), num(full[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
   const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1], K) && rowTypo(y, hs[i - 1], K))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
   if (!hist.length && !miss) return few && (L > 0 || B > 0) ? { load: L, reps: lo, t, why: "Hold · your next set of 3 or more reps sets the load" } : { none: true, reps: lo, hi, t };
