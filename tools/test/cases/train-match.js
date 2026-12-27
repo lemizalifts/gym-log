@@ -14,9 +14,12 @@ const NOW = "2026-12-23T09:00:00", LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, 
   check("closed coach box: load, short reason, last week, Grade, warm-up, More", /90 kg/.test(shut) && /Last (week|time)/.test(shut) && /Grade C/i.test(shut) && /Warm-up/i.test(shut) && /More$/i.test(shut) && !/Research/.test(shut), shut);
   check("the plate row waits for More", !await vis(".plates"));
   await P.fill(`${C} [data-k="1"] [data-a=reps]`, "7"); await tap("[data-a=more]");
-  check("More shows the plates and the research label", await vis(".plates") && /Research · grade C/i.test(await txt(".coach")), await txt(".coach"));
+  check("More shows the plates; the grade needs no more words", await vis(".plates") && !/Research/i.test(await txt(".coach")) && /Grade C/.test(await txt(".coach")), await txt(".coach"));
   check("reps typed before the tap stay", await P.inputValue(`${C} [data-k="1"] [data-a=reps]`) === "7");
-  await tap("[data-a=more]"); check("and Less closes it", !await vis(".plates")); await P.fill(`${C} [data-k="1"] [data-a=reps]`, "");
+  await tap("[data-a=more]"); check("and Less closes it", !await vis(".plates"));
+  // Kyle 27 Dec: More only added the word Research: it shows only when the lift has a plate row
+  const bare = await P.evaluate(c => { const C = document.querySelector(c), p = C.querySelector(".plates"), n = p.nextSibling, d = p.parentNode, on = s => { const e = C.querySelector(s); return !!e && !!e.offsetWidth; }, a = [on(".morebtn"), on(".why .xt")]; p.remove(); const b = [on(".morebtn"), on(".why .xt")]; d.insertBefore(p, n); return [...a, ...b]; }, C);
+  check("no plate row: no More, and the coach says all of its reason", bare.join() === "true,false,false,true", bare);
 
   check("before a set: no flag buttons and no clear hint, Pain is one tap", !await vis(".chips.flags") && !await vis(".hint") && await vis(".tfoot [data-a=fP]"));
   await tap(".tfoot [data-a=fP]"); check("Pain opens its box", await vis(".painbox:not(.fatbox)")); await tap(".tfoot [data-a=fP]");
