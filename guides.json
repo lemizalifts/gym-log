@@ -24,7 +24,7 @@
   ["#deck .card[data-i] [data-a=msetup]", "New machine? Tap Load ✎ and pick how it displays the weight: kg, lb or a pin number. Always type what the machine shows."],
   ["#deck .card[data-i] [data-a=setupedit]", "Save your seat, pad and handle positions here, or a short note. They show on this card each time you do the lift."],
   ["#deck .card[data-i] details.eqbox", "Equipment says how the lift is done. If your gym has two machines for it, save each one here. Each keeps its own numbers and coach history."],
-  ["#deck .card[data-i] .notes", "Machine busy? Tap Swap… to pick another exercise for the same muscles."],
+  ["#deck .card[data-i] [data-a=swap]", "Machine busy? Tap Swap to pick another exercise for the same muscles."],
   ["#top [data-act=tools]", "Short on time or low on energy? Tap here to fit the session to your day. The app trims the least important sets first, so the main lift stays whole."]
  ],
  "plan/week": [
