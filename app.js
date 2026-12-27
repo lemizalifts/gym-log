@@ -4164,7 +4164,7 @@ function setLine(x, k) {
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
   const extra = [partTxt(s.part), rp && `+${rp} rest-pause`, s.v && s.v !== "str" && esc(varLabel(s.v))].filter(Boolean).join(", ");
-  return `<button type="button" class="fsl" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}"><b>${esc(txt)}</b><span>${rir}</span><small>${extra}</small></button>`;
+  return `<button type="button" class="fsl" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<small data-r="${rir}">${extra}</small></button>`;
 }
 function card(x, i) {
   machSet(x);
@@ -4205,6 +4205,8 @@ function card(x, i) {
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${lbv(mk(x)) ? fmtL(mk(x), co.load) : fmtKg(co.load) + " kg"} total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   ${boxTop ? boxes : ""}${machOf(mk(x)).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
   <div class="sh"><span>Set</span><span style="text-align:center">${sessApi && sessApi.hold(x) ? "Seconds" : "Reps"}${uni ? " L · R" : ""}</span><span style="text-align:center">Reps in reserve</span>${moGst() ? `<span class="mo-gstc">${esc(moGst().name)}</span>` : ""}<span></span></div>`;
+  const adj = setAdj(x), up = ph && !moGst() && x.s[0].reps !== "" && failK(x) && trSetOpen !== x.r + "|0";   // Kyle 27 Dec (FS18): beside the finished sets, under them while set 1 is open
+  if (up) h += adj;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     const nosv = saved && failK(x) === k;
@@ -4215,7 +4217,7 @@ function card(x, i) {
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
   if (moGst()) h += `<p class="mo-gstn">${esc(moGst().name)}'s sets are kept only on this phone for today and are never written to your sheet.</p>`;
-  h += setAdj(x);
+  if (!up) h += adj;
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
   const bp = x._bump, w = bp && capTop(x, bp.w);   // x._bump stays as it is: the maximum can be typed or corrected after the set
@@ -4586,7 +4588,7 @@ const uiSave = () => ls.set("gl.ui", { week, day, ex: curEx, on: isoDay(today0()
    first time the lifting Train screen opens. Train works without it; the cards draw again once it is in (unless sets are typed). */
 let sessApi = null;
 const sessLoad = () => sessLoad.p || (sessLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "sess.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_SESS_V)) { sessLoad.p = null; s.remove(); return res(); } try { sessApi = window.GN_SESS({ e1Min, $, esc, num, setReps, r3Load, gapLoad, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, boxKg, setBox, mk, lastOf, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, audioInit, beep, haptic, quickMsg, saveSettings, render,
+  s.onload = () => { if (lazyStale(window.GN_SESS_V)) { sessLoad.p = null; s.remove(); return res(); } try { sessApi = window.GN_SESS({ e1Min, $, esc, num, setReps, r3Load, gapLoad, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, boxKg, setBox, mk, lastOf, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, celebrate, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, audioInit, beep, haptic, quickMsg, saveSettings, render,
     capTop, assistK,
     get settings() { return settings; }, get rows() { return rows; }, get week() { return week; }, ssNext, isDlRow, isAssist, isUni, failDue, fmtRir, restKey }); if (route === "train" && !typedUnsaved()) render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { sessLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
@@ -7079,7 +7081,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
   if (a === "setopen") {
-    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen");
+    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen"); if (setEl.dataset.k === "0") { const b = setEl.previousElementSibling; if (b?.matches(".mo-setab")) { const l = [...cardEl.querySelectorAll(".set")].pop(); (l.closest(".mo-setw") || l).after(b); } }
     setEl.querySelector(".rir .on, .rir button")?.focus({ preventScroll: true }); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
@@ -7973,12 +7975,7 @@ document.addEventListener("input", ev => {
 });
 
 /* the tick lands like a stamp on the set that was saved just now */
-function savedFx(i, k, t0) {
-  const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
-  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }   // PX36 orb burst removed in 1.120.0 (Kyle 16 Dec)
-}
-/* a set that makes a new best gets a sticker beside the Save button of that set, now a tick (Kyle 27 Dec), clear of the next set. The sticker sits above the page,
-   so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
+const savedFx = (...a) => reduceMotion || sessApi?.saved(...a);   // sess.js
 /* ===== Pixel effects, game layer only (streaks, badges, cards, session end). pfx.js loads on first use.
    pfxPlay(canvas, name, options, cfg) draws one pixelfx effect; cfg: ramp (brand colour), scale (css px per effect px),
    smooth (soft look), loop, speed, onEnd. pfxAt(el, ...) plays a one-shot centred over an element and removes itself. ===== */
@@ -8059,20 +8056,7 @@ function streakFire(n) {
   return n >= 12 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
     : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 11) / 11 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 11) / 11 * 14)}}' aria-hidden="true"></canvas>`;
 }
-function pbFx(i, k) {
-  const el = document.createElement("div"); el.hidden = true;
-  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
-  document.body.append(el); haptic("ok");
-  const at = () => {   // each frame: the card is drawn again and moves up after the save
-    if (!el.isConnected) return; requestAnimationFrame(at);
-    const b = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"] .save`); if (!b || !b.offsetWidth) return;
-    const row = b.closest(".set"), r = b.getBoundingClientRect(), z = row.getBoundingClientRect().width / row.offsetWidth;   // z: larger text zooms the page
-    el.style.right = (document.documentElement.clientWidth - r.left - r.width / 2) / z + b.offsetWidth / 2 + 6 + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - 14) + "px";
-    if (el.hidden) { el.hidden = false; celebrate(el, 18); }
-  };
-  requestAnimationFrame(at);
-  setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
-}
+const pbFx = (i, k) => sessApi?.pb(i, k, reduceMotion);
 /* import.js (app split plan): loaded on first use. impApi is null until then. */
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {

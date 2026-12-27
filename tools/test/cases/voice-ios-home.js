@@ -13,7 +13,7 @@ async function look(ua, home) {
   const f = await p.evaluate(() => ({ btn: !!document.querySelector('#fbsheet [data-a=fbmic]'), text: document.querySelector('#fbsheet').innerText, ph: document.getElementById('fbtext').placeholder }));
   await p.evaluate(() => document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on')));
   await h.ev(`exLoad().then(() => { rows[+document.querySelector('.card[data-i]').dataset.i].s[0].reps = '8'; render(); return 1; })`); await p.waitForTimeout(400);
-  const nb = await p.$('.card[data-i] .set.saved .n'); await nb.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); const bb = await nb.boundingBox();
+  const nb = await p.$('.card[data-i] .set.saved .fsl'); await nb.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); const bb = await nb.boundingBox();
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(400);
   const n = await p.evaluate(() => ({ open: !!document.querySelector('#exvoice.on'), btn: !!document.querySelector('#exvoice [data-xa=vnmic]'), box: !!document.getElementById('exvtext'), text: document.getElementById('exvoice')?.innerText || '' }));
   const row = await h.ev(`/Speak instead of typing/.test(accRows())`), last = await h.ev(`/Screen readers/.test(accRows())`);
