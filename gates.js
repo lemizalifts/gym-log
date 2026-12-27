@@ -68,6 +68,24 @@ function orderOf(A) {
     if (!x._late || !co.why) return;
     const d = A.sessDate(x._late), y = co.why.replace("last time", d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
   }
-  return { aheadN, same, say };
+  /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
+     A lifter loses reps from set to set: 10, 8, 7 at one load is normal
+     (Hypertrophy 6.2), and with enough rest a set loses 1 to 2 reps at the same reserve (Hypertrophy 1.8).
+     How many reps this lift loses by set 2, 3 ...: reps + reserve against set 1 at the same load, mean of the last 3 sessions.
+     The start value for every lifter, 1 rep a set, counts as 2 more sessions, so each lifter's own sets soon outweigh it. */
+  function drops(x) {
+    const rg = String(A.range(x.reps)), ss = A.sessionsOf(x).filter(y => !A.isDlRow(y) && String(A.range(y.reps)) === rg).slice(0, 3), out = [0];   // a light day (12-15) says nothing about a heavy one (3-5)
+    for (let k = 1; k < 5; k++) {
+      let sum = 2 * k, n = 2;
+      for (const y of ss) {
+        const [a, b] = [y.s[0], y.s[k]].map(z => z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null);
+        if (!a || !b || a.w !== b.w) continue;
+        sum += Math.max(0, Math.min(3 * k, a.r - b.r)); n++;
+      }
+      out.push(Math.max(out[k - 1], Math.round(sum / n)));
+    }
+    return out;
+  }
+  return { aheadN, same, say, drops };
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
