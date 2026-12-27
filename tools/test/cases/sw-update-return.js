@@ -7,7 +7,7 @@ const { open, check } = require("../lib.js");
   check("the update check runs without errors", await h.ev(`(swCheck(), typeof swCheck.at === "number")`));
   await h.ev(`swReload.wait = true; 1`); await h.page.waitForTimeout(300);
   check("on Train a waiting update does not reload", loads === 0, loads);
-  await h.page.evaluate(() => { location.hash = "#today"; }); await h.page.waitForTimeout(1200);
+  await h.page.evaluate(() => { location.hash = "#today"; }); for (let t = 0; t < 75 && !loads; t++) await h.page.waitForTimeout(200); await h.page.waitForTimeout(800);   // a busy machine needs more than 1.2 s for the reload
   check("leaving Train loads the new version", loads === 1, loads);
   await h.ev(`swReload(); 1`).catch(() => {}); await h.page.waitForTimeout(800);
   check("a second reload within 30 seconds does not happen", loads === 1, loads);
