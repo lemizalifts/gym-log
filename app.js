@@ -3344,7 +3344,7 @@ document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; i
 // the maximum is being typed: a redraw now takes the box away, and the browser saves the half-typed number (10 of 100)
 const onTop = () => document.querySelector("[data-mtop]:focus");
 // ends as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
-const offTop = async () => { for (let t; t = onTop();) await new Promise(r => { t.addEventListener("focusout", r); setTimeout(r, 400); }); };
+const offTop = async () => { while (onTop()) await new Promise(r => { onTop().addEventListener("focusout", r); setTimeout(r, 400); }); };
 // the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
 const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
 const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
@@ -10797,7 +10797,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); await offTop(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;

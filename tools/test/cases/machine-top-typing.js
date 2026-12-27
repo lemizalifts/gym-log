@@ -50,7 +50,7 @@ const run = async mode => {
     const i = await h.ev(`(() => { const x = dayRows(week, day).find(y => y.plain === ${JSON.stringify(EX)}); curEx = slideIx(dayRows(week, day), x); x._setup = "load"; render(); return rows.indexOf(x); })()`);
     await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-mtop]`).focus(), i); await h.page.keyboard.type("10");
     await h.ev(`(() => { const f = render; window.__n = 0; render = () => { window.__n++; f(); }; D.cardio = undefined; loadCardio(); })()`); await until(h, "D.cardio !== undefined"); await h.page.waitForTimeout(600);
-    const r = { mid: await h.ev(`topOf(rows[${i}])`), wait: await h.ev("window.__n") }; await h.page.keyboard.type("0"); await h.page.keyboard.press("Tab"); await until(h, "!cdLoading"); await h.page.waitForTimeout(500);
+    const r = { mid: await h.ev(`topOf(rows[${i}])`), wait: await h.ev("window.__n"), free: await h.ev("!cdLoading") }; await h.page.keyboard.type("0"); await h.page.keyboard.press("Tab"); await until(h, "!cdLoading"); await h.page.waitForTimeout(500);
     Object.assign(r, { after: await h.ev("window.__n"), top: await h.ev(`topOf(rows[${i}])`), errs: h.errs.slice(0, 2) }); await h.browser.close();
-    check("100 typed while the cardio sessions load: 100 is saved, and Train is drawn after it", r.mid === null && r.wait === 0 && r.after >= 1 && r.top === 100 && !r.errs.length, r); }
+    check("100 typed while the cardio sessions load: 100 is saved, Train is drawn after it, and a newer read can start", r.mid === null && r.free && r.wait === 0 && r.after >= 1 && r.top === 100 && !r.errs.length, r); }
 })();
