@@ -7141,7 +7141,7 @@ document.addEventListener("click", async ev => {
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: hs ? hs.join("/") : "" };
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
-    audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
+    audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
     const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
@@ -7990,12 +7990,12 @@ function savedFx(i, k, t0) {
   const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
   const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }   // PX36 orb burst removed in 1.120.0 (Kyle 16 Dec)
 }
-/* a set that makes a new best gets a sticker slapped on its card (motion lab E2). The sticker sits above the page,
+/* a set that makes a new best gets a sticker beside the Save button of that set, now a tick (Kyle 27 Dec), clear of the next set. The sticker sits above the page,
    so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
-/* ===== Pixel effects, game layer only (new bests, streaks, badges, cards, session end). pfx.js loads on first use.
+/* ===== Pixel effects, game layer only (streaks, badges, cards, session end). pfx.js loads on first use.
    pfxPlay(canvas, name, options, cfg) draws one pixelfx effect; cfg: ramp (brand colour), scale (css px per effect px),
    smooth (soft look), loop, speed, onEnd. pfxAt(el, ...) plays a one-shot centred over an element and removes itself. ===== */
-const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], pink: ["#16020a", "#4a0626", "#a8124e", "#FF2E7E", "#ff8ab4", "#ffe0ec"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"], mono: ["#0e0e0e", "#3a3833", "#7a756c", "#b9b3a6", "#ECE8DF", "#ffffff"] };
+const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"] };
 let pfxWait = null;
 function pfxLoad() {
   return pfxWait || (pfxWait = new Promise((ok, no) => { if (window.GNPFX) return ok();
@@ -8072,13 +8072,18 @@ function streakFire(n) {
   return n >= 12 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
     : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 11) / 11 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 11) / 11 * 14)}}' aria-hidden="true"></canvas>`;
 }
-function pbFx(i) {
-  const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
-  const r = card.getBoundingClientRect(), el = document.createElement("div");
+function pbFx(i, k) {
+  const el = document.createElement("div"); el.hidden = true;
   el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
-  el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
-  document.body.append(el); haptic("ok"); celebrate(el, 18);
-  pfxAt(el, "ui/crit-number", { text: "PB!", label: "NEW" }, { ramp: "orange", scale: 1.5, dx: -70, dy: 70 });   // PX1
+  document.body.append(el); haptic("ok");
+  const at = () => {   // each frame: the card is drawn again and moves up after the save
+    if (!el.isConnected) return; requestAnimationFrame(at);
+    const b = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"] .save`); if (!b || !b.offsetWidth) return;
+    const row = b.closest(".set"), r = b.getBoundingClientRect(), z = row.getBoundingClientRect().width / row.offsetWidth;   // z: larger text zooms the page
+    el.style.right = (document.documentElement.clientWidth - r.left - r.width / 2) / z + b.offsetWidth / 2 + 6 + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - 14) + "px";
+    if (el.hidden) { el.hidden = false; celebrate(el, 18); }
+  };
+  requestAnimationFrame(at);
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
 }
 /* import.js (app split plan): loaded on first use. impApi is null until then. */
