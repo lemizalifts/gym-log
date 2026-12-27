@@ -35,3 +35,57 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 return { can, sweep };
 }
 window.GN_GATES = gatesOf;   // a start file like comp.js, not a lazy one: no version line. settings-list.js runs each need
+
+/* The coach's exercise order rule sits here, in a start file, because app.js is at its size limit.
+   Exercise order (Kyle, 27 Dec: preacher curls after hammer curls). The same lift gives fewer reps later in the session (Simao 2005,
+   PMID 15705026; 2007, PMID 17313265; the size for one lift is not known, so nothing is converted). aheadN = sets done before it that
+   day on other lifts with the same main muscle: by the "Done at" stamps, and for a lift not started yet the sets logged so far plus the
+   planned ones above it. null = not known. */
+function orderOf(A) {
+  const mainMus = x => (A.libCred(x.plain) || []).flatMap((c, k) => c >= 1 ? [k] : []);
+  function aheadN(x) {
+    const m = mainMus(x), t = A.loggedSets(x) ? A.atMs(x) : 0; if (!m.length || t == null) return null;
+    const rs = A.dayRows(x.week, x.day), i = rs.indexOf(x); let n = 0;
+    for (const [k, y] of rs.entries()) {
+      if (y === x || y.plain === x.plain || y.lpd === "skip" || !mainMus(y).some(g => m.includes(g))) continue;
+      const d = A.loggedSets(y), u = A.atMs(y);
+      if (t) { if (d && u == null) return null; if (d && u < t && t - u < 432e5) n += d; } else n += d || (k < i ? y.sets : 0);
+    }
+    return n;
+  }
+  /* Sessions that came after 2+ more of those sets than today's lift does are left out when they were weaker, at the same load, than the
+     newest session that did not (21 days at most). Another load, pain, a form or range flag, 0 reps, or a session back
+     after illness or a break, on either side: the normal rules decide, and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
+  function same(x, ss, c) {
+    x._late = null; if (ss.length < 2 || A.holdOn()) return ss;
+    const n = aheadN(x), N = n == null ? [] : ss.map(aheadN), late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
+    const odd = y => /\bP\d/.test(y.flag) || A.techOf(y.flag).length || A.illSess(y) || A.gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0); if (!ok || odd(ok) || A.dnum(x) - A.dnum(ok) > 21) return ss;
+    const o = c(ok), kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || l.Lw !== o.Lw; });
+    if (odd(kept[0]) || c(kept[0]).cap < o.cap) return ss;
+    if (kept[0] !== ss[0]) x._late = kept[0]; return kept;
+  }
+  function say(x, co) {   // the reason names the session that was used
+    if (!x._late || !co.why) return;
+    const d = A.sessDate(x._late), y = co.why.replace("last time", d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
+  }
+  /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
+     A lifter loses reps from set to set: 10, 8, 7 at one load is normal
+     (Hypertrophy 6.2), and with enough rest a set loses 1 to 2 reps at the same reserve (Hypertrophy 1.8).
+     How many reps this lift loses by set 2, 3 ...: reps + reserve against set 1 at the same load, mean of the last 3 sessions.
+     The start value for every lifter, 1 rep a set, counts as 2 more sessions, so each lifter's own sets soon outweigh it. */
+  function drops(x) {
+    const rg = String(A.range(x.reps)), ss = A.sessionsOf(x).filter(y => !A.isDlRow(y) && String(A.range(y.reps)) === rg).slice(0, 3), out = [0];   // a light day (12-15) says nothing about a heavy one (3-5)
+    for (let k = 1; k < 5; k++) {
+      let sum = 2 * k, n = 2;
+      for (const y of ss) {
+        const [a, b] = [y.s[0], y.s[k]].map(z => z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null);
+        if (!a || !b || a.w !== b.w) continue;
+        sum += Math.max(0, Math.min(3 * k, a.r - b.r)); n++;
+      }
+      out.push(Math.max(out[k - 1], Math.round(sum / n)));
+    }
+    return out;
+  }
+  return { aheadN, same, say, drops };
+}
+window.GN_ORDER = orderOf;   // a start file, no version line
