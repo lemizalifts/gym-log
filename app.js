@@ -4075,8 +4075,7 @@ function varPick(x) {
    cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
 const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
-const glancePill = x => sessApi ? sessApi.pill(x) : "";
-const setAdj = x => x.lpd === "skip" ? (isDsk() ? "" : `<div class="mo-setab">${glancePill(x)}</div>`) : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rsApi.of(x, REPS.length) <= x.sets))}${isDsk() ? "" : glancePill(x)}</div>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rsApi.of(x, REPS.length) <= x.sets))}</div>`;
 /* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
    out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
    old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
@@ -4241,7 +4240,7 @@ function card(x, i) {
   if (co.none) h += pt("ww", x);
   if (co.big && (needsSetup(x) || (machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith")))) h += `<div class="wu bigstep">Smaller plates or pin steps make each jump smaller. <button type="button" class="linkbtn" data-a="msetup">Machine setup</button></div>`;
   const why = co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`, cue = p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : "";
-  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${glancePill(x)}${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ssBack(x)}${boxTop ? "" : boxes}</div>`;
+  h += `<div class="tools">${ph ? setupLine(x, p, "text") + (x._var ? varPick(x) : "") : `<div class="tl">${why}${cue}${varPick(x)}${setupLine(x, p)}</div>`}${uniL}${ssBack(x)}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   const chips = `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
@@ -4595,7 +4594,7 @@ function applyMode0() {
 /* the app opened again on a later day showed the session picked the last time (gl.ui), so new sets went into an old
    session. gl.ui keeps the day it was picked on; a new day opens its own session. (Left open across days: dayRoll, PR 385.) */
 const uiSave = () => ls.set("gl.ui", { week, day, ex: curEx, on: isoDay(today0()) });
-/* AF batch 2 (22 Dec): rest overtime, hold timer, glance view, next-lift preview and back-off sets live in sess.js, loaded the
+/* AF batch 2 (22 Dec): rest overtime, hold timer, next-lift preview and back-off sets live in sess.js, loaded the
    first time the lifting Train screen opens. Train works without it; the cards draw again once it is in (unless sets are typed). */
 let sessApi = null;
 const sessLoad = () => sessLoad.p || (sessLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "sess.js?v=" + (CFG.version || "");
