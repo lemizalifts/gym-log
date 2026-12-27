@@ -19,5 +19,7 @@ const go = async (hs, set = {}) => {
   let r = await go([90, 60, 30]); check("help that went down from 90 to 30 is real: worked out from 90", r.K === 180, r);
   r = await go([30, 30, 60]); check("twice the help is on purpose: no typo line", r.K === 120 && !/typo/.test(r.why) && r.load > 40, r);
   r = await go([10, 10, 60]); check("six times the help can be a real bad day: the coach never goes back to 10", r.K === 120 && !/typo/.test(r.why) && r.load > 40, r);
+  r = await go([40, 300, 30]); check("help that falls from 40 to 30 with a 300 between: still a typo", r.K === 80 && r.load >= 25 && r.back < 40, r);
+  r = await go([40, 35, 300]); check("300 after 40 and 35: the coach stays at 35", r.load === 35 && /typo/.test(r.why), r);
   r = await go([5, 60, 60]); check("a second session at the big number: it is real", r.K === 120 && !/typo/.test(r.why) && r.load > 40, r);
 })();

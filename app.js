@@ -3068,7 +3068,7 @@ const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
 const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
-const loadTypo = (a, b, K) => b > 0 && a > b * (K ? 8 : 1.5) && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe. K = assisted: more help is lighter and can be on purpose, so only a slipped digit counts (over 8 times; 10 to 60 can be a real bad day)
+const loadTypo = (a, b, K) => b > 0 && a > b * (K ? 6 : 1.5) && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe. K = assisted: more help is lighter and can be on purpose, so only a slipped digit counts (over 6 times: 10 to 60 can be a real bad day, 300 after 40 is not)
 const rowTypo = (y, o, K) => loadTypo(num(y.load), num(o.load), K);
 /* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
    the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
