@@ -1,1 +1,0 @@
-A new best now shows its tag beside Save, without the pixel animation.
