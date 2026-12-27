@@ -208,7 +208,7 @@ window.GN_SESS = A => {
      second of the one before, belong to the set that was tapped first. detail 0 = a key or a script, which has no spot. */
   let sv = null, from = null;
   addEventListener("click", ev => {
-    if (!ev.detail) return;
+    if (!ev.detail) { from = null; return; }
     const el = ev.target.closest?.("#deck .set .save")?.closest(".set"), on = el && el.querySelector(".rir .on"); if (el) from = on && on.getBoundingClientRect();
     const key = el && el.closest(".card").dataset.i + "|" + el.dataset.k, at = performance.now();
     if (sv && at - sv.at < 1000 && Math.hypot(ev.clientX - sv.x, ev.clientY - sv.y) < 25) { sv.at = at; if (el ? sv.key !== key : ev.target.closest?.(".mo-setab")) ev.stopPropagation(); return; }

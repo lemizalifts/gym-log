@@ -8056,7 +8056,7 @@ function streakFire(n) {
   return n >= 12 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
     : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 11) / 11 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 11) / 11 * 14)}}' aria-hidden="true"></canvas>`;
 }
-const pbFx = (...a) => sessApi?.pb(...a);
+const pbFx = (i, k) => sessApi?.pb(i, k, reduceMotion);
 /* import.js (app split plan): loaded on first use. impApi is null until then. */
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
