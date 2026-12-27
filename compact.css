@@ -60,6 +60,7 @@ html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edit
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>span:empty{display:none}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>b{grid-area:1/2;font-size:17px;line-height:20px}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small{grid-area:2/2;font:700 14px/16px "Barlow Condensed",sans-serif;color:var(--mut)}
+html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>:is(b,small){white-space:nowrap;overflow-x:clip;text-overflow:ellipsis}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small::before{content:"Set " counter(gs)}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>small:not(:empty)::before{content:"Set " counter(gs) ", "}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl i{font-size:0;font-style:normal}
