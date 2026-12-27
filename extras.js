@@ -11,7 +11,7 @@
    AF189 tablet layout (768 to 1099 px: card left, history right) */
 window.GN_EX_V = "1.384.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
-  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
+  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
   const setX = (k, v) => { const o = Object.assign({}, settings.ex); if (v == null || v === false) delete o[k]; else o[k] = v; if (Object.keys(o).length) settings.ex = o; else delete settings.ex; saveSettings(); };
   const KG_LB = 0.45359237;
@@ -152,8 +152,8 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
 
   /* ===== AF57 history filter: rep range and set type. Labels follow Part 5 (top set and back-offs): the top set is the
      session's best set by estimated max; back-offs come after it at 2% or more below its load; warm-ups come before it
-     under 80% of its load. Sets with no load (bodyweight) are top or other by reps. */
-  const label = y => { const S = good(y); if (!S.length) return {}; let top = S[0]; for (const o of S) if (e1(o.w || 1, o.r) > e1(top.w || 1, top.r)) top = o;
+     under 80% of its load. Sets with no load (bodyweight) are top or other by reps. On an assisted machine the load is the work: K - help. */
+  const label = y => { const K = A.assistK(y), S = good(y).map(o => K && o.w != null ? { ...o, w: K - o.w } : o); if (!S.length) return {}; let top = S[0]; for (const o of S) if (e1(o.w || 1, o.r) > e1(top.w || 1, top.r)) top = o;
     const out = {}; for (const o of S) out[o.k] = o === top ? "top" : !(o.w > 0 && top.w > 0) ? "other" : o.k < top.k && o.w < top.w * 0.8 ? "warm" : o.k > top.k && o.w <= top.w * 0.98 ? "back" : "other"; return out; };
   const REPS = [["", "Any reps"], ["1-5", "1 to 5"], ["6-12", "6 to 12"], ["13-999", "13 or more"]], KIND = [["", "Every set"], ["top", "Top set"], ["back", "Back-off"], ["warm", "Warm-up"]];
   const hist = (el, all) => {
