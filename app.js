@@ -2637,7 +2637,7 @@ function trLines() {
   const deck = $("deck"); if (!deck || isDsk()) return;
   slides(dayRows(week, day)).forEach((g, k) => { const t = deck.children[k], b = t && t.querySelector(".tll"); if (!b) return;
     t.classList.toggle("on", k === curEx);
-    b.innerHTML = g.map((x, j) => { const n = loggedSets(x), dn = x.sets && n >= x.sets, ld = x.s.find(z => z.reps !== "");
+    b.innerHTML = g.map((x, j) => { const n = loggedSets(x), dn = x.sets && n >= x.sets;
       return `<span class="tlr${dn ? " done" : ""}"><b class="tln">${dn ? "✓" : k + 1 + (g.length > 1 ? "ab"[j] || "" : "")}</b><span class="tlx">${esc(nice(x.plain))}</span><span class="tlv">${n ? doneTxt(x) : x.sets ? `${x.sets} × ${esc(x.reps)}` : "Skip today"}</span></span>`; }).join(""); });
 }
 /* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
@@ -3341,6 +3341,10 @@ const topOf = x => { const n = num((settings.mtop || {})[mk(x)]); return n > 0 ?
 const capTop = (x, w) => { const t = !assistK(x) && topOf(x); return t && w > t ? t : w; };
 function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
 document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(boxKg(k, ev.target))); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
+// the maximum is being typed: a redraw now takes the box away, and the browser saves the half-typed number (10 of 100)
+const onTop = () => document.querySelector("[data-mtop]:focus");
+// ends as soon as the person leaves the box, before their next tap lands. The timer: a browser that sends no focusout for a box that is gone
+const offTop = async () => { while (onTop()) await new Promise(r => { onTop().addEventListener("focusout", r); setTimeout(r, 400); }); };
 // the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
 const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
 const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
@@ -4981,8 +4985,7 @@ function smartRest(x, k, base, inSuperset) {
   return { sec: base, why: "" };
 }
 function startRest(x, k) {
-  const p = planOf(x), rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
-  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
+  const p = planOf(x), rs = dayRows(week, day);
   // short names: the full name ran past two lines on a phone and ended in "…"
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : rs.some(y => y !== x && loggedSets(y) < y.sets) ? "Exercise done · next exercise" : "Last exercise done";
   // in a group: no rest inside a round (a short walk), the plan's rest after the round. Smart rest does not apply.
@@ -7028,7 +7031,8 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
-  const rerender = (keep = true) => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
+  const logged = async kind => { await writeLog(x, kind); await offTop(); };
+  const rerender = (keep = true) => { if (route !== "train") return; onTop()?.blur(); trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; x._ld = null; render(); return;
@@ -7048,7 +7052,7 @@ document.addEventListener("click", async ev => {
   if (a === "fresh") {   // first time on this lift, logged 4+: how many were left? The real number goes in the RIR cell
     const k = x._fresh, v = +b.dataset.v; x._fresh = null;
     if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓, then Clear), then try single reps with more load until one feels like a real set of 10–15."; }
-    rerender(); await writeLog(x, "sets"); rerender(); return;
+    rerender(); await logged("sets"); rerender(); return;
   }
   if (a === "msetup") { x._setup = x._setup === "load" ? false : "load"; rerender(); return; }
   if (a === "fwdyes") { await swapForward(x); return; }
@@ -7099,7 +7103,7 @@ document.addEventListener("click", async ev => {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
-    rerender(false); await writeLog(x, "all"); rerender(false); return;
+    rerender(false); await logged("all"); rerender(false); return;
   }
   if (a === "remove") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
@@ -7127,7 +7131,7 @@ document.addEventListener("click", async ev => {
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
       stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
-      rerender(); await writeLog(x, "sets"); rerender(); return;
+      rerender(); await logged("sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
@@ -7145,7 +7149,7 @@ document.addEventListener("click", async ev => {
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
-    const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
+    await logged("sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
     return;
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
@@ -7655,7 +7659,7 @@ function autoAdvance(x) {
   if (partner) { setTimeout(() => document.querySelector(`.card[data-i="${rows.indexOf(partner)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 500); return; }
   if (!g.every(y => y.sets && loggedSets(y) >= y.sets)) return;
   const nx = sl.findIndex((h, j) => j > k && h.some(y => loggedSets(y) < y.sets));
-  if (nx >= 0) setTimeout(() => goEx(nx), 700);
+  if (nx >= 0) setTimeout(() => onTop() || goEx(nx), 700);
 }
 async function setPlain(x, plain, note) {
   const u0 = unitOf(mk(x)); if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
@@ -10794,7 +10798,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
