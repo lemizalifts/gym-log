@@ -48,14 +48,14 @@ html.cp:not(.dsk) body #view .tc .lbx label{font-size:13px;line-height:16px}
 html.cp:not(.dsk) body #view .tc .set.saved{height:44px;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
 html.cp:not(.dsk) body #view .tc .set.saved .fsl b,html.cp:not(.dsk) body #view .tc .set.saved .fsl span{font-size:17px;line-height:20px}
 /* Kyle 27 Dec (FS18): finished sets have no bar. Black box = reps in reserve, then the load, "Set 1" and the tick. Two stand on a line, beside Remove and Add a set.
-   A long set takes more width and moves the next one down. A tap on a set opens it: its number, which adds partials, is in there. */
+   A long set takes more width and moves the next one down. A tap on a set opens it: its number, which adds partials, is in there. Hold a set for a note on it. */
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave){float:left;display:flex;align-items:center;gap:0;box-sizing:border-box;height:44px;min-width:calc((100% - 109px)/2);max-width:calc(100% - 109px);margin:0 0 2px;padding:0 6px 0 0;border:0;background:none}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .mo-setab+.set.saved:not(.sopen,.edited,.nosave):not(:has(+.set.saved:not(.sopen,.edited,.nosave))){width:calc(100% - 109px)}
 @media (min-width:375px){html.cp:not(.dsk):not([data-ts=l],[data-ts=xl]) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave):not(:has(+.set.saved:not(.sopen,.edited,.nosave))):nth-child(odd of .set.saved:not(.sopen,.edited,.nosave)){width:calc(100% - 109px)}}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set:not(:has(~.set)){margin-bottom:9px}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set:is(:not(.saved),.sopen,.edited,.nosave),html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)~:not(.set){clear:both}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.n{display:none}
-html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:20px auto;gap:0 6px;align-content:center;align-items:start;height:44px}
+html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl{flex:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:20px auto;gap:0 6px;align-content:center;align-items:start;height:44px}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>span{grid-area:1/1/3/2;align-self:center;display:grid;grid-auto-flow:column;place-content:center;min-width:22px;height:26px;padding:0 4px;box-sizing:border-box;border-radius:4px;background:var(--ink);color:var(--bg);font-size:17px;line-height:1}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>span:empty{display:none}
 html.cp:not(.dsk) body #view .tc:not(:has(.mo-gstc)) .set.saved:not(.sopen,.edited,.nosave)>.fsl>b{grid-area:1/2;font-size:17px;line-height:20px}
