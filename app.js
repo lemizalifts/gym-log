@@ -3212,9 +3212,8 @@ function coach0(x) {
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
-  // not a typo: a load back near the one two sessions ago (the typo was the session before), a session with pain 3+ (a lighter
-  // load is the pain rule's own advice), or a jump from the lighter intro week
-  const K = assistK(x), ses = full, typo = ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && rowTypo(ses[0], ses[1], K)
+  // not a typo: a load back near the one two sessions ago (the typo was the session before), or a jump from the lighter intro week
+  const K = assistK(x), ses = full, typo = ses.length >= 2 && ses[1].week >= 1 && rowTypo(ses[0], ses[1], K)
     && !(ses[2] && !rowTypo(ses[0], ses[2], K));
   if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
@@ -3239,7 +3238,8 @@ function coach0(x) {
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
-  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(ses[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
+  const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
+  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `${pain ? "Pain last time · hold, or use the first alternative" : "Hold"} · last time's ${fmtL(mk(x), num(ses[0].load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
   const hs = full.length ? full : sessionsOf(x).map(lbRow), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && rowTypo(y, hs[i + 1], K) && rowTypo(y, hs[i - 1], K))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
   if (!hist.length && !miss) return few && (L > 0 || B > 0) ? { load: L, reps: lo, t, why: "Hold · your next set of 3 or more reps sets the load" } : { none: true, reps: lo, hi, t };
@@ -3260,7 +3260,6 @@ function coach0(x) {
   }
   const Lw = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w)) || L;   // the hardest load of last time, failed or not
   if (few) lim = Math.min(lim, ew(Lw));
-  const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
   /* Year run Y2: stalled = the last 3 sessions are flat (inside 1%) AND there is no gain for 3 weeks (Hypertrophy 2.4: keep an
      anchor lift for 4 to 8 weeks): the best session of the last 3 weeks is no better than the sessions 3 to 5 weeks back.
      Was the 3 flat sessions alone: a lift trained 3 times a week at the load the coach gave was "stalled" after 5 days.
