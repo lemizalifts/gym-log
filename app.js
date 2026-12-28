@@ -7126,12 +7126,12 @@ document.addEventListener("click", async ev => {
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
-    const own = cur.reps !== "" && cur.load && ![x._ld, x._hn].includes(loggedSets(x));   // a corrected set keeps its own load: the box shows the load of the last set
+    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
     const lv = own ? cur.load : hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? "" : lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x); trSetOpen = ""; x._ld = x._hn = null;
+    const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
     lastSave = { r: x.r, k, at: Date.now() };
     if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" };
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
@@ -7974,7 +7974,7 @@ document.addEventListener("focusin", ev => {
 document.addEventListener("input", ev => {
   const el = ev.target; if (el.dataset.a !== "horn") return;
   const c = el.closest(".card"), tot = [...c.querySelectorAll("[data-a=horn]")].reduce((a, h) => a + (num(h.value) || 0), 0);
-  const x = rows[+c.dataset.i]; x._hn = loggedSets(x); c.querySelector("[data-tot]").textContent = fmtKg(tot); c.querySelector("[data-a=load]").value = fmtKg(tot);
+  c.querySelector("[data-tot]").textContent = fmtKg(tot); c.querySelector("[data-a=load]").value = fmtKg(tot);
 });
 // Today number fields: save while typing stops, not only on blur
 document.addEventListener("input", ev => {
