@@ -81,7 +81,7 @@ const sent = async (h, r) => { const q = JSON.stringify(await h.ev('ls.get("gl.q
   // ---- RW121 phone, PC and reduce motion ----
   const base = {};
   for (const [tag, o] of [["phone", {}], ["PC", { vp: [1440, 900] }], ["reduce motion", { settings: { motion: "less" } }]]) {
-    h = await open(Object.assign({ hash: "#train", now: NOW }, o)); await h.page.waitForTimeout(600);
+    h = await open(Object.assign({ hash: "#train", now: NOW, token: true, sheet: true }, o)); await h.page.waitForTimeout(600);
     const r = await addOne(h);
     check(`${tag}: an added exercise shows "Remove from this session"`, r >= 399 && await h.page.evaluate(() => !!document.querySelector("#view [data-a=remove]")), r);
     const n0 = await h.page.evaluate(() => document.querySelectorAll("#view .card[data-i]").length);
