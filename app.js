@@ -7774,13 +7774,10 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   if (from) keepWait = true; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { if (from) keepWait = false; }
   let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
-  const k = wk + "|" + dy, o = ls.get("gl.order", {}); if (o[k]) o[k] = o[k].filter(q => q !== r);   // the number of a removed lift
+  const k = wk + "|" + dy, o = ls.get("gl.order", {}); if (o[k]) { o[k] = o[k].filter(q => q !== r); ls.set("gl.order", o); }   // the number of a removed lift
   if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
     const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
-    // directly after the first lift (and its superset); a short or upper body day does not leave it out
-    const rs = dayRows(wk, dy), g = slides(rs).find(g => g.includes(x)), m = ls.get("gl.mode", {}), ord = rs.map(y => y.r); ord.splice(ord.indexOf(g[g.length - 1].r) + 1, 0, r); o[k] = ord;
-    if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }
-  ls.set("gl.order", o);
+    const m = ls.get("gl.mode", {}); if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }   // a short or upper body day does not leave it out
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
     let l = ssOf(partner);
