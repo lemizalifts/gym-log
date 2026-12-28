@@ -118,8 +118,8 @@ window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
   const d = window.GN_ASK(was ? `Set ${n} is saved with ${was}. Change it to ${now}?` : `Set ${n} is saved without a load. Add ${now}?`, [[(was ? "Change to " : "Add ") + now, () => go("new")],
     [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
   ["input", "click"].forEach(t => setEl.closest(".card").addEventListener(t, e => d.contains(e.target) || d.remove(), true)); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
-window.GN_SWAPASK = ({ i, n, a, b, haptic, go }) => {
-  const c = document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; if (!c) return false;
+window.GN_SWAPASK = ({ open, i, n, a, b, haptic, go }) => {
+  const c = document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; if (!c) return false; if (!c.offsetParent) open();
   c.querySelector(".swapask")?.remove();
   const d = window.GN_ASK(`You saved ${one ? "1 set" : n + " sets"} of ${a}. What do you want to do?`, [[`Keep ${one ? "it" : "them"}, do the rest as ${b}`, () => go(+c.dataset.i, "rest")], [`${one ? "It was" : "They were"} ${b} already`, () => go(+c.dataset.i, "all")], ["Cancel", () => {}]]);
   d.classList.add("swapask"); c.querySelector(".ch").after(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
@@ -130,4 +130,14 @@ window.GN_FLAP = (el, txt, reduceMotion) => {
   [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
     if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
   setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
+};
+// I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
+window.GN_DROP = (root, ls) => {
+  root.querySelectorAll(".empty[data-drop]").forEach(e => {
+    const w = e.dataset.drop, seen = ls.get("gl.dropSeen", {}) || {}; if ((seen[w] || 0) >= 2 || e.querySelector(".dropL")) return;
+    seen[w] = (seen[w] || 0) + 1; ls.set("gl.dropSeen", seen);
+    const row = document.createElement("div"); row.className = "droprow"; row.setAttribute("aria-hidden", "true"); e.prepend(row);
+    [...w].forEach((ch, i) => { const L = document.createElement("span"); L.className = "dropL"; L.textContent = ch; row.appendChild(L); const r = [-9, 7, -5, 10, -6][i % 5], y = i % 2 ? 3 : -2;
+      L.animate([{ transform: `translateY(-260px) rotate(${r - 80}deg)`, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r + 6}deg)`, offset: .52, easing: "ease-out" }, { transform: `translateY(${y - 16}px) rotate(${r - 3}deg)`, offset: .7, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r}deg)`, offset: .86 }, { transform: `translateY(${y}px) rotate(${r}deg)` }], { duration: 900, delay: 120 + i * 90, fill: "both" }); });
+  });
 };
