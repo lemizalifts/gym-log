@@ -5828,7 +5828,7 @@ function dexCard() {
   const mainOf = c => { let k = c.cred.indexOf(1); if (k < 0) k = c.cred.findIndex(v => v > 0); return k < 0 ? "Other" : String(MUSC[k]).split(" - ")[0]; };   // group = first fully credited muscle
   const grpOf = e => e.cat ? mainOf(e.cat) : "Other";
   const left = {}; const have = new Set(found.map(e => e.name)); CAT.forEach(c => { if (!have.has(c.name)) { const g = mainOf(c); left[g] = (left[g] || 0) + 1; } });
-  const ent = e => { const y = e.ys.slice().sort((a, b) => tkey(b) - tkey(a)), lvN = (DEX_LV[e.lv - 1] || [, ""])[1];
+  const ent = e => { const y = e.ys.slice().sort((a, b) => (b.arch || 1e9) - (a.arch || 1e9) || tkey(b) - tkey(a)), lvN = (DEX_LV[e.lv - 1] || [, ""])[1];
     const best = e.lv >= 2 ? y.flatMap(r => r.s.filter(z => +z.reps > 0).map(z => ({ L: sLoad(r, z) || 0, r: +z.reps, x: r }))).sort((a, b) => b.L * (1 + b.r / 30) - a.L * (1 + a.r / 30))[0] : null;
     const note = e.lv >= 3 ? (y.find(r => r.notes) || {}).notes : "";
     const next = DEX_LV[e.lv] ? `${DEX_LV[e.lv][0] - e.n} more session${DEX_LV[e.lv][0] - e.n === 1 ? "" : "s"} to ${DEX_LV[e.lv][1]}.` : "";
@@ -9279,7 +9279,7 @@ function lifeFacts(rs) {
   const tod = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
   const early = st0 && others.length >= 5 && others.every(t => tod(t) > tod(st0)) ? "earliest" : st0 && others.length >= 5 && others.every(t => tod(t) < tod(st0)) ? "latest" : "";
   // sessions at today's gym (a day marked with another gym does not count for the main one)
-  let gym = null; try { const g = gyms().length ? gymNow() : null; if (g) { const mk2 = marksAll(); let c = 0; for (const x of seen.values()) { const gi = (mk2[dayKey(dIndexOf(x))] || {}).gym; if ((gi || settings.gymMain) === g.id) c++; } gym = { name: g.name, n: c }; } } catch (_) {}
+  let gym = null; try { const g = gyms().length ? gymNow() : null; if (g) { const mk2 = marksAll(); let c = 0; for (const x of seen.values()) { if (x.arch) continue; const gi = (mk2[dayKey(dIndexOf(x))] || {}).gym; if ((gi || settings.gymMain) === g.id) c++; } gym = { name: g.name, n: c }; } } catch (_) {}
   return { life, wk, steps: intN(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
     repsLife, repsToday: here.reduce((a, x) => a + x.s.reduce((b, z) => b + (z.reps === "" ? 0 : +z.reps), 0), 0), minsLife, repBest, e1, ago, streak, start: st0 && new Date(st0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), early, gym };
 }
