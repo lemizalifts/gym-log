@@ -1,4 +1,5 @@
 [
+  ["1.389.9", "2026-12-28", "fix: Hybrid starts your runs short and easy again after a break of 2 weeks or more, and builds up from there."],
   ["1.389.8", "2026-12-28", "Lifetime totals, session counts and badges now keep the sets of your earlier blocks."],
   ["1.389.7", "2026-12-28", "Review: next week's loads now show kg, lb or pin, in the unit you picked."],
   ["1.389.6", "2026-12-28", "The Weight class card on Progress > SBD no longer shows for ages 13 to 17."],
