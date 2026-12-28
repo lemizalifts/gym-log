@@ -22,7 +22,7 @@ const api = async (what, ok = () => true, none) => { let why, empty = 0; for (co
 const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
   .filter(x => x.app.slug === "github-actions" && !["skipped", "cancelled"].includes(x.conclusion)).sort((a, b) => b.id - a.id)[0];
 const all = async what => { const list = []; let k = 1, more; do list.push(...(more = await api(`${what}?per_page=100&page=${k++}`, Array.isArray))); while (more.length === 100); return list; };
-const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`)).map(f => f.filename); if (!STACKS.isCode(files)) return "";
+const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`)).flatMap(f => [f.filename, f.previous_filename || f.filename]); if (!STACKS.isCode(files)) return "";
   const { check_runs } = await api(`commits/${pr.head.sha}/check-runs?check_name=red-green&filter=all&per_page=100`, v => Array.isArray(v.check_runs));
   return STACKS.judge({ title: pr.title, body: pr.body, comments: await all(`issues/${pr.number}/comments`), sha: pr.head.sha, files, redGreen: STACKS.newest(check_runs, "red-green") }).map(m => m.why).join("; "); };
 (async () => {
@@ -30,19 +30,21 @@ const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`
   const base = process.env.BASE || (await api("actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1", v => v.workflow_runs && v.workflow_runs[0])).workflow_runs[0].head_sha;
   run("git", ["merge-base", "--is-ancestor", base, sha]);
   const own = lines("log", "--first-parent", "--format=%H%x09%ae%x09%ct%x09%s", `${base}..${sha}`).map(l => l.split("\t")).filter(([, mail, , s]) => !(/github-actions\[bot\]@/.test(mail) && s.startsWith("chore(version):")));
-  const later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
+  const names = (l, n) => new RegExp(`\\b(repairs|reverts)\\s+(${R})?#${n}\\b`, "i").test(l.words), later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
   for (const [c, , secs, title] of own) {
     // GitHub can link a fresh merge late: a title that names its pull request gets every try
     const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), /\(#\d+\)$/.test(title) ? undefined : [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
-    const miss = pr ? await stacks(pr) : ""; if (miss) { bad++; console.log(`FAIL ${name}: ${miss}`); continue; }
+    const miss = pr ? await stacks(pr) : ""; if (miss) {   // a change that is taken back or repaired later needs no late proof
+      if (later.some(l => names(l, pr.number))) { console.log(`PASS ${name}: ${miss}, but a later pull request takes it back or repairs it`); continue; }
+      bad++; console.log(`FAIL ${name}: ${miss}. To release: add it to #${pr.number} and start Deploy again, or merge a pull request that says "Reverts #${pr.number}".`); continue; }
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
     const why = !pr ? "no pull request" : !b ? `no Break-it ran on ${pr.head.sha.slice(0, 7)}` : `Break-it is ${b.conclusion || b.status} on ${pr.head.sha.slice(0, 7)}`;
     const at = pr ? Date.parse(pr.merged_at) : secs * 1000, red = !!b;
-    if (later.some(l => l.t > at && (!red || new RegExp(`\\b(repairs|reverts)\\s+(${R})?#${pr.number}\\b`, "i").test(l.words)))) console.log(`PASS ${name}: ${why}, but a later pull request passed Break-it with this change in it`);
+    if (later.some(l => l.t > at && (!red || names(l, pr.number)))) console.log(`PASS ${name}: ${why}, but a later pull request passed Break-it with this change in it`);
     else { bad++; console.log(`FAIL ${name}: ${why}`); }
   }
-  console.log(bad ? "The release stops. To release: merge a pull request whose Break-it starts after this merge and is green. After a Break-it that ran and is not green its text must say \"Repairs #N\" or \"Reverts #N\"." : `${own.length} merged changes since ${base.slice(0, 7)}: the release can go.`);
+  console.log(bad ? "The release stops. For a Break-it fault: merge a pull request whose Break-it starts after this merge and is green. After a Break-it that ran and is not green its text must say \"Repairs #N\" or \"Reverts #N\"." : `${own.length} merged changes since ${base.slice(0, 7)}: the release can go.`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.log("FAIL the release stops: " + e.message); process.exit(1); });

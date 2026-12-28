@@ -56,7 +56,9 @@ r = gate({ ...red, [`commits/${c1}/pulls`]: [] }); check("a merge that is never 
 const code = { "pulls/12/files": [{ filename: "app.css" }] }, STACKS = "Stacks: astack a | mstack b | pstack+ponytail loaded 2026-01-01T08:00Z, first edit 2026-01-01T08:05Z, c | gstack in the review", review = { "issues/12/comments": [{ id: 1, user: { login: "lemizalifts" }, body: "REVIEW h2aaaaaaa VERIFIED data:no sheet:no look:no\ngstack: 0 findings, 0 open. The Stacks line is true." }] };
 r = gate(code); check("code merged by hand without the proof of the four stacks: stop", r.code === 1 && /FAIL .*Two.*Stacks line.*no separate review/.test(r.out), r);
 r = gate({ ...code, ...review, ...two(STACKS) }); check("with the proof: goes", r.code === 0, r);
-r = gate({ ...code, [`commits/${c2}/pulls`]: [{ ...pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12)[0], title: "Revert \"One\"" }] }); check("a revert needs no proof", r.code === 0, r);
+r = gate({ ...code, [`commits/${c2}/pulls`]: [{ ...pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12)[0], title: "Revert \"One\"", body: "Reverts #11" }] }); check("a revert needs no proof", r.code === 0, r);
+r = gate({ "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [], ...two("Reverts #11") }); check("a merge without proof that is taken back does not stop the release", r.code === 0 && /One.*takes it back/.test(r.out), r);
+r = gate({ "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [] }); check("without the revert it stops, and says how to go on", r.code === 1 && /One.*Reverts #11/.test(r.out), r);
 r = gate({}, 3); check("GitHub fails three times: tries again, then goes", r.code === 0, r);
 r = gate({}, 99); check("GitHub never answers: stop, and it says why", r.code === 1 && /no usable answer.*502/.test(r.out), r);
 const wf = f => fs.readFileSync(path.join(ROOT, ".github/workflows", f), "utf8"), dep = wf("deploy.yml");

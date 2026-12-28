@@ -4,7 +4,7 @@
 name: Merge
 on:
   workflow_run:
-    workflows: [Tests, Break-it, Deploy, Live check]
+    workflows: [Tests, Break-it, Red-green, Deploy, Live check]
     types: [completed]
   issue_comment:   # the review
     types: [created, edited]
