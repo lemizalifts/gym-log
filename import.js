@@ -4,7 +4,7 @@
 window.GN_IMPORT_V = "1.390.4";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
-const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
+const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loadStr, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, strRead, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
@@ -203,6 +203,7 @@ function setsCsv() {
   for (const y of all) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day, y.week)), dt = G_.start ? isoOf(dateForIndex(i)) + " 00:00:00" : "";
     const wn = (y.arch ? y.arch + " " : "") + (y.week === 0 ? "Intro" : "W" + y.week) + " " + y.day;
     y.s.forEach((z, k) => { if (z.reps === "") return; const L = sLoad(y, z); out.push([dt, wn, "", nice(stripTags(y.name)), k + 1, L ?? "", z.reps, "", "", k === 0 ? (y.notes || "") : "", "", z.rir === "" || z.rir == null ? "" : Math.max(0, 10 - +z.rir)]); }); }
+  for (const r of (G_.D && G_.D.str) || []) if (r && r[1] && parseDay(r[0])) for (let k = 0; k < 8; k++) { const reps = r[8 + 2 * k] ?? ""; if (reps !== "") out.push([isoOf(parseDay(r[0])) + " 00:00:00", "Strength", "", r[1], k + 1, r[7 + 2 * k] ?? "", reps, "", "", k ? "" : r[5] || "", "", ""]); }
   return out.map(r => r.map(csvCell).join(",")).join("\n");
 }
 function exportData() {
@@ -210,9 +211,11 @@ function exportData() {
   return { app: "Gym Nut", version: CFG.version, exported: new Date().toISOString(), sheetId: settings.sheetId, phone: keep, sheetCopy: G_.D, waitingChanges: G_.queue };
 }
 async function exportAll() {
+  let miss = "";   // loadStr keeps an empty list when its read fails, so an empty list is read again here; no answer in 8 s = failed
+  if (G_.D && G_.D.str !== null && !(G_.D.str || []).length && !G_.PRACTICE) try { await Promise.race([strRead().then(r => loadStr().then(() => { if (r && r.rows.length && !(G_.D.str || []).length) throw 0; })), new Promise((_, no) => setTimeout(no, 8000))]); } catch (_) { miss = "The Strength log tab could not be read, so this file has no Strength sets. Sets that you saved there are still in your sheet.\n"; }
   const ff = await loadFflate(), en = t => ff.strToU8(t);
   const z = ff.zipSync({ "sets-strong-format.csv": en(setsCsv()), "daily.csv": en(G_.D ? dailyCsv() : ""), "gym-nut-everything.json": en(JSON.stringify(exportData(), null, 1)),
-    "README.txt": en("Gym Nut export, " + isoOf(new Date()) + ".\nsets-strong-format.csv: every logged set, in the layout Strong uses (Hevy and others import it).\ndaily.csv: one row a day.\ngym-nut-everything.json: settings, notes and marks kept on the phone, and the copy of your sheet.\nYour Google Sheet keeps the full record.\n") });
+    "README.txt": en("Gym Nut export, " + isoOf(new Date()) + ".\nsets-strong-format.csv: every logged set, in the layout Strong uses (Hevy and others import it).\ndaily.csv: one row a day of this block. The days of an earlier block are in its Block 1 Daily, Block 2 Daily ... tab in your sheet.\ngym-nut-everything.json: settings, notes and marks kept on the phone, and the copy of your sheet.\n" + miss + "Your Google Sheet keeps the full record.\n") });
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "application/zip" })); a.download = "gym-nut-export-" + isoOf(new Date()) + ".zip"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 /* SC24 delete my data. A typed DELETE confirms it. An export is downloaded first (the backup). Then the tabs the app made
