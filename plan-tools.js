@@ -422,14 +422,16 @@ window.GN_PT = G => {
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
-     or one that began on st (its Daily tab begins 4 days before). Dates are read as numbers: their shown form depends on the sheet's language. */
+     or one that began on st (its Daily tab begins 4 days before). Dates are read as numbers: their shown form depends on the sheet's language.
+     true = parked, false = the sheet still has st, null = it has another start, but nothing here is for an ended block. */
   async function oldBlock(queue, st) {
     const day = v => G.parseDay(v) || G.parseDayText(v), raw = async r => ((await G.api("GET", `/values:batchGet?ranges=${encodeURIComponent(r)}&valueRenderOption=UNFORMATTED_VALUE`, null, 20000)).valueRanges || [])[0]?.values || [];
     const tg = await raw("Targets!A1:B24"), w1 = tg.findIndex(v => String((v || [])[0] || "").startsWith("Week 1 start")), now = day((tg[w1] || [])[1]); if (!now || G.isoDay(now) === st) return false;
     const n0 = Math.max(0, ...((await G.api("GET", "?fields=sheets.properties(title)", null, 20000)).sheets || []).map(z => +(/^Block (\d+) Log$/.exec(z.properties.title) || [])[1] || 0)); if (!n0) return false;
-    const [live, old] = await G.getRanges(["Log!A5:AV700", `'Block ${n0} Log'!A5:AV700`], 20000); if (G.blkRuns(live, old, n0)) return false;
-    const d = day(((await raw(`'Block ${n0} Daily'!A6:A6`).catch(e => { if (e?.status !== 400) throw e; return []; }))[0] || [])[0]), its = d && G.isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)) === st;
-    const mv = queue.filter(q => q.st === st && (its || q.bn < n0) && q.data.some(w => /^'?(Log|Daily|Program|Weekly Review|Tape)'?!/.test(w.range) || w.range === `Targets!B${w1 + 1}`)), n = mv.length; if (!n) return false;
+    const d = day(((await raw(`'Block ${n0} Daily'!A6:A6`).catch(e => { if (e?.status !== 400) throw e; return []; }))[0] || [])[0]), from = d && G.isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)), its = from === st;
+    if (from === G.isoDay(now)) return null;   // a copy of the block that still runs
+    const [live, old] = await G.getRanges(["Log!A5:AV700", `'Block ${n0} Log'!A5:AV700`], 20000); if (G.blkRuns(live, old, n0)) return null;
+    const mv = queue.filter(q => q.st === st && (its || q.bn < n0) && q.data.some(w => /^'?(Log|Daily|Program|Weekly Review|Tape)'?!/.test(w.range) || w.range === `Targets!B${w1 + 1}`)), n = mv.length; if (!n) return null;
     for (const q of mv) { if (!G.parkAdd({ ...G.parkOf([q], settings.sheetId, "It was made for your last block, and your sheet has a new block now."), st, own: 1 })) throw { code: "moved", own: "moved", q, msg: "This phone's storage is full, so the app cannot keep the changes for your last block. Free some storage, then try again." }; G.qDrop(q); }
     setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. <button type="button" data-act="quickok">OK</button></div>`; }), 0);
     return true;

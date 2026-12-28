@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.390.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf } = G_;
+const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -343,11 +343,14 @@ function planCheck(plan, force) {
 }
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, { name: exName(s.name).slice(0, 40) || "Session",
   ex: (s.ex || []).filter(x => exName(x.name)).map(x => Object.assign({}, x, { name: exName(x.name), sets: Math.max(1, Math.min(REPS.length, parseInt(x.sets) || 1)) })) })) })) });
-async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, last() = called just before the write, done() = called when the write is in
+async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, as() = the phone's copy as it is in the new block, only while the rows are worked out (it returns the way back), last() = called just before the write, done() = called when the write is in
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (G_.queue.length && (!(await flush()) || G_.queue.length)) throw { code: "plan", msg: `${G_.queue.length} change${G_.queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
   await freshRows("Library", LIB0, LIBN, "AL");   // rows and credits that another phone changed since this copy was read
+  // a new sheet's Library takes its credits from the plan rows by name (a formula): a lift that leaves the plan would lose them, so there they become numbers
+  let fml = []; try { fml = (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) {}
+  const back = opt.as && opt.as();   // no await until back(): a set saved in between would belong to the new block
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset(undefined, !opt.force);   // a new block keeps them for its archive (rvMiss in opt.done)
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
@@ -379,14 +382,13 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     while ((G_.D.lib || [])[li] && G_.D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
     const g = sl.x.group || guessGroup(sl.x.name), m = catMatch(plain) || lib.find(v => v.name === libMatch(plain));
     libRows.push([li++, plain, m ? m.cred.slice() : MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : 0)]); }
-  // a new sheet's Library takes its credits from the plan rows by name (a formula): a lift that leaves the plan would lose them, so there they become numbers
-  let fml = []; try { fml = (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) {}
   const stay = new Set(order.map(sl => stripTags(sl.x.name).toLowerCase()));
   const kept = (G_.D.lib || []).flatMap((v, i) => { const c = libCredOf(v); return v && v[0] && /^=/.test(String((fml[i] || [])[0])) && c.some(Boolean) && !stay.has(v[0].toLowerCase()) ? [libCredRanges(LIB0 + i, c)[0]] : []; });
   while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (G_.D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
+  if (back) back();
   // shared plans are someone else's text: a cell that starts with = would run as a formula in this sheet (audit 21 Dec M2)
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
@@ -1007,7 +1009,7 @@ async function nbCheck() {
 async function nbReady(plan, last) {
     const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
     let have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = !(settings.lastBlock?.n >= last) && nbSame(live, old) || blkRuns(live, old, last); }
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = !blkDone(last) && nbSame(live, old) || blkRuns(live, old, last); }
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
 }
 async function nbFromImport(plan, built) {
@@ -1020,7 +1022,7 @@ async function nbGo() {
   const plan = nb.plan; if (!plan || nb.st === "busy") return;
   const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
   nb.st = "busy"; nb.msg = ""; render();
-  let step = "check", written = false, pend = null; const keep = { prog: G_.D.prog, targets: JSON.parse(JSON.stringify(G_.D.targets || [])) }, wdK = [settings.wdays, settings.days];
+  let step = "check", written = false, pend = null, back = null;
   try {
     // a whole copy of the sheet in Drive before the largest write the app makes; a copy that fails does not stop the new block (Me > App says so)
     await flush().catch(() => false);
@@ -1028,7 +1030,7 @@ async function nbGo() {
     if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
     let n = last + 1, have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (!(settings.lastBlock?.n >= last) && nbSame(live, old) || blkRuns(live, old, last)) { have = true; n = last; } }
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (!blkDone(last) && nbSame(live, old) || blkRuns(live, old, last)) { have = true; n = last; } }
     const copy = t => sh.find(z => z.title === `Block ${n} ${t}`);
     if (!have || !NB_ARCH.every(copy) || await nbDiff(n)) {   // after a press that stopped halfway: new copies if one is missing or was changed since
       step = "archive";
@@ -1052,20 +1054,22 @@ async function nbGo() {
       ...(tape && tape.length ? [["B", "B"], ["D", "F"]].map(([a, b]) => ({ range: `Tape!${a}5:${b}${tape.length + 4}`, values: nbBlank(tape.length, a === b ? 1 : 3) })) : []),   // the week and the site stay
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
-    if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
-    G_.D.targets[tr - 1][1] = nb.date; G_.D.prog = []; digest();
-    pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, bw: [bwNow(), num(tgt("Start bodyweight"))], pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
+    const wdays = settings.wdaysNext || null, setDays = () => { if (wdays) { settings.wdays = wdays; settings.days = wdays.length; } };   // #305: days picked in an Intro replay mid-block
+    const as = () => { const D = G_.D, t = D.targets[tr - 1], k = [D.prog, t[1], settings.wdays, settings.days];
+      back = () => { [D.prog, t[1], settings.wdays, settings.days] = k; back = null; digest(); };
+      setDays(); t[1] = nb.date; D.prog = []; digest(); return back; };
+    pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, bw: [bwNow(), num(tgt("Start bodyweight"))], pd: plan.weeks[0].sessions.length, wdays };
     ls.set("gl.nbPending", pend);
-    // just before the write, so that what was saved while the copies were made is not emptied. From here until the new block is read, this phone keeps its own changes, marked for the old block (nb.wr)
-    const same = async () => { nb.wr = oldStart; const bad = NB_ARCH.find(t => G_.queue.some(q => q.data.some(w => w.range.replace(/'/g, "").startsWith(t + "!")))) || await nbDiff(n);
+    // just before the write, so that what was saved while the copies were made is not emptied. From here until the new block is read, this phone sends nothing (nb.wr): what is on its way arrives first
+    const same = async () => { nb.wr = 1; await flush(); const bad = NB_ARCH.find(t => G_.queue.some(q => q.data.some(w => w.range.replace(/'/g, "").startsWith(t + "!")))) || await nbDiff(n);
       if (bad) throw { code: "plan", msg: `The copy in "Block ${n} ${bad}" is not the same as your ${bad}, so nothing was cleared. Your block is as it was. Another device may have saved something just now. Try again.` }; };
-    await writePlan(plan, { force: true, built: nb.built, extra, last: same, done: () => { written = true; nbFinish(pend); } });
+    await writePlan(plan, { force: true, built: nb.built, extra, as, last: same, done: () => { written = true; setDays(); nbFinish(pend); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); G_.week = pf && pf.week > 0 ? pf.week : 1; G_.day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {
     if (written) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet, but the app could not read it back. Open the app again when you are online.`; }
     else {
-      G_.D.prog = keep.prog; G_.D.targets = keep.targets; [settings.wdays, settings.days] = wdK; digest(); nb.st = "";
+      if (back) back(); nb.st = "";
       // no answer (signal lost, Google busy): the write may be in the sheet. Ask the sheet now; with no signal, the next read settles it.
       const unsure = step === "write" && e && (e.code === "offline" || retryable(e)); let landed = null;
       if (unsure) try { if (pend) ls.set("gl.nbPending", pend); const [tg, lg] = await Promise.race([getRanges(["Targets!A1:B24", "Log!A5:R700"]), new Promise((_, no) => setTimeout(no, 6000))]); landed = nbSettle(tg, lg, true); } catch (_) {}   // false here = not in the sheet now; the note stays for the next full read, in case Google applies the write late
