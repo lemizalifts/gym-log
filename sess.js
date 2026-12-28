@@ -247,7 +247,7 @@ window.GN_SESS = A => {
       if (!el.isConnected) return; requestAnimationFrame(at);
       const b = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"] .save`); if (!b || !b.offsetWidth) return;
       const row = b.closest(".set"), r = b.getBoundingClientRect(), z = row.getBoundingClientRect().width / row.offsetWidth;   // z: larger text zooms the page
-      const first = el.hidden, side = fold(); el.hidden = false; el.style.width = side ? "min-content" : "";   // side: a finished set on a phone has the tag in two lines on its tick, so no number is covered
+      const first = el.hidden, side = fold(); el.hidden = false; el.style.cssText = side ? "width:min-content;padding:5px" : "";   // side: a finished set on a phone has the tag in two lines on its tick, so no number is covered
       el.style.right = (document.documentElement.clientWidth - r.left - r.width / 2) / z + (side ? -el.offsetWidth / 2 : b.offsetWidth / 2 + 6) + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - (side ? el.offsetHeight / 2 : 14)) + "px";
       if (first) A.celebrate(el, 18);
     };
