@@ -7108,7 +7108,8 @@ document.addEventListener("click", async ev => {
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
     saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
-    haptic("tap");
+    haptic("tap"); ld?.blur();   // an iPhone leaves the cursor in the box: its number is taken in before the save, not after it
+    if (Date.now() - (ld?._bad || 0) < 1000) return;   // this tap took in a load that is refused: the old number is back in the box, and it is not what was typed
     if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k];
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
@@ -7126,13 +7127,14 @@ document.addEventListener("click", async ev => {
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
-    const lv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
-    if (lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
+    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue && !e._hand);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
+    const lv = own ? cur.load : hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? "" : lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
     lastSave = { r: x.r, k, at: Date.now() };
-    if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: hs ? hs.join("/") : "" };
+    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" };
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
@@ -7947,7 +7949,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
+  if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); el._hand = 0; el._bad = Date.now(); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
   if (el.dataset.a === "load") { x.load = boxKg(mk(x), el).trim(); ldMark(x);   // a load changed after the last set stays in the box when the card is drawn again (a slow save put the old load back)
     if (lbv(mk(x))) el.dataset.kg = x.load; draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, x.load, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(x.load)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(x.load)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
@@ -7971,7 +7973,7 @@ document.addEventListener("focusin", ev => {
 });
 // torque-arm horns: keep the total in step while typing
 document.addEventListener("input", ev => {
-  const el = ev.target; if (el.dataset.a !== "horn") return;
+  const el = ev.target; if (/^(load|horn)$/.test(el.dataset.a)) el._hand = 1; if (el.dataset.a !== "horn") return;
   const c = el.closest(".card"), tot = [...c.querySelectorAll("[data-a=horn]")].reduce((a, h) => a + (num(h.value) || 0), 0);
   c.querySelector("[data-tot]").textContent = fmtKg(tot); c.querySelector("[data-a=load]").value = fmtKg(tot);
 });
