@@ -255,6 +255,17 @@ const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.len
 const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
 const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps", 1], ["Lifting shoes", 1], ["Long socks for the deadlift", 1], ["T-shirt, plain", 1], ["Membership card and ID", 0], ["Food and drink for the day", 0], ["Chalk and a towel", 0]];
 const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
+/* the calls of this meet (settings.pl.att: d = meet date, res = good or not, w = the weights lifted); a new meet date starts empty, the calls of the past meet go to settings.pl.past */
+const plCalls = () => { const c = plCfg(), t = c.att; return t && !(c.date && t.d && t.d !== c.date && t.d < isoDay(today0())) ? t : { res: [], take: 0 }; };
+function plCall(a, v, w) {
+  const c = plCfg(), t = plCalls(), n = t.res.length;
+  if (t !== c.att) { if (c.att) c.past = (c.past || []).concat(c.att); c.att = t; }
+  if (a === "att") { t.res.push(v === "1"); (t.w || (t.w = []))[n] = +w; }
+  else if (a === "attundo") { t.res.pop(); if (n < 9) t.take = 0; }
+  else if (a === "attreset") { t.res = []; t.take = 0; }
+  else t.take = +v;
+  t.d = c.date || isoDay(today0()); t.s = plStyleK();   // s: an older app version drops the calls without it
+}
 function plMeetDay(D0, have, meet) {
   const cfg = plCfg(), sk = plStyleK(), full = have.length === 3, ord = PL_KEYS.filter(k => D0[k]);
   let h = `<h3 class="plhead">Meet day${meet ? ` · ${meet.days === 0 ? "today" : meet.days + " day" + (meet.days === 1 ? "" : "s") + " out"}` : ""}</h3>`;
@@ -277,14 +288,14 @@ function plMeetDay(D0, have, meet) {
     <div class="plrail">${L.map((x, i) => `<div class="${i < cur ? "done" : i === cur ? "now" : ""}"><span class="plat">${x.at}</span><i></i><div><b class="num">${plKg(x.w)} × ${x.r}${x.op ? " · opener" : ""}</b>${i === cur ? `<span class="plchip ok">${x.op && out === 0 ? "You are up" : "Now"}</span><div class="sub">${esc(plPlates(x.w))}</div>` : ""}</div></div>`).join("")}</div>
     <p class="hint">Left column: lifts before yours when the set starts. ${tapWord(1)} Lifter done each time someone in your flight lifts. Meets run late, so the count is the trigger, not the clock. ${out === 24 ? "" : `<button type="button" class="linkbtn" data-pl="wu" data-v="reset">Start again at 24</button>`}</p></section>`;
   // attempts: the plan holds (RW3). Only the referees' call moves the plan.
-  if (full) { const cfgA = cfg.att && cfg.att.s === sk ? cfg.att : (cfg.att = { s: sk, res: [], take: 0 }), res = cfgA.res, W = [];
-    for (let i = 0; i < 9; i++) { const li = Math.floor(i / 3), ai = i % 3, pl = A[li].att; W[i] = ai === 0 ? pl[0] : res[i - 1] === false ? W[i - 1] : pl[ai]; if (i === 8 && cfgA.take && (res[7] !== false)) W[i] = cfgA.take; }
+  if (full) { const cfgA = plCalls(), res = cfgA.res, W = [];
+    for (let i = 0; i < 9; i++) { const li = Math.floor(i / 3), ai = i % 3, pl = A[li].att; W[i] = i < res.length && (cfgA.w || [])[i] || (i === 8 && cfgA.take) || (ai === 0 ? pl[0] : res[i - 1] === false ? W[i - 1] : pl[ai]); }
     const i = res.length, done = i >= 9, best = l => Math.max(0, ...[0, 1, 2].map(a => res[l * 3 + a] ? W[l * 3 + a] : 0)), tot = best(0) + best(1) + best(2), PA = tot ? compPlace("pl_total", tot, bwAt()) : null;
     const need = !done && i === 8 && PA && PA.next != null ? plUp25(PA.cut[PA.next] - best(0) - best(1)) : 0;
     h += `<section class="card plx"><h2>On the platform</h2><table class="t pltab platt9"><tr><th></th><th>1st</th><th>2nd</th><th>3rd</th></tr>${PL_KEYS.map((k, l) => `<tr><td><b>${PL_NAME[k]}</b></td>${[0, 1, 2].map(a => { const j = l * 3 + a, r = res[j]; return `<td class="n${j === i ? " cur" : ""}${r === false ? " miss" : r == null && j !== i ? " todo" : ""}">${plKg(W[j])} ${r ? "✓" : r === false ? "✗" : ""}</td>`; }).join("")}</tr>`).join("")}</table>
-      ${done ? `<div class="plbox"><div class="plrow"><span><b class="num plmid">${res.filter(Boolean).length} for 9 · ${plKg(tot)} kg</b></span>${PA ? compGem(PA.k, 3) : ""}</div></div>` : `<div class="plbox"><div class="plrow"><div class="nutlabel">${PL_NAME[PL_KEYS[Math.floor(i / 3)]]} · attempt ${i % 3 + 1}</div><span class="plchip">${i % 3 && res[i - 1] === false ? "Repeat after a no lift" : "As planned"}</span></div><div><span class="num plbig">${plKg(W[i])}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(W[i]))}</div>
+      ${done ? `<div class="plbox"><div class="plrow"><span><b class="num plmid">${res.filter(Boolean).length} for 9 · ${plKg(tot)} kg</b></span>${PA ? compGem(PA.k, 3) : ""}</div></div>` : `<div class="plbox"><div class="plrow"><div class="nutlabel">${PL_NAME[PL_KEYS[Math.floor(i / 3)]]} · attempt ${i % 3 + 1}</div><span class="plchip">${i % 3 && res[i - 1] === false && W[i] === W[i - 1] ? "Repeat after a no lift" : "As planned"}</span></div><div><span class="num plbig">${plKg(W[i])}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(W[i]))}</div>
         ${need > W[i] && need <= D0.deadlift.e1 * 1.03 ? `<div class="sub plgap"><b>${plKg(need)} kg</b> would reach ${esc(COMP_LV[PA.next][0])}. <button type="button" class="linkbtn" data-pl="take" data-v="${need}">Use it</button></div>` : ""}
-        <div class="chips eq" style="--n:2"><button type="button" data-pl="att" data-v="1">⚪⚪⚪ Good lift</button><button type="button" data-pl="att" data-v="0">🔴 No lift</button></div></div>`}
+        <div class="chips eq" style="--n:2"><button type="button" data-pl="att" data-v="1" data-w="${W[i]}">⚪⚪⚪ Good lift</button><button type="button" data-pl="att" data-v="0" data-w="${W[i]}">🔴 No lift</button></div></div>`}
       <div class="plrow plgap"><span class="sub">Total so far <b class="num">${plKg(tot)} kg</b></span>${i ? `<button type="button" class="linkbtn" data-pl="attundo">Undo last</button>` : ""}${done ? `<button type="button" class="linkbtn" data-pl="attreset">Clear</button>` : ""}</div>
       <p class="hint">A good lift moves to your planned weight, a no lift repeats it. How a lift felt does not change the plan. You or your coach can still change a weight by hand at the table.</p></section>`; }
   // kit list (XT4)
@@ -628,5 +639,5 @@ function rePhone(V, w) {
   V.replaceChildren(sheet, two, sun, ...L);
 }
 const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "review" ? rePhone(V, w) : sub === "strength" && stPhone(V, tab);
-return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder };
+return { riCards, plView, plPhone, stCards, phone, attAct, plDotsK, plWilksK, plGlK, plOdds, plWuLadder, plCall };
 };
