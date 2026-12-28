@@ -14,7 +14,8 @@ const twoPhones = async () => {
   await Promise.all([set(b, 0), b.ev("refresh(true).then(() => 1)")]); await drain(b); await read(b); await stays(b, "phone B reads while it saves the first set of the block");
   await a.page.clock.fastForward("00:05:00"); await set(a, 1); await drain(a); await read(b); await stays(b, "phone A, 5 minutes later, writes its own time over the only set of the session");
   await b.ev(`(x => { x.s.forEach(z => { z.reps = z.rir = ""; }); return writeLog(x, "sets").then(() => 1); })(dayRows(1, "D1")[0])`); await drain(b); await read(a); await stays(a, "phone B clears the only sets of the session");
-  await set(b, 0, 1, YDAY); await drain(b); await read(a); await read(b); await stays(b, "a set of an earlier day is in the block");
+  await set(a, 0, 1, YDAY); await drain(a); await read(b); await b.ev(`(x => { x.at = "2026-12-13T18:05"; return writeLog(x, "sets").then(() => 1); })(dayRows(1, "D1")[1])`); await drain(b); await read(a); await stays(a, "the only set of an earlier day has another time now");
+  await set(b, 0, 2, YDAY); await drain(b); await read(a); await read(b); await stays(b, "two sets of an earlier day are in the block");
   check("phone A starts a new block on the same date", await newBlock(a)); await gone(a, "phone A"); await a.page.clock.fastForward("01:00:00"); await a.ev(MARK); await set(a, 0); await drain(a); await read(a); await stays(a, "phone A, marks made in the new block");
   await b.ev("refresh(true).then(() => 1)"); await gone(b, "phone B reads the new block, and phone A already has a set in it");
   await b.ev("week = 1, day = 'D1', location.hash = '#train', render(), 1"); const sets = await b.ev("dayRows(1, 'D1').map(x => x.sets)"); check("phone B: day 1 has all its sets", sets + "" === "3,3,3", sets);
@@ -25,7 +26,7 @@ const twoPhones = async () => {
 const otherSheet = async () => {
   const seed = () => new FakeSheet(JSON.parse(fs.readFileSync(path.join(__dirname, "../seed.json")))), OWN = "1OWNsheet_abcdefghijklmnopqrstuvwxyz0123456", ID = "1OTHERsheet_abcdefghijklmnopqrstuvwxyz012345", S = { [OWN]: seed(), [ID]: seed() };
   const h = await open({ ...O, sheet: false, settings: { sheetId: OWN }, google: async (route, u) => { const q = route.request(), s = S[(/(?:spreadsheets|files)\/([-\w]+)/.exec(q.url()) || [])[1]], r = s && s.handle(q.method(), q.url(), q.postData()); return r ? route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) }) : route.abort(); } });
-  h.page.on("dialog", d => d.accept()); await rested(h); await h.ev(MARK); await set(h, 0, 0, YDAY); await drain(h);
+  h.page.on("dialog", d => d.accept()); await rested(h); await h.ev(MARK); await set(h, 0, 0, YDAY); await set(h, 0, 1, YDAY); await drain(h);
   await h.ev(`(ls.set("gl.cview", { id: "${ID}", name: "Lifter", who: "Lifter", at: Date.now() }), cvReload().then(() => 1))`); await h.ev("cvExit().then(() => 1)"); await stays(h, "a look at a lifter's sheet in coach view");
   await h.ev(`(ls.set("gl.cview", { id: "${ID}", name: "Lifter", who: "Lifter", at: Date.now() }), 1)`); await h.page.reload(); await until(h, `!!D && D.sid === "${ID}"`); await h.ev("cvExit().then(() => 1)"); await stays(h, "coach view with a restart in it"); await h.ev("refresh(true).then(() => 1)"); await stays(h, "the next read after coach view");
   await h.ev("location.hash = '#me', meApiLoad().then(() => 1)"); await until(h, "!!document.querySelector('#pSheet')"); await drain(h);

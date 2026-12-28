@@ -10529,11 +10529,11 @@ async function loadBlocks(look) {
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
 function marksDrop() { for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k); }
-/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: the copy on this phone (a) has sets of earlier days, and not one of their times (Log AV) is in the sheet just read (b).
-   shortcut: a block with sets of today only is not compared, because two devices in one session write over each other's times; compare the plan too if that is seen */
+/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: the copy on this phone (a) has times of earlier days (Log AV), and not one time of the copy is in the sheet just read (b).
+   shortcut: needs two times of earlier days, because a second device can write over or clear the time of one lift; compare the plan too if a shorter block is seen */
 function blkOther(a, b) {
-  const [was, now] = [a, b].map(l => (l || []).map(v => String((v || [])[47] || "")).filter(Boolean)), day = isoDay(new Date()), old = was.filter(t => t < day);
-  return old.length > 0 && !old.some(t => now.includes(t));
+  const [was, now] = [a, b].map(l => (l || []).map(v => String((v || [])[47] || "")).filter(Boolean)), day = isoDay(new Date());
+  return was.filter(t => t < day).length > 1 && !was.some(t => now.includes(t));
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
