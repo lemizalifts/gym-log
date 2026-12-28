@@ -1,1 +1,0 @@
-The Weight class card on Progress > SBD no longer shows for ages 13 to 17.
