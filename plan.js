@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.389.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { pbLen, planDl, minReps, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows } = G_;
+const { pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -102,7 +102,7 @@ async function renameLift(from, to, cred) {
     (G_.D.prog || []).forEach((v, i) => { if (!v) return; const r = i + 5; if (v[16] === from) k["Program!" + r] = key("Program", r);
       if (v[16] === from) { v[16] = to; data.push({ range: `Program!Q${r}`, values: [[textSafe(to)]] }); if (stripTags(v[3]) === from) { v[3] = rep(v[3]); data.push({ range: `Program!D${r}`, values: [[textSafe(v[3])]] }); } } });
   }
-  ls.set("gl.cache", G_.D); digest();
+  ls.set("gl.cache", G_.D); draftMove(digest);
   for (const id in k) kn[id] = key(...id.split("!"));   // each row's name before (k) and after (kn) the rename: the row is found by either (see rowsCheck)
   if (data.length) await enqueue(data, null, { k, q: { kn, ...(mi >= 0 ? { was: from, full: machFull(G_.D.mach[mi]) } : {}) } });
   if (to !== from) for (const [i, v] of (G_.D.mach || []).entries()) if (v && String(v[0] || "").startsWith(from + VSEP)) { const was = v[0]; v[0] = to + was.slice(from.length); G_.tagMemo = null; ls.set("gl.cache", G_.D); await enqueue([{ range: `Machines!A${i + 2}`, values: [[textSafe(v[0])]] }], null, { q: { was, full: machFull(v) } }); }   // its other machines go with it
@@ -312,7 +312,7 @@ async function savePlan0() {
     data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
     G_.D.prog = prog.map(v => v.slice(0, 17));
   }
-  G_.cdCache = null; ls.set("gl.cache", G_.D); digest();
+  G_.cdCache = null; ls.set("gl.cache", G_.D); G_.ped.locked ? draftMove(digest) : digest();
   // Daily F: the session code of every day from today on, by the new weekdays
   const i0 = Math.max(4, dailyIndexFor(today0())), daily = [];
   for (let i = i0; i < (G_.D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); daily.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
@@ -1066,5 +1066,50 @@ async function nbGo() {
   }
   render();
 }
+/* ================= MACHINE CALIBRATION with a luggage scale =================
+   Hook the scale to the handle, pull slowly in the line the handle moves, at the start of the rep, until the stack just lifts.
+   Two readings (a light pin and a heavy pin) give the line: force = stack × ratio + offset. The ratio and offset go into the
+   machine's Pulley and Start fields, so tonnage, equivalents and the strength score use the real load. The coach keeps using
+   the number on the stack, so your progression does not change. */
+function openCal(n) {
+  const mp = machOf(n), two = /fly|pec|lateral|converging|press/i.test(n);
+  let el = $("calsheet"); if (!el) { el = document.createElement("div"); el.id = "calsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="calclose" aria-label="Close">✕</button><h2>Measure</h2><span></span></div><div class="sheetbody" data-calfor="${esc(n)}">
+    <section class="card"><h2>${esc(nice(n))}</h2><p class="sub">The number on a stack is not the force at the handle. Levers, cams and pulleys change it. A luggage scale measures it in 2 minutes.</p>
+    <ol class="calsteps"><li>Hook a luggage scale to one handle.</li><li>Put the pin on a light weight. Pull slowly, the way the handle moves, from the start position, until the stack just lifts. Note the reading.</li><li>Do it again with the pin on a heavy weight.</li></ol>
+    <label class="calchk"><input type="checkbox" id="calTwo" ${two ? "checked" : ""}> Two handles that move together: I measured one, double it</label>
+    <div class="calgrid"><span></span><span>On the stack</span><span>Scale kg</span>
+      <b>Light</b><input inputmode="decimal" id="calP1" placeholder="e.g. 30"><input inputmode="decimal" id="calS1" placeholder="reading">
+      <b>Heavy</b><input inputmode="decimal" id="calP2" placeholder="e.g. 93"><input inputmode="decimal" id="calS2" placeholder="reading"></div>
+    <div id="calOut" class="nexttip">Enter at least one pin and reading.</div>
+    <button type="button" class="btn full" data-act="calsave" style="margin-top:12px">Save</button>
+    ${mp.cal === "scale" ? `<button type="button" class="btn alt full" data-act="calclear" data-hold="1" style="margin-top:10px">Hold to clear the measurement</button>` : ""}</section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+function calFit() {
+  const p1 = num($("calP1").value), s1 = num($("calS1").value), p2 = num($("calP2").value), s2 = num($("calS2").value), k = $("calTwo").checked ? 2 : 1;
+  if (!p1 || s1 == null) return null;
+  let ratio, start;
+  if (p2 && s2 != null && Math.abs(p2 - p1) >= 5) { ratio = (s2 - s1) / (p2 - p1); start = s1 - ratio * p1; } else { ratio = s1 / p1; start = 0; }
+  ratio *= k; start *= k;
+  if (!(ratio > 0.05 && ratio < 3)) return { bad: true };
+  return { ratio: Math.round(ratio * 1000) / 1000, start: Math.round(start * 10) / 10 };
+}
+document.addEventListener("input", ev => {
+  if (!ev.target.closest("#calsheet")) return;
+  const f = calFit(), n = ev.target.closest("[data-calfor]").dataset.calfor, last = sessionsOf({ plain: n, week: 99, day: "D6" })[0], L = last ? num(last.load) : null;
+  $("calOut").innerHTML = !f ? "Enter at least one pin and reading." : f.bad ? "Those numbers do not fit. Check the pin and the reading." :
+    `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
+});
+document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-cal],[data-act=calclose],[data-act=calsave],[data-act=calclear]"); if (!b) return;
+  if (b.dataset.cal) { ev.stopPropagation(); return openCal(b.dataset.cal); }
+  const n = b.closest("[data-calfor]")?.dataset.calfor;
+  if (b.dataset.act === "calclose") return $("calsheet")?.classList.remove("on");
+  if (b.dataset.act === "calclear") { saveMach(n, { 1: 1, 2: "", 7: "" }); }
+  if (b.dataset.act === "calsave") { const f = calFit(); if (!f || f.bad) { $("calOut").textContent = "Enter a pin and a reading that fit."; return; } saveMach(n, { 1: f.ratio, 2: f.start || "", 7: "scale" }); }
+  $("calsheet")?.classList.remove("on"); $("muscle")?.classList.remove("on"); render();
+}, true);
 return { exForm, exPhone, dayDeck, pbLine, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, pbWeeks, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport, pbPool, pbFits };
 };

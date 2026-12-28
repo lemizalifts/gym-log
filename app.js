@@ -679,13 +679,15 @@ function parseRow(v, i) {
   return { added: i + 5 >= ADD0 && !g(27), orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: minReps(g(4)), rir: teenRir(g(5)), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
-let digD = null, digTeen = "";   // the sheet copy that rows and start were read from
+let rowsFar = 0, digD = null, digTeen = "";   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return; digD = D; digTeen = noFail() + "|" + old70();
+  if (!D) return; const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
   biasCache = null; cdCache = null; recMemo = null;
+  if (old.length) trDraftTake();
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
+  if (window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey)) { const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
     const plain = v[16]; if (!plain) continue;
@@ -1143,7 +1145,8 @@ function queueOnto(d, since) {
   if (since != null) landed = landed.filter(l => performance.now() - l.t < 6e5);   // 10 minutes is far longer than any read. Not Date.now(): the phone's clock can be set back
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
-    const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
+    const tab = g[1] || g[2], c0 = colIdx(g[3]), K = ROWKEY[tab], key = q.k?.[tab + "!" + g[4]]; let r0 = +g[4];
+    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (nm[r0 - K[0]] !== key && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
       const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
@@ -1493,7 +1496,7 @@ function render() {
   try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
   if (route === "train") { if (tAl) { tAl = null; tKept = 0; } }
   else if (tEnd > Date.now() && document.querySelector("#view .card[data-i]")) { const a = restLive(); tAl = a && { ...a, sig: restSig() }; tKept = 0; }   // the Train cards are still on the page here
-  trDraftTake(); VIEWS[route](); hideOff($("view")); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
+  rowsFar = 0; trDraftTake(); VIEWS[route](); hideOff($("view")); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -2781,7 +2784,7 @@ function machSet(x) {
   const was = x.vr || ""; x.vr = machDefault(x); if (x._vdef && x.vr !== was) loadClear(x); x._vdef = k;
 }
 // a load typed for one machine is not the load of the next one
-function loadClear(x) { if (loggedSets(x)) return; x.load = ""; const d = ls.get("gl.loaddraft", {}) || {}; if (x.r in d) { delete d[x.r]; ls.set("gl.loaddraft", d); } }
+function loadClear(x) { if (loggedSets(x)) return; x.load = ""; const d = ls.get("gl.loaddraft", {}) || {}; if (draftKey(x) in d) { delete d[draftKey(x)]; ls.set("gl.loaddraft", d); } }
 const machRow = n => { const m = keyMemo(); if (!m.row) { m.row = new Map(); (D.mach || []).forEach((v, i) => { if (v && !m.row.has(v[0])) m.row.set(v[0], i); }); } return m.row.get(n) ?? -1; };
 // Progress hunt 22 Dec: Machines J typed by hand as "LB", "lbs" or "Pin" was read as kg, so lb stacks scored 2.2 times too high and pin stacks were scored
 const unitNorm = t => { const u = String(t ?? "").trim().toLowerCase().replace(/\.$/, ""); return /^(lbs?|pounds?)$/.test(u) ? "lb" : /^(kgs?|kilos?|kilograms?)$/.test(u) ? "kg" : /^pins?$/.test(u) ? "pin" : /^(num|numbers?|steps?|levels?)$/.test(u) ? "num" : ""; };
@@ -3323,8 +3326,8 @@ const topOf = x => { const n = num((settings.mtop || {})[mk(x)]); return n > 0 ?
 const capTop = (x, w) => { const t = !assistK(x) && topOf(x); return t && w > t ? t : w; };
 function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
 document.addEventListener("change", async ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(boxKg(k, ev.target))); const cardEl = ev.target.closest(".card[data-i]"); if (!cardEl) return;
-  const i = +cardEl.dataset.i; sessApi?.newTop(cardEl, card(rows[i], i));   // the load and the offer at once: the next tap can be Save. The rest of the card waits for that tap
-  await offTop(ev.target); if (cardEl.isConnected) keepTyped(cardEl, () => { cardEl.outerHTML = card(rows[i], i); }, rows[i]); }, true);
+  let i = +cardEl.dataset.i; sessApi?.newTop(cardEl, card(rows[i], i));   // the load and the offer at once: the next tap can be Save. The rest of the card waits for that tap
+  await offTop(ev.target); i = +cardEl.dataset.i; if (cardEl.isConnected) keepTyped(cardEl, () => { cardEl.outerHTML = card(rows[i], i); }, rows[i]); }, true);
 // a redraw of the card takes away the box that is being typed in (the browser saves 10 of 100) and the button under a finger (the tap is lost)
 const onTop = () => sessApi ? sessApi.typing() : document.querySelector("[data-mtop]:focus");
 let tapT = 0;   // a tap lasts until its click, just after the finger is up; a press of over 1 s no longer counts
@@ -4178,7 +4181,7 @@ function card(x, i) {
   const n = Math.max(x.sets + xtra, loggedSets(x) ? x.s.reduce((a, s, k) => s.reps !== "" ? k + 1 : a, 0) : 0);
   const last = lastOf(x), lastReps = (last.split(" x ")[1] || "").split(",").map(t => t.trim());
   const done = x.sets && loggedSets(x) >= x.sets;
-  const draft = ls.get("gl.loaddraft", {})[x.r];
+  const draft = ls.get("gl.loaddraft", {})[draftKey(x)];
   let co = coach(x); const [clo, chi] = range(x.reps);
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
@@ -5972,7 +5975,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ pbLen, planDl, minReps, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -7184,17 +7187,24 @@ const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => 
     const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && setNum(t) !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
     return lr || (r != null && setNum(r) !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
 /* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
-   closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
+   closed mid-set. They are kept per lift for today (gl.tdraft) and put back when Train draws; a set saved or cleared
    since is drawn from x.s (putTyped only fills a row in the same saved state). */
+const draftKey = x => { const n = rows.filter(y => y.week === x.week && y.day === x.day && y.plain === x.plain).indexOf(x); return [x.week, x.day, x.plain].join("|") + (n > 0 ? "|" + n : ""); };   // by lift, not by row number: the sheet can be sorted
+/* a lift gets another name (swap, rename): what is typed on it, and on the same lift later in that session, goes to the new key */
+function draftMove(change) {
+  if (CV()) return change(); const was = rows.map(x => [x.r, draftKey(x)]); change();
+  for (const n of ["gl.loaddraft", "gl.tdraft"]) { const d = ls.get(n, {}) || {}, m = d.on ? d.r : d, got = was.filter(([, k]) => k in m).map(([r, k]) => [rows.find(y => y.r === r), m[k], k]);
+    got.forEach(g => delete m[g[2]]); got.forEach(([x, v]) => { if (x) m[draftKey(x)] = v; }); if (got.length) ls.set(n, d); }
+}
 const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {}, ...(d && d.h ? { h: d.h } : {}) }; };
 function trDraftTake() {
   if (PRACTICE || CV()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
   cs.forEach(c => { const x = rows.find(y => String(y.r) === c.dataset.r); if (!x) return; const k = typedSets(c, x).filter(o => o.part || o.rir || o.ins.some(([a, v]) => a !== "load" && String(v).trim()));
-    if (k.length) d.r[x.r] = k; else delete d.r[x.r]; });
+    if (k.length) d.r[draftKey(x)] = k; else delete d.r[draftKey(x)]; });
   if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
 }
-function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
-const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
+function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; dayRows(week, day).forEach(x => { const t = d.r[draftKey(x)]; if (t) putTyped(x, t); }); }
+const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); const r = draftKey(x); if (!d || !d.r[r]) return; d.r[r] = d.r[r].filter(o => +o.k !== k); if (!d.r[r].length) delete d.r[r]; ls.set("gl.tdraft", d); };
 let trDraftT = 0;
 document.addEventListener("input", ev => { const s = route === "train" && ev.target.closest?.(".card[data-i] .set"); if (s) { setEdited(s); clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
 document.addEventListener("click", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set .rir button")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
@@ -7650,8 +7660,9 @@ function autoAdvance(x) {
 async function setPlain(x, plain, note) {
   const u0 = unitOf(mk(x)); if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
-  { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
-  x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
+  { const t = $("tX"), was = shortName(x); if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName({ ...x, plain })); tKept = 0; } }   // the rest bar names the exercise now done (#297)
+  draftMove(() => { x.plain = plain; });   // a typed load stays in the box
+  x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(lbv(mk(x)) ? lbKg(num(t)) : Math.round(num(t) * 0.4536 * 2) / 2);
   if (toKg) { x.load = kgOf(loadOut(x)); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
@@ -7703,7 +7714,8 @@ const laterSlots = x => x.week >= 1 ? rows.filter(y => y !== x && y.week > x.wee
 async function swapForward(x) {
   const name = x._fwd, ys = laterSlots(x); x._fwd = ""; if (!name || !ys.length) return render();
   const data = [];
-  for (const y of ys) { y.plain = name; y.notes = "swap: " + name; y.last = ""; const v = D.log[y.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = name; v[19] = y.notes; }
+  draftMove(() => ys.forEach(y => { y.plain = name; }));
+  for (const y of ys) { y.notes = "swap: " + name; y.last = ""; const v = D.log[y.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = name; v[19] = y.notes; }
     data.push({ range: `Log!AA${y.r}`, values: [[textSafe(name)]] }, { range: `Log!T${y.r}`, values: [[textSafe(y.notes)]] }); }
   x._fwdDone = ys.length; ls.set("gl.cache", D); render(); await enqueue(data);
 }
@@ -7864,7 +7876,7 @@ function nope(el) {
   el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "none" }], { duration: 360, easing: "ease-out" });
 }
 const ldMark = x => { x._ld = loggedSets(x); x._ldS = cvSid(); };
-function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
+function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[draftKey(x)] = x.load; ls.set("gl.loaddraft", d); }
 
 document.addEventListener("change", async ev => {
   const el = ev.target;
@@ -9979,42 +9991,6 @@ document.addEventListener("change", async ev => {
   finally { pBusy = false; const n = $("pfile"); if (n) n.disabled = false; }
 });
 
-/* ================= MACHINE CALIBRATION with a luggage scale =================
-   Hook the scale to the handle, pull slowly in the line the handle moves, at the start of the rep, until the stack just lifts.
-   Two readings (a light pin and a heavy pin) give the line: force = stack × ratio + offset. The ratio and offset go into the
-   machine's Pulley and Start fields, so tonnage, equivalents and the strength score use the real load. The coach keeps using
-   the number on the stack, so your progression does not change. */
-function openCal(n) {
-  const mp = machOf(n), two = /fly|pec|lateral|converging|press/i.test(n);
-  let el = $("calsheet"); if (!el) { el = document.createElement("div"); el.id = "calsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="calclose" aria-label="Close">✕</button><h2>Measure</h2><span></span></div><div class="sheetbody" data-calfor="${esc(n)}">
-    <section class="card"><h2>${esc(nice(n))}</h2><p class="sub">The number on a stack is not the force at the handle. Levers, cams and pulleys change it. A luggage scale measures it in 2 minutes.</p>
-    <ol class="calsteps"><li>Hook a luggage scale to one handle.</li><li>Put the pin on a light weight. Pull slowly, the way the handle moves, from the start position, until the stack just lifts. Note the reading.</li><li>Do it again with the pin on a heavy weight.</li></ol>
-    <label class="calchk"><input type="checkbox" id="calTwo" ${two ? "checked" : ""}> Two handles that move together: I measured one, double it</label>
-    <div class="calgrid"><span></span><span>On the stack</span><span>Scale kg</span>
-      <b>Light</b><input inputmode="decimal" id="calP1" placeholder="e.g. 30"><input inputmode="decimal" id="calS1" placeholder="reading">
-      <b>Heavy</b><input inputmode="decimal" id="calP2" placeholder="e.g. 93"><input inputmode="decimal" id="calS2" placeholder="reading"></div>
-    <div id="calOut" class="nexttip">Enter at least one pin and reading.</div>
-    <button type="button" class="btn full" data-act="calsave" style="margin-top:12px">Save</button>
-    ${mp.cal === "scale" ? `<button type="button" class="btn alt full" data-act="calclear" data-hold="1" style="margin-top:10px">Hold to clear the measurement</button>` : ""}</section></div>`;
-  requestAnimationFrame(() => el.classList.add("on"));
-}
-function calFit() {
-  const p1 = num($("calP1").value), s1 = num($("calS1").value), p2 = num($("calP2").value), s2 = num($("calS2").value), k = $("calTwo").checked ? 2 : 1;
-  if (!p1 || s1 == null) return null;
-  let ratio, start;
-  if (p2 && s2 != null && Math.abs(p2 - p1) >= 5) { ratio = (s2 - s1) / (p2 - p1); start = s1 - ratio * p1; } else { ratio = s1 / p1; start = 0; }
-  ratio *= k; start *= k;
-  if (!(ratio > 0.05 && ratio < 3)) return { bad: true };
-  return { ratio: Math.round(ratio * 1000) / 1000, start: Math.round(start * 10) / 10 };
-}
-document.addEventListener("input", ev => {
-  if (!ev.target.closest("#calsheet")) return;
-  const f = calFit(), n = ev.target.closest("[data-calfor]").dataset.calfor, last = sessionsOf({ plain: n, week: 99, day: "D6" })[0], L = last ? num(last.load) : null;
-  $("calOut").innerHTML = !f ? "Enter at least one pin and reading." : f.bad ? "Those numbers do not fit. Check the pin and the reading." :
-    `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
-});
-document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
 const machFull = row => Array.from({ length: 14 }, (_, c) => textSafe(String(row[c] ?? "")));
 // sends the name and the changed cells only (null: Google leaves the cell as it is), so a change made on the PC in another cell stays
 function saveMach(n, vals, last = "N") {
@@ -10032,15 +10008,6 @@ function plateSetup(x) {
   return `<div class="msetup"><div class="mq">Plate-loaded. Smallest plate you can add, each side?</div><div class="chips">${(lb ? [1.25, 2.5, 5, 10] : [0.5, 1.25, 2.5, 5]).map(v => `<button type="button" data-a="minp" data-v="${v}" class="${m.minp === v ? "on" : ""}">${v} ${U}</button>`).join("")}</div>
     <p class="sub">Gyms differ, so this is per machine. ${sideK(mk(x)) > 1 ? "You log one side, so" : "You log the total, so"} + and − move by ${m.minp ? plateStep(mk(x), m.minp) + " " + U : "that much"}.</p>${m.minp ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}</div>`;
 }
-document.addEventListener("click", ev => {
-  const b = ev.target.closest("[data-cal],[data-act=calclose],[data-act=calsave],[data-act=calclear]"); if (!b) return;
-  if (b.dataset.cal) { ev.stopPropagation(); return openCal(b.dataset.cal); }
-  const n = b.closest("[data-calfor]")?.dataset.calfor;
-  if (b.dataset.act === "calclose") return $("calsheet")?.classList.remove("on");
-  if (b.dataset.act === "calclear") { saveMach(n, { 1: 1, 2: "", 7: "" }); }
-  if (b.dataset.act === "calsave") { const f = calFit(); if (!f || f.bad) { $("calOut").textContent = "Enter a pin and a reading that fit."; return; } saveMach(n, { 1: f.ratio, 2: f.start || "", 7: "scale" }); }
-  $("calsheet")?.classList.remove("on"); $("muscle")?.classList.remove("on"); render();
-}, true);
 
 /* ================= boot ================= */
 // iOS ignores user-scalable=no for pinch; block the gesture events directly. But a page that is zoomed in already must let
@@ -10099,7 +10066,7 @@ async function refresh(full, maySkip) {
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-    if (!first && document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
+    if (!first && document.activeElement && document.activeElement.matches("input,select,textarea")) { if (rowsFar && route === "train") offTop().then(() => rowsFar && keepTypedPage(render)); return; }  // do not re-render under the thumb
     render();
   } catch (e) {
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
