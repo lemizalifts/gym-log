@@ -7680,9 +7680,11 @@ async function setPlain(x, plain, note) {
 }
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
-async function swapTo(x, name, cred) {
+async function swapTo(x, name, cred, how) {
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ i: rows.indexOf(x), n: loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
+  if (how === "rest") { const n = loggedSets(x), b = x.setsBase ?? x.sets; setPlan(x, n); return addExercise(name, Math.max(1, b - n), x.reps, x.rirBase ?? x.rir); }
   const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
   x._bump = null; x._fresh = null; x._fwd = name !== x.orig && laterSlots(x).length ? name : "";
   await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
@@ -7964,7 +7966,7 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
     if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
-    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
+    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm) || swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
