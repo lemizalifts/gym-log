@@ -16,6 +16,8 @@ with special signs only inside single quotes).
   once for each new page)
 - `tap 5` or `tap Continue` ; `tap 5 3` (three quick taps); `at 200 400` (tap a place in a picture); `hold 5`
 - `type 4 22.5` (replaces what is in the box); `done` (close the keyboard); `pick 6 <the exact choice>` for a list box
+- best for boxes, because numbers change: `type Load = 22.5`, `pick Swap exercise = <the exact choice>`
+- `set 1 8 2` on an open lift = set 1: types 8 reps, taps 2 reps left, taps Save (type the Load first)
 - `turn year 1995` for a wheel; `swipe left` or `swipe right 3`; `scroll down`, `scroll up`, `scroll down 2000`
 - `back`; `yes` / `no` for a system window; `wait 90` (seconds)
 - `close` (the app is closed at once and opened again); `day 1 18:30` (come back 1 day later at 18:30; `day 0 20:00` = later today)
@@ -27,6 +29,14 @@ in the list: scroll. In a set row the numbers 0 to 4+ and Max are how many reps 
 
 The shell runs one command only. The phone shows "(selected)" when it can read it; look at a photo before you say that
 a button does not show its state. `saved` gives loads in kg also for a person who uses lb (225 lb = 102.06 kg).
+
+## Already known, do not report again
+- The help panel opens over the plan page and can eat the first tap on "Use this plan". So: finish setup, skip or read
+  the panel, tap "Use this plan", and then make sure that the plan page shows YOUR number of days before you train.
+- A tap on 3 (4, 5) days in setup already picks days; a second tap on a day takes it away.
+- A set saves without a load and gives no message. A swap after a done set also moves that done set to the new lift.
+- No way to remove or reorder a lift in a started plan. Numbers of a pounds user without "lb" in Strength.
+- Saturday sport cannot be logged on a past date. Animal and vehicle jokes in the summary.
 
 ## How to act
 - Stay in character. Do what this person would do first, not what a tester knows. Look for a thing where the person
