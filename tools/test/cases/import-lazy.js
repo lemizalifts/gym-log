@@ -29,7 +29,8 @@ const click = (h, a) => h.page.evaluate(a => { const b = document.createElement(
     check(`${a}: a message shows`, /did not load/.test(await o.page.innerText('#banner'))); }
   check('exportAll fails loudly, so "Use another sheet" asks before it removes data', await o.ev('exportAll().then(() => false, () => true)'));
   check('nothing is deleted and the phone copy stays', !said.length && await o.ev('!!ls.get("gl.cache") && !!settings.sheetId'), said);
-  await o.page.evaluate(() => { location.hash = '#plan/import'; }); await o.page.waitForTimeout(300); await click(o, 'impscan'); await o.page.waitForTimeout(500);
+  await o.page.evaluate(() => { location.hash = '#plan/import'; }); await until(o, 'plApi && /Bring in your own plan/i.test(document.querySelector("#view").innerText)');   // plan.js has the handler of this button
+  await click(o, 'impscan'); await until(o, '/did not load/.test(document.querySelector("#view").innerText)');
   check('Plan, "Read my sheet again": a message shows', /did not load/.test(await o.page.innerText('#view')), (await o.page.innerText('#view')).slice(0, 300));
   await o.page.evaluate(() => { location.hash = '#me/import'; }); await o.page.waitForTimeout(300);
   cut = false; await o.page.setInputFiles('#histFile', csv); await until(o, '/1 sets? over/.test(histMsg)');

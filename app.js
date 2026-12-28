@@ -1217,6 +1217,7 @@ async function loadAll(maySkip) {
     return "same";
   }
   layoutP = null; await ensureGrid();
+  const own = ls.get(BIG_KEY, null) || (localStorage.getItem("gl.cacheIdb") ? await bigGet() : null);   // the phone's own copy, also in coach view
   await colAdders(); const s1 = set1Done();
   const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
@@ -1231,6 +1232,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
+  if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
@@ -10499,6 +10501,13 @@ async function loadBlocks(look) {
   if (!got.length || (D.sid || sid) !== sid) return;
   D.hist = [...(D.hist || []), ...got.filter(g => !(D.hist || []).some(b => b.n === g.n))].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
+function marksDrop() { for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k); }
+/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: the copy on this phone (a) has times of earlier days (Log AV), and not one time of the copy is in the sheet just read (b).
+   shortcut: needs two times of earlier days, because a second device can write over or clear the time of one lift; compare the plan too if a shorter block is seen */
+function blkOther(a, b) {
+  const [was, now] = [a, b].map(l => (l || []).map(v => String((v || [])[47] || "")).filter(Boolean)), day = isoDay(new Date());
+  return was.filter(t => t < day).length > 1 && !was.some(t => now.includes(t));
+}
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
 /* Me › Week 1 start: a typing slip in the year (1926, 2062, 2100) moved the whole block decades away with no word */
@@ -10517,12 +10526,11 @@ function startDateErr(v) {
    a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
 function nbFinish(p) {
   settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
-  for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.nbPending"]) ls.del(k);
+  marksDrop(); ls.del("gl.nbPending");
   /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
      into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
-  for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
   delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
@@ -10698,7 +10706,7 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     ls, minsIn, plainText, runOff, holdOn, holds, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     cdForm, shownDay: () => tDay == null ? "" : isoDay(dateForIndex(tDay)), vrows, trueLoad, fmtL, mk, machOf, dIndexOf, loadTypo, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
-    sportWait, openLift: (w, c, up, until) => { week = w; day = c; curEx = 0; const all = ls.get("gl.mode", {}), m = all[w + "|" + c] || {}; m.up = up || null; m.upT = up ? until || +addD(today0(), 1) : 0; all[w + "|" + c] = m; ls.set("gl.mode", all); settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
+    sportWait, loadSettingsTab, gapT, CV, openLift: (w, c, up, until) => { week = w; day = c; curEx = 0; const all = ls.get("gl.mode", {}), m = all[w + "|" + c] || {}; m.up = up || null; m.upT = up ? until || +addD(today0(), 1) : 0; all[w + "|" + c] = m; ls.set("gl.mode", all); settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 /* ================= Train › Strength (Kyle 22 Dec, page SL2 = A) =================
    Muscle and Strength are two separate things. Muscle is the plan in the Log tab. Strength holds only the powerlifting and Olympic

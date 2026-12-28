@@ -11,6 +11,7 @@ permissions:
   actions: read
   checks: read
   pull-requests: read
+  issues: read   # the review comments
   pages: write
   id-token: write
 concurrency:

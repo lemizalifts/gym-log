@@ -87,7 +87,7 @@ const born = async () => {
   r = await h.ev(AGE); check("T19 birth date, screen: 1 Feb 2039 typed on 31 Jan 2057 shows age 17", r.dob === "2039-02-01" && r.age === 17 && r.u18 && /age 17/i.test(r.lab), r);
   check("T19 birth date, phone copy", await h.page.evaluate(() => JSON.parse(localStorage.getItem("gl.settings")).dob) === "2039-02-01");
   check("T19 birth date, sheet: App settings holds it", await until(() => saved(S, "dob") === "2039-02-01"), saved(S, "dob"));
-  const tabs = h => h.ev(`(location.hash = "#progress/strength", 1)`).then(() => h.page.waitForTimeout(500)).then(() => h.page.evaluate(() => [...document.querySelectorAll(".sttabs button")].map(b => b.innerText.trim()).join()));
+  const tabs = h => h.ev(`(location.hash = "#progress/strength", 1)`).then(() => until(() => h.ev(`!!document.querySelector(".sttabs button")`))).then(() => h.page.evaluate(() => [...document.querySelectorAll(".sttabs button")].map(b => b.innerText.trim()).join()));
   r = await tabs(h); check("T19 birth date, later use at 17: Strength has no Compete tab", r === "Lifts,Records,Totals", r);
   await h.page.reload(); await h.page.waitForTimeout(1200); r = await h.ev(AGE); check("T19 birth date, reload: still 17", r.dob === "2039-02-01" && r.age === 17, r); await done(h, "Born 2039");
   h = await open({ ...opt, now: "2057-02-01T09:00:00", settings: { std: "m" } }); await until(async () => (await h.ev(`settings.dob`)) === "2039-02-01"); await h.page.waitForTimeout(300);
