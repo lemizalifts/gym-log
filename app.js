@@ -9256,7 +9256,7 @@ function lifeFacts(rs) {
   let repsLife = 0; for (const x of ever) for (const z of x.s) if (z.reps !== "") repsLife += +z.reps;
   const sess = ls.get("gl.sess", {}) || {}, k0 = r0.week + "|" + r0.day; let minsLife = 0;
   for (const [k, m] of Object.entries(sess)) { const [w, d] = k.split("|"); if (m && m.end && dIndexOf({ week: +w, day: d }) <= me) minsLife += sessMins(m) || 0; }
-  const here = rs.filter(loggedSets), earlier = x => ever.filter(y => keyOf(y) === keyOf(x) && tkey(y) < tkey(x));
+  const here = rs.filter(loggedSets), earlier = x => ever.filter(y => keyOf(y) === keyOf(x) && (y.arch || tkey(y) < tkey(x)));
   // rep best: most reps ever at one exact load on this lift, beaten today (a lift logged before at that load)
   let repBest = null;
   for (const x of here) { const old = earlier(x); for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z), r = +z.reps; if (!(w > 0)) continue;

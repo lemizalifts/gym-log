@@ -32,6 +32,10 @@ const { open, check, until, rested } = require("../lib.js");
   check("Me shows the same 3 sessions", three, me);
   const f = await h.ev(`(o => [o.life, o.repsLife, o.n])(lifeFacts(dayRows(1, "D1")))`);
   check("the all-time facts of a session count the earlier block", f[0] === 660 + 660 + 500 && f[1] === 11 + 11 + 10 && f[2] === 3, f);
+  // a new block that starts in the middle of a week gives the last old sessions a later week and day than today
+  const rb = await h.ev(`(() => { const x = dayRows(1, "D1")[0], o = hrows[0], was = hrows.slice(), old = (week, day, reps) => ({ ...o, plain: x.plain, name: x.name, vr: x.vr, week, day, load: "50", s: [{ ...x.s[0], reps }] });
+    const best = more => { hrows.splice(0, hrows.length, ...more); const b = lifeFacts(dayRows(1, "D1")).repBest; return b && [b.r, b.p]; }, r = [best([old(0, "D1", "8"), old(1, "D2", "12")]), best([old(0, "D1", "8"), old(1, "D2", "9")])]; hrows.splice(0, hrows.length, ...was); return r; })()`);
+  check("a rep best is compared with every session of the old block", rb[0] === null && rb[1] + "" === "10,9", rb);
   const ss = await h.ev(`(() => { const [a, b] = hrows; hrows.push(...[a, a].map((x, k) => ({ ...x, day: "D3", plain: x.plain + k, name: x.plain + k + " (SS-A)" }))); recMemo = null; return badges().find(b => b[1] === "Tag team 5")[5]; })()`);
   check("a superset of an earlier block counts", /: 1 of 5$/.test(ss), ss);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
