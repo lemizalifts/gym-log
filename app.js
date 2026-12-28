@@ -9268,7 +9268,7 @@ function lifeFacts(rs) {
     try { const a = sessE1(old[0], st, bw).e1, b = sessE1(x, st, bw).e1; if (a > 0 && b - a >= 1 && (!e1 || b - a > e1.b - e1.a)) e1 = { x, a, b }; } catch (_) {} }
   // the same lift four weeks ago (25 to 31 days before), top load then and now
   let ago = null;
-  for (const x of here) { const then = earlier(x).filter(y => me - dIndexOf(y) >= 25 && me - dIndexOf(y) <= 31).pop(); if (!then) continue;
+  for (const x of here) { const then = earlier(x).filter(y => !y.arch && me - dIndexOf(y) >= 25 && me - dIndexOf(y) <= 31).pop(); if (!then) continue;
     const top = y => Math.max(0, ...y.s.filter(q => +q.reps > 0).map(q => sLoad(y, q) || 0)), a = top(then), b = top(x);
     if (a > 0 && b > a && (!ago || b - a > ago.b - ago.a)) ago = { x, a, b }; }
   // weeks on target in a row (weekTally: ill days leave the target), this week counting once all its sessions so far are done; none under 18 or in calm mode
