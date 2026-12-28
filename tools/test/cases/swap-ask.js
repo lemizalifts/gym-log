@@ -1,6 +1,6 @@
 /* Kyle 28 Dec (card, "Yes, ask first"): a swap after a done set moved that set to the new lift with no question. Now it asks:
    keep the set and do the rest as the new lift, it was the new lift already, or cancel. A swap before set 1 stays one tap. */
-const { open, check, until, rested } = require("../lib.js");
+const { open, check, until, rested, logSet } = require("../lib.js");
 const N = "Pendulum squat", B = "Leg press (feet low)";
 const job = async (name, opt, f, want) => { let r, h; try {
   h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true, ...opt }); const p = h.page; p.setDefaultTimeout(8000); await rested(h);
@@ -42,4 +42,7 @@ const job = async (name, opt, f, want) => { let r, h; try {
     job("no free row for an added lift: nothing changes", {}, async t => { await t.set(0, 60, 12); await t.h.ev(`(() => { freshRows = async () => {}; for (let r = ADD0; r <= ADDN; r++) { const v = D.log[r - 5] = D.log[r - 5] || []; if (!v[0]) v[0] = "99"; } })()`).catch(() => {}); await t.swap(B); await t.tap("Keep it"); return t.row(t.n).replace(`,${t.plan},`, ",ALL,") + "/" + /no free rows/.test(await t.p.locator("#banner").innerText()); }, `${N},ALL,60,12,/true`),
     job("the rest bar names the new lift", {}, async t => { await t.set(0, 60, 12); await t.swap(B); await t.tap("Keep it"); const s = await t.h.ev(`$("tX").textContent`); return [/Leg press/.test(s), /Pendulum/.test(s)].join(); }, "true,false"),
   ]);
+  await job("the same lift twice on the day: Keep it takes the sets from the one that was swapped", {}, async t => { await t.set(0, 60, 12); await t.swap(B); await t.tap("Keep it");
+    const p = await t.h.ev(`rows.find(x => x.week === 2 && x.day === "D1" && !x.added && x.plain === "${B}")?.r || 0`), a = await t.h.ev(`rows.find(x => x.week === 2 && x.added).r`); await logSet(t.h, await t.h.ev(`rows.findIndex(x => x.r === ${p})`), 0, 9, 2, 80); await t.idle(); await logSet(t.h, await t.h.ev(`rows.findIndex(x => x.r === ${a})`), 0, 8, 2, 80); await t.idle();
+    const was = t.row(p); await t.h.ev(`swapTo(rows.find(x => x.r === ${a}), "Hack squat"); 1`); await t.p.waitForTimeout(600); await t.tap("Keep it"); return [p > 0, was === t.row(p), t.row(a)].join("/"); }, `true/true/${B},1,80,8,`);
 })();
