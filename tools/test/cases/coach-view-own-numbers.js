@@ -23,5 +23,8 @@ const { FakeSheet } = require("../monkey-sheet.js"), seed = () => JSON.parse(fs.
   const v = await h.ev("[(D.hist || []).length, hrows.length, ((ls.get('gl.cache', {}) || {}).hist || []).length]");
   const mine = await h.ev("(D.hist || []).map(b => JSON.stringify(b.log[0]).includes('77'))");
   check("back in the own sheet the own earlier block is there, not the one of the lifter", v + "" === "1," + v[1] + ",1" && mine + "" === "true", [v, mine]);
+  // the data on the screen is of another sheet than the one in the settings (left coach view offline): one read, no endless repeat
+  const reads = await h.ev(`(async () => { let n = 0; const f = window.fetch, sid = D.sid; window.fetch = (u, ...a) => { if (/Cardio!/.test(decodeURIComponent(String(u.url || u)))) n++; return f(u, ...a); }; D.sid = "${ID}"; loadCardio(); await new Promise(r => setTimeout(r, 9000)); window.fetch = f; D.sid = sid; return n; })()`);
+  check("a mismatch of sheets does not repeat the read without end", reads <= 2, reads);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

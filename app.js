@@ -725,7 +725,7 @@ const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["som
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
 
 function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
-  settings.weight = w; if (settings.lastBlock) settings.lastBlock = { ...settings.lastBlock, bw: w }; saveSettings(); if (!D) return;
+  settings.weight = settings.bwLast = w; saveSettings(); if (!D) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D);
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
@@ -735,7 +735,7 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return bw0() || num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
-const bw0 = () => CV() ? null : num(settings.lastBlock?.bw);   // the weight at the end of the last block (nbFinish)
+const bw0 = () => CV() ? null : num(settings.bwLast);   // the last known weight, for a new block with no weight yet (nbFinish, setTodayWeight)
 /* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
    Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
    came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
@@ -10550,7 +10550,7 @@ function nbFinish(p) {
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
   for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
-  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops, bw: p.bw }; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
+  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
   const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;
@@ -10592,8 +10592,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  const sid = cvSid(), other = () => D && (D.sid || sid) !== sid;   // coach view opened or closed during the read: the answer belongs to the other person
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return loadCardio1(); D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D || other()) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  const sid = cvSid(), other = () => (D.sid || sid) !== sid, again = () => D.sid === cvSid() ? loadCardio1() : undefined;   // coach view opened or closed during the read: the answer belongs to the other person
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return again(); D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; if (other()) return again(); cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session

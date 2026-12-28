@@ -16,7 +16,7 @@ const { open, check, until, rested } = require("../lib.js");
   await h.ev("(setTodayWeight(83), 1)"); await until(h, "!saving.size && !queue.length", 15000);
   check("the first weight of block 2 counts", await h.ev("bwNow()") === 83, await h.ev("bwNow()"));
   // the new block starts next Monday: a weight of today has no row in the Daily tab yet
-  const early = await h.ev(`(() => { const st = start, d = D.daily, r = []; start = addD(today0(), 7); D.daily = []; setTodayWeight(80); r.push(dailyIndexFor(today0()) < 0, bwNow()); start = st; D.daily = d; return r; })()`);
-  check("a weight entered before the new block starts counts", early[0] && early[1] === 80, early);
+  const early = await h.ev(`(() => { const st = start, d = D.daily, r = [], lb = JSON.stringify(settings.lastBlock); start = addD(today0(), 7); D.daily = []; setTodayWeight(80); r.push(dailyIndexFor(today0()) < 0, bwNow(), JSON.stringify(settings.lastBlock) === lb); start = st; D.daily = d; return r; })()`);
+  check("a weight entered before the new block starts counts", early[0] && early[1] === 80, early); check("and leaves the record of the last block alone, which another phone can have newer", early[2]);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
