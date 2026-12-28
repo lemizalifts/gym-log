@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (meApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_ME_V = "1.390.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_ME_V = "1.390.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_ME = G_ => {
 "use strict";
 const { can, everDone, sessN, awayL, gymUi, gymNow, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen } = G_;
@@ -18,7 +18,7 @@ const bwIn = kg => { const k = num(kg); return k == null ? "" : wUnit() === "kg"
    wrong numbers with no error. The check compares the header rows the app reads with template.json plus the columns the
    app adds later. It reads 6 header rows in ONE request. The fix only writes header labels into EMPTY header cells and
    asks the app to add missing app columns again; it never moves, clears or deletes anything the person typed. */
-const HC_TABS = [["Log", 4, "AV"], ["Daily", 5, "BN"], ["Library", 4, "AL"], ["Machines", 1, "N"], ["Program", 4, "Q"], ["Weekly Review", 6, "BU"]];
+const HC_TABS = [["Log", 4], ["Daily", 5], ["Library", 4], ["Machines", 1], ["Program", 4], ["Weekly Review", 6]];
 const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)", BO: "Session ended (app)", BP: "Session minutes (app)" },
   Library: { I: "Calves - gastrocnemius", AH: "Lower back", AI: "Neck", AJ: "Hip flexors", AK: "Shins", AL: "Calves - soleus" }, "Weekly Review": { AF: "Sets: Calves - gastrocnemius", BQ: "Sets: Lower back", BR: "Sets: Neck", BS: "Sets: Hip flexors", BT: "Sets: Shins", BU: "Sets: Calves - soleus" } };
 const hcNorm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -52,8 +52,8 @@ async function sheetCheck() {
   if (G_.hcBusy) return; G_.hcBusy = true; render();
   try { const exp = await hcExpect(), got = {};
     let lay; try { lay = await layoutRead(); } catch (e) { G_.layoutP = null; lay = await layoutRead(); }
-    const titles = new Set((lay.sheets || []).map(z => z.properties.title)), ask = HC_TABS.filter(([t]) => titles.has(t));
-    const vals = ask.length ? await getRanges(ask.map(([t, row, last]) => `'${t}'!A${row}:${last}${row}`)) : [];
+    const cols = Object.fromEntries((lay.sheets || []).map(z => [z.properties.title, z.properties.gridProperties?.columnCount || 26])), ask = HC_TABS.filter(([t]) => cols[t]);
+    const vals = ask.length ? await getRanges(ask.map(([t, row]) => `'${t}'!A${row}:${colName(Math.min(exp[t].length, cols[t]) - 1)}${row}`)) : [];
     HC_TABS.forEach(([t]) => { const k = ask.findIndex(a => a[0] === t); got[t] = k < 0 ? null : ((vals[k] || [])[0] || []); });
     G_.hcRes = hcCompare(exp, got);
   } catch (e) { G_.hcRes = { err: e && e.code === "auth" ? "Sign in first, then check again." : "The check could not reach your sheet. Try again with signal.", bad: [] }; }
@@ -94,7 +94,7 @@ function meCard() {
   const sessions = sessN(everDone()), bests = records().filter(r => r.kind === "best").length;
   const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && (dayRows(w, "D1").length > 0 || awayL().some(p => w >= p.w && w <= p.f)), any = w => G_.rows.some(x => x.week === w);
   const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = any(cur) && fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) if (any(w)) run++;   // a holiday week has no rows: it neither counts nor ends the run (awayL)
-  const nm = settings.name || "You", since = dateForIndex(0).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const nm = settings.name || "You", since = new Date(Math.min(dateForIndex(0), ...(G_.D.hist || []).map(b => +new Date(b.start + "T00:00:00")).filter(Boolean))).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   return `<section class="card mecard" id="mecard"><div class="mct"><i class="mca" aria-hidden="true">${esc(nm[0].toUpperCase())}</i><div><h2>${esc(nm)}</h2><div class="sub">Training with Gym Nut since ${esc(since)}</div></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
     ${cur >= 1 && mw >= 1 ? `<div class="mcb"><span>This block</span><i><b style="width:${Math.round(Math.min(1, cur / mw) * 100)}%"></b></i><span>${cur > mw ? "Finished" : `Week ${cur} of ${mw}`}</span></div>` : ""}</section>`;
