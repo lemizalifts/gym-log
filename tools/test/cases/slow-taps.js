@@ -3,7 +3,8 @@
    300 pocket taps on setup. `node tools/test/cases/slow-taps.js reset review` runs only those parts. */
 const { open, check } = require('../lib.js');
 const json = b => ({ status: 200, contentType: 'application/json', body: JSON.stringify(b) }), wait = ms => new Promise(r => setTimeout(r, ms));
-const slow = async (h, ms, get) => { h.req = []; await h.page.context().route(/sheets\.googleapis/, async r => { const q = r.request(), g = q.method() === 'GET'; h.req.push({ m: q.method(), u: q.url(), b: q.postData() || '' }); await wait(ms); const a = get && get(q); (a ? r.fulfill(json(a)) : g ? r.abort() : r.fulfill(json({}))).catch(() => {}); }); };
+const slow = async (h, ms, get) => { h.req = []; await h.page.context().route(/sheets\.googleapis/, async r => { const q = r.request(), g = q.method() === 'GET'; h.req.push({ m: q.method(), u: q.url(), b: q.postData() || '' }); await wait(ms); if (g && new URL(q.url()).searchParams.getAll('ranges').join() === 'Targets!A1:B24') return r.fallback();   // the block check before a save: lib.js answers it
+  const a = get && get(q); (a ? r.fulfill(json(a)) : g ? r.abort() : r.fulfill(json({}))).catch(() => {}); }); };
 // real mouse taps at the spot where the button was
 const taps = async (h, sel, n = 15, gap = 60) => { const l = h.page.locator(sel).first(); await l.evaluate(e => { let d = e; while (d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true; e.scrollIntoView({ block: 'center' }); }); await wait(200); const b = await l.boundingBox(); const hit = [];
   for (let i = 0; i < n; i++) { hit.push(await h.page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), t = e && e.closest('button,a,input'); return t ? Object.values(t.dataset).join('/') || t.id || t.textContent.trim().slice(0, 20) : '-'; }, [b.x + b.width / 2, b.y + b.height / 2])); await h.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await wait(gap); }
