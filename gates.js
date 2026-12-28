@@ -104,5 +104,5 @@ window.GN_FOLLOW = (old, rows, ls, key) => {
     a.forEach((l, k) => { const n = b.get(k) || []; l.forEach((x, j) => { const y = l.length === n.length ? n[j] : n.find(z => z.r === x.r); if (y) to.set(x, y); }); }); }
   document.querySelectorAll("#view .card[data-i]").forEach(c => { const y = to.get(old[c.dataset.i]), i = rows.indexOf(y), b = c.querySelector("[id^=ld]"), t = c.querySelector("label[for^=ld]"); if (!y) return c.remove();
     c.dataset.r = y.r; for (const e of [c, ...c.querySelectorAll("[data-i]")]) e.dataset.i = i; if (b) b.id = "ld" + i; if (t) t.htmlFor = "ld" + i; });
-  return true;
+  return r => { const x = old.find(y => y.r === r); return x && to.get(x); };   // old row number -> the lift now
 };
