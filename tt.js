@@ -320,7 +320,16 @@ window.GN_TT = A => {
   const LOAD_RE = { dbt: /^(db|dumbbell) thruster$/i, gob: /^(kettlebell )?goblet squat$/i, kbs: /^((russian|two-hand|hardstyle) )?(kettlebell|kb) swing$|^russian swing$/i, dbr: /^((one|single)-arm )?(db|dumbbell) row( \(bench-supported\))?$/i, dbp: /^(db|dumbbell) push press$/i, dl: /^(barbell |conventional )?deadlift( \(barbell\))?$/i, pc: /^power clean$/i };
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
-  const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
+  const gDays = () => cRows().filter(r => r[1] === "Conditioning").map(r => r[0]).sort();
+  // Rulebook C8: 84 days or more without a session is a restart, so week 1 is the week of the first session after it. The saved start stays.
+  const gStart = () => { let from = G().start, last = from; for (const d of [...gDays().filter(d => d > from), iso(today0())]) { if (daysBetween(last, d) >= 84) from = iso(monOf(day0(d))); last = d; } return from; };
+  // the days off before the first session of week w since `from`; in this week, before today when there is none yet
+  function gGap(from, w) {
+    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop(), d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
+    return last && d ? daysBetween(last, d) : 0;
+  }
+  const gBack = () => !!G().start && gGap(gStart(), gWeek()) >= 14;   // the week of a return: no Hard session, no benchmark
+  const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(gStart(), iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
   const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().exp === "start" || !!G().unfit; };
   const foundWeeks = () => slowStart() ? 8 : 4;
   const kitOk = id => { const k = MV[id][5], g = G(); if (!k) return true; if (k === "bar") return g.pull === "1-4" || g.pull === "5+"; return (g.eq || []).includes(k); };
@@ -341,14 +350,16 @@ window.GN_TT = A => {
     return out;
   }
   function grindLvl() {   // one step a week (3.3): +1 round, then rest -5 s, then load +2.5-5%, then harder scaling; every 4th week holds
-    const g = G(), lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, g.lv || {}), wk = gWeek(), F = foundWeeks();
-    let ev = g.ev || 0, ch = false;
+    const g = G(), start = gStart(), again = start !== g.start, lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, again ? {} : g.lv), wk = gWeek(), F = foundWeeks();
+    const down = (o, n) => { for (; n > 0; n--) { const k = ["sc", "load", "rest", "r"].find(k => o[k] > 0); if (k) o[k]--; } return o; }, steps = w => { const d = start ? gGap(start, w) : 0; return d >= 28 ? 2 : d >= 14 ? 1 : 0; };   // Rulebook C8
+    let ev = again ? 0 : g.ev || 0, ch = false;
     for (let w = ev + 1; w < wk; w++) { ev = w; ch = true;
+      const off = steps(w); if (off) { down(lv, off); continue; }
       if (w % 4 === 0) continue;                                                   // hold week
-      const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(g.start), (w - 1) * 7)) && x.d < iso(dAdd(day0(g.start), w * 7)) && x.plan);
+      const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(start), (w - 1) * 7)) && x.d < iso(dAdd(day0(start), w * 7)) && x.plan);
       if (!ss.length) continue;                                                     // a week with no sessions holds
-      const nw = iso(dAdd(day0(g.start), w * 7)), done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
-      if (ss.length >= 2 && done(ss[ss.length - 1]) < 0.8 && done(ss[ss.length - 2]) < 0.8) { const k = ["sc", "load", "rest", "r"].find(k => lv[k] > 0); if (k) lv[k]--; continue; }   // under 80% twice: one step down
+      const nw = iso(dAdd(day0(start), w * 7)), done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
+      if (ss.length >= 2 && done(ss[ss.length - 1]) < 0.8 && done(ss[ss.length - 2]) < 0.8) { down(lv, 1); continue; }   // under 80% twice: one step down
       if (A.holds && A.holds().some(h => h[0] <= nw && nw < h[1])) continue;        // Rulebook G8: no step up into a week that starts on Hold progress, also after the switch is off
       if (done(last) < 1 || last.eff === "hard" || w <= F && lv.r >= 1) continue;   // under 100% or Hard: hold (Foundations adds 1 round at most)
       const s0 = baseSession(w + 1, 0, lv);
@@ -357,8 +368,8 @@ window.GN_TT = A => {
       else if (lv.load < 4 && w > F && s0.st.some(k => MV[k][5] && MV[k][5] !== "mach" && MV[k][5] !== "bar")) lv.load++;
       else if (w > F && s0.st.some(k => MV[k][7] && allowed(MV[k][7]))) lv.sc++;
     }
-    if (ch) { g.lv = lv; g.ev = ev; save(); }
-    return lv;
+    if (ch && !again && !A.setWait()) { g.lv = { ...lv }; g.ev = ev; save(); }   // after a restart the level comes from the log on each draw
+    return down(lv, steps(wk));
   }
   // a session for week wk, session n of the week. Foundations: 30/30 or EMOM, Moderate, 20-25 min (8 weeks for a slow start)
   function baseSession(wk, n, lv) {
@@ -382,7 +393,8 @@ window.GN_TT = A => {
   }
   // entry caps (3.6): a new movement gets 50 reps or fewer in each of its first 2 sessions, then +25% a week
   function capReps(id, amount, passes) {
-    if (MV[id][1] !== "r") return amount; const m = (G().mv || {})[id];
+    if (MV[id][1] !== "r") return amount; let m = (G().mv || {})[id]; const start = gStart();
+    if (m && start !== G().start) { const ds = grinds().filter(x => x.d >= start && (x.st || []).some(z => z[0] === id)).map(x => x.d).sort(); m = ds.length ? { d: ds[0], n: ds.length } : null; }   // after a restart each move is new again
     const cap = !m || m.n < 2 ? Math.floor(50 / Math.max(1, passes)) : Math.floor(50 / Math.max(1, passes) * Math.pow(1.25, Math.max(0, Math.floor(daysBetween(m.d, iso(today0())) / 7))));
     return Math.max(1, Math.min(amount, cap));
   }
@@ -401,8 +413,8 @@ window.GN_TT = A => {
   }
   function session(wk, n, soft) {   // the session as the timer runs it, with amounts, loads, entry caps and the deload; soft = the planner had no room for a Hard day (G2)
     const lv = grindLvl(), s = baseSession(wk, n, lv), g = G(), deload = g.deload === iso(monOf(today0()));
-    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
-    const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench);   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
+    if ((soft || gBack()) && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
+    const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench && x.d >= gStart());   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
     if (first) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); }
     if (deload) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); if (s.cap) s.cap = Math.round(s.cap / 2 / 60) * 60; }
     if (ill() || (g.hurt && daysBetween(g.hurt, iso(today0())) <= 7 && (g.hurtN || 0) < 2)) { s.easy = true; s.hard = false; if (s.fmt === "lad") { s.fmt = "emom"; s.every = 60; s.rounds = 10; s.cap = 0; s.ladder = null; } if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "amrap") s.cap = Math.round(s.cap / 2 / 60) * 60 || 300; }   // G5: Easy and shorter
@@ -418,7 +430,7 @@ window.GN_TT = A => {
   const BENCH = { amrap12: ["12-min AMRAP", "10 air squats, 10 push-ups (or knee push-ups), 10 sit-ups, then 200 m row or 15 cal bike (or 10 reverse lunges)", 0.13], row2k: ["2 km row or 5 km bike", "As fast as you can hold, one go", 0.04], burp3: ["3-min burpees", "Count every rep in 3 minutes (step-back burpees with no-jump on)", 0.13] };   // real change: 13% (TT 3.5, audit 22 Dec; Engel 2019), 4% for the row
   const benches = () => grinds().filter(x => x.bench);
   function benchDue() {
-    if (gWeek() <= foundWeeks() || A.holdOn && A.holdOn()) return null; const b = benches(), t = iso(today0());
+    if (gWeek() <= foundWeeks() || gBack() || A.holdOn && A.holdOn()) return null; const b = benches(), t = iso(today0());
     const recentHard = grinds().some(x => x.eff === "hard" && daysBetween(x.d, t) < 2) || runs().some(r => r.eff === "hard" && daysBetween(r.d, t) < 2);
     if (recentHard || G().deload === iso(monOf(today0()))) return null;           // never in a deload or within 48 h of a Hard session
     const k = (G().eq || []).includes("mach") ? "row2k" : "amrap12", mine = b.filter(x => x.bench === k), last = mine[mine.length - 1];
