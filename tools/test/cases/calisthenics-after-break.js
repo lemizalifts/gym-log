@@ -19,6 +19,8 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
   p = await at([ses(44), ses(40)]);
   check('40 days off: one step down, no test', p.i === 3 && !p.test, p);
   p = await later(50); check('the same break reaches 90 days: the second step', p.i === 2, p);
+  for (const [n, want] of [[27, 4], [28, 3], [83, 3], [84, 2]]) { p = await at([ses(n + 4), ses(n)], { ev: ago(n) }); check(`${n} days off: step ${want}`, p.i === want, p); }
+  for (const [n, want] of [[13, 5], [14, 4]]) { p = await at([ses(n + 2), ses(n)]); check(`2 passes, then ${n} days off: step ${want}`, p.i === want, p); }
   p = await at([ses(24), ses(20)]);
   check('20 days off after 2 passed sessions: the step stays, the old passes do not count, no test', p.i === 4 && p.passed === '0' && !p.test, p);
   p = await at([ses(24), ses(20), ses(1)]);
@@ -51,5 +53,29 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
     check('second device, ' + name, r[0] === want[0] && r[1] === want[1] && !r[2] && (!sheet || reads > 0), [r, reads]);
     if (want[0] === 3) { late = await g.ev('settings.ttBody'); late.lg.push.push({ ...ses(-45), i: 3 }); await g.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 29 + 50, 9))); await g.ev('render()'); await g.page.waitForTimeout(500);
       const z = await g.ev('[settings.ttBody.st.push.i, settings.ttBody.lg.push.length]'); check('second device, page still open 50 days later, a session on the other phone in between: read again, no second step down', z[0] === 3 && z[1] === 3, z); } await g.browser.close(); }
+  // the Log tab counts as practice of the skill, and an earlier block does not
+  await h.ev('window.pu = rows.find(x => !x.arch); window.puWas = [pu.plain, pu.s, pu.week]; pu.plain = "Push-up"; pu.s = [{ ...pu.s[0], reps: "12", load: "" }]');
+  const inLog = async n => { await h.page.clock.setFixedTime(new Date(NOW)); return h.ev(`(() => { const k = dailyIndexFor(today0()) - ${n}; pu.di = k; return dIndexOf(pu) === k; })()`); };
+  check('(test setup) the Log row has its day', await inLog(9)); p = await at([ses(44), ses(40)]);
+  check('40 days without the skill card, push-ups in the Log 9 days ago: no step down', p.i === 4, p);
+  await inLog(33); p = await at([ses(44), ses(40)]); check('push-ups in the Log 33 days ago: one step down', p.i === 3, p);
+  await h.ev('[pu.plain, pu.s] = puWas; delete pu.di');
+
+  // every day for 60 days: the list keeps all of the last 2 weeks, so an old test beside it is not a break
+  const daily = async (from, days, ts) => { await at([ses(from)], { i: 4 }, { ts: { push: ts } }); const seen = [];
+    for (let n = 0; n < days; n++) { await h.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 29 + n, 9))); const z = await see(); seen.push(z.test); if (z.test) await h.ev('(settings.ttBody.st.push.tnext = "", 1)');
+      await h.ev(`(() => { const b = settings.ttBody, t = "${new Date(Date.UTC(2026, 11, 29)).toISOString().slice(0, 10)}"; const el = $("tt-v-push"); if (el) { el.value = "8"; document.querySelector('[data-tt="bset"][data-id="push"]').click(); } })()`); }
+    return seen; };
+  let seen = await daily(1, 40, [{ d: ago(1), i: 4, v: 12 }]);
+  check('training the skill every day: the test comes 4 weeks after the last one', !seen.slice(0, 27).some(Boolean) && seen.slice(27, 30).some(Boolean), seen.map(Number).join(''));
+  seen = await daily(20, 20, []);
+  check('every day after a break of 20 days: no all-out test in the first 14 days', !seen.slice(0, 14).some(Boolean) && seen.slice(14).some(Boolean), seen.map(Number).join(''));
+
+  { const g = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: body(back.slice(0, 2)) }, google: (route, u) => u.searchParams.getAll('ranges').some(r => /^'App settings'!A2/.test(r)) ? new Promise(z => setTimeout(z, 1500)).then(() => route.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[{"values":[]},{"values":[]}]}' })) : route.abort() });
+    await g.ev('setTab = true'); await g.ev('ttLoad().then(() => 1)'); await g.page.fill('#tt-v-push', '11'); await g.page.waitForTimeout(2500);
+    const z = await g.ev('[$("tt-v-push") && $("tt-v-push").value, document.activeElement && document.activeElement.id]'); check('a number typed while the sheet is read stays, with the cursor', z[0] === '11' && z[1] === 'tt-v-push', z);
+    await g.ev('(() => { document.activeElement.blur(); render(); })()'); const st1 = await g.ev('[settings.ttBody.st.push.i, ls.get("gl.setT", {}).ttBody < 2000000000]'); check('the step comes down at the next draw, and its stamp does not beat a session that another phone has not sent', st1[0] === 3 && st1[1], st1);
+    await g.ev(`(settings.ttBody = ${JSON.stringify(body(back.slice(0, 2)))}, ls.set("gl.cview", { id: "x", name: "L" }), 1)`); await g.page.waitForTimeout(50);
+    const cv = await g.ev('(() => { render(); return [!!CV(), settings.ttBody.st.push.i]; })()'); check("a coach who looks at a lifter's sheet: the coach's own step does not move", cv[0] && cv[1] === 4, cv); await g.browser.close(); }
   check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();

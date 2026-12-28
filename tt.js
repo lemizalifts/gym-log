@@ -202,23 +202,28 @@ window.GN_TT = A => {
   // the first day back after the last break of 14 days or more, today while the break lasts, "" with no break
   const backOn = id => { const ds = [...practised(id), iso(today0())]; return ds.filter((d, k) => k && daysBetween(ds[k - 1], d) >= 14).pop() || ""; };
   const onStep = (id, from = "") => { const s = stOf(id); return ((B().lg || {})[id] || []).filter(e => e.d < iso(today0()) && e.i === s.i && e.d >= s.since && e.d >= from && !e.n); };   // the finished sessions on the current step
+  const inLog = id => { const t = A.dailyIndexFor(today0()); return A.vrows().some(y => { const k = t - A.dIndexOf(y); return !y.arch && k >= 0 && k < 28 && A.loggedSets(y) && stepsOf(id).some(z => z[6].toLowerCase() === String(y.plain).toLowerCase()); }); };   // sets of this ladder in the Log tab are practice too
   // steps to take off after 28 and 84 days without the skill, less those taken when the current step began in the same break
-  const offSteps = id => { const last = practised(id).pop(), by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; return by(iso(today0())) - by(stOf(id).since); };
+  const offSteps = id => { const last = practised(id).pop(), by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; const n = by(iso(today0())) - by(stOf(id).since); return n > 0 && inLog(id) ? 0 : n; };
   // a step down is saved, so the sheet's settings are read first: another device can hold newer sessions, also when this page stayed open for weeks
   let freshOn = "", freshT = 0;
   const fresh = () => { const t = iso(today0()); if (freshOn === t) return true;
-    if (Math.abs(Date.now() - freshT) > 1e4) { freshT = Date.now(); A.loadSettingsTab().then(failed => { if (!failed) { freshOn = t; A.render(); } }); } return false; };
+    if (Math.abs(Date.now() - freshT) > 1e4) { freshT = Date.now(); A.loadSettingsTab().then(failed => { if (failed) return; freshOn = t; if (!document.activeElement?.matches("input,select,textarea")) A.render(); }); } return false; };
   function bodyEval() {   // runs on each draw: applies at most one move per skill, from finished sessions (before today)
-    const b = B(); if (!b.st) return []; const t = iso(today0()), out = [];
+    const b = B(); if (!b.st || A.CV()) return []; const t = iso(today0()), out = [], was = JSON.stringify(b); let quiet = true;   // coach view: these are the coach's own settings, and their sheet is not read
     for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = onStep(id), off = Math.min(s.i, offSteps(id));
       if (off > 0) { if (!fresh()) continue; s.i -= off; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); continue; }
       if (lg.length && lg[lg.length - 1].d <= (s.ev || "")) continue;
       let mv = ladderMove(id, s, lg, t); if (mv === "up") mv = ladderMove(id, s, onStep(id, backOn(id)), t);   // a pass from before a break does not count (Rulebook P12)
       if (!mv && ladderMove(id, s, lg, iso(dAdd(today0(), 28))) === "up") continue;   // passed, only the weeks on the step are missing: look again on the next draw
       s.ev = lg.length ? lg[lg.length - 1].d : s.ev;
+      if (mv) quiet = false;
       if (mv === "up") { s.own = Math.max(s.own ?? s.i - 1, s.i); s.i++; s.since = t; s.hold = ""; out.push([id, "up"]); }
       else if (mv === "down") { s.i--; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); } }
-    if (out.length) { b.moved = { d: t, m: out }; save(); }
+    if (out.length) { b.moved = { d: t, m: out };
+      const sn = A.ls.get("gl.setSnap", {}), at = A.ls.get("gl.setT", {});   // a step down for time off is newer than this copy only: a session that another phone has not sent yet still wins
+      if (quiet && sn.ttBody === was) { sn.ttBody = JSON.stringify(b); at.ttBody = (at.ttBody || 0) + 1; A.ls.set("gl.setSnap", sn); A.ls.set("gl.setT", at); }
+      save(); }
     return out;
   }
   function painTap(id) {   // G5 + 1.3: one step down on this skill and the skills that load the same joint, held 1 week
@@ -871,7 +876,7 @@ window.GN_TT = A => {
       const t = iso(today0()), lg = ((bd.lg = bd.lg || {})[id] = bd.lg[id] || []); let e = lg.find(x => x.d === t && x.i === s.i); if (!e) lg.push(e = { d: t, i: s.i, s: [] });
       if (ill() && s.i > 0) e.n = 1;   // practice one step down while ill: the card says it does not count toward moving up
       e.s.push([v, kg, chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);
-      bd.lg[id] = lg.slice(-10); save(); A.haptic("ok"); go(); return; }
+      bd.lg[id] = lg.slice(-16); save(); A.haptic("ok"); go(); return; }
     if (a === "pain") { painTap(b.dataset.id); A.quickMsg("One step down on this skill and the skills that load the same joint, for at least a week."); go(); return; }
     if (a === "tsave" || a === "tskip") { const id = b.dataset.id, bd = B(), s = bd.st[id], ts = ((bd.ts = bd.ts || {})[id] = bd.ts[id] || []);
       if (a === "tskip") { s.tnext = iso(dAdd(today0(), 7)); save(); go(); return; }   // the test comes back in a week
