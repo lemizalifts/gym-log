@@ -687,7 +687,8 @@ function digest() {
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
-  if (window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey)) { const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
+  const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
+    const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
     const plain = v[16]; if (!plain) continue;
@@ -3612,9 +3613,9 @@ async function setEx(x, v) {
 }
 async function setMods(x, on) {
   const nn = modsName(x.name, on); if (nn === x.name) return;
-  const v = D.log[x.r - 5]; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
+  const v = D.log[x.r - 5], id = "Log!" + x.r, key = n => ({ [id]: keyJoin([x.week, x.day, n]) }), ren = { k: key(x.name), q: { kn: key(nn) } }; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
   digest(); if (route === "train") render(); modsDrawer();
-  await enqueue([{ range: `Log!C${x.r}`, values: [[textSafe(nn)]] }   /* SH8: names read back from the sheet can start with = */]);
+  await enqueue([{ range: `Log!C${x.r}`, values: [[textSafe(nn)]] }   /* SH8: names read back from the sheet can start with = */], null, ren);   // a badge that waits finds its row by the old name, as a rename does
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
