@@ -1,1 +1,0 @@
-fix: Calisthenics moves you up a step as soon as the 2 weeks are over, if you have passed it.

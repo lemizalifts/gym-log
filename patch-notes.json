@@ -1,4 +1,6 @@
 [
+  ["1.391.1", "2026-12-28", "fix: Calisthenics takes your skill one or two steps down after 4 or 12 weeks away, and asks for no all-out test in your first 2 weeks back."],
+  ["1.391.1", "2026-12-28", "fix: Calisthenics moves you up a step as soon as the 2 weeks are over, if you have passed it."],
   ["1.391.0", "2026-12-28", "After \"Start the next block\", your other phone starts the new block clean too: no session already finished, no skipped boxes from the old one."],
   ["1.390.5", "2026-12-28", "Check my sheet no longer lists columns that are fine, and Export everything includes your Strength sets."],
   ["1.390.5", "2026-12-28", "Powerlifting and the exercise page: sessions of one training week count as one week, so one hard week no longer asks for a lighter week."],
