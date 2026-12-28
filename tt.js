@@ -210,6 +210,7 @@ window.GN_TT = A => {
       if (off > 0) { if (A.setWait()) continue; s.i -= off; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); continue; }
       if (lg.length && lg[lg.length - 1].d <= (s.ev || "")) continue;
       let mv = ladderMove(id, s, lg, t); if (mv === "up") mv = ladderMove(id, s, onStep(id, backOn(id)), t);   // a pass from before a break does not count (Rulebook P12)
+      if (!mv && ladderMove(id, s, lg, iso(dAdd(today0(), 28))) === "up") continue;   // passed, only the weeks on the step are missing: look again on the next draw
       s.ev = lg.length ? lg[lg.length - 1].d : s.ev;
       if (mv === "up") { s.own = Math.max(s.own ?? s.i - 1, s.i); s.i++; s.since = t; s.hold = ""; out.push([id, "up"]); }
       else if (mv === "down") { s.i--; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); } }
