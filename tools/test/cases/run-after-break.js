@@ -35,6 +35,8 @@ const NOW = '2026-12-29T09:00:00', ago = n => new Date(Date.UTC(2026, 11, 29 - n
   check('CONTROL new setup, longest run 60 min last month: the answer stands', p.max > 50 && p.max <= 66 && p.hard > 0, p);
   p = await plan({ start: ago(1), longest: '', ...mar }, []);
   check('new setup, no run last month: at most 25 min and no hard run', p.max <= 25 && !p.hard, p);
+  p = await plan({ start: ago(16), longest: 10, ...mar }, []);
+  check('setup answer of 10 min, 16 days ago, no run logged: the plan does not get longer', p.n >= 2 && p.max <= 11 && !p.hard, p);
   p = await plan(OLD, wk(130, 40, 60));
   check('40 days off: walk breaks, at most 25 min, no hard run', p.max <= 25 && !p.hard && p.walk === p.n, p);
   p = await plan({ start: ago(12), longest: '', prev: { km: 5, s: 1500, d: ago(12) }, ...mar }, wk(80, 24, 60));
