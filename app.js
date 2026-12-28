@@ -4561,21 +4561,21 @@ const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 const dlSets = (x, b, g) => { const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null; return Math.max(1, k ? Math.min(b, k) : Math.round(b * 0.6)); };
 function applyMode0() {
-  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
+  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {}, kept = x => x.added && m.keep?.includes(x.plain);
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; x.upSkip = 0; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
   { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
     // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
     x.sets = dlSets(x, x.setsBase, g);
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
-  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x) && !x.added) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
+  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
     const keep = up.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
     rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
         x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
-      else if (!loggedSets(x) && !x.added) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
+      else if (!loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
@@ -7639,7 +7639,8 @@ async function setPlain(x, plain, note) {
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
 async function swapTo(x, name, cred, how) {
-  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
+  if (keepWait) return 1;
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
@@ -7764,13 +7765,17 @@ function plistHTML() {
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
 }
 // mods = modifier tags (DS, MR, LP, SH, BFR); ssRow = the Log row of today's exercise to superset with (it gets the same letter)
+let keepWait = false;   // "Keep it" waits for the sheet: a second swap in that time would add the lift twice
 async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   const wk = week, dy = day;   // the day can change while the sheet is read
-  await freshRows("Log", ADD0, ADDN, "AV");
+  keepWait = !!from; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { keepWait = false; }
   let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
   if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
-    const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0; }
+    const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
+    // directly after the first lift (and its superset); a short or upper body day does not leave it out
+    const k = wk + "|" + dy, rs = dayRows(wk, dy), g = slides(rs).find(g => g.includes(x)), o = ls.get("gl.order", {}), m = ls.get("gl.mode", {}), ord = rs.map(y => y.r); ord.splice(ord.indexOf(g[g.length - 1].r) + 1, 0, r); o[k] = ord; ls.set("gl.order", o);
+    if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
     let l = ssOf(partner);
