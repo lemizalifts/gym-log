@@ -1,0 +1,1 @@
+fix: Calisthenics takes your skill one or two steps down after 4 or 12 weeks away, and asks for no all-out test in your first 2 weeks back.
