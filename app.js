@@ -9061,7 +9061,7 @@ function plThisWk(o, n) {
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
    a lifter count (RX2), attempts where only the referees' call moves the plan (RW3), kit list (XT4).
    The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
-   Saved: settings.pl.style, settings.pl.att {d, s, res, w, take}, settings.pl.past, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
+   Saved: settings.pl.style, settings.pl.calls [{d, res, w, take}] (att: older versions, only read), settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
 const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
 let plGoalTot = 0, plWuLift = "";
 const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";

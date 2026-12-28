@@ -255,16 +255,17 @@ const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.len
 const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
 const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps", 1], ["Lifting shoes", 1], ["Long socks for the deadlift", 1], ["T-shirt, plain", 1], ["Membership card and ID", 0], ["Food and drink for the day", 0], ["Chalk and a towel", 0]];
 const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
-/* the calls of this meet (settings.pl.att: d = meet date, res = good or not, w = the weights lifted); a new meet date starts empty, the calls of the past meet go to settings.pl.past */
-const plCalls = () => { const c = plCfg(), t = c.att; return t && !(c.date && t.d && t.d !== c.date && t.d < isoDay(today0())) ? t : { res: [], take: 0 }; };
+/* settings.pl.calls: the calls of each meet, the last one is open (d = meet date, res = good or not, w = the weights lifted); a new meet date starts empty.
+   settings.pl.att is what an older app version saved for one meet: only read, never changed. */
+const plCalls = () => { const c = plCfg(), t = (c.calls || []).slice(-1)[0] || c.att; return t && !(c.date && t.d && t.d !== c.date && t.d < isoDay(today0())) ? t : { res: [], take: 0 }; };
 function plCall(a, v, w) {
-  const c = plCfg(), t = plCalls(), n = t.res.length;
-  if (t !== c.att) { if (c.att) c.past = (c.past || []).concat(c.att); c.att = t; }
+  const c = plCfg(), L = c.calls || (c.calls = []); let t = plCalls(); const n = t.res.length;
+  if (t !== L[L.length - 1]) L.push(t = JSON.parse(JSON.stringify(t)));
   if (a === "att") { t.res.push(v === "1"); (t.w || (t.w = []))[n] = +w; }
   else if (a === "attundo") { t.res.pop(); if (n < 9) t.take = 0; }
   else if (a === "attreset") { t.res = []; t.take = 0; }
   else t.take = +v;
-  t.d = c.date || isoDay(today0()); t.s = plStyleK();   // s: an older app version drops the calls without it
+  t.d = c.date || isoDay(today0());
 }
 function plMeetDay(D0, have, meet) {
   const cfg = plCfg(), sk = plStyleK(), full = have.length === 3, ord = PL_KEYS.filter(k => D0[k]);

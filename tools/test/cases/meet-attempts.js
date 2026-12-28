@@ -8,7 +8,7 @@ const page = async (pl, more) => {
   await h.page.waitForSelector(".platt9", { state: "attached" }); return h; };
 const tap = (h, a, v) => h.page.evaluate(([a, v]) => document.querySelector(`[data-pl=${a}]${v == null ? "" : `[data-v="${v}"]`}`).click(), [a, v]);
 const cells = h => h.page.evaluate(() => [...document.querySelectorAll(".platt9 td.n")].map(e => e.textContent.trim()));
-const att = h => h.ev(`JSON.stringify(settings.pl.att)`), end = async h => { check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); };
+const att = h => h.ev(`JSON.stringify((settings.pl.calls || []).at(-1) || settings.pl.att)`), was = async (h, o) => JSON.stringify(await h.ev(`settings.pl.att`)) === JSON.stringify(o), end = async h => { check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); };
 (async () => {
   let h = await page(); const saved = await att(h);
   check("only looking at the page saves no attempts", saved === undefined || saved === null, saved);
@@ -23,9 +23,13 @@ const att = h => h.ev(`JSON.stringify(settings.pl.att)`), end = async h => { che
   // the next meet starts empty, and the calls of the last one stay in the settings
   const old = { s: "std", res: [true, false], w: [150, 155], take: 0, d: "2027-01-10" };
   h = await page({ att: old, date: "2027-03-07" }); c = await cells(h); check("a new meet date starts with no calls", !c.some(x => /[✓✗]/.test(x)), c);
-  await tap(h, "att", 1); check("the calls of the last meet are kept", JSON.stringify(await h.ev(`settings.pl.past`)) === JSON.stringify([old]) && JSON.parse(await att(h)).res.join() === "true", await att(h)); await end(h);
+  await tap(h, "att", 1); check("the calls of the last meet are kept", await was(h, old) && JSON.parse(await att(h)).res.join() === "true", await att(h)); await end(h);
   h = await page({ att: { ...old, d: "2027-01-14" }, date: "2027-01-15" }); check("a corrected date on the day keeps the calls", (await cells(h))[0] === "150 ✓", await cells(h)); await end(h);
-  h = await page({ att: { s: "std", res: [true], take: 0 } }); check("calls saved by an older version still show", (await cells(h))[0] === plan[0] + " ✓", await cells(h)); await end(h);
+  const v0 = { s: "std", res: [true], take: 0 };
+  h = await page({ att: v0 }); check("calls saved by an older version still show", (await cells(h))[0] === plan[0] + " ✓", await cells(h));
+  await tap(h, "att", 0); c = await cells(h); check("a new call goes on from them", c[0] === plan[0] + " ✓" && c[1] === plan[1] + " ✗", c); check("and the entry of the older version stays as it was", await was(h, v0), await h.ev(`JSON.stringify(settings.pl.att)`));
+  await tap(h, "attundo"); await tap(h, "attundo"); check("Undo last to the start empties the calls, not the older entry", !(await cells(h)).some(x => /[✓✗]/.test(x)) && await was(h, v0)); await end(h);
+  h = await page({ att: old, calls: [{ ...old, d: "2027-01-12" }], date: "2027-03-07" }); await tap(h, "att", 1); check("a third meet keeps the calls of the first two", await was(h, old) && (await h.ev(`JSON.stringify(settings.pl.calls.map(t => t.d))`)) === '["2027-01-12","2027-03-07"]', await h.ev(`JSON.stringify(settings.pl.calls)`)); await end(h);
 
   // the last deadlift: a small raise to the next level, after a miss too
   const res = [true, true, false, true, true, true, true, false];
