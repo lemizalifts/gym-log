@@ -61,6 +61,7 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
   await inLog(33); p = await at([ses(44), ses(40)]); check('push-ups in the Log 33 days ago: one step down', p.i === 3, p);
   await inLog(28); p = await at([ses(94), ses(90)]); check('90 days without the card, push-ups in the Log until 28 days ago: one step down, not two', p.i === 3, p);
   await inLog(27); p = await at([ses(94), ses(90)]); check('push-ups in the Log until 27 days ago: no step down', p.i === 4, p);
+  await inLog(-5); p = await at([ses(44), ses(40)]); check('a Log row with a day in the future: still one step down', p.i === 3, p);
   await inLog(15); await h.ev('pu.arch = 1'); p = await at([ses(44), ses(40)]); check('push-ups 15 days ago in the block before this one: no step down', p.i === 4, p); await h.ev('delete pu.arch');
   await h.ev('[pu.plain, pu.s] = puWas; delete pu.di');
 
@@ -78,7 +79,7 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
     await g.ev('setTab = true'); await g.ev('ttLoad().then(() => 1)'); await g.page.fill('#tt-v-push', '11'); sent(); await g.page.waitForTimeout(500); await pass(g, 4000); await g.page.waitForTimeout(200);
     const z = await g.ev('[$("tt-v-push") && $("tt-v-push").value, document.activeElement && document.activeElement.id]'); check('a number typed while the sheet is read stays, with the cursor', z[0] === '11' && z[1] === 'tt-v-push', z);
     await g.ev('(() => { document.activeElement.blur(); render(); })()'); const st1 = await g.ev('setStamp(), [settings.ttBody.st.push.i, ls.get("gl.setT", {}).ttBody < 2000000000]'); check('the step comes down at the next draw, and its stamp does not beat a session that another phone has not sent', st1[0] === 3 && st1[1], st1);
-    await g.ev(`(settings.ttBody = ${JSON.stringify({ ...body(back.slice(0, 2)), skills: ['push', 'pull'], st: { push: JSON.parse(st), pull: { i: 2, since: ago(60), start: ago(60), own: 1, tnext: '2027-12-01' } }, lg: { push: back.slice(0, 2), pull: [ses(5, 30, 2), ses(1, 30, 2)] } })}, setStamp(), 1)`);
+    await g.ev(`(settings.ttBody = ${JSON.stringify({ ...body(back.slice(0, 2)), skills: ['push', 'pull'], st: { push: JSON.parse(st), pull: { i: 2, since: ago(60), start: ago(60), own: 1, tnext: '2027-12-01' } }, lg: { push: back.slice(0, 2), pull: [ses(5, 30, 2), ses(1, 30, 2)] } })}, setStamp(), ls.set('gl.setT', { ...ls.get('gl.setT', {}), ttBody: 5 }), 1)`);
     const two = await g.ev('(() => { render(); setStamp(); const s = settings.ttBody.st; return [s.push.i, s.pull.i, ls.get("gl.setT", {}).ttBody > 2000000000]; })()'); check('one skill down for time off, one up from its sessions in the same draw: a normal stamp', two[0] === 3 && two[1] === 3 && two[2], two);
     await g.ev(`(settings.ttBody = ${JSON.stringify(body(back.slice(0, 2)))}, ls.set("gl.cview", { id: "x", name: "L" }), 1)`); await g.page.waitForTimeout(50);
     const cv = await g.ev('(() => { render(); return [!!CV(), settings.ttBody.st.push.i]; })()'); check("a coach who looks at a lifter's sheet: the coach's own step does not move", cv[0] && cv[1] === 4, cv); await g.browser.close(); }
