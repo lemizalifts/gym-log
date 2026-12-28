@@ -1,0 +1,1 @@
+Lifetime totals, session counts and badges now keep the sets of your earlier blocks.
