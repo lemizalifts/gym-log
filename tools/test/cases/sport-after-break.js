@@ -19,8 +19,12 @@ const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.p
   p = await plan([...wk(299, 120), row(8), row(2, 'hard')]);
   check('CONTROL a Hard session logged after the return ends the wait, as for a new user', p.wait === 0 && p.hard > 0, p);
 
+  p = await plan([...wk(299, 120), row(-30, 'hard')]);
+  check('a row with a future date, typed by mistake, does not end the wait', p.wait === 4 && !p.hard, p);
   p = await plan(wk(299, 40));
   check('40 days off: no hard work yet', p.wait === 1 && !p.hard && p.txt === 'In 1 week', p);
+  p = await plan(wk(299, 40).map(r => [...r.slice(0, 3), 'mod', ...r.slice(4)]));
+  check('40 days off, never a Hard session logged: no hard work yet', p.wait === 1 && !p.hard, p);
   p = await plan([...wk(299, 40), row(3)]);
   check('3 days after a break of 5 weeks: still no hard work', p.wait === 1 && !p.hard, p);
   p = await plan([...wk(299, 40), row(8), row(4)]);
