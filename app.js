@@ -1147,7 +1147,7 @@ function queueOnto(d, since) {
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], c0 = colIdx(g[3]), K = ROWKEY[tab], key = q.k?.[tab + "!" + g[4]]; let r0 = +g[4];
-    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]]].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
+    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
       const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
