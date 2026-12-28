@@ -84,7 +84,7 @@ function riCards(w) {
   // RI2 next week's loads
   safe(2, () => { const seen = new Set(), list = [];
     for (const d of RI_DAYS) for (const x of dayRows(w + 1, d)) { if (seen.has(x.plain)) continue; seen.add(x.plain); const p = prevDone(x); if (!p) continue; const c = coach(x); if (!c || c.none || c.load == null) continue;
-      const f = p.s.find(z => z.reps !== ""), was = `${fmtKg(num(p.load))} × ${f ? f.reps : "–"}`, nx = `${fmtKg(c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
+      const f = p.s.find(z => z.reps !== ""), was = `${G.fmtL(G.mk(p), num(p.load))} × ${f ? f.reps : "–"}`, nx = `${G.fmtL(G.mk(x), c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
     if (!list.length) return riCard(2, "Next week's loads", "", `<p class="rif">Next week's loads show here once week ${w + 1} has exercises you have done before.</p>`);
     const ch = list.filter(r => r.chg).length; list.sort((a, b) => b.chg - a.chg);
     return riCard(2, "Next week's loads", `${ch} of ${list.length} exercises change.`, `<table class="ritab"><tr><th>Exercise</th><th>Last time</th><th>Next week</th><th>Why</th></tr>${list.slice(0, 8).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.was)}</td><td${r.chg ? ' class="chg"' : ""}>${esc(r.nx)}</td><td>${esc(r.why)}</td></tr>`).join("")}</table>${list.length > 8 ? `<p class="rif">${list.length - 8} more in Plan.</p>` : ""}`); });
