@@ -202,9 +202,10 @@ window.GN_TT = A => {
   // the first day back after the last break of 14 days or more, today while the break lasts, "" with no break
   const backOn = id => { const ds = [...practised(id), iso(today0())]; return ds.filter((d, k) => k && daysBetween(ds[k - 1], d) >= 14).pop() || ""; };
   const onStep = (id, from = "") => { const s = stOf(id); return ((B().lg || {})[id] || []).filter(e => e.d < iso(today0()) && e.i === s.i && e.d >= s.since && e.d >= from && !e.n); };   // the finished sessions on the current step
-  const inLog = id => { const t = A.dailyIndexFor(today0()); return A.vrows().some(y => { const k = t - A.dIndexOf(y); return !y.arch && k >= 0 && k < 28 && A.loggedSets(y) && stepsOf(id).some(z => z[6].toLowerCase() === String(y.plain).toLowerCase()); }); };   // sets of this ladder in the Log tab are practice too
+  // the last day with sets of this ladder in the Log tab, earlier blocks too: they are practice of the skill
+  const logDay = id => { const names = new Set(stepsOf(id).flatMap(z => z[6].toLowerCase().split("|"))), t = A.dailyIndexFor(today0()), ago = A.vrows().filter(y => names.has(String(y.plain).trim().toLowerCase()) && A.loggedSets(y)).map(y => t - A.dIndexOf(y)).filter(k => k >= 0); return ago.length ? iso(dAdd(today0(), -Math.min(...ago))) : ""; };
   // steps to take off after 28 and 84 days without the skill, less those taken when the current step began in the same break
-  const offSteps = id => { const last = practised(id).pop(), by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; const n = by(iso(today0())) - by(stOf(id).since); return n > 0 && inLog(id) ? 0 : n; };
+  const offSteps = id => { const steps = last => { const by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; return by(iso(today0())) - by(stOf(id).since); }, card = practised(id).pop(); if (!(steps(card) > 0)) return 0; const log = logDay(id); return log > card ? steps(log) : steps(card); };
   // a step down is saved, so the sheet's settings are read first: another device can hold newer sessions, also when this page stayed open for weeks
   let freshOn = "", freshT = 0;
   const fresh = () => { const t = iso(today0()); if (freshOn === t) return true;
