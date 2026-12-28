@@ -19,7 +19,7 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
    - for a code change, the proof of the four stacks (`tools/stacks.js`; the method is `00-GLOBAL-GOVERNANCE/standards/four-stacks.md` in the-company), also for a merge by hand, because the release stops without it. A revert needs none: title `Revert "..."` and the line `Reverts #N` in its text. Else:
      - in the pull request text, on one line: `Stacks: astack <notes read, new fact or none> | mstack <the test, red then green> | pstack+ponytail loaded <2026-12-28T10:00Z>, first edit <2026-12-28T10:05Z>, <playbook and smallest choice> | gstack in the review`;
      - loaded after the first edit: say so with the true times and `Loaded late: <reason>`; the review compares the change with both files and says `Loaded late: agreed, <reason>`;
-     - in the review, on a line of its own: `gstack: <N> findings, 0 open. The Stacks line is true.`;
+     - in the review, each on a line of its own: `pstack: safe because <the one fact>; proof: <the run and its result>` and `gstack: <N> findings, 0 open. The Stacks line is true.`;
      - the check `red-green` green when a root `.js` file changed: a test that you add or edit fails on the old code and passes on the new code. When no test can fail first, the pull request says `No red test: <reason>` and the review says `No red test: agreed, <reason>`;
      - a change to `.github/` or `tools/stacks.js`: the review says `Rules change: agreed, <reason>`.
 
