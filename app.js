@@ -10566,7 +10566,7 @@ function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally((
 async function loadCardio1() {
   const sid = cvSid(), other = () => (D.sid || sid) !== sid, again = () => D.sid === cvSid() ? loadCardio1() : undefined;   // coach view opened or closed during the read: the answer belongs to the other person
   try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return again(); D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; if (other()) return again(); cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && (hasGoal("sport") || Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f))) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -10656,10 +10656,13 @@ function sportWait() {
   if (!hasGoal("sport")) return 0;
   let s = settings.sport; const t = today0();
   if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
-  const b = isoDay(addD(new Date(s.start + "T00:00:00"), -28));
-  if ((D && D.cardio || []).some(r => r && r[0] >= b && r[3] === "hard")) return 0;   // used to Hard work, or a Hard session logged since
+  // Rulebook C8: 84 days or more between two logged sessions is a new start, 28 or more hold Hard work for a week
+  const at = d => new Date(d + "T00:00:00"), days = (a, b) => Math.round((at(b) - at(a)) / dayMs), now = isoDay(t), log = (D && D.cardio || []).filter(r => r && r[0] && r[0] <= now); let from = s.start, back = D && D.cardio !== null && !D.cdAt && !log.length ? 1 : 0, last = "";   // a log that is not read yet can hide a break
+  for (const d of [...log.map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
+  const b = isoDay(addD(at(from), -28));
+  if (log.some(r => r[0] >= b && r[3] === "hard")) return back;   // used to Hard work, or a Hard session logged since
   const slow = ageNow() >= 60 || bmi30() || settings.exp === "start";
-  return Math.max(0, (slow ? 8 : 4) - Math.floor(Math.round((t - new Date(s.start + "T00:00:00")) / dayMs) / 7));
+  return Math.max(back, (slow ? 8 : 4) - Math.floor(days(from, now) / 7));
 }
 
 /* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
