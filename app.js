@@ -8577,9 +8577,9 @@ function compPlace(key, kg, bw) {
   return { key, kg, bw, cls: c[0], open: c[1] == null, cut: c[2], est: c[3], k, next: nk < 0 ? null : nk };
 }
 // best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (setE1: RIR-credited, lift curve, soft ceiling at the record; a true single = the load)
-function compBest() {
+function compBest(after) {
   const out = {};
-  for (const y of vrows().concat(strRows()).filter(y => loggedSets(y) && num(y.load) != null)) {
+  for (const y of vrows().concat(strRows()).filter(y => loggedSets(y) && num(y.load) != null && (!after || (atMs(y) ?? dateForIndex(dIndexOf(y))) > after))) {
     const vm = vMeta[keyOf(y)], c = compOf(vm ? vm.parent : y.plain); if (!c) continue;
     const paused = (vm && vm.code === "paused") || /competition|\bcomp\b/i.test(y.plain); if (vm && !(paused && c[0] === "bench")) continue;   // other variants never count
     if (c[0] === "bench" && !paused) continue;   // competition bench is paused: touch-and-go sets never count (Kyle 16 Dec 23:56)
