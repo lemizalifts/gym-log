@@ -3089,7 +3089,7 @@ const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s
   return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
-  const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
+  const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._code != null || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, vl: sets.reduce((a, z) => a + ew(z.w) * z.r, 0),
     Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
@@ -4719,7 +4719,7 @@ function setBad(y, z) {
   return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
 }
 function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
-  if (y._ld != null && loggedSets(y)) y = Object.assign({}, y, { load: loadOut(y), _ld: null, _real: y._real || (coach ? undefined : y) });   // capOf reads _real as "variant part", so not for the coach
+  if (y._ld != null && loggedSets(y)) y = Object.assign({}, y, { load: loadOut(y), _ld: null, _real: y._real || y });   // a load typed for the next set is not in this row yet
   const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
   const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
   // a set at the row's own good load with 0 to 99 reps is never odd
