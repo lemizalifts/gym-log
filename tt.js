@@ -371,7 +371,8 @@ window.GN_TT = A => {
       else if (lv.load < 4 && w > F && s0.st.some(k => MV[k][5] && MV[k][5] !== "mach" && MV[k][5] !== "bar")) lv.load++;
       else if (w > F && s0.st.some(k => MV[k][7] && allowed(MV[k][7]))) lv.sc++;
     }
-    if (ev > (was.ev || 0) && D().cdAt >= +monOf(today0())) { const o = { lv: { ...lv }, ev }; if (side) g.bk = { s: start, ...o }; else Object.assign(g, o); save(); }   // only when the Cardio tab was read this week: an old copy misses sessions of another phone
+    if (again && was !== g.bk) lv.load = Math.min(lv.load, (g.lv || {}).load || 0);   // the first pass over old weeks uses today's equipment: never a higher load than the saved one
+    if (ev > (was.ev || 0) && (D().cdAt >= +monOf(today0()) || cRows().length && !gBack())) { const o = { lv: { ...lv }, ev }; if (side) g.bk = { s: start, ...o }; else Object.assign(g, o); save(); }   // Cardio read this week, or a copy that shows no break now: an old copy misses the return on another phone
     return down(lv, steps(wk));
   }
   // a session for week wk, session n of the week. Foundations: 30/30 or EMOM, Moderate, 20-25 min (8 weeks for a slow start)

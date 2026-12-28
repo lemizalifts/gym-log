@@ -56,5 +56,9 @@ const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.p
   check('week 15 has a Hard session, but not in the week of a return', hard[0] === true && !hard[1], hard);
   const n = await h.ev(`(() => { settings.ttGrind = ${J({ ...G0, start: ago(1100), eq: ['db', 'mach'] })}; D.cardio = ${J([...wk(1098, 900), ...wk(880, 1)])}; D.cdAt = Date.now(); ttApi.grindLvl(); const bk = settings.ttGrind.bk; return [!!bk, bk && bk.ev]; })()`);
   check('a 3-year log with one break: the weeks are worked out once and saved', n[0] && n[1] >= 155, n);
+  const old = await h.ev(`(() => { settings.ttGrind = ${J({ ...G0, start: ago(302), ev: 34, lv: { r: 4, rest: 3, load: 0, sc: 0 } })}; D.cardio = ${J(wk(300, 3))}; D.cdAt = +new Date("${ago(9)}"); const a = ttApi.grindLvl(), ev = settings.ttGrind.ev; settings.ttGrind.eq = ["bb", "db", "mach"]; return [a, ttApi.grindLvl(), ev]; })()`);
+  check('no break and Cardio not read this week: new equipment does not raise the load of past weeks', J(old[0]) === J(old[1]) && old[2] > 34, old);
+  const first = await h.ev(`(() => { settings.ttGrind = ${J({ ...G0, start: ago(302), ev: 42, lv: { r: 4, rest: 3, load: 1, sc: 0 }, eq: ['bb', 'db', 'mach'] })}; D.cardio = ${J([...wk(300, 270), ...wk(180, 1)])}; D.cdAt = Date.now(); return [ttApi.grindLvl().load, settings.ttGrind.bk]; })()`);
+  check('first draw after the update, long after a restart: the load does not go above the saved one', first[0] === 1 && first[1].lv.load === 1, first);
   check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();
