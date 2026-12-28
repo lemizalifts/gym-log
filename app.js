@@ -2631,7 +2631,7 @@ function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
    on: the hardest set and the number of other sets. Partials and set types are in the open lift. A line breaks only between sets. */
 function doneTxt(x) {
   const ss = x.s.filter(z => z.reps !== ""), by = new Map();
-  for (const z of ss) { const w = num(z.load || x.load) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
+  for (const z of ss) { const w = num(z.load || loadOut(x)) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
   const line = (w, reps) => `<span>${w > 0 ? esc(`${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × `).replace(/ /g, "&nbsp;") : ""}${esc(reps.join(", "))}${w > 0 || sessApi && sessApi.hold(x) ? "" : "&nbsp;reps"}</span>`;
   if (by.size < 3) return [...by].map(([w, reps]) => line(w, reps)).join("");
   const top = Math[isAssist(mk(x)) ? "min" : "max"](...by.keys());   // on an assisted machine, less help is the harder set
@@ -7124,7 +7124,7 @@ document.addEventListener("click", async ev => {
     const tv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
     const hand = x._ld === loggedSets(x) || [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e.value !== e.defaultValue || e._hand), pick = setEl._pick; setEl._pick = 0;
     const same = cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v);
-    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
+    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur: { ...cur, load: cur.load || loadOut(x) }, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
     if (same && pick !== "new") {
       if (pick !== "clr") {
       if (performance.now() - goEx.at < 1500 && b.closest(".tli.on")) return;   // the lift just opened under the finger: more fast taps on its line do not arm Clear
