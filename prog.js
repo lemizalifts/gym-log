@@ -234,7 +234,7 @@ const plWkName = (o, wi) => o.wn && o.wn[wi] != null ? (o.wn[wi] === 0 ? "Intro"
 const PL_PRI = [[55, 70, "3–6", 18, 30, 24], [70, 80, "3–6", 12, 24, 18], [80, 90, "2–4", 10, 20, 15], [90, 999, "1–2", 4, 10, 7]];
 const PL_TOOLS = { sl: ["Slingshot bench", "bench", "Full reps. The sling helps most at the chest."], rb: ["Reverse band bench", "bench", "Bands hang from the rack and help at the bottom."], wo: ["Squat walk-out", "squat", "Unrack, stand, rack. No squat."], rp: ["Rack pull", "deadlift", "The bar starts just below the knee."] };
 function plWeight(meet) {
-  if (calmMode()) return "";
+  if (calmMode() || u18()) return "";
   const tIdx = dailyIndexFor(today0()), pts = [], avg = [];
   G.D.daily.forEach((r, i) => { if (i > tIdx || i < tIdx - 41) return; const a = bwKg(r[colIdx("I")]), b = wAvg(i); if (a != null) pts.push([i, a]); if (b != null && pts.length) avg.push([i, b]); });
   const lad = compLadder("squat", bwAt()), cls = num(plCfg().cls) || (lad && lad[1]) || null, now = avg.length ? avg[avg.length - 1][1] : pts.length ? pts[pts.length - 1][1] : null;

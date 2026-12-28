@@ -30,12 +30,16 @@ const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/,
   check('age 15: Train shows the same 6-rep set, no meet week', await h.ev('(() => { plReps = 3; settings.goals = ["strength"]; settings.styles = ["power"]; settings.trMode = "str"; const s = trSbdHtml(); return /top set: [\\d.,]+ kg × 6/.test(s) && !/This week/.test(s); })()'), await h.ev('trSbdHtml().slice(-260)'));
   check('age 15: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
+  h = await go({ settings: { ...TEEN, std: 'm', pl, calm: false } }); H = await heads(h);
+  check('age 15, weight shown: no weight class advice', H.includes('Forecast') && !H.includes('Weight class'), H); await h.browser.close();
+
   h = await go({ mut: () => {}, settings: { ...TEEN, std: 'm' } }); t = await text(h);
   check('age 15, nothing logged: asks for a logged lift, not a 1-rep best', /log a squat/i.test(t) && !(await h.page.$('#view [data-plf^="start:"]')) && !/single|meet|1 rep\b/i.test(t), t.slice(0, 300)); await h.browser.close();
 
   for (const [n, who] of [['age 30', ADULT], ['age not known', {}]]) {
     h = await go({ settings: { ...who, std: 'm', pl } }); H = await heads(h);
     for (const re of ADULT_ONLY) check(`${n}: card ${re.source.slice(1)} stays`, H.some(x => re.test(x)), H);
+    check(`${n}: the weight class card stays`, H.includes('Weight class'), H);
     check(`${n}: the forecast goal stays`, /^GOAL$/im.test(await text(h)) && /in hand|short of your goal/.test(await text(h)));
     check(`${n}: reps 1 2 3 5 and meet countdown stay`, await h.page.evaluate(() => [...document.querySelectorAll('#view [data-pl=reps]')].map(b => b.textContent).join(' ') === '1 2 3 5' && /\b10\s+days/i.test(document.querySelector('#view').innerText)));
     await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900); await lines(h);
