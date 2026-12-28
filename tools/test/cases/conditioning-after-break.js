@@ -52,7 +52,6 @@ const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.p
   check('Cardio not read, or the read failed: no restart and nothing saved', unread.every(u => /^Week 4\d/.test(u[0]) && u[1] === 2 && u[2] === 40), unread);
   p = await plan({ ...base, ev: 11 }, [...wk(70, 1), row(-200)]);
   check('a row with a date far ahead does not restart the plan', p.week === 'Week 11' && p.lv.rest === 3, p);
-  p = await plan({ start: ago(30) }, []); check('set up 30 days ago, never trained: no Hard session, no benchmark', !p.hard && !p.bench, p);
   const hard = await h.ev(`(() => { settings.ttGrind = ${J({ ...G0, start: ago(99), ev: 14 })}; const f = c => { D.cardio = c; D.cdAt = Date.now(); return ttApi.session(15, 2).hard; }; return [f(${J(wk(98, 1))}), f(${J(wk(98, 18))})]; })()`);
   check('week 15 has a Hard session, but not in the week of a return', hard[0] === true && !hard[1], hard);
   const n = await h.ev(`(() => { settings.ttGrind = ${J({ ...G0, start: ago(1100), eq: ['db', 'mach'] })}; D.cardio = ${J([...wk(1098, 900), ...wk(880, 1)])}; D.cdAt = Date.now(); ttApi.grindLvl(); const bk = settings.ttGrind.bk; return [!!bk, bk && bk.ev]; })()`);

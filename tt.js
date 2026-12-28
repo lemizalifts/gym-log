@@ -328,8 +328,8 @@ window.GN_TT = A => {
     let from = s, last = s; for (const d of [...ds, t]) { if (daysBetween(last, d) >= 84) from = iso(monOf(day0(d))); last = d; } gMemo = { k, v: from }; return from; };
   // the days off before the first session of week w since `from`; in this week, before today when there is none yet
   function gGap(from, w) {
-    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop() || from, d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
-    return d && gKnown() ? daysBetween(last, d) : 0;
+    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop(), d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
+    return last && d ? daysBetween(last, d) : 0;
   }
   const gBack = () => !!G().start && gGap(gStart(), gWeek()) >= 14;   // the week of a return: no Hard session, no benchmark
   const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(gStart(), iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
