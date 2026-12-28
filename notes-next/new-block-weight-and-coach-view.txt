@@ -1,0 +1,1 @@
+The app keeps your current body weight for calories when you start a new block, and coach view no longer mixes your numbers with those of your lifter.
