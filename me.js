@@ -1,10 +1,10 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (meApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_ME_V = "1.389.7";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_ME_V = "1.389.12";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_ME = G_ => {
 "use strict";
-const { can, awayL, gymUi, gymNow, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen } = G_;
+const { can, everDone, sessN, awayL, gymUi, gymNow, $, ACCENTS, BASE_URL, CALM_F, CFG, COMP_LV, CV, CV_MODES, EXTRA_F, F, GENDERS, GOALS, IOS_HOME, LB, LOWFAT, ME_SECS, OB_ACT, QUICK_URL, SECS, SKINS, STRICT, TEEN_FOOD, TIERS, WEAR_HOW, WEAR_ONLY, ageNow, api, bakLine, bwNow, bwTxt, bwU, calAdvice, calmMode, coachCode, colIdx, colName, compBg, coreF, cvMode, cvOn, dailyIndexFor, dateForIndex, dayRows, dskCan, dval, enqueue, errSay, esc, featOn, flush, fmtDate, geoRead, getRanges, gyms, hShow, haptic, hiddenF, isOwnSheet, isPriv, isoOf, issuesHTML, kgText, kgToStLb, layoutRead, loggedSets, ls, maxWeek, mePage, mePhone, meTitle, myOwner, myRole, ngoalTxt, noAdvice, num, nutriApply, nutriAuto, parkCells, parked, planFor, prioCur, rarityPat, records, render, rirBias, saveSettings, settings, strictAuto, tapWord, tgt, today0, topGap, u18, wUnit, wtOpen } = G_;
 const cvRow = () => `<div class="f" data-k="coach view lifter client sheet shared read only open"><label>Coach view<span class="u">Open a sheet a lifter shared with your Google account. You can read it but not change it.</span></label>${CV() ? `<button type="button" class="btn alt" data-act="cvexit">Back to my sheet</button>` : `<button type="button" class="btn alt" data-act="cvopen">Open a lifter's sheet</button>`}</div>`;
 const parkedHere = () => parked().filter(it => it.sid === settings.sheetId);   // a change parked for another sheet is kept, and shown only when that sheet is open
 function parkBody() {
@@ -91,7 +91,7 @@ function gymRows() {
 /* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
 function meCard() {
   if (!G_.D || !G_.rows.length) return "";
-  const done = G_.rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, bests = records().filter(r => r.kind === "best").length;
+  const sessions = sessN(everDone()), bests = records().filter(r => r.kind === "best").length;
   const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && (dayRows(w, "D1").length > 0 || awayL().some(p => w >= p.w && w <= p.f)), any = w => G_.rows.some(x => x.week === w);
   const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = any(cur) && fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) if (any(w)) run++;   // a holiday week has no rows: it neither counts nor ends the run (awayL)
   const nm = settings.name || "You", since = dateForIndex(0).toLocaleDateString("en-GB", { month: "long", year: "numeric" });

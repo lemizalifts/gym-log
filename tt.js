@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.389.7";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.389.12";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -316,12 +316,23 @@ window.GN_TT = A => {
     dbp: ["Dumbbell push press", "r", 10, 0, 0, "db", "", ""], row: ["Row", "cal", 12, 1, 0, "mach", "", ""], bike: ["Bike", "cal", 12, 1, 0, "mach", "", ""],
     pull: ["Strict pull-up", "r", 5, 0, 0, "bar", "", ""], kip: ["Kipping pull-up", "r", 8, 0, 0, "bar", "pull", ""], dl: ["Barbell deadlift", "r", 8, 1, 0, "bb", "", ""], pc: ["Power clean", "r", 3, 1, 0, "bb", "", "", 1]
   };
-  // loads from the person's own lifting log: 40-60% of the best estimated max (4.4); none logged = a load for 15-20 reps
-  const e1Find = re => A.vrows().filter(y => re.test(y.plain) && A.loggedSets(y)).reduce((m, y) => Math.max(m, ...y.s.filter(z => z.reps !== "" && +z.reps >= A.e1Min() && +z.reps <= 12).map(z => { const w = A.trueLoad(y, A.sLoad(y, z)); return w ? A.setE1(w, +z.reps, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })), 0);
-  const LOAD_RE = { dbt: /thruster|front squat/i, gob: /goblet|squat/i, kbs: /swing|deadlift/i, dbr: /row/i, dbp: /overhead press|shoulder press|push press/i, dl: /deadlift/i, pc: /clean/i };
+  // the names that count as the station's own lift: a load is never converted from another lift (Rulebook P18)
+  const LOAD_RE = { dbt: /^(db|dumbbell) thruster$/i, gob: /^(kettlebell )?goblet squat$/i, kbs: /^((russian|two-hand|hardstyle) )?(kettlebell|kb) swing$|^russian swing$/i, dbr: /^((one|single)-arm )?(db|dumbbell) row( \(bench-supported\))?$/i, dbp: /^(db|dumbbell) push press$/i, dl: /^(barbell |conventional )?deadlift( \(barbell\))?$/i, pc: /^power clean$/i };
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
-  const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
+  const gDays = () => cRows().filter(r => r[1] === "Conditioning").map(r => r[0]).sort();
+  const gKnown = () => D().cardio === null || cRows().length > 0 || D().cdAt > 0;   // an unread Cardio tab is not a break
+  // Rulebook C8: 84 days or more without a session is a restart, so week 1 is the week of the first session after it. The saved start stays.
+  let gMemo = {};
+  const gStart = () => { const s = G().start, t = iso(today0()); if (!s || !gKnown()) return s; const ds = gDays().filter(d => d > s && d <= t), k = s + t + ds; if (gMemo.k === k) return gMemo.v;
+    let from = s, last = s; for (const d of [...ds, t]) { if (daysBetween(last, d) >= 84) from = iso(monOf(day0(d))); last = d; } gMemo = { k, v: from }; return from; };
+  // the days off before the first session of week w since `from`; in this week, before today when there is none yet
+  function gGap(from, w) {
+    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop(), d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
+    return last && d ? daysBetween(last, d) : 0;
+  }
+  const gBack = () => !!G().start && gGap(gStart(), gWeek()) >= 14;   // the week of a return: no Hard session, no benchmark
+  const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(gStart(), iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
   const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().exp === "start" || !!G().unfit; };
   const foundWeeks = () => slowStart() ? 8 : 4;
   const kitOk = id => { const k = MV[id][5], g = G(); if (!k) return true; if (k === "bar") return g.pull === "1-4" || g.pull === "5+"; return (g.eq || []).includes(k); };
@@ -342,14 +353,16 @@ window.GN_TT = A => {
     return out;
   }
   function grindLvl() {   // one step a week (3.3): +1 round, then rest -5 s, then load +2.5-5%, then harder scaling; every 4th week holds
-    const g = G(), lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, g.lv || {}), wk = gWeek(), F = foundWeeks();
-    let ev = g.ev || 0, ch = false;
-    for (let w = ev + 1; w < wk; w++) { ev = w; ch = true;
+    const g = G(), start = gStart(), again = start !== g.start, was = g.bk && g.bk.s === start ? g.bk : again ? {} : g, lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, was.lv), wk = gWeek(), F = foundWeeks();
+    const down = (o, n) => { for (; n > 0; n--) { const k = ["sc", "load", "rest", "r"].find(k => o[k] > 0); if (k) o[k]--; } return o; }, steps = w => { const d = start ? gGap(start, w) : 0; return d >= 28 ? 2 : d >= 14 ? 1 : 0; };   // Rulebook C8
+    let ev = was.ev || 0, side = again || was === g.bk;   // from the first break on, the level lives in bk: lv and ev stay as they were before it
+    for (let w = ev + 1; w < wk; w++) { ev = w;
+      const off = steps(w); if (off) { side = true; down(lv, off); continue; }
       if (w % 4 === 0) continue;                                                   // hold week
-      const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(g.start), (w - 1) * 7)) && x.d < iso(dAdd(day0(g.start), w * 7)) && x.plan);
+      const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(start), (w - 1) * 7)) && x.d < iso(dAdd(day0(start), w * 7)) && x.plan);
       if (!ss.length) continue;                                                     // a week with no sessions holds
-      const nw = iso(dAdd(day0(g.start), w * 7)), done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
-      if (ss.length >= 2 && done(ss[ss.length - 1]) < 0.8 && done(ss[ss.length - 2]) < 0.8) { const k = ["sc", "load", "rest", "r"].find(k => lv[k] > 0); if (k) lv[k]--; continue; }   // under 80% twice: one step down
+      const nw = iso(dAdd(day0(start), w * 7)), done = x => (x.plan ? (num(x.done) || 0) / Math.max(1, num(x.plan)) : 1), last = ss[ss.length - 1];
+      if (ss.length >= 2 && done(ss[ss.length - 1]) < 0.8 && done(ss[ss.length - 2]) < 0.8) { down(lv, 1); continue; }   // under 80% twice: one step down
       if (A.holds && A.holds().some(h => h[0] <= nw && nw < h[1])) continue;        // Rulebook G8: no step up into a week that starts on Hold progress, also after the switch is off
       if (done(last) < 1 || last.eff === "hard" || w <= F && lv.r >= 1) continue;   // under 100% or Hard: hold (Foundations adds 1 round at most)
       const s0 = baseSession(w + 1, 0, lv);
@@ -358,8 +371,9 @@ window.GN_TT = A => {
       else if (lv.load < 4 && w > F && s0.st.some(k => MV[k][5] && MV[k][5] !== "mach" && MV[k][5] !== "bar")) lv.load++;
       else if (w > F && s0.st.some(k => MV[k][7] && allowed(MV[k][7]))) lv.sc++;
     }
-    if (ch) { g.lv = lv; g.ev = ev; save(); }
-    return lv;
+    if (again && was !== g.bk) lv.load = Math.min(lv.load, (g.lv || {}).load || 0);   // the first pass over old weeks uses today's equipment: never a higher load than the saved one
+    if (ev > (was.ev || 0) && (D().cdAt >= +monOf(today0()) || cRows().length && !gBack())) { const o = { lv: { ...lv }, ev }; if (side) g.bk = { s: start, ...o }; else Object.assign(g, o); save(); }   // Cardio read this week, or a copy that shows no break now: an old copy misses the return on another phone
+    return down(lv, steps(wk));
   }
   // a session for week wk, session n of the week. Foundations: 30/30 or EMOM, Moderate, 20-25 min (8 weeks for a slow start)
   function baseSession(wk, n, lv) {
@@ -383,7 +397,8 @@ window.GN_TT = A => {
   }
   // entry caps (3.6): a new movement gets 50 reps or fewer in each of its first 2 sessions, then +25% a week
   function capReps(id, amount, passes) {
-    if (MV[id][1] !== "r") return amount; const m = (G().mv || {})[id];
+    if (MV[id][1] !== "r") return amount; let m = (G().mv || {})[id]; const start = gStart();
+    if (m && start !== G().start) { const ds = grinds().filter(x => x.d >= start && (x.st || []).some(z => z[0] === id)).map(x => x.d).sort(); m = ds.length ? { d: ds[0], n: ds.length } : null; }   // after a restart each move is new again
     const cap = !m || m.n < 2 ? Math.floor(50 / Math.max(1, passes)) : Math.floor(50 / Math.max(1, passes) * Math.pow(1.25, Math.max(0, Math.floor(daysBetween(m.d, iso(today0())) / 7))));
     return Math.max(1, Math.min(amount, cap));
   }
@@ -391,15 +406,19 @@ window.GN_TT = A => {
   const intCap = (id, sets) => { const c = capReps(id, 999, sets); return c < 100 ? `as many as you can with good form, up to ${c} reps` : "as many as you can with good form"; };
   function loadFor(id, lv) {
     if (!MV[id][5] || MV[id][5] === "mach" || MV[id][5] === "bar") return "";
-    const re = LOAD_RE[id], e1 = re ? e1Find(re) : 0;
-    if (!e1) return "a load you could lift 15 to 20 times";
-    const f = (MV[id][8] ? 0.5 : 0.45) * (1 + 0.035 * (lv.load || 0)), kg = Math.round(e1 * Math.min(0.6, f) * 2) / 2;
-    return `${kg} kg`;
+    // 40-60% of the estimated max from the last 2 sessions on the newest machine, in the number the person types there. A slip
+    // (300 for 30) is left out; a rack pull, paused or marked set, a band and a machine with a measured start weight give no number.
+    const ys = A.vrows().filter(y => LOAD_RE[id].test(y.plain) && !y._code && !y.ex && A.loggedSets(y)).sort((a, b) => A.dIndexOf(b) - A.dIndexOf(a)), own = ys[0] && A.mk(ys[0]), m = own && A.machOf(own);
+    const es = !own || m.cal === "scale" || /band/.test(m.tags) ? [] : ys.filter(y => A.mk(y) === own).slice(0, 2).flatMap(y => y.s.map(z => { const w = A.sLoad(y, z), n = +z.reps;
+      return z.reps !== "" && n >= A.e1Min() && n <= 12 && A.trueLoad(y, w) ? A.setE1(w, n, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })).filter(e => e > 0), low = Math.min(...es);
+    if (!es.length) return "a load you could lift 15 to 20 times";
+    const f = (MV[id][8] ? 0.5 : 0.45) * (1 + 0.035 * (lv.load || 0));
+    return A.fmtL(own, Math.round(Math.max(...es.filter(e => !A.loadTypo(e, low))) * Math.min(0.6, f) * 2) / 2);
   }
   function session(wk, n, soft) {   // the session as the timer runs it, with amounts, loads, entry caps and the deload; soft = the planner had no room for a Hard day (G2)
     const lv = grindLvl(), s = baseSession(wk, n, lv), g = G(), deload = g.deload === iso(monOf(today0()));
-    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
-    const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench);   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
+    if ((soft || gBack()) && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
+    const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench && x.d >= gStart());   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
     if (first) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); }
     if (deload) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); if (s.cap) s.cap = Math.round(s.cap / 2 / 60) * 60; }
     if (ill() || (g.hurt && daysBetween(g.hurt, iso(today0())) <= 7 && (g.hurtN || 0) < 2)) { s.easy = true; s.hard = false; if (s.fmt === "lad") { s.fmt = "emom"; s.every = 60; s.rounds = 10; s.cap = 0; s.ladder = null; } if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "amrap") s.cap = Math.round(s.cap / 2 / 60) * 60 || 300; }   // G5: Easy and shorter
@@ -415,7 +434,7 @@ window.GN_TT = A => {
   const BENCH = { amrap12: ["12-min AMRAP", "10 air squats, 10 push-ups (or knee push-ups), 10 sit-ups, then 200 m row or 15 cal bike (or 10 reverse lunges)", 0.13], row2k: ["2 km row or 5 km bike", "As fast as you can hold, one go", 0.04], burp3: ["3-min burpees", "Count every rep in 3 minutes (step-back burpees with no-jump on)", 0.13] };   // real change: 13% (TT 3.5, audit 22 Dec; Engel 2019), 4% for the row
   const benches = () => grinds().filter(x => x.bench);
   function benchDue() {
-    if (gWeek() <= foundWeeks() || A.holdOn && A.holdOn()) return null; const b = benches(), t = iso(today0());
+    if (gWeek() <= foundWeeks() || gBack() || A.holdOn && A.holdOn()) return null; const b = benches(), t = iso(today0());
     const recentHard = grinds().some(x => x.eff === "hard" && daysBetween(x.d, t) < 2) || runs().some(r => r.eff === "hard" && daysBetween(r.d, t) < 2);
     if (recentHard || G().deload === iso(monOf(today0()))) return null;           // never in a deload or within 48 h of a Hard session
     const k = (G().eq || []).includes("mach") ? "row2k" : "amrap12", mine = b.filter(x => x.bench === k), last = mine[mine.length - 1];
@@ -631,16 +650,24 @@ window.GN_TT = A => {
     if (!row) return { phase: "Base", days, wks, row: tab[0], early: wks > R[2] };   // further out than the block: base until the block starts
     return { phase: row[2], days, wks, row };
   }
-  const longest30 = () => { const t = iso(today0()); return runs().filter(r => daysBetween(r.d, t) <= 30 && daysBetween(r.d, t) >= 0).reduce((a, r) => Math.max(a, r.min), 0); };
+  // Rulebook C8 and C5: the breaks between runs, from the log. After 14 to 27 days the earlier runs count for 75%, after 28 or
+  // more for half. Hard runs wait for the first run, for a week, or (84 days or more, and a new runner) for the 4 or 8 weeks of a new user.
+  function runBreaks(t) {
+    const ir = I(), log = runs().filter(r => r.d <= t && r.kind !== "Walk"), known = num(ir.longest) || ir.prev, st = ir.start || t;
+    const said = known && !log.some(r => r.d < st && daysBetween(r.d, st) <= 30) ? st : "", ds = [...(said ? [said] : []), ...log.map(r => r.d), t].sort();   // the setup answer is a run on the setup day, unless the log has that month
+    const br = known ? [] : [{ to: ds[0], g: 84 }]; ds.forEach((d, k) => { const g = k ? daysBetween(ds[k - 1], d) : 0; if (g >= 14 && d !== said) br.push({ to: d, g }); });
+    return { log: log.map(r => ({ ...r, min: br.reduce((m, b) => r.d < b.to ? m * (b.g >= 28 ? 0.5 : 0.75) : m, r.min) })),
+      noHard: br.some(b => daysBetween(b.to, t) < (b.g >= 84 ? foundWeeks() * 7 : b.g >= 28 ? 7 : 1)), walk: br.some(b => b.g > 30 && !log.some(r => r.d >= b.to && r.min >= 20)) };
+  }
   function ironPlace(days, P) {
     const ir = I(), cd = countdown(), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
     const on = !!A.holdOn && A.holdOn(), c0 = on ? countdown(day0(S().hold)) : cd, pctOf = c => c && c.row ? num(String(c.row[3]).split("-").pop()) / 100 : 0.75;   // Rulebook G8: with Hold progress on, no run gets longer, no hard run is added and no time trial is booked; a taper still cuts
     const pct = on ? Math.min(pctOf(cd), pctOf(c0)) : pctOf(cd), base = !cd || cd.phase === "Base" || on && (!c0 || c0.phase === "Base");
     const done = runs().filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
     done.forEach(r => { const d = days.find(z => z.iso === r.d); if (d) d.runs.push({ kind: r.kind, min: r.min, hard: r.eff === "hard" || /Tempo|Interval|Race|Time trial/.test(r.kind), done: true }); });
-    const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
-    const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
-    const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
+    const back = runBreaks(t), lg30 = back.log.reduce((a, r) => daysBetween(r.d, t) <= 30 ? Math.max(a, r.min) : a, 0), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : Math.min(25, Math.round(su * (on ? 1 : 1.1)) || 25);   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
+    const novice = back.walk || ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
+    const wk4 = [1, 2, 3, 4].map(k => back.log.filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
     const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : on ? best4 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
@@ -651,6 +678,7 @@ window.GN_TT = A => {
     if (cd && cd.phase === "Taper") plan.forEach(p => { if (p.kind !== "Long") p.min = Math.max(15, Math.round(p.min * pct)); });   // 2.6: the whole week shrinks, not only the long run
     if (!on && ir.start && !ir.prev && !runs().some(r => /Race|Time trial/.test(r.kind)) && Math.floor(daysBetween(ir.start, t) / 7) === 1) { const q = plan.find(p => p.hard) || plan[plan.length - 1]; Object.assign(q, { kind: "Time trial", min: 20, hard: true }); }   // the coach books a time trial in week 2
     if (cd && (cd.phase === "Race week" || cd.phase === "Race day")) { plan.forEach(p => { p.min = Math.max(15, Math.round(p.min / 2)); p.hard = false; if (p.kind !== "Easy") p.kind = "Easy"; }); plan[1] && Object.assign(plan[1], { kind: "Race pace", min: 20, hard: false }); }   // W1: keep the runs, shorten each, one short faster run
+    if (back.noHard) plan.forEach(p => { if (p.hard || p.kind === "Race pace") { p.kind = "Easy"; p.hard = false; } });
     if (cd && cd.ret) plan.forEach(p => { p.kind = "Easy"; p.hard = false; p.min = Math.min(p.min, 35); });
     if (ceil) { let tot = plan.reduce((a, p) => a + p.min, 0) + done.reduce((a, r) => a + r.min, 0); for (const p of [...plan.filter(p => p.kind === "Easy"), ...plan.filter(p => p.kind !== "Easy" && p.kind !== "Long"), ...plan.filter(p => p.kind === "Long")]) { if (tot <= ceil) break; const cut = Math.min(p.min - 15, tot - ceil); if (cut > 0) { p.min -= cut; tot -= cut; } } }   // easy runs first, then quality runs, then the long run
     plan.forEach(p => { p.min = Math.max(10, Math.min(p.min, cap)); });   // R3: every planned run, not only the long one
@@ -699,7 +727,7 @@ window.GN_TT = A => {
       <div class="tt-lab">Have a race?</div>${chips("irace", [["", "No race"], ...Object.entries(RACE).map(([k, v]) => [k, v[1]])], r.dist || "")}
       <div id="tt-rf"${r.dist ? "" : " hidden"}><label class="tt-f"><span>Race date</span><input type="date" id="tt-rd" value="${esc(r.d || "")}" min="${iso(today0())}"></label><label class="tt-f"><span>Goal time (optional, h:mm:ss)</span><input id="tt-rg" value="${r.goal ? mmss(r.goal) : ""}" placeholder="0:55:00"></label></div>
       <div class="tt-lab">A recent race or time trial? (optional)</div><div class="tt-row"><label class="tt-f sm"><span>Distance, km</span><input inputmode="decimal" id="tt-pk" value="${esc((ir.prev || {}).km || "")}"></label><label class="tt-f sm"><span>Time (m:ss)</span><input id="tt-ps" value="${(ir.prev || {}).s ? mmss(ir.prev.s) : ""}" placeholder="25:30"></label></div>
-      <p class="hint">No recent effort? The coach books a time trial in your second week, so it can set your race pace.</p>
+      <p class="hint">No recent effort? If you ran in the last month, the coach books a time trial in your second week, so it can set your race pace.</p>
       <div class="tt-btns"><button type="button" class="btn full" data-tt="isave">Save</button></div>`);
   }
   const strip = () => { const cd = countdown(), r = I().race; if (!cd) return "";
@@ -714,7 +742,7 @@ window.GN_TT = A => {
   }
   function ironTrain() {
     const ir = I(); if (!ironSet()) return ironSetup();
-    const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0());
+    const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0()), easy = runBreaks(t).noHard;
     const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
     // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
     const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
@@ -738,11 +766,11 @@ window.GN_TT = A => {
         ${items.length ? `<ol class="tt-its">${items.join(gap ? `</ol>${gap}<ol class="tt-its" start="2">` : "")}</ol>` : ""}
         ${cd && cd.row && !cd.ret ? `<p class="hint">${esc(cd.phase)}${cd.early ? " (your race block starts later)" : ""}: runs at about ${esc(cd.row[3])}% of your peak week. Lifting: ${esc(cd.row[4])}</p>` : ""}
         ${A.raceKcal && A.raceKcal() ? `<p class="hint">No calorie deficit until your race: your calorie target is at maintenance through the taper and race week.</p>` : ""}
-        ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter, with one short faster run 3 to 5 days out. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
+        ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter${easy ? "" : ", with one short faster run 3 to 5 days out"}. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
         <div class="tt-links"><button type="button" class="linkbtn" data-tt="rlog" data-kind="Easy">Log a run</button>${hurtBtn("iron")}<button type="button" class="linkbtn" data-tt="iedit">Change setup or race</button></div><div id="ttrun"></div>`)}
       ${card("", `<h2>This week</h2>${weekStrip(days)}<p class="hint">Hard runs and heavy legs go on different days. The long run is 2 days or more after heavy legs.${days.noLong ? " Your lifting plan has no day 2 days clear of heavy legs this week, so the long run is an easy run. Fewer heavy leg days make room for it." : ""}</p>`)}
       ${r && RACE[r.dist] && daysBetween(t, r.d) < 0 ? card("tt-next", `<h2>Your next race</h2><p class="sub">Your ${esc(RACE[r.dist][1].replace(/^(?!Hyrox)./, c => c.toLowerCase()))} on ${esc(fmtDate(day0(r.d)))} is done. Add your next race, and the countdown and race prediction start again.</p><button type="button" class="btn alt full" data-tt="iedit">Add your next race</button>`)
-        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !(A.holdOn && A.holdOn()) && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
+        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !easy && !(A.holdOn && A.holdOn()) && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
       ${rows.length ? card("", `<h2>Recent runs</h2><ul class="tt-list">${rows.map(x => `<li><b>${esc(fmtDate(day0(x.d)))} · ${esc(x.kind)}</b><span>${x.km ? `${x.km} km in ${mmss(x.sec)}, ${mmss(x.sec / x.km)} per km` : `${x.min} min`}</span></li>`).join("")}</ul>`) : ""}`;
   }
   function runForm(kind) {
