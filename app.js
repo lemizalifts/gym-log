@@ -7801,7 +7801,7 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   const used = new Set(D.log.map((v, i) => (v && v[0] !== undefined && v[0] !== "") ? i + 5 : 0));
   let r = ADD0; while (r <= ADDN && used.has(r)) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
-  if (from) { const x = rows.find(y => y.week === wk && y.day === dy && y.plain === from.plain && loggedSets(y)); if (!x) return;   // the rest of the sets of this lift goes to the new one
+  if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain && loggedSets(y)), x = ys.find(y => y.r === from.r) || ys[0]; if (!x) return;   // the rest of the sets of this lift goes to the new one
     const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0; }
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
