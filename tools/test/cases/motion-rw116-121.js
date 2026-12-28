@@ -31,7 +31,7 @@ const after = (h, r) => h.page.evaluate(r => { const s = document.querySelector(
     ghostBottom: s ? Math.round(s.getBoundingClientRect().bottom) : null, tabTop: (t => t.height ? Math.round(t.top) : innerHeight)(document.getElementById("tabs").getBoundingClientRect()) }; }, r);
 const data = (h, r) => h.ev(`({ inRows: rows.some(x => x.r === ${r}), log: JSON.stringify(D.log[${r} - 5]), cache: JSON.stringify(ls.get("gl.cache").log[${r} - 5]) })`);
 const sent = async (h, r) => { const q = JSON.stringify(await h.ev('ls.get("gl.queue", [])')) + h.writes.join(" ");
-  return ["A" + r + ":F" + r, "H" + r + ":T" + r, "AA" + r, "AD" + r + ":AR" + r].every(x => q.includes("Log!" + x)); };
+  return ["A" + r + ":F" + r, "H" + r + ":T" + r, "AA" + r, "AD" + r + ":AV" + r].every(x => q.includes("Log!" + x)); };
 
 (async () => {
   // ---- RW116 phone ----
@@ -89,7 +89,7 @@ const sent = async (h, r) => { const q = JSON.stringify(await h.ev('ls.get("gl.q
     const a = Object.assign(await after(h, r), { cardBottom }), d = await data(h, r);
     check(`${tag}: the real card is removed at once and the other cards stay`, a.realGone && a.cards === n0 - 1, [a, n0]);
     check(`${tag}: the session data matches the old remove (row out of rows, log row empty in memory and in the phone copy)`, !d.inRows && d.log === "[]" && d.cache === "[]", d);
-    check(`${tag}: the same four sheet clears are sent (Log A:F, H:T, AA, AD:AR)`, await sent(h, r));
+    check(`${tag}: the same four sheet clears are sent (Log A:F, H:T, AA, AD:AV)`, await sent(h, r));
     if (tag === "reduce motion") check("reduce motion: no copy and no canvas, the card simply goes", !a.ghost && !a.canvas, a);
     else {
       check(`${tag}: mid-effect a copy with a canvas sits over the old place, cannot be tapped and has no ids`, a.ghost && a.canvas && a.copyInert && a.copyIds === 0, a);
