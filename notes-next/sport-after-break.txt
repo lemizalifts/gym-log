@@ -1,1 +1,0 @@
-fix: Sport plans no sprints or hard session right after 4 weeks or more without cardio, and starts again after 12 weeks.
