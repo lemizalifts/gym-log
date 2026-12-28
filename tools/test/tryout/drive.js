@@ -10,6 +10,26 @@ if (process.argv[2] !== "serve") {
   fs.mkdirSync(DIR, { recursive: true });
   let dialog = null, n = 0, taps = 0; const toasts = [], blank = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
   const sheet = new FakeSheet(blank), form = [];
+  /* The formulas of the template that the app reads back (Log G, U, V, W; Daily C, J, AE, AL, BG, BH; Library V:AG; Weekly
+     Review means and sets per muscle), worked out before each read. The fake sheet itself runs no formulas. */
+  const col = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, N = v => (v === "" || v == null || isNaN(+v) ? null : +v), r1 = (v, d) => +v.toFixed(d);
+  const recalc = () => { const T = t => sheet.tabs.get(t), g = (t, r, c) => sheet.get(T(t), r - 1, typeof c === "number" ? c : col(c)), put = (t, r, c, v) => sheet.set(T(t), r - 1, typeof c === "number" ? c : col(c), v == null ? "" : String(v));
+    const L = [], X = new Map(), Z = new Map(), sum = new Map();
+    for (let r = 5; r <= 700; r++) { const pl = g("Log", r, "AA"), w = g("Log", r, 0); if (!pl || w === "") continue; const l = { r, w: +w, d: g("Log", r, 1), pl }; L.push(l); const x = l.w + "|" + l.d + "|" + pl, z = l.w + "|" + pl; if (!X.has(x)) X.set(x, l); if (!Z.has(z)) Z.set(z, l);
+      const reps = [0, 1, 2, 3, 4].map(k => g("Log", r, 8 + 2 * k)), rir = [0, 1, 2, 3, 4].map(k => g("Log", r, 9 + 2 * k)), H = g("Log", r, "H"), AD = g("Log", r, "AD"), v = g("Log", r, "AU").split(","), fl = g("Log", r, "S");
+      l.V = H === "" || reps[0] === "" || (AD !== "" && !N(AD) && N(H)) ? null : r1((AD === "" ? N(H) : N(AD)) * (1 + ((N(reps[0]) || 0) + (N(rir[0]) || 0)) / 30), 1);
+      let h = 0; reps.forEach((q, k) => { if (q !== "" && +q !== 0 && rir[k] !== "" && (N(rir[k]) || 0) <= 3) h++; if ((v[k] || "").trim() === "str") h += Math.min(.5, .15 * (N(q) || 0)); }); h -= .5 * (/(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)/.test(fl) + /(^|[^A-Za-z@-])S([^A-Za-z]|$)/.test(fl)); l.W = Math.max(0, r1(h, 3));
+      l.last = H === "" ? "" : H + " kg x " + reps.filter(q => q !== "").join(", "); put("Log", r, "V", l.V); put("Log", r, "W", l.W); sum.set(pl + "|" + l.w, (sum.get(pl + "|" + l.w) || 0) + l.W); }
+    for (const l of L) { const p = l.w === 0 ? null : l.w === 1 ? Z.get("0|" + l.pl) : X.get(l.w - 1 + "|" + l.d + "|" + l.pl); put("Log", l.r, "G", p ? p.last : ""); l.U = p && p.V && l.V != null ? r1(l.V / p.V - 1, 4) : null; put("Log", l.r, "U", l.U); }
+    const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null), D = [], bw = [];
+    for (let r = 6; r <= 177; r++) { const i = r - 6, wk = i < 4 ? 0 : Math.floor((i - 4) / 7) + 1, G = g("Daily", r, "G"), of = L.filter(l => G && l.w === wk && l.d === G); D.push({ r, wk, G }); put("Daily", r, "C", wk); bw.push(N(g("Daily", r, "I"))); const m = mean(bw.slice(-7).filter(x => x != null)); put("Daily", r, "J", m == null ? "" : r1(m, 2));
+      const ad = N(g("Daily", r, "AD")), ac = N(g("Daily", r, "AC")), aj = g("Daily", r, "AJ"), ak = g("Daily", r, "AK"); put("Daily", r, "AE", ad == null || ac == null ? "" : r1(ad - ac, 2)); put("Daily", r, "AL", aj === "" && ak === "" ? "" : (N(aj) || 0) + (N(ak) || 0));
+      put("Daily", r, "BG", G ? of.reduce((a, l) => a + l.W, 0) : ""); put("Daily", r, "BH", /^D/.test(G) ? mean(of.map(l => l.U).filter(x => x != null)) : ""); }
+    const lib = []; for (let r = 5; r <= 150; r++) { const nm = g("Library", r, 0); if (!nm) continue; const w = []; for (let k = 1; k <= 12; k++) { w[k] = sum.get(nm + "|" + k) || 0; put("Library", r, col("V") + k - 1, w[k]); } lib.push({ r, w }); }
+    const M = { C: "I", E: "K", F: "L", G: "AX", H: "AC", I: "AL", J: "T", K: "U", L: "V", M: "AO", N: "AP", O: "AY", P: "AZ", Q: "BA", R: "BE", S: "BB", T: "BC", U: "BD", V: "BH" };
+    for (let w = 0; w <= 12; w++) { const r = 7 + w, days = D.filter(d => d.wk === w); for (const c in M) put("Weekly Review", r, c, mean(days.map(d => N(g("Daily", d.r, M[c]))).filter(x => x != null))); const a = N(g("Weekly Review", r, "C")), b = w ? N(g("Weekly Review", r - 1, "C")) : null; put("Weekly Review", r, "D", a != null && b != null ? r1(a - b, 2) : ""); put("Weekly Review", r, "X", days.filter(d => /^[DI]/.test(d.G)).length);
+      if (w) for (const [c0, c1, l0] of [["Y", "AQ", "B"], ["BQ", "BU", "AH"]]) for (let c = col(c0); c <= col(c1); c++) put("Weekly Review", r, c, r1(lib.reduce((a, e) => a + (e.w[w] ? e.w[w] * (N(g("Library", e.r, col(l0) + c - col(c0))) || 0) : 0), 0), 2)); } };
+  let dirty = true; const handle = sheet.handle.bind(sheet); sheet.handle = (m, u, b) => { if (m === "GET") { if (dirty) { dirty = false; try { recalc(); } catch (e) { sheet.unknown.push("recalc " + e.message); } } } else dirty = true; return handle(m, u, b); };
   const h = await open({ sheet, token: true, now: "2026-12-28T17:30:00", vp: opt.vp || [390, 844], touch: true, tz: "Europe/London", locale: opt.locale || "en-GB",
     settings: { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true, ageOk: null, guides: {} }, ls: { "gl.onboarded": false, "gl.guides": {}, "gl.dobAsked": 0 },
     route: async (page, ctx) => { await ctx.route(/docs\.google\.com\/forms/, r => { form.push(1); r.fulfill({ status: 200, body: "" }); }); page.on("dialog", d => { dialog = d; }); } });
@@ -33,7 +53,7 @@ if (process.argv[2] !== "serve") {
       const a = { x, y, k: e.tagName.toLowerCase(), name: name.slice(0, 160) };
       if (e.tagName === "SELECT") { a.v = e.selectedOptions[0]?.textContent.trim() || ""; a.o = [...e.options].map(o => o.textContent.trim()).slice(0, 30); }
       else if (wh) { a.wheel = 1; a.v = e.getAttribute("aria-valuenow"); } else if (box) a.v = /checkbox|radio/.test(e.type) ? (e.checked ? "on" : "off") : e.value;
-      if (e.disabled || e.getAttribute("aria-disabled") === "true") a.off = 1; if (/^(true)$/.test(e.getAttribute("aria-pressed") || e.getAttribute("aria-selected") || e.getAttribute("aria-checked") || "")) a.on = 1;
+      if (e.disabled || e.getAttribute("aria-disabled") === "true") a.off = 1; if (/^(true)$/.test(e.getAttribute("aria-pressed") || e.getAttribute("aria-selected") || e.getAttribute("aria-checked") || "") || /(^| )(on|sel|picked)( |$)/.test(typeof e.className === "string" ? e.className : "")) a.on = 1;
       out.push(a); if (!box) e.querySelectorAll("*").forEach(z => { if (!z.matches(SEL)) seen.add(z); }); }
     const d = [...document.querySelectorAll("*")].filter(z => z.scrollHeight > z.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(z).overflowY) && hit(z, W / 2, H / 2)).pop() || (() => { let z = document.elementFromPoint(W / 2, H / 2); while (z && getComputedStyle(z).position !== "fixed") z = z.parentElement; return z || document.scrollingElement; })();
     out.forEach(a => delete a.b); return { out, more: Math.round(d.scrollHeight - d.clientHeight - d.scrollTop), above: Math.round(d.scrollTop) };
@@ -51,7 +71,7 @@ if (process.argv[2] !== "serve") {
   const reopen = async () => { dialog = null; await p.reload(); await rest(1200); await listen(); };
   const C = {
     look: async () => {},
-    tap: async w => { const num = /^\d+$/.test(w[0]), a = at(num ? w[0] : w.join(" ")), times = num ? w[1] : 1; for (let i = 0; i < Math.min(12, +times || 1); i++) await touch(a.x, a.y); await rest(700); return `tapped "${a.name}"`; },
+    tap: async w => { const num = w.every(x => /^\d+$/.test(x)), a = at(num ? w[0] : w.join(" ")), times = num ? w[1] : 1; for (let i = 0; i < Math.min(12, +times || 1); i++) await touch(a.x, a.y); await rest(700); return `tapped "${a.name}"`; },
     at: async ([x, y]) => { await touch(+x, +y); await rest(700); },
     hold: async ([k]) => { const a = at(k), c = await p.context().newCDPSession(p); taps++; await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a.x, y: a.y }] }); await rest(900); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await rest(600); return `held "${a.name}"`; },
     type: async ([k, ...w]) => { const a = at(k), t = w.join(" "); await touch(a.x, a.y); await p.keyboard.press("Control+A"); if (t) await p.keyboard.type(t, { delay: 15 }); else await p.keyboard.press("Delete"); await rest(350); return `typed "${t}" in "${a.name}"`; },
@@ -69,7 +89,7 @@ if (process.argv[2] !== "serve") {
     photo: async () => { const f = `${DIR}/shot-${String(++n).padStart(3, "0")}.jpg`; await p.screenshot({ path: f, type: "jpeg", quality: 60 }); return "photo: " + f; },
     saved: async () => { const L = sheet.read("Log!A5:AV700") || [], set = r => [0, 1, 2, 3, 4, 5, 6].map(k => (r[8 + 2 * k] || "") !== "" ? `${r[29 + k] || r[7] || "NO LOAD"} x ${r[8 + 2 * k]} left ${r[9 + 2 * k] ?? ""}` : "").filter(Boolean).join("; ");
       const wk = [...new Set(L.map(r => r[0]))].filter(Boolean).slice(0, 4), rows = L.map((r, i) => [i + 5, r]).filter(([, r]) => r[2]);
-      return ["SETS IN THE SHEET (row, week, day, lift: load x reps left in reserve)", ...rows.filter(([, r]) => set(r)).map(([i, r]) => `${i} w${r[0]} ${r[1]} ${r[2]}: ${set(r)}${r[24] ? " note: " + r[24] : ""}`), "PLAN NOW, first weeks", ...wk.map(w => `week ${w}: ` + [...new Set(rows.filter(([, r]) => r[0] === w).map(([, r]) => r[1]))].map(d => d + " = " + rows.filter(([, r]) => r[0] === w && r[1] === d).map(([, r]) => `${r[2]} ${r[3]} sets`).join(", ")).join(" / ")),
+      return ["SETS IN THE SHEET (row, week, day, lift in the plan: load in kg x reps, left = reps in reserve). A swap for one day keeps the row of the plan lift: the lift that was done is in the note, and that is correct.", ...rows.filter(([, r]) => set(r)).map(([i, r]) => `${i} w${r[0]} ${r[1]} ${r[2]}: ${set(r)}${r[19] ? " note: " + r[19] : ""}`), "PLAN NOW, first weeks", ...wk.map(w => `week ${w}: ` + [...new Set(rows.filter(([, r]) => r[0] === w).map(([, r]) => r[1]))].map(d => d + " = " + rows.filter(([, r]) => r[0] === w && r[1] === d).map(([, r]) => `${r[2]} ${r[3]} sets`).join(", ")).join(" / ")),
         "CARDIO", ...(sheet.read("Cardio!A2:K60") || []).map(r => r.join(" | ")), "WAITING ON THE PHONE: " + await h.ev("queue.length"), "PAGE ERRORS: " + (h.errs.slice(-10).join(" || ") || "none"), "SHEET CALLS NOT KNOWN: " + (sheet.unknown.slice(-5).join(" || ") || "none"), "FEEDBACK SENT: " + form.length].join("\n"); }
   };
   http.createServer((q, r) => { let b = ""; q.on("data", d => b += d); q.on("end", async () => { const said = []; let only = "";

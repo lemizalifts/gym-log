@@ -25,6 +25,9 @@ with special signs only inside single quotes).
 Numbers in [ ] change after each screen, so read the new screen before you use one. Things below the screen edge are not
 in the list: scroll. In a set row the numbers 0 to 4+ and Max are how many reps you had left.
 
+The shell runs one command only. The phone shows "(selected)" when it can read it; look at a photo before you say that
+a button does not show its state. `saved` gives loads in kg also for a person who uses lb (225 lb = 102.06 kg).
+
 ## How to act
 - Stay in character. Do what this person would do first, not what a tester knows. Look for a thing where the person
   would look; after 8 taps with no result the person gives up: write NOT FOUND, then you may search on.
