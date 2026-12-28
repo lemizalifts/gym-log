@@ -27,7 +27,8 @@ with special signs only inside single quotes).
 Numbers in [ ] change after each screen, so read the new screen before you use one. Things below the screen edge are not
 in the list: scroll. In a set row the numbers 0 to 4+ and Max are how many reps you had left.
 
-The shell runs one command only. The phone shows "(selected)" when it can read it; look at a photo before you say that
+The shell runs one command only. If a command is refused, write it again as one plain `node /tmp/phone.js ...` line and go on: a refusal
+is never a reason to stop before your last day. The phone shows "(selected)" when it can read it; look at a photo before you say that
 a button does not show its state. `saved` gives loads in kg also for a person who uses lb (225 lb = 102.06 kg).
 
 ## Already known, do not report again
