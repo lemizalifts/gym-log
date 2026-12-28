@@ -26,7 +26,7 @@ const cards = async h => (await lines(h), await h.page.evaluate(() => Object.fro
   const sq = await h.ev(SEED); await h.page.waitForTimeout(500); c = await cards(h);
   check('all cards that have data show (13 of 14; month review waits for the last Sunday)', ['1','2','3','4','5','6','7','8','9','10','11','12','14'].every(k => c[k]) && !c[13], Object.keys(c));
   check('RI1 week report: 5 of 6 sessions, same as week 3', /Sessions 5 of 6 same/.test(c[1]), c[1].slice(0, 120));
-  check('RI2 next week loads come from the coach', /exercises change/.test(c[2]) && /\d+(\.\d)? × \d+/.test(c[2]), c[2].slice(0, 160));
+  check('RI2 next week loads come from the coach', /exercises change/.test(c[2]) && /\d+(\.\d)? kg × \d+/.test(c[2]), c[2].slice(0, 160));
   check('RI3 recovery trend has charts and a normal band', await h.page.evaluate(() => document.querySelectorAll('[data-ri="3"] polyline').length >= 3 && document.querySelectorAll('[data-ri="3"] .riband').length >= 3));
   check('RI4 food week: 7 of 7 days logged', /Days logged 7 of 7/.test(c[4]), c[4].slice(0, 200));
   check('RI5: 5 of 6 planned sessions done, Saturday open with reason chips, no "missed"', /5 of 6 planned sessions done/.test(c[5]) && /Sat ·/.test(c[5]) && !/missed/i.test(c[5]), c[5].slice(0, 100));
