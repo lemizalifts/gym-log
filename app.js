@@ -725,7 +725,7 @@ const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["som
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
 
 function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
-  settings.weight = w; saveSettings(); if (!D) return;
+  settings.weight = w; if (settings.lastBlock) settings.lastBlock = { ...settings.lastBlock, bw: w }; saveSettings(); if (!D) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D);
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
@@ -10646,7 +10646,7 @@ function histRowsOf() {
 // "10 Dec 26" or "10 Dec 2026" (the Daily tab's date column as shown) -> Date
 function parseDayText(t) { const m = String(t || "").trim().match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{2}|\d{4})$/); if (!m) return null; const mi = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; if (mi < 0 || mi % 1) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, mi, +m[1]); }
 async function loadBlocks(look) {
-  if (!settings.sheetId || !D) return;
+  if (!settings.sheetId || !D) return; const sid = cvSid();
   const known = Object.assign({}, settings.blocks), last = (settings.lastBlock || {}).n || 0; for (let k = 1; k <= last; k++) known[k] = known[k] || {};
   // look (a full load): the sheet's own tab names say which blocks exist. The settings can miss one (settings lost on a
   // new phone with no App settings tab, or the answer to "Start the next block" lost), and its records were then never read.
@@ -10664,7 +10664,7 @@ async function loadBlocks(look) {
       got.push({ n, start: st, log: (log || []).map(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== "") ? v : []) });
     } catch (_) {}   // no tab (deleted or renamed): that block is left out
   }));
-  if (!got.length) return;
+  if (!got.length || (D.sid || sid) !== sid) return;
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
@@ -10733,7 +10733,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  const sid = cvSid(), other = () => D && (D.sid || sid) !== sid;   // coach view opened or closed during the read: the answer belongs to the other person
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return loadCardio1(); D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D || other()) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session

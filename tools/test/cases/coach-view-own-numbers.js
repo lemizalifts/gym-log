@@ -10,12 +10,18 @@ const { FakeSheet } = require("../monkey-sheet.js"), seed = () => JSON.parse(fs.
     google: (route, u) => { const q = route.request(), id = (/(?:spreadsheets|files)\/([-\w]+)/.exec(q.url()) || [])[1]; if (!/googleapis\.com$/.test(u.hostname)) return route.abort();
       const r = (id === ID ? other : own).handle(q.method(), q.url(), q.postData()); return r ? route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) }) : route.abort(); } });
   await rested(h);
+  // the read of the own Cardio tab and earlier blocks is slow, and the coach opens the lifter's sheet meanwhile
+  own.add("Cardio"); own.write("Cardio!A1:K2", [["Date"], ["2026-12-20", "Run", "30"]], "RAW"); const g = own.add("Block 1 Log"); for (const [k, v] of own.tabs.get("Log").cells) g.cells.set(k, v); own.write("Block 1 Log!H5:J5", [["77", "5", "1"]], "RAW"); own.add("Block 1 Daily"); own.write("Block 1 Daily!A6", [["2026-10-01"]], "RAW");
+  await h.ev(`(window.fetch = (f => (u, ...a) => { const s = decodeURIComponent(String(u.url || u)); return !s.includes("${ID}") && /Cardio!|Block 1/.test(s) ? new Promise(r => setTimeout(() => r(f(u, ...a)), 3000)) : f(u, ...a); })(window.fetch), delete D.cardio, delete D.hist, loadCardio(), loadBlocks(true), 1)`);
   await h.ev(`(ls.set("gl.cview", { id: "${ID}", name: "Lifter", who: "Lifter", at: Date.now() }), cvReload().then(() => 1))`);
-  check("coach view opens the lifter's sheet with its earlier block", await until(h, `cvSid() === "${ID}" && D && D.hist && D.hist.length === 1`, 15000)); await h.page.waitForTimeout(1500);
+  check("coach view opens the lifter's sheet with its earlier block", await until(h, `cvSid() === "${ID}" && D && D.hist && D.hist.length === 1`, 15000)); await h.page.waitForTimeout(4500);
+  const mix = await h.ev("[JSON.stringify(D.cardio || []).includes('2026-12-20'), (D.hist || []).map(b => JSON.stringify(b.log[0]).includes('77'))]");
+  check("a slow answer from the own sheet does not land in the lifter's data", mix + "" === "false,false", mix);
   const cell = () => other.read("Targets!A1:B40").find(r => /Calorie target, now/.test(r[0]))[1];
   check("the calorie target is the lifter's own, on the screen and in the sheet", +await h.ev("tgt('Calorie target, now')") === 2900 && +cell() === 2900, [await h.ev("tgt('Calorie target, now')"), cell()]);
-  await h.ev("cvExit().then(() => 1)"); await until(h, "!CV() && D && D.sid === cvSid()", 15000); await h.page.waitForTimeout(3000);
+  await h.ev("cvExit().then(() => 1)"); await until(h, "!CV() && D && D.sid === cvSid()", 15000); await until(h, "(D.hist || []).length", 12000); await h.page.waitForTimeout(500);
   const v = await h.ev("[(D.hist || []).length, hrows.length, ((ls.get('gl.cache', {}) || {}).hist || []).length]");
-  check("back in the own sheet no earlier block of the lifter stays", v + "" === "0,0,0", v);
+  const mine = await h.ev("(D.hist || []).map(b => JSON.stringify(b.log[0]).includes('77'))");
+  check("back in the own sheet the own earlier block is there, not the one of the lifter", v + "" === "1," + v[1] + ",1" && mine + "" === "true", [v, mine]);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
