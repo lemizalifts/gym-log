@@ -4574,7 +4574,7 @@ function applyMode0() {
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
-    const keep = up.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
+    const keep = up.filter(x => !kept(x) && exInfo(x).group === g0 && ok(x)).slice(0, 2);
     rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
         x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
       else if (!loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
@@ -7647,6 +7647,7 @@ async function swapTo(x, name, cred, how) {
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
   const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
+  { const m = ls.get("gl.mode", {}), l = m[x.week + "|" + x.day]?.keep, j = l ? l.indexOf(x.plain) : -1; if (x.added && j >= 0) { l[j] = name; ls.set("gl.mode", m); } }
   x._bump = null; x._fresh = null; x._fwd = name !== x.orig && laterSlots(x).length ? name : "";
   await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
 }
@@ -7770,14 +7771,16 @@ function plistHTML() {
 let keepWait = false;   // "Keep it" waits for the sheet: a second swap in that time would add the lift twice
 async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   const wk = week, dy = day;   // the day can change while the sheet is read
-  keepWait = !!from; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { keepWait = false; }
+  if (from) keepWait = true; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { if (from) keepWait = false; }
   let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
+  const k = wk + "|" + dy, o = ls.get("gl.order", {}); if (o[k]) o[k] = o[k].filter(q => q !== r);   // the number of a removed lift
   if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
     const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
     // directly after the first lift (and its superset); a short or upper body day does not leave it out
-    const k = wk + "|" + dy, rs = dayRows(wk, dy), g = slides(rs).find(g => g.includes(x)), o = ls.get("gl.order", {}), m = ls.get("gl.mode", {}), ord = rs.map(y => y.r); ord.splice(ord.indexOf(g[g.length - 1].r) + 1, 0, r); o[k] = ord; ls.set("gl.order", o);
+    const rs = dayRows(wk, dy), g = slides(rs).find(g => g.includes(x)), m = ls.get("gl.mode", {}), ord = rs.map(y => y.r); ord.splice(ord.indexOf(g[g.length - 1].r) + 1, 0, r); o[k] = ord;
     if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }
+  ls.set("gl.order", o);
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
     let l = ssOf(partner);
