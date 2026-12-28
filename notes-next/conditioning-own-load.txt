@@ -1,0 +1,1 @@
+fix: Conditioning takes a dumbbell, kettlebell or barbell weight only from your own sets of that same exercise, and shows it in pounds if you use pounds.

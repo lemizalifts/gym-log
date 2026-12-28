@@ -316,9 +316,8 @@ window.GN_TT = A => {
     dbp: ["Dumbbell push press", "r", 10, 0, 0, "db", "", ""], row: ["Row", "cal", 12, 1, 0, "mach", "", ""], bike: ["Bike", "cal", 12, 1, 0, "mach", "", ""],
     pull: ["Strict pull-up", "r", 5, 0, 0, "bar", "", ""], kip: ["Kipping pull-up", "r", 8, 0, 0, "bar", "pull", ""], dl: ["Barbell deadlift", "r", 8, 1, 0, "bb", "", ""], pc: ["Power clean", "r", 3, 1, 0, "bb", "", "", 1]
   };
-  // loads from the person's own lifting log: 40-60% of the best estimated max (4.4); none logged = a load for 15-20 reps
-  const e1Find = re => A.vrows().filter(y => re.test(y.plain) && A.loggedSets(y)).reduce((m, y) => Math.max(m, ...y.s.filter(z => z.reps !== "" && +z.reps >= A.e1Min() && +z.reps <= 12).map(z => { const w = A.trueLoad(y, A.sLoad(y, z)); return w ? A.setE1(w, +z.reps, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })), 0);
-  const LOAD_RE = { dbt: /thruster|front squat/i, gob: /goblet|squat/i, kbs: /swing|deadlift/i, dbr: /row/i, dbp: /overhead press|shoulder press|push press/i, dl: /deadlift/i, pc: /clean/i };
+  // the names that count as the station's own lift: a load is never converted from another lift (Rulebook P18)
+  const LOAD_RE = { dbt: /^(db|dumbbell) thruster$/i, gob: /^(kettlebell )?goblet squat$/i, kbs: /^((russian|two-hand|hardstyle) )?(kettlebell|kb) swing$|^russian swing$/i, dbr: /^((one|single)-arm )?(db|dumbbell) row( \(bench-supported\))?$/i, dbp: /^(db|dumbbell) push press$/i, dl: /^(barbell |conventional )?deadlift( \(barbell\))?$/i, pc: /^power clean$/i };
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
   const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
@@ -391,10 +390,14 @@ window.GN_TT = A => {
   const intCap = (id, sets) => { const c = capReps(id, 999, sets); return c < 100 ? `as many as you can with good form, up to ${c} reps` : "as many as you can with good form"; };
   function loadFor(id, lv) {
     if (!MV[id][5] || MV[id][5] === "mach" || MV[id][5] === "bar") return "";
-    const re = LOAD_RE[id], e1 = re ? e1Find(re) : 0;
-    if (!e1) return "a load you could lift 15 to 20 times";
-    const f = (MV[id][8] ? 0.5 : 0.45) * (1 + 0.035 * (lv.load || 0)), kg = Math.round(e1 * Math.min(0.6, f) * 2) / 2;
-    return `${kg} kg`;
+    // 40-60% of the estimated max from the last 2 sessions on the newest machine, in the number the person types there. A slip
+    // (300 for 30) is left out; a rack pull, paused or marked set, a band and a machine with a measured start weight give no number.
+    const ys = A.vrows().filter(y => LOAD_RE[id].test(y.plain) && !y._code && !y.ex && A.loggedSets(y)).sort((a, b) => A.dIndexOf(b) - A.dIndexOf(a)), own = ys[0] && A.mk(ys[0]), m = own && A.machOf(own);
+    const es = !own || m.cal === "scale" || /band/.test(m.tags) ? [] : ys.filter(y => A.mk(y) === own).slice(0, 2).flatMap(y => y.s.map(z => { const w = A.sLoad(y, z), n = +z.reps;
+      return z.reps !== "" && n >= A.e1Min() && n <= 12 && A.trueLoad(y, w) ? A.setE1(w, n, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })).filter(e => e > 0), low = Math.min(...es);
+    if (!es.length) return "a load you could lift 15 to 20 times";
+    const f = (MV[id][8] ? 0.5 : 0.45) * (1 + 0.035 * (lv.load || 0));
+    return A.fmtL(own, Math.round(Math.max(...es.filter(e => !A.loadTypo(e, low))) * Math.min(0.6, f) * 2) / 2);
   }
   function session(wk, n, soft) {   // the session as the timer runs it, with amounts, loads, entry caps and the deload; soft = the planner had no room for a Hard day (G2)
     const lv = grindLvl(), s = baseSession(wk, n, lv), g = G(), deload = g.deload === iso(monOf(today0()));
