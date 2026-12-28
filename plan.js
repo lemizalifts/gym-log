@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.390.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf } = G_;
+const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -343,7 +343,7 @@ function planCheck(plan, force) {
 }
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, { name: exName(s.name).slice(0, 40) || "Session",
   ex: (s.ex || []).filter(x => exName(x.name)).map(x => Object.assign({}, x, { name: exName(x.name), sets: Math.max(1, Math.min(REPS.length, parseInt(x.sets) || 1)) })) })) })) });
-async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
+async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, last() = called just before the write, done() = called when the write is in
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (G_.queue.length && (!(await flush()) || G_.queue.length)) throw { code: "plan", msg: `${G_.queue.length} change${G_.queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
@@ -390,6 +390,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   // shared plans are someone else's text: a cell that starts with = would run as a formula in this sheet (audit 21 Dec M2)
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
+  if (opt.last) await opt.last();
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
@@ -868,12 +869,12 @@ function pbClick(ev) {
    Takes the plan in the "Next block" tab (the block builder's "Save to my sheet") and makes it the running plan.
    Order, so that nothing is lost when a step fails:
    1. read and check the "Next block" tab, and make sure nothing waits in the write queue
-   2. archive: copy Log, Program, Daily and Weekly Review to tabs "Block N ..." as plain values (one request, all or nothing)
-   3. compare the archived Log with the live Log; stop when they differ
+   2. archive: copy Log, Program, Daily, Weekly Review and Tape to tabs "Block N ..." as plain values (one request, all or nothing)
+   3. compare the archived Log and Tape with the live ones; stop when they differ
    4. one write: empty the logged cells, put the new plan in, set the new week 1 start
    A second press after a failed step 4 finds the archive that matches the live Log and does not make it again.
    The best set of each lift is kept in settings.lastBlock, so the first card of the new block shows "Last block: ...". */
-const NB_TAB = "Next block", NB_ARCH = ["Log", "Program", "Daily", "Weekly Review"];
+const NB_TAB = "Next block", NB_ARCH = ["Log", "Program", "Daily", "Weekly Review", "Tape"];
 const nbBlank = (r, c) => Array.from({ length: r }, () => Array(c).fill(""));
 function nbFirstDay() { const t = today0(); return isoOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() + (8 - t.getDay()) % 7)); }   // today when it is a Monday, else the next Monday
 function nbParse(v) {
@@ -953,9 +954,9 @@ function nbCard() {
   h += `<div class="kpis">${kpi(p.weeks.length, "Weeks")}${kpi(b.sessions.length, "Sessions")}${kpi(slots, "Exercises")}</div>
     <div class="nblab">Week 1 starts</div>
     ${own ? `<input id="nbDate" type="date" value="${esc(nb.date)}">` : `<div class="chips eq" style="--n:3" id="nbDays">${mons.map(d => `<button type="button" data-nbd="${d}" class="${d === nb.date ? "on" : ""}">${esc(fmtDate(parseDay(d)))}</button>`).join("")}</div>`}
-    <div class="nbrows"><div><b>Kept</b><span>${nb.have ? `"Block ${nb.n}" tabs in your sheet` : `New "Block ${nb.n}" tabs in your sheet`}</span></div><div><b>Resets</b><span>Log and check-ins</span></div></div>
-    <details class="more"><summary>Details</summary><ul class="nblist"><li>The copy tabs hold this block as it is now: Log, Program, Daily and Weekly Review (${logged} logged exercise rows).</li>
-    <li>Machines, exercises, gyms, targets, tape, cardio and settings stay.</li>
+    <div class="nbrows"><div><b>Kept</b><span>${nb.have ? `"Block ${nb.n}" tabs in your sheet` : `New "Block ${nb.n}" tabs in your sheet`}</span></div><div><b>Resets</b><span>Log, check-ins and measurements</span></div></div>
+    <details class="more"><summary>Details</summary><ul class="nblist"><li>The copy tabs hold this block as it is now: Log, Program, Daily, Weekly Review and Tape (${logged} logged exercise rows).</li>
+    <li>Machines, exercises, gyms, targets, cardio and settings stay. Body measurements start again, so First, Latest and Change count from the new block.</li>
     <li>Records, strength scores, history and charts keep this block. Your own normal for sleep and readiness counts from the new block.</li>
     <li>Each lift shows its last sets of this block on its first card.</li></ul></details>
     <button type="button" class="btn full" data-act="nbgo"${busy || err ? " disabled" : ""}>${busy ? "Working…" : "Archive and start"}</button>
@@ -982,7 +983,13 @@ async function nbMeta() {
   return { sh, last };
 }
 // U, V and W are worked out by the sheet, so a new formula there does not make a copied block "different" (it was archived twice)
-const nbSame = (a, b) => { const f = v => JSON.stringify((v || []).map(r => { r = (r || []).map((c, i) => i >= 20 && i <= 22 ? "" : String(c ?? "")); while (r.length && r[r.length - 1] === "") r.pop(); return r; }).filter((r, i, all) => all.slice(i).some(z => z.length))); return f(a) === f(b); };
+const nbSame = (a, b, skip = i => i >= 20 && i <= 22) => { const f = v => JSON.stringify((v || []).map(r => { r = (r || []).map((c, i) => skip(i) ? "" : String(c ?? "")); while (r.length && r[r.length - 1] === "") r.pop(); return r; }).filter((r, i, all) => all.slice(i).some(z => z.length))); return f(a) === f(b); };
+// what a new block empties, and the columns of it that the sheet works out
+const NB_CMP = { Log: ["A5:AV700"], Program: ["A5:AM45", () => false], Daily: ["A6:BP177", i => i < 6 || i === 9 || i === 30 || i === 37 || i > 57 && i < 62], "Weekly Review": ["A7:BU31", i => ![54, 59, 64, 66, 67].includes(i)], Tape: ["A5:H200", i => i > 5] };
+async function nbDiff(n) {   // the tab whose copy in "Block n" is not the same as the live tab
+  const v = await getRanges(NB_ARCH.flatMap(t => [`'${t}'!${NB_CMP[t][0]}`, `'Block ${n} ${t}'!${NB_CMP[t][0]}`]));
+  return NB_ARCH.find((t, k) => !nbSame(v[2 * k], v[2 * k + 1], NB_CMP[t][1]));
+}
 async function nbCheck() {
   nb.st = "busy"; nb.msg = ""; render();
   try {
@@ -1000,7 +1007,7 @@ async function nbCheck() {
 async function nbReady(plan, last) {
     const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
     let have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = !(settings.lastBlock?.n >= last) && nbSame(live, old) || blkRuns(live, old, last); }
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
 }
 async function nbFromImport(plan, built) {
@@ -1021,19 +1028,19 @@ async function nbGo() {
     if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
     let n = last + 1, have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (nbSame(live, old)) { have = true; n = last; } }
-    if (!have) {
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (!(settings.lastBlock?.n >= last) && nbSame(live, old) || blkRuns(live, old, last)) { have = true; n = last; } }
+    const copy = t => sh.find(z => z.title === `Block ${n} ${t}`);
+    if (!have || !NB_ARCH.every(copy) || await nbDiff(n)) {   // after a press that stopped halfway: new copies if one is missing or was changed since
       step = "archive";
       const ids = new Set(sh.map(z => z.sheetId)), reqs = [], tail = [];
       NB_ARCH.forEach((t, k) => { const src = sh.find(z => z.title === t); if (!src) return; let id; do { id = 100000000 + Math.floor(Math.random() * 1900000000); } while (ids.has(id)); ids.add(id);
+        if (have && copy(t)) reqs.push({ updateSheetProperties: { properties: { sheetId: copy(t).sheetId, title: `Block ${n} ${t} (old ${id})` }, fields: "title" } });
         reqs.push({ duplicateSheet: { sourceSheetId: src.sheetId, insertSheetIndex: sh.length + k, newSheetId: id, newSheetName: `Block ${n} ${t}` } });
         tail.push({ copyPaste: { source: { sheetId: id }, destination: { sheetId: id }, pasteType: "PASTE_VALUES" } }); });
       await api("POST", ":batchUpdate", { requests: [...reqs, ...tail] });
-      step = "compare";
-      const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
-      if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
     }
     try { await nbTrim(n); } catch (e) { if (e && e.code === "plan") throw e; }   // full-size copies are correct too, only larger
+    const [tape] = await getRanges(["Tape!A5:H200"]);
     step = "write";
     const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
     const tops = nbTops(), oldStart = isoOf(G_.start), extra = [
@@ -1042,13 +1049,17 @@ async function nbGo() {
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
       { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BP${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
+      ...(tape && tape.length ? [["B", "B"], ["D", "F"]].map(([a, b]) => ({ range: `Tape!${a}5:${b}${tape.length + 4}`, values: nbBlank(tape.length, a === b ? 1 : 3) })) : []),   // the week and the site stay
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
     G_.D.targets[tr - 1][1] = nb.date; G_.D.prog = []; digest();
     pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, bw: [bwNow(), num(tgt("Start bodyweight"))], pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
     ls.set("gl.nbPending", pend);
-    await writePlan(plan, { force: true, built: nb.built, extra, done: () => { written = true; nbFinish(pend); } });
+    // just before the write, so that what was saved while the copies were made is not emptied. From here until the new block is read, this phone keeps its own changes, marked for the old block (nb.wr)
+    const same = async () => { nb.wr = oldStart; const bad = NB_ARCH.find(t => G_.queue.some(q => q.data.some(w => w.range.replace(/'/g, "").startsWith(t + "!")))) || await nbDiff(n);
+      if (bad) throw { code: "plan", msg: `The copy in "Block ${n} ${bad}" is not the same as your ${bad}, so nothing was cleared. Your block is as it was. Another device may have saved something just now. Try again.` }; };
+    await writePlan(plan, { force: true, built: nb.built, extra, last: same, done: () => { written = true; nbFinish(pend); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); G_.week = pf && pf.week > 0 ? pf.week : 1; G_.day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {
@@ -1064,6 +1075,7 @@ async function nbGo() {
         : step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e);
     }
   }
+  nb.wr = ""; if (G_.queue.length) void flush();
   render();
 }
 /* ================= MACHINE CALIBRATION with a luggage scale =================
