@@ -375,7 +375,7 @@ function rowKeys(data) {
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
-const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.awPlace(q, skip); };
+const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return q.add ? ptApi.addPlace(q, queue, () => { rowsMoved = true; qKeep(); }) : ptApi.awPlace(q, skip); };
 async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -397,6 +397,9 @@ async function rowsCheck() {
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
+    if (b.q.rm) {   // rm: how many rows this phone had with that name. An empty row = removed already. With two rows of one lift, the name does not say which
+      if (stripTags(now[b.id]) === stripTags(b.key)) { b.q.k[b.id] = now[b.id]; continue; }   // only its badge changed
+      if (now[b.id] === "" || hits.length !== 1 || b.q.rm > 1) { moves.set(b.q, { [b.id]: 0 }); continue; } }
     { const [w1, ...a1] = b.key.split("|"), [w2, ...a2] = now[b.id].split("|"); if (!hits.length && tab === "Log" && a1[0] && a1.join("|") === a2.join("|") && names().has(now[b.id]))   // only the week is another one, and it is a week of the plan: a pause moved the row (FR7)
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(a1[1] || "")} is in week ${w2} of your sheet now, not in week ${w1}: the plan was paused, or its weeks were changed. Your sets are kept on this phone. Remove the pause or change the week back, then try again.` }; }
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
@@ -438,7 +441,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}) } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -522,8 +525,8 @@ function flush() {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (first.aw && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
-      const q0 = queue[0];
+      try { if ((first.aw || first.add) && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
@@ -6810,40 +6813,6 @@ function applyTheme() {
   R.style.setProperty("--topgap", topGap() + "px");
 }
 
-/* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
-   dust at the edges only, in about half a second. Nothing flashes and nothing falls. The effect plays on a copy laid over the
-   card (clipped to the part of it on screen), and the app removes the real card at once, so the next card fades in under the
-   copy with no empty gap. crumbleCard(card) is called before the removal and returns the function that plays the effect
-   after it; with reduce motion it returns null and the card simply goes. */
-function crumbleCard(c) {
-  if (reduceMotion || !c || !c.isConnected) return null;
-  const r = c.getBoundingClientRect(), tr = $("tabs") ? $("tabs").getBoundingClientRect() : null;   // the tab bar is fixed, so offsetParent is always null; a hidden bar (PC) has no height
-  const t = Math.max(0, r.top, $("top") ? $("top").getBoundingClientRect().bottom : 0), W = r.width, H = Math.min(r.bottom, tr && tr.height ? tr.top : innerHeight) - t;
-  if (W < 8 || H < 8) return null;
-  const s = document.createElement("div"), p = c.cloneNode(true), cs = getComputedStyle(c), bg = cs.backgroundColor, col = cs.color;
-  s.className = "crmb"; s.setAttribute("aria-hidden", "true"); Object.assign(s.style, { left: r.left + "px", top: t + "px", width: W + "px", height: H + "px" });
-  p.removeAttribute("data-i"); p.querySelectorAll("[id],[name]").forEach(e => { e.removeAttribute("id"); e.removeAttribute("name"); }); p.inert = true; p.classList.add("crmbp");
-  Object.assign(p.style, { top: r.top - t + "px", width: W + "px", height: r.height + "px", background: /rgba\(0, 0, 0, 0\)|transparent/.test(bg) ? "var(--card)" : bg });
-  const cv = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;inset:0;width:${W}px;height:${H}px`;
-  s.append(p, cv); document.body.append(s); c.style.visibility = "hidden";
-  return () => {
-    // the card that now sits where the removed one was comes in as the copy is nearly gone
-    document.querySelectorAll("#view .card[data-i]").forEach(n => { const q = n.getBoundingClientRect(); if (q.right > r.left && q.left < r.right && q.bottom > t && q.top < t + H) n.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 560, easing: "ease-out" }); });
-    const g = cv.getContext("2d"), P = [], ease = k => 1 - (1 - k) ** 2;
-    g.scale(dpr, dpr); g.fillStyle = col;
-    for (let i = 0; i < 120; i++) { const e = i % 4, u = Math.random(), v = Math.random() * 6;   // 30 specks along each edge, inside the outer 6 px
-      P.push({ x: e === 1 ? W - v : e === 3 ? v : u * W, y: e === 0 ? v : e === 2 ? H - v : u * H, vx: e === 1 ? 1 : e === 3 ? -1 : 0, vy: e === 0 ? -1 : e === 2 ? 1 : 0, s: 1 + Math.random() * 1.2, o: Math.random() * .3 }); }
-    const T = 540, t0 = performance.now();
-    const step = now => { const k = Math.min(1, (now - t0) / T), e = ease(k), m = 6 + e * 46;
-      p.style.transform = `translateY(${8 * e}px)`; p.style.opacity = 1 - e;
-      p.style.webkitMaskImage = p.style.maskImage = `linear-gradient(90deg,transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent),linear-gradient(transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent)`;
-      p.style.maskComposite = "intersect"; p.style.webkitMaskComposite = "source-in";
-      g.clearRect(0, 0, W, H);
-      for (const q of P) { const a = Math.max(0, Math.min(1, (k - q.o) / .3)) * (1 - k) * .3; if (a <= 0) continue; g.globalAlpha = a; g.fillRect(q.x + q.vx * 6 * e, q.y + q.vy * 6 * e + 8 * e, q.s, q.s); }
-      if (k < 1) requestAnimationFrame(step); else s.remove(); };
-    requestAnimationFrame(step);
-  };
-}
 
 /* ================= events ================= */
 document.addEventListener("click", async ev => {
@@ -7095,8 +7064,9 @@ document.addEventListener("click", async ev => {
   if (a === "remove") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
-    const fx = crumbleCard(cardEl), r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
-    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
+    const fx = !reduceMotion && window.GN_CRUMBLE?.(cardEl), r = x.r, nm = v => keyJoin((v || []).slice(0, 3)), k = nm(D.log[r - 5]), rm = D.log.filter(v => nm(v) === k).length; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
+    if (ptApi?.unAdd(queue, r)) { qKeep(); syncBadge(); return void flush(); }   // the sheet never had it
+    enqueue([{ range: `Log!A${r}:F${r}`, values: [Array(6).fill("")] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AV${r}`, values: [Array(19).fill("")] }], 0, { k: { ["Log!" + r]: k }, q: { rm } });
     return;
   }
   if (a === "setmore") return setFx(x, true, () => setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)));
@@ -7805,8 +7775,7 @@ function plistHTML() {
 // mods = modifier tags (DS, MR, LP, SH, BFR); ssRow = the Log row of today's exercise to superset with (it gets the same letter)
 async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
   await freshRows("Log", ADD0, ADDN, "AV");
-  const used = new Set(D.log.map((v, i) => (v && v[0] !== undefined && v[0] !== "") ? i + 5 : 0));
-  let r = ADD0; while (r <= ADDN && used.has(r)) r++;
+  let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
@@ -7820,7 +7789,7 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
   const v = [String(week), day, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
   { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }]);
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
@@ -10845,7 +10814,7 @@ let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
     capTop,
-    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }

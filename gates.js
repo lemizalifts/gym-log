@@ -90,6 +90,41 @@ function orderOf(A) {
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
 
+/* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
+   dust at the edges only, in about half a second. Nothing flashes and nothing falls. The effect plays on a copy laid over the
+   card (clipped to the part of it on screen), and the app removes the real card at once, so the next card fades in under the
+   copy with no empty gap. GN_CRUMBLE(card) is called before the removal and returns the function that plays the effect
+   after it; with reduce motion app.js does not call it and the card simply goes. */
+window.GN_CRUMBLE = (c) => {
+  const $ = id => document.getElementById(id); if (!c || !c.isConnected) return null;
+  const r = c.getBoundingClientRect(), tr = $("tabs") ? $("tabs").getBoundingClientRect() : null;   // the tab bar is fixed, so offsetParent is always null; a hidden bar (PC) has no height
+  const t = Math.max(0, r.top, $("top") ? $("top").getBoundingClientRect().bottom : 0), W = r.width, H = Math.min(r.bottom, tr && tr.height ? tr.top : innerHeight) - t;
+  if (W < 8 || H < 8) return null;
+  const s = document.createElement("div"), p = c.cloneNode(true), cs = getComputedStyle(c), bg = cs.backgroundColor, col = cs.color;
+  s.className = "crmb"; s.setAttribute("aria-hidden", "true"); Object.assign(s.style, { left: r.left + "px", top: t + "px", width: W + "px", height: H + "px" });
+  p.removeAttribute("data-i"); p.querySelectorAll("[id],[name]").forEach(e => { e.removeAttribute("id"); e.removeAttribute("name"); }); p.inert = true; p.classList.add("crmbp");
+  Object.assign(p.style, { top: r.top - t + "px", width: W + "px", height: r.height + "px", background: /rgba\(0, 0, 0, 0\)|transparent/.test(bg) ? "var(--card)" : bg });
+  const cv = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;inset:0;width:${W}px;height:${H}px`;
+  s.append(p, cv); document.body.append(s); c.style.visibility = "hidden";
+  return () => {
+    // the card that now sits where the removed one was comes in as the copy is nearly gone
+    document.querySelectorAll("#view .card[data-i]").forEach(n => { const q = n.getBoundingClientRect(); if (q.right > r.left && q.left < r.right && q.bottom > t && q.top < t + H) n.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 560, easing: "ease-out" }); });
+    const g = cv.getContext("2d"), P = [], ease = k => 1 - (1 - k) ** 2;
+    g.scale(dpr, dpr); g.fillStyle = col;
+    for (let i = 0; i < 120; i++) { const e = i % 4, u = Math.random(), v = Math.random() * 6;   // 30 specks along each edge, inside the outer 6 px
+      P.push({ x: e === 1 ? W - v : e === 3 ? v : u * W, y: e === 0 ? v : e === 2 ? H - v : u * H, vx: e === 1 ? 1 : e === 3 ? -1 : 0, vy: e === 0 ? -1 : e === 2 ? 1 : 0, s: 1 + Math.random() * 1.2, o: Math.random() * .3 }); }
+    const T = 540, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / T), e = ease(k), m = 6 + e * 46;
+      p.style.transform = `translateY(${8 * e}px)`; p.style.opacity = 1 - e;
+      p.style.webkitMaskImage = p.style.maskImage = `linear-gradient(90deg,transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent),linear-gradient(transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent)`;
+      p.style.maskComposite = "intersect"; p.style.webkitMaskComposite = "source-in";
+      g.clearRect(0, 0, W, H);
+      for (const q of P) { const a = Math.max(0, Math.min(1, (k - q.o) / .3)) * (1 - k) * .3; if (a <= 0) continue; g.globalAlpha = a; g.fillRect(q.x + q.vx * 6 * e, q.y + q.vy * 6 * e + 8 * e, q.s, q.s); }
+      if (k < 1) requestAnimationFrame(step); else s.remove(); };
+    requestAnimationFrame(step);
+  };
+};
+
 /* The sheet was read again and its Log rows changed places (sorted on a PC, a lift added above). A Train card on the page knows its lift by
    its place in the list, so a typed set went to the lift that now has that place. This gives each card its own lift again. A lift that is
    no longer in that session (deleted, or swapped on another device): its card goes, so the set never counts for another lift.
