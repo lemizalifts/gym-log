@@ -126,7 +126,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
     await h.page.evaluate(() => document.querySelector('[data-act=nutclose]').click());
     await h.page.evaluate(() => document.querySelector('[data-sdex] summary')?.click());
     await h.page.evaluate(() => document.querySelector('[data-act=sdopen]')?.click()); await sleep(h, 500);
-    await logSet(h, i, 0, 12, 1, 70); await sleep(h, 500);
+    await logSet(h, i, 0, 12, 1, 70); await sleep(h, 500); await h.page.locator('.oddask button', { hasText: 'Change to 70' }).click(); await sleep(h, 500);
     await h.page.evaluate(() => document.querySelector('[data-act=sdback]').click()); await sleep(h, 500);
     await h.page.evaluate(() => document.querySelector('[data-act=sdrecap]').click()); await sleep(h, 1800);
     const t2 = await h.page.evaluate(() => document.querySelector('#nutshell').innerText);

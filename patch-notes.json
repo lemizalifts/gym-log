@@ -1,4 +1,6 @@
 [
+  ["1.390.0", "2026-12-28", "The app asks before it saves a set without a load, and before the load of a saved set changes."],
+  ["1.389.12", "2026-12-28", "fix: Conditioning starts easy again after a long break and eases off after 2 weeks away."],
   ["1.389.10", "2026-12-28", "fix: Conditioning takes a dumbbell, kettlebell or barbell weight only from your own sets of that same exercise, and shows it in pounds if you use pounds."],
   ["1.389.9", "2026-12-28", "fix: Hybrid starts your runs short and easy again after a break of 2 weeks or more, and builds up from there."],
   ["1.389.8", "2026-12-28", "Lifetime totals, session counts and badges now keep the sets of your earlier blocks."],
