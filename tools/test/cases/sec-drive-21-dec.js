@@ -2,7 +2,7 @@
    sheet never becomes a formula) and L7 (sign out also clears the new-user-preview backup). */
 const { open, check } = require('../lib.js');
 (async () => {
-  const h = await open({ token: true, hash: '#train', settings: { name: 'Kyle' } });
+  const h = await open({ token: true, sheet: true, hash: '#train', settings: { name: 'Kyle' } });
   await h.ev('week = 1; const c = Object.keys(sessNames)[0] || day; day = c; sessNames[c] = "Push<form id=evil action=\\"https://docs.google.com/x\\"><input name=p></form>"; render()');
   await h.ev('openPicker("add")'); await h.page.waitForTimeout(200);
   await h.ev('pick.chosen = { name: "Bench press", cred: MUSC.map(() => 0) }; drawPicker()'); await h.page.waitForTimeout(200);
