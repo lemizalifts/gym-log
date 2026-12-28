@@ -563,7 +563,7 @@ function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
-    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); window.GN_FLAP ? GN_FLAP(el, "In your sheet ✓", reduceMotion) : el.textContent = "In your sheet ✓"; setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
   markFailed();
 }
@@ -685,7 +685,7 @@ function digest() {
   biasCache = null; cdCache = null; recMemo = null;
   if (old.length) trDraftTake();
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
-  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
+  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
   const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
     const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
@@ -725,16 +725,17 @@ const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["som
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
 
 function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
-  settings.weight = w; saveSettings(); if (!D) return;
-  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
+  if (CV()) return; const i = D ? dailyIndexFor(today0()) : -1, out = i < 0 || i >= D.daily.length;
+  settings.weight = w; if (out) settings.bwLast = [w, num(tgt("Start bodyweight"))]; saveSettings(); if (out) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D);
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
   const ws = []; (D?.daily || []).forEach((r, i) => { const v = bwKg(r && r[8]); if (v != null && v >= BW_KG[0] && v <= BW_KG[1]) ws.push([i, v]); });   // a typo kept in the sheet (8, 800, 9999 or -5 kg) does not move the targets
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
-  return num(tgt("Start bodyweight")) || num(settings.weight) || null;
+  return bw0() || num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
+const bw0 = () => { const b = settings.bwLast; return !CV() && b && b[1] === num(tgt("Start bodyweight")) ? num(b[0]) : null; };   // [last known weight, "Start bodyweight" at that time], for a new block with no weight yet: a start weight typed later wins
 /* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
    Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
    came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
@@ -953,7 +954,7 @@ function calMark(from, to) {
 function nutriApply() {
   if (!D || !D.targets) return null;
   if (settings.kitchenPlan && !settings.kitchenLink && !CV()) { settings.kitchenLink = 1; saveSettings(); }   // tells the Kitchen that this app reads its number
-  const n = settings.nutri === "auto" ? nutriPlan() : null, w = [], send = () => { ls.set("gl.cache", D); if (!w.length) return;   // several changes in a row go out as one write
+  const n = nutriAuto() && !CV() ? nutriPlan() : null, w = [], send = () => { ls.set("gl.cache", D); if (!w.length) return;   // several changes in a row go out as one write
     nutriApply.q = Object.assign(nutriApply.q || {}, Object.fromEntries(w.map(x => [x.range, x])));
     clearTimeout(nutriApply.t); nutriApply.t = setTimeout(() => { const q = Object.values(nutriApply.q || {}); nutriApply.q = {}; if (q.length) enqueue(q); }, 600); };
   const put = (row, v) => { if (!row) return null; const r = D.targets[row - 1] || (D.targets[row - 1] = []); while (r.length < 2) r.push(""); if (num(r[1]) === v) return null; r[1] = String(v); return { range: `Targets!B${row}`, values: [[v]] }; };
@@ -1223,11 +1224,9 @@ async function loadAll(maySkip) {
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
-  const cardioWas = D ? D.cardio : undefined, strWas = D && D.sid === cvSid() ? D.str : undefined, histWas = D ? D.hist : undefined;
+  const was = D && D.sid === cvSid() ? D : {};
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
-  if (cardioWas !== undefined) D.cardio = cardioWas;
-  if (strWas !== undefined) D.str = strWas;
-  if (histWas) D.hist = histWas;
+  for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
@@ -2632,7 +2631,7 @@ function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
    on: the hardest set and the number of other sets. Partials and set types are in the open lift. A line breaks only between sets. */
 function doneTxt(x) {
   const ss = x.s.filter(z => z.reps !== ""), by = new Map();
-  for (const z of ss) { const w = num(z.load || x.load) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
+  for (const z of ss) { const w = num(z.load || loadOut(x)) || 0; by.set(w, [...(by.get(w) || []), z.reps]); }
   const line = (w, reps) => `<span>${w > 0 ? esc(`${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × `).replace(/ /g, "&nbsp;") : ""}${esc(reps.join(", "))}${w > 0 || sessApi && sessApi.hold(x) ? "" : "&nbsp;reps"}</span>`;
   if (by.size < 3) return [...by].map(([w, reps]) => line(w, reps)).join("");
   const top = Math[isAssist(mk(x)) ? "min" : "max"](...by.keys());   // on an assisted machine, less help is the harder set
@@ -3089,7 +3088,7 @@ const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s
   return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
-  const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
+  const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._code != null || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, vl: sets.reduce((a, z) => a + ew(z.w) * z.r, 0),
     Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
@@ -3531,6 +3530,7 @@ const parseSplit = t => { const m = String(t || "").split("/").map(v => num(v) |
 const splitTot = sp => sp ? sp[0] + sp[1] + sp[2] : null;
 const HORN = ["Begin", "Mid", "End"];
 function taPrefill(x, co) {
+  if (x._hs && x._ld === loggedSets(x)) return x._hs;
   const own = [...x.s].reverse().find(z => z.reps !== "" && z.split); if (own) return parseSplit(own.split);
   const p = prevDone(x); const last = p && [...p.s].reverse().find(z => z.reps !== "" && z.split);
   let sp = last ? parseSplit(last.split) : null;
@@ -4166,7 +4166,7 @@ const partLbl = (k, p) => `Set ${+k + 1}${+p ? ", " + partTxt(p) : ""}: add slop
 const setTagLine = (p, v) => `<small class="vtag" data-v="${esc(v || "")}">${[partTxt(p), v && esc(varLabel(v))].filter(Boolean).join(" · ")}</small>`;
 const partPut = (row, p) => { row.querySelector("[data-a=part]").setAttribute("aria-label", partLbl(row.dataset.k, p)); const t = row.querySelector(".vtag"); t.outerHTML = setTagLine(p, t.dataset.v); };
 function setLine(x, k) {
-  const s = x.s[k], w = num(s.load || x.load), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
+  const s = x.s[k], w = num(s.load || loadOut(x)), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
   const reps = (sd ? [sd[0] && sd[0] + " L", sd[1] && sd[1] + " R"].filter(Boolean).join(", ") : s.reps) + (hold ? " s" : "");
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
@@ -4191,7 +4191,7 @@ function card(x, i) {
   else if (x.gap && !(co.back && (!co.back.now || retW(x.week))) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${retW(x.week) ? "Return week after" : (exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle") + " last trained"} ${x.gap} days ${retW(x.week) ? "away" : "ago"}${holdBack() ? ". Pick the start load you want" : ""}` };
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null, swC = capTop(x, sw0);   // ptWW: found with Find my working weight
-  const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (v => +v > capTop(x, +v) ? kgTxt(mk(x), topOf(x)) : v)(last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), swC) : "")));
+  const loadVal = (x._ld === loggedSets(x) ? x.load : "") || (r3own && loggedSets(x) === 1 && !isTA(x) ? kgTxt(mk(x), co.load) : "") || lastLoad(x) || x.load || draft || (co.load != null ? kgTxt(mk(x), co.load) : co.miss ? "" : (v => +v > capTop(x, +v) ? kgTxt(mk(x), topOf(x)) : v)(last.split(" kg")[0] || (sw0 ? kgTxt(mk(x), swC) : "")));
   const uni = isUni(x);
   // Kyle 22 Dec (TC3 C): what a set needs is above the sets, the tools are under them. A setup box opened from the load row stays there.
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
@@ -4680,12 +4680,14 @@ function dayRoll() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayRoll(); });
 setInterval(dayRoll, 60000);
 // #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has, or the load of a saved set
-const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || x.s.find(z => z.load)?.load || "";
+// a load typed for the next set (_ld) is not the load of the sets that are done
+const lastLoad = x => [...x.s].reverse().find(z => z.reps !== "" && z.load)?.load;
+const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => x._ld != null && loggedSets(x) ? lastLoad(x) || (D.log[x.r - 5] || [])[7] || "" : !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || lastLoad(x) || "";
 function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || loadOut(x)));
-const sLoad = (x, z) => num(z.load) ?? num(x.load);
+const sLoad = (x, z) => num(z.load) ?? num(x._ld != null ? loadOut(x) : x.load);
 /* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
    stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
    so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
@@ -4716,6 +4718,7 @@ function setBad(y, z) {
   return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
 }
 function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
+  if (y._ld != null && loggedSets(y)) y = Object.assign({}, y, { load: loadOut(y), _ld: null, _real: y._real || y });   // a load typed for the next set is not in this row yet
   const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
   const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
   // a set at the row's own good load with 0 to 99 reps is never odd
@@ -4779,7 +4782,7 @@ const saving = new Map();   // row object -> { n: saves in flight, sid, base: re
 function rowNow(x, o) {
   if (rows.includes(x) || CV() || o.sid !== settings.sheetId) return;
   const ys = rows.filter(y => y.week === x.week && y.day === x.day && y.name === x.name), y = ys.length === 1 ? ys[0] : ys.find(y => y.r === x.r); if (!y) return;
-  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, at: x.at || y.at, vr: x.vr, ex: x.ex };
+  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, _hs: x._hs, _ld: x._ld, _ldS: x._ldS, at: x.at || y.at, vr: x.vr, ex: x.ex };
   for (const k in x) delete x[k]; Object.assign(x, y, keep); x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
@@ -5977,7 +5980,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ bwNow, tgt, pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -6709,7 +6712,8 @@ function setNum(v, u) {
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
-  const u = unitOf(mk(x)); if (u === "pin" || u === "num" || lv === "") return null;
+  if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !sessApi?.hold(x) && catOf(x.plain)?.cred.some(Boolean) !== false && !x.s.some(z => z.reps !== "" && !+z.load) && (sessionsOf(x).length || !prevNoLoad(x))) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift
+  const u = unitOf(mk(x)); if (u === "pin" || u === "num" || !lv) return null;
   const v = num(lv); if (!(v > 0)) return null;
   const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(lastOf(x) || "").split(" x ")[0]) || 0;
   const lb = lbv(mk(x)), U = u === "lb" ? " lb" : " kg", f = n => lb ? fmtL(mk(x), n) : fmtKg(n) + U;
@@ -6723,18 +6727,10 @@ function showOdd(setEl, ld, q) {
   const d = document.createElement("div"); d.className = "oddask"; d.setAttribute("role", "alert");
   d.innerHTML = `<span></span><div class="oddb">${q.fix ? `<button type="button" class="btn sm" data-a="oddfix" data-v="${q.fix}">Use ${q.fixL}</button>` : ""}<button type="button" class="btn sm alt" data-a="oddyes">Yes, save it</button><button type="button" class="btn sm alt" data-a="oddno">Change it</button></div>`;
   d.firstChild.textContent = q.msg; setEl.appendChild(d); haptic("warn");
-  if (reduceMotion || !d.animate) return;
+  if (reduceMotion || !d.animate) return d;
   d.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
   const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
-  inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
-}
-// B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
-function flapText(el, txt) {
-  if (reduceMotion || !el.animate) { el.textContent = txt; return; }
-  el.textContent = ""; const G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
-    if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
-  setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
+  inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" }); return d;
 }
 // I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
 function dropWords(root) {
@@ -7026,7 +7022,7 @@ document.addEventListener("click", async ev => {
   const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
-    x._bump = null; x._ld = null; render(); return;
+    x._bump = null; x.load = loadOut(x); x._ld = null; render(); return;
   }
   if (a === "painswap") { x._pain = null; openPicker("swap", x); return; }
   if (a === "bump") {
@@ -7083,7 +7079,7 @@ document.addEventListener("click", async ev => {
   if (a === "ld-" || a === "ld+") { const v = num(boxKg(mk(x), ld)) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; if (lbv(mk(x))) { const s = st / LB, c = lbNum(v), up = a === "ld+", r = lbNum(lbReal(x, v)); setBox(mk(x), ld, lbKg(Math.max(0, r === c ? c + (up ? s : -s) : up ? Math.ceil(c / s) * s : Math.floor(c / s) * s))); } else ld.value = fmtKg(Math.max(0, lbStack(x) ? lbSnap(x, v + (a === "ld+" ? st : -st), v) : v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; partPut(se, nx); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; const sl = se.querySelector(".fsl"); if (sl) sl.outerHTML = setLine(x, +se.dataset.k); writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
-  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
+  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se._pick = setEl.querySelector(".oddask")?._pick; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
@@ -7117,26 +7113,31 @@ document.addEventListener("click", async ev => {
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [setNum(lrL.value), setNum(lrR.value)] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
-    if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
+    const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
+    const tv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    const hand = x._ld === loggedSets(x) || [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e.value !== e.defaultValue || e._hand), pick = setEl._pick; setEl._pick = 0;
+    const same = cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v);
+    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur: { ...cur, load: cur.load || loadOut(x) }, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
+    if (same && pick !== "new") {
+      if (pick !== "clr") {
       if (performance.now() - goEx.at < 1500 && b.closest(".tli.on")) return;   // the lift just opened under the finger: more fast taps on its line do not arm Clear
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
-      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; } }
       stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); await offTop(); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
-    const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
-    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue && !e._hand);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
-    const lv = own ? cur.load : hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    const own = pick === "own" || cur.reps !== "" && (cur.load && !tv || pick !== "new" && !hand), lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set, and an empty box is no load to change to
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? "" : lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { showOdd(setEl, ld, q)._pick = pick; return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
+    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else { if (own) x.load = lastLoad(x) || H || ""; x._ld = x._hs = null; }
     lastSave = { r: x.r, k, at: Date.now() };
-    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" };
+    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", ...same && cur, load: lv, split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new" || !x.load) x.load = lastLoad(x) || "";
+    if (+H) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = H; });   // a set with no load of its own has the load that the row had until now, not the new one
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
@@ -7338,7 +7339,7 @@ const pauseBar = () => { const p = sessPaused(); return p ? `<section class="car
 const setIdx = (L, s) => !(+s.reps > 0) ? 0 : L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
 // first set of the session against first sets of earlier sessions of the same lift; variant sets only against that variant
 function isPR(x) {
-  const L = num(x.load); if (L == null) return false;
+  const L = num(x._ld != null ? loadOut(x) : x.load); if (L == null) return false;
   const V = vrows(), bf = bestFromI(), xi = dIndexOf(x), first = y => y.s.find(z => +z.reps > 0 && +z.reps >= e1Min()), K = assistK(x), ew = v => K ? Math.max(0.5, K - v) : v;   // assisted: less help = more
   const X = x._real || x;   // inside Progress, x can be a copy with impossible sets left out
   return V.filter(p => (p._real || p) === X && first(p)).some(p => {
@@ -7669,7 +7670,7 @@ async function setPlain(x, plain, note) {
   x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(lbv(mk(x)) ? lbKg(num(t)) : Math.round(num(t) * 0.4536 * 2) / 2);
-  if (toKg) { x.load = kgOf(loadOut(x)); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
+  if (toKg) { x.load = kgOf(loadOut(x)); x._ld = null; draftLoad(x); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
@@ -8581,7 +8582,7 @@ function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) retu
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
 function bwAt(i, none = 77) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = wAvg(j) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
-  return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || none;
+  return bw0() || num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || none;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
    part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
@@ -10506,11 +10507,12 @@ function histRowsOf() {
 // "10 Dec 26" or "10 Dec 2026" (the Daily tab's date column as shown) -> Date
 function parseDayText(t) { const m = String(t || "").trim().match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{2}|\d{4})$/); if (!m) return null; const mi = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; if (mi < 0 || mi % 1) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, mi, +m[1]); }
 async function loadBlocks(look) {
-  if (!settings.sheetId || !D) return;
+  if (!settings.sheetId || !D) return; const sid = cvSid();
   const known = Object.assign({}, settings.blocks), last = (settings.lastBlock || {}).n || 0; for (let k = 1; k <= last; k++) known[k] = known[k] || {};
   // look (a full load): the sheet's own tab names say which blocks exist. The settings can miss one (settings lost on a
   // new phone with no App settings tab, or the answer to "Start the next block" lost), and its records were then never read.
   if (look) try { for (const z of (await layoutRead()).sheets || []) { const k = +(String(z.properties.title).match(/^Block (\d+) Log$/) || [])[1]; if (k > 0 && !known[k]) known[k] = {}; } } catch (_) {}
+  if (cvSid() !== sid) return;   // the reads below would go to the other sheet
   const found = new Set(Object.keys(known).map(Number).filter(n => !(settings.blocks || {})[n] && n > last));
   const want = Object.keys(known).map(Number).filter(n => n > 0 && !(D.hist || []).some(b => b.n === n)); if (!want.length) return;
   const got = [];
@@ -10524,8 +10526,8 @@ async function loadBlocks(look) {
       got.push({ n, start: st, log: (log || []).map(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== "") ? v : []) });
     } catch (_) {}   // no tab (deleted or renamed): that block is left out
   }));
-  if (!got.length) return;
-  D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
+  if (!got.length || (D.sid || sid) !== sid) return;
+  D.hist = [...(D.hist || []), ...got.filter(g => !(D.hist || []).some(b => b.n === g.n))].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
@@ -10551,7 +10553,7 @@ function nbFinish(p) {
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
   for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
-  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
+  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
   const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;
@@ -10593,7 +10595,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  const sid = cvSid(), other = () => (D.sid || sid) !== sid, again = () => D.sid === cvSid() ? loadCardio1() : undefined;   // coach view opened or closed during the read: the answer belongs to the other person
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return again(); D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; if (other()) return again(); cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && (hasGoal("sport") || Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f))) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
