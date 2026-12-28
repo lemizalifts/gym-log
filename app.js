@@ -4719,6 +4719,7 @@ function setBad(y, z) {
   return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
 }
 function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
+  if (y._ld != null && loggedSets(y)) y = Object.assign({}, y, { load: loadOut(y), _ld: null, _real: y._real || (coach ? undefined : y) });   // capOf reads _real as "variant part", so not for the coach
   const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
   const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
   // a set at the row's own good load with 0 to 99 reps is never odd
@@ -7339,7 +7340,7 @@ const pauseBar = () => { const p = sessPaused(); return p ? `<section class="car
 const setIdx = (L, s) => !(+s.reps > 0) ? 0 : L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
 // first set of the session against first sets of earlier sessions of the same lift; variant sets only against that variant
 function isPR(x) {
-  const L = num(x.load); if (L == null) return false;
+  const L = num(x._ld != null ? loadOut(x) : x.load); if (L == null) return false;
   const V = vrows(), bf = bestFromI(), xi = dIndexOf(x), first = y => y.s.find(z => +z.reps > 0 && +z.reps >= e1Min()), K = assistK(x), ew = v => K ? Math.max(0.5, K - v) : v;   // assisted: less help = more
   const X = x._real || x;   // inside Progress, x can be a copy with impossible sets left out
   return V.filter(p => (p._real || p) === X && first(p)).some(p => {
