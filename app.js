@@ -4312,7 +4312,7 @@ function travelSwap(x) {
 }
 function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button><button type="button" class="linkbtn" data-tavoid="${esc(c.name)}">Never suggest</button></div>` : ""; }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-tavoid]"); if (!b) return; settings.avoid = [...new Set([...(settings.avoid || []), b.dataset.tavoid])]; saveSettings(); render(); });
-document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await setPlain(x, b.dataset.tswap, "swap: " + b.dataset.tswap + " (away)"); });
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await swapTo(x, b.dataset.tswap); });
 function setLpd(k, on) {
   const all = ls.get("gl.mode", {}), m = all[k] || {}; m.lpd = on || null; all[k] = m; ls.set("gl.mode", all);
   const [w, d] = k.split("|"), p = planFor(today0());
@@ -4563,21 +4563,21 @@ const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 const dlSets = (x, b, g) => { const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null; return Math.max(1, k ? Math.min(b, k) : Math.round(b * 0.6)); };
 function applyMode0() {
-  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
+  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {}, kept = x => x.added && m.keep?.includes(x.plain);
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; x.upSkip = 0; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
   { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
     // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
     x.sets = dlSets(x, x.setsBase, g);
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
-  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
+  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
-    const keep = up.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
+    const keep = up.filter(x => !kept(x) && exInfo(x).group === g0 && ok(x)).slice(0, 2);
     rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
         x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
-      else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
+      else if (!loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
@@ -6737,18 +6737,7 @@ function showOdd(setEl, ld, q) {
   const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
   inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" }); return d;
 }
-// I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
-function dropWords(root) {
-  if (reduceMotion) return;
-  (root || document).querySelectorAll(".empty[data-drop]").forEach(e => {
-    const w = e.dataset.drop, seen = ls.get("gl.dropSeen", {}) || {}; if ((seen[w] || 0) >= 2 || e.querySelector(".dropL")) return;
-    seen[w] = (seen[w] || 0) + 1; ls.set("gl.dropSeen", seen);
-    const row = document.createElement("div"); row.className = "droprow"; row.setAttribute("aria-hidden", "true"); e.prepend(row);
-    [...w].forEach((ch, i) => { const L = document.createElement("span"); L.className = "dropL"; L.textContent = ch; row.appendChild(L); const r = [-9, 7, -5, 10, -6][i % 5], y = i % 2 ? 3 : -2;
-      L.animate([{ transform: `translateY(-260px) rotate(${r - 80}deg)`, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r + 6}deg)`, offset: .52, easing: "ease-out" }, { transform: `translateY(${y - 16}px) rotate(${r - 3}deg)`, offset: .7, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r}deg)`, offset: .86 }, { transform: `translateY(${y}px) rotate(${r}deg)` }], { duration: 900, delay: 120 + i * 90, fill: "both" }); });
-  });
-}
-new MutationObserver(() => { if (document.querySelector(".empty[data-drop]:not(:has(.droprow))")) dropWords(document); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!reduceMotion && document.querySelector(".empty[data-drop]:not(:has(.droprow))")) window.GN_DROP?.(document, ls); }).observe(document.body, { childList: true, subtree: true });
 // I5: a button marked data-hold works only when held: it fills while you hold, drains back if you let go early.
 (() => {
   let cur = null;
@@ -7651,10 +7640,14 @@ async function setPlain(x, plain, note) {
 }
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
-async function swapTo(x, name, cred) {
+async function swapTo(x, name, cred, how) {
+  if (keepWait) return 1;
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
+  if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
   const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
+  { const m = ls.get("gl.mode", {}), l = m[x.week + "|" + x.day]?.keep, j = l ? l.indexOf(x.plain) : -1; if (x.added && j >= 0) { l[j] = name; ls.set("gl.mode", m); } }
   x._bump = null; x._fresh = null; x._fwd = name !== x.orig && laterSlots(x).length ? name : "";
   await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
 }
@@ -7775,10 +7768,16 @@ function plistHTML() {
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
 }
 // mods = modifier tags (DS, MR, LP, SH, BFR); ssRow = the Log row of today's exercise to superset with (it gets the same letter)
-async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
-  await freshRows("Log", ADD0, ADDN, "AV");
+let keepWait = false;   // "Keep it" waits for the sheet: a second swap in that time would add the lift twice
+async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
+  const wk = week, dy = day;   // the day can change while the sheet is read
+  if (from) keepWait = true; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { if (from) keepWait = false; }
   let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
+  const k = wk + "|" + dy, o = ls.get("gl.order", {}); if (o[k]) { o[k] = o[k].filter(q => q !== r); ls.set("gl.order", o); }   // the number of a removed lift
+  if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
+    const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
+    const m = ls.get("gl.mode", {}); if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }   // a short or upper body day does not leave it out
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
     let l = ssOf(partner);
@@ -7788,10 +7787,10 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
     ssTag = " (SS-" + l + ")";
   }
   const full = name + ssTag + mods.map(k => " [" + k + "]").join("") + " (added)";
-  const v = [String(week), day, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
+  const v = [String(wk), dy, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
-  { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
+  if (week === wk && day === dy) { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[wk, dy, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
@@ -7933,8 +7932,8 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "mstepin") { const v = num(el.value); if (v > 0 && v < 100) { saveMach(mk(x), { 3: String(lbv(mk(x)) ? lbKg(v) : v) }); x._setup = false; el.blur(); setTimeout(() => { const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); }, 0); } return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
-    if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
-    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
+    if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await swapTo(x, x.orig); return; }
+    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm) || swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);

@@ -29,7 +29,7 @@ const { open, check, logSet, lift, moreAll } = require('../lib.js');
   const sh = await h.ev('workoutData(2, "D1").ex.filter(e => /Hack squat \\(deep\\)|Belt squat/.test(e[0])).map(e => e[0] + " = " + e[4])');
   check('a shared session carries the plan row rest', sh.join() === 'Hack squat (deep) = 3 min,Belt squat = 2.5 min', sh);
   await h.page.setViewportSize({ width: 390, height: 800 }); await h.ev('location.hash = "#train"; 1'); await h.page.waitForTimeout(500);
-  await lift(h, sq);  await moreAll(h); await h.page.selectOption(`.card[data-i="${sq}"] select[data-a=swap]`, '__undo'); await h.page.waitForTimeout(500);
+  await lift(h, sq);  await moreAll(h); await h.page.selectOption(`.card[data-i="${sq}"] select[data-a=swap]`, '__undo'); await h.page.waitForTimeout(500); await h.page.locator('.swapask button', { hasText: 'already' }).click(); await h.page.waitForTimeout(500);
   check('swap back: the plan cue is back', /Heeled shoes/.test(await cue(sq)), await cue(sq));
   // Seated leg curl is in the plan on D1 (2 min) and on D3 (90 s): each day uses its own row
   const d3 = await h.ev('rows.findIndex(x => x.week === 2 && x.day === "D3" && x.orig === "Seated leg curl")');
