@@ -174,7 +174,7 @@ window.GN_CM = G => {
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
     // typed in after the session (no real time on the clock) or a lift that cannot be true: a base card with only what the app timed
     // under 20 minutes can also be a Finish tapped too soon, so it waits until the day is over
-    const ats = rs.map(x => Date.parse(x.at)).filter(Boolean), typed = rs.length > 1 && ats.length === rs.length && Math.max(...ats) - Math.min(...ats) < 3e5;
+    const ats = rs.map(x => Date.parse(x.at)).filter(Boolean), typed = rs.length > 1 && ats.length === rs.length && Math.max(...ats) - Math.min(...ats) < 3e5 && !(m.late * 2 >= sets);   // late: sets saved over 5 minutes after the first (a circuit starts each lift at once)
     if (min < 20 || typed) return over(today) ? Object.assign(f, { base: "late" }) : null;
     text.min = min; if (lifts.some(l => l.h === "far")) return Object.assign(f, { base: "check" });
 
