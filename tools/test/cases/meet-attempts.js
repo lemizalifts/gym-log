@@ -24,7 +24,10 @@ const att = h => h.ev(`JSON.stringify((settings.pl.calls || []).at(-1) || settin
   const old = { s: "std", res: [true, false], w: [150, 155], take: 0, d: "2027-01-10" };
   h = await page({ att: old, date: "2027-03-07" }); c = await cells(h); check("a new meet date starts with no calls", !c.some(x => /[✓✗]/.test(x)), c);
   await tap(h, "att", 1); check("the calls of the last meet are kept", await was(h, old) && JSON.parse(await att(h)).res.join() === "true", await att(h)); await end(h);
-  h = await page({ att: { ...old, d: "2027-01-14" }, date: "2027-01-15" }); check("a corrected date on the day keeps the calls", (await cells(h))[0] === "150 ✓", await cells(h)); await end(h);
+  h = await page({ att: { ...old, d: "2027-01-15" }, date: "2027-01-14" }); check("a meet date corrected to today keeps the calls", (await cells(h))[0] === "150 ✓", await cells(h)); await end(h);
+  for (const [why, o] of [["a meet of today", { ...old, d: "2027-01-14" }], ["a meet saved by an older version", { s: "std", res: [true, false], take: 0 }]]) {
+    h = await page({ att: o, date: "2027-03-07" }); c = await cells(h); check(`${why}: its calls do not show for the next meet`, !c.some(x => /[✓✗]/.test(x)), c);
+    await tap(h, "att", 1); check(`${why}: its calls stay as they were`, await was(h, o) && JSON.parse(await att(h)).res.join() === "true", await att(h)); await end(h); }
   const v0 = { s: "std", res: [true], take: 0 };
   h = await page({ att: v0 }); check("calls saved by an older version still show", (await cells(h))[0] === plan[0] + " ✓", await cells(h));
   await tap(h, "att", 0); c = await cells(h); check("a new call goes on from them", c[0] === plan[0] + " ✓" && c[1] === plan[1] + " ✗", c); check("and the entry of the older version stays as it was", await was(h, v0), await h.ev(`JSON.stringify(settings.pl.att)`));

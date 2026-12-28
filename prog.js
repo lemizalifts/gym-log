@@ -257,7 +257,7 @@ const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps"
 const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
 /* settings.pl.calls: the calls of each meet, the last one is open (d = meet date, res = good or not, w = the weights lifted); a new meet date starts empty.
    settings.pl.att is what an older app version saved for one meet: only read, never changed. */
-const plCalls = () => { const c = plCfg(), t = (c.calls || []).slice(-1)[0] || c.att; return t && !(c.date && t.d && t.d !== c.date && t.d < isoDay(today0())) ? t : { res: [], take: 0 }; };
+const plCalls = () => { const c = plCfg(), t = (c.calls || []).slice(-1)[0] || c.att; const now = isoDay(today0()); return t && !(c.date && t.d !== c.date && (c.date > now || t.d < now)) ? t : { res: [], take: 0 }; };   // a date corrected to today keeps the calls
 function plCall(a, v, w) {
   const c = plCfg(), L = c.calls || (c.calls = []); let t = plCalls(); const n = t.res.length;
   if (t !== L[L.length - 1]) L.push(t = JSON.parse(JSON.stringify(t)));
