@@ -8,7 +8,7 @@ const save = (h, i, k, load) => inCard(h, i, `async ([k, load]) => { const ld = 
   const s = c().querySelectorAll('.set')[k], r = s.querySelector('[data-a=reps]'); r.value = '8'; fire(r, 'input'); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector('[data-a=save]').click(); await w(300);
   const y = c().querySelector('[data-a=oddyes]'); if (y) { y.click(); await w(300); } return 1; }`, [k, load]);
 // a fast double tap first (it must not confirm), then the real confirm tap
-const clear = (h, i, k) => inCard(h, i, `async k => { const b = () => c().querySelectorAll('.set')[k].querySelector('[data-a=save]'); b().click(); await w(120); b().click(); await w(600); b().click(); await w(600); return 1; }`, k);
+const clear = (h, i, k) => inCard(h, i, `async k => { const b = () => c().querySelectorAll('.set')[k].querySelector('[data-a=save]'); b().click(); await w(120); b().click(); await w(600); const q = () => [...c().querySelectorAll('.oddask button')].find(e => /^Remove set/.test(e.textContent)); (q() || b()).click(); await w(600); return 1; }`, k);   // a good load in the box asks first (Kyle 28 Dec)
 const start = async o => { const h = await open({ now: NOW, hash: '#train', token: true, sheet: true, ...o }); await W(900);
   const i = await h.page.evaluate(() => [...document.querySelectorAll('.card[data-i]')].map(c => +c.dataset.i).find(i => document.querySelector('.card[data-i="' + i + '"] input[data-a=load]:not([type=hidden])')));
   return { h, i, r: await h.ev(`rows[${i}].r`) }; };

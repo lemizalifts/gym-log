@@ -106,3 +106,23 @@ window.GN_FOLLOW = (old, rows, ls, key) => {
     c.dataset.r = y.r; for (const e of [c, ...c.querySelectorAll("[data-i]")]) e.dataset.i = i; if (b) b.id = "ld" + i; if (t) t.htmlFor = "ld" + i; });
   return r => { const x = old.find(y => y.r === r); return x && to.get(x); };   // old row number -> the lift now
 };
+
+/* Kyle 28 Dec: the tick of a saved set asks when another load was typed by hand. Before, the second tap removed the set and the load
+   could not be corrected. false = nothing to ask. The answer goes back to the save handler in app.js as setEl._pick. */
+window.GN_ASK = (msg, btns) => { const d = document.createElement("div"), o = document.createElement("div"), t = document.createElement("span"), at = Date.now(); d.className = "oddask"; d.setAttribute("role", "alert"); o.className = "oddb"; t.textContent = msg; d.append(t, o);
+  btns.forEach(([l, f], i) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn sm" + (i ? " alt" : ""); b.textContent = l; b.onclick = () => { if (Date.now() - at < 450) return; d.remove(); f(); }; o.append(b); }); return d; };
+window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
+  const eq = num(tv) === num(cur.load), sp = hs && cur.split ? String(cur.split).split("/").map(num) : null, pl = v => v.map(p).join(" / "); if (eq && !(sp && sp.join() !== hs.join())) return false;
+  const was = eq ? pl(sp) : +cur.load ? f(cur.load) : "", now = eq ? pl(hs) : f(tv), n = k + 1, open = setEl.classList.contains("sopen"), go = v => { setEl._pick = v; setEl.querySelector("[data-a=save]").click(); };
+  setEl.querySelector(".oddask")?.remove(); setEl.classList.add("sopen");
+  const d = window.GN_ASK(was ? `Set ${n} is saved with ${was}. Change it to ${now}?` : `Set ${n} is saved without a load. Add ${now}?`, [[(was ? "Change to " : "Add ") + now, () => go("new")],
+    [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
+  ["input", "click"].forEach(t => setEl.closest(".card").addEventListener(t, e => d.contains(e.target) || d.remove(), true)); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
+// B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
+window.GN_FLAP = (el, txt, reduceMotion) => {
+  if (reduceMotion || !el.animate) { el.textContent = txt; return; }
+  el.textContent = ""; const G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
+    if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
+  setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
+};

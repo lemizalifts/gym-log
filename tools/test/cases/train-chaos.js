@@ -91,7 +91,7 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
     // one-side lift: L and R are cleaned too
     await goto(h, 1, 'D4'); await pass(h, 200); const j = await h.ev(`rows.findIndex(x => x.week === 1 && x.day === 'D4' && isUni(x))`);
     if (j >= 0) { await h.page.evaluate(j => { const s = document.querySelector(`.card[data-i="${j}"] .set[data-k="0"]`), f = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true }));
-        const L = s.querySelector('[data-a=repsL]'), R = s.querySelector('[data-a=repsR]'); L.value = '08'; f(L, 'input'); R.value = '\u200b10'; f(R, 'input'); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector('[data-a=save]').click(); }, j);
+        const ld = s.closest('.card').querySelector('[data-a=load]'); ld.value = '20'; f(ld, 'input'); f(ld, 'change'); const L = s.querySelector('[data-a=repsL]'), R = s.querySelector('[data-a=repsR]'); L.value = '08'; f(L, 'input'); R.value = '\u200b10'; f(R, 'input'); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector('[data-a=save]').click(); }, j);
       await pass(h, 400); const z = await h.ev(`rows[${j}].s[0]`);
       check('one-side lift "08" and "10" with a pasted space saves 8 reps and side 8/10', z.reps === '8' && z.side === '8/10', z); }
     else check('a one-side lift is on this day for the L/R check', false);

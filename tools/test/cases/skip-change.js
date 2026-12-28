@@ -73,7 +73,7 @@ const note = async () => {
   await h.ev(`(() => { const x = rows[${ids[0]}]; x.notes = "left knee clicks"; writeLog(x, "flags"); })()`); await wait(300); await log2(h, ids[0], 0, 8, 2, 60); await refused(h); await skip(h); await wait(500);
   check('a waiting note on the same lift is named too', /60 kg × 8; your note/.test(asked[0] || ''), asked); await end(h); };
 const noLoad = async () => {
-  const { S, h, asked, ids } = await start(); S.mode = 'status:400'; await log2(h, ids[0], 0, 8, 2, ''); await refused(h); await skip(h); await wait(300);
+  const { S, h, asked, ids } = await start(); S.mode = 'status:400'; await log2(h, ids[0], 0, 8, 2, ''); await h.page.click('[data-a=oddyes]'); await wait(300); await refused(h); await skip(h); await wait(300);
   check('a set saved with no load is named by its reps, not as 0 kg', /set 1, 8 reps/.test(asked[0] || '') && !/ 0 kg/.test(asked[0]), asked); await end(h); };
 const week = async () => {   // today's session is in the sheet; the refused set is in week 1
   const { S, h, asked, ids, r, g } = await start();

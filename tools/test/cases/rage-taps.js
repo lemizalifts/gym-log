@@ -7,7 +7,7 @@ const tapAt = (h, sel, n, gap) => h.page.evaluate(async ([sel, n, gap]) => {
   for (let i = 0; i < n; i++) { const t = document.elementFromPoint(x, y), b = t && t.closest('button,a,[data-act]'); hit.push(b ? (b.dataset.act || b.dataset.a || b.textContent.trim().slice(0, 20)) : ''); if (t) t.click(); await new Promise(z => setTimeout(z, gap)); }
   return hit; }, [sel, n, gap]);
 const slowWrites = async (h, ms) => h.page.context().route(/sheets\.googleapis/, async r => { if (r.request().method() === 'GET') return r.abort(); h.writes.push(r.request().postData()); await new Promise(z => setTimeout(z, ms)); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
-const typeSet = (h, sel) => h.page.evaluate(s => { const set = document.querySelector(s), f = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true })); const r = set.querySelector('[data-a=reps]'); r.value = '8'; f(r, 'input'); set.querySelector('.rir button[data-v="2"]').click(); }, sel);
+const typeSet = (h, sel) => h.page.evaluate(s => { const set = document.querySelector(s), f = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true })); const ld = set.closest('.card').querySelector('[data-a=load]'); if (ld) { ld.value = '20'; f(ld, 'input'); f(ld, 'change'); } const r = set.querySelector('[data-a=reps]'); r.value = '8'; f(r, 'input'); set.querySelector('.rir button[data-v="2"]').click(); }, sel);
 (async () => {
   { // Send feedback: 6 taps while the sheet write takes 1.5 s
     const h = await open({ token: true, hash: '#me' }); await slowWrites(h, 1500);
