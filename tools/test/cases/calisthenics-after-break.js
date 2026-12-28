@@ -3,9 +3,9 @@ const { open, check } = require('../lib.js');
 const NOW = '2026-12-29T09:00:00', ago = n => new Date(Date.UTC(2026, 11, 29 - n)).toISOString().slice(0, 10);
 const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, '', '2', '', '']) });
 (async () => {
-  const h = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30' } }); await h.ev('ttLoad().then(() => 1)'); await h.ev('setTab = true');
+  const h = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30' }, google: (route, u) => u.searchParams.getAll('ranges').some(r => /^'App settings'!A2/.test(r)) ? route.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[{"values":[]},{"values":[]}]}' }) : route.abort() }); await h.ev('ttLoad().then(() => 1)'); await h.ev('setTab = true');
   const at = async (lg, st = {}, x = {}) => { await h.page.clock.setFixedTime(new Date(NOW)); await h.ev(`(() => { settings.ttBody = { set: 1, skills: ["push"], eq: [], st: { push: Object.assign({ i: 4, since: "${ago(300)}", start: "${ago(300)}", own: 3 }, ${JSON.stringify(st)}) }, lg: { push: ${JSON.stringify(lg)} }, ts: ${JSON.stringify(x.ts || {})} }; render(); })()`); return see(); };
-  const see = () => h.ev(`(() => { render(); const s = settings.ttBody.st.push, t = $("view").textContent; return { i: s.i, own: s.own, test: /test day/.test(t), passed: (t.match(/(\\d)\\/2 sessions passed/) || [])[1], n: settings.ttBody.lg.push.length }; })()`);
+  const see = async () => { await h.ev('render()'); await h.page.waitForTimeout(200); return h.ev(`(() => { render(); const s = settings.ttBody.st.push, t = $("view").textContent; return { i: s.i, own: s.own, test: /test day/.test(t), passed: (t.match(/(\\d)\\/2 sessions passed/) || [])[1], n: settings.ttBody.lg.push.length }; })()`); };
   const later = async days => { await h.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 29 + days, 9))); return see(); };
 
   let p = await at([ses(124), ses(120)]);
@@ -14,6 +14,8 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
   check('120 days off: the logged sessions stay', p.n === 2, p);
   p = await later(1); check('the next day: no second move', p.i === 2, p);
   p = await later(40); check('40 days later and still no session: no more steps down', p.i === 2, p);
+  p = await at([ses(124), ses(120), ses(-30)]);
+  check('120 days off and one row with a future date: still two steps down', p.i === 2, p);
   p = await at([ses(44), ses(40)]);
   check('40 days off: one step down, no test', p.i === 3 && !p.test, p);
   p = await later(50); check('the same break reaches 90 days: the second step', p.i === 2, p);
@@ -38,8 +40,16 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
   check('CONTROL 11 days off: the 2 passes still count', p.i === 5, p);
   p = await at([]);
   check('CONTROL no session logged yet: the step stays and the test is due', p.i === 4 && p.test, p);
-  await h.ev('settings.sheetId = "x"; setTab = undefined'); p = await at([ses(124), ses(120)]);
-  check('a second device with an old copy moves no step before it has read the sheet, and asks for no test', p.i === 4 && !p.test, p);
-  await h.ev('setTab = true'); p = await see(); check('after the read the steps come off', p.i === 2, p);
+  // a second device that holds an old copy: a page left open for weeks (setTab is true from its old read)
+  const back = [ses(44), ses(40), ses(2)], st = JSON.stringify({ i: 4, since: ago(300), start: ago(300), own: 3 }), body = lg => ({ set: 1, skills: ['push'], eq: [], st: { push: JSON.parse(st) }, lg: { push: lg } });
+  for (const [name, sheet, want] of [['the sheet has a session from 2 days ago: no step down, and that session stays', back, [4, 3]], ['the sheet has no newer session: one step down', back.slice(0, 2), [3, 2]], ['the sheet does not answer: the step waits, no test', null, [4, 2]]]) {
+    let reads = 0, late = null; const g = await open({ fast: true, now: NOW, hash: '#train', token: true, ls: { 'gl.setT': { ttBody: 1000 }, 'gl.setSnap': { ttBody: JSON.stringify(body(back.slice(0, 2))) } }, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: body(back.slice(0, 2)) }, google: (route, u) => {
+      if (!u.searchParams.getAll('ranges').some(r => /^'App settings'!A2/.test(r)) || !sheet) return route.abort(); reads++;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ valueRanges: [{ values: [['ttBody', JSON.stringify(late || body(sheet)), late ? String(Date.UTC(2026, 11, 29 + 45)) : '2000']] }, { values: [] }] }) }); } });
+    await g.ev('setTab = true'); await g.ev('ttLoad().then(() => 1)'); await g.page.waitForTimeout(1500);
+    const r = await g.ev('[settings.ttBody.st.push.i, settings.ttBody.lg.push.length, /test day/.test($("view").textContent)]');
+    check('second device, ' + name, r[0] === want[0] && r[1] === want[1] && !r[2] && (!sheet || reads > 0), [r, reads]);
+    if (want[0] === 3) { late = await g.ev('settings.ttBody'); late.lg.push.push({ ...ses(-45), i: 3 }); await g.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 29 + 50, 9))); await g.ev('render()'); await g.page.waitForTimeout(500);
+      const z = await g.ev('[settings.ttBody.st.push.i, settings.ttBody.lg.push.length]'); check('second device, page still open 50 days later, a session on the other phone in between: read again, no second step down', z[0] === 3 && z[1] === 3, z); } await g.browser.close(); }
   check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();

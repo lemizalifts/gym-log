@@ -204,10 +204,14 @@ window.GN_TT = A => {
   const onStep = (id, from = "") => { const s = stOf(id); return ((B().lg || {})[id] || []).filter(e => e.d < iso(today0()) && e.i === s.i && e.d >= s.since && e.d >= from && !e.n); };   // the finished sessions on the current step
   // steps to take off after 28 and 84 days without the skill, less those taken when the current step began in the same break
   const offSteps = id => { const last = practised(id).pop(), by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; return by(iso(today0())) - by(stOf(id).since); };
+  // a step down is saved, so the sheet's settings are read first: another device can hold newer sessions, also when this page stayed open for weeks
+  let freshOn = "", freshT = 0;
+  const fresh = () => { const t = iso(today0()); if (freshOn === t) return true;
+    if (Math.abs(Date.now() - freshT) > 1e4) { freshT = Date.now(); A.loadSettingsTab().then(failed => { if (!failed) { freshOn = t; A.render(); } }); } return false; };
   function bodyEval() {   // runs on each draw: applies at most one move per skill, from finished sessions (before today)
     const b = B(); if (!b.st) return []; const t = iso(today0()), out = [];
     for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = onStep(id), off = Math.min(s.i, offSteps(id));
-      if (off > 0) { if (A.setWait()) continue; s.i -= off; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); continue; }
+      if (off > 0) { if (!fresh()) continue; s.i -= off; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); continue; }
       if (lg.length && lg[lg.length - 1].d <= (s.ev || "")) continue;
       let mv = ladderMove(id, s, lg, t); if (mv === "up") mv = ladderMove(id, s, onStep(id, backOn(id)), t);   // a pass from before a break does not count (Rulebook P12)
       if (!mv && ladderMove(id, s, lg, iso(dAdd(today0(), 28))) === "up") continue;   // passed, only the weeks on the step are missing: look again on the next draw
