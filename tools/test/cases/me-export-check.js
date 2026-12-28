@@ -16,5 +16,10 @@ const { open, check, rested } = require("../lib.js");
 
   const csv = await h.imp(`(G_.D.str = [["2026-12-28", "Squat", "", "180", "", "good day", "", "140", "5", "", "", "150", "3"], ["2026-12-29", "Paused bench"]], setsCsv())`), l = csv.split("\n").filter(x => /Strength/.test(x));
   check("the export has the Strength sets", l.length === 2 && l[0] === "2026-12-28 00:00:00,Strength,,Squat,1,140,5,,,good day,," && l[1] === "2026-12-28 00:00:00,Strength,,Squat,3,150,3,,,,,", l);
+  // the read of the Strength log tab fails: the file must say that its sets are missing, now and at the next export
+  const readme = async () => { const [dl] = await Promise.all([h.page.waitForEvent("download"), h.ev("(exportAll(), 1)")]); return require("child_process").execFileSync("unzip", ["-p", await dl.path(), "README.txt"]).toString(); };
+  let cut = true; await h.page.context().route(u => /Strength(%20|\+| )log/.test(u.href), r => cut ? r.abort() : r.fallback()); await h.ev("(D.str = undefined, 1)");
+  const no = [await readme(), await readme()]; check("an export with a failed read says that the Strength sets are missing", no.every(t => /Strength log tab could not be read/.test(t)), no);
+  cut = false; const ok = await readme(); check("a good read does not say so", !/could not be read/.test(ok), ok);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
