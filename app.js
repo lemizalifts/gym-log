@@ -2899,7 +2899,7 @@ function prevDone(x) {
    nothing to show and no load to offer (Kyle's 14 Dec leg curl note). The card now shows the reps and asks for the weight once. */
 function prevNoLoad(x) {
   let best = null;
-  for (const y of rows) if (y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && loggedSets(y) && num(y.load) == null && !y.s.some(z => num(z.load) > 0)) if (!best || tkey(y) > tkey(best)) best = y;
+  for (const y of rows) if (y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && loggedSets(y) && num(y.load) == null && !y.s.some(z => num(z.load) != null)) if (!best || tkey(y) > tkey(best)) best = y;
   return best;
 }
 document.addEventListener("change", async ev => {
@@ -4166,7 +4166,7 @@ const partLbl = (k, p) => `Set ${+k + 1}${+p ? ", " + partTxt(p) : ""}: add slop
 const setTagLine = (p, v) => `<small class="vtag" data-v="${esc(v || "")}">${[partTxt(p), v && esc(varLabel(v))].filter(Boolean).join(" · ")}</small>`;
 const partPut = (row, p) => { row.querySelector("[data-a=part]").setAttribute("aria-label", partLbl(row.dataset.k, p)); const t = row.querySelector(".vtag"); t.outerHTML = setTagLine(p, t.dataset.v); };
 function setLine(x, k) {
-  const s = x.s[k], w = num(s.load || x.load), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
+  const s = x.s[k], w = num(s.load || loadOut(x)), hold = sessApi && sessApi.hold(x), sd = s.side ? s.side.split("/") : null;
   const reps = (sd ? [sd[0] && sd[0] + " L", sd[1] && sd[1] + " R"].filter(Boolean).join(", ") : s.reps) + (hold ? " s" : "");
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
@@ -4681,8 +4681,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(dayRoll, 60000);
 // #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has, or the load of a saved set
 // a load typed for the next set (_ld) is not the load of the sets that are done
-const lastLoad = x => [...x.s].reverse().find(z => z.reps !== "" && (bwLift(x) ? z.load : +z.load))?.load, savedH = x => (D.log[x.r - 5] || [])[7] || "";
-const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => x._ld != null && loggedSets(x) ? lastLoad(x) || savedH(x) : !t || isNum(t) ? t : savedH(x) || x.s.find(z => z.load)?.load || "";
+const lastLoad = x => [...x.s].reverse().find(z => z.reps !== "" && z.load)?.load;
+const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => x._ld != null && loggedSets(x) ? lastLoad(x) || (D.log[x.r - 5] || [])[7] || "" : !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || lastLoad(x) || "";
 function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
@@ -4902,7 +4902,7 @@ async function skipChange() {
       const l = D.log[r - 5], now = l.slice(), was = { s: x.s.map(z => ({ ...z })), load: x.load, flag: x.flag, notes: x.notes };
       for (let k = 7; k < 48; k++) if (k < 26 || k > 28) l[k] = v[k] ?? "";   // A:G and AA:AC (name, place in the plan) are not part of a set
       digest(); const y = rows.find(z => z.r === r), sig = (z, o) => [z.reps, z.rir, z.load || o.load, z.side, z.part].map(c => String(c ?? "")).join(), lost = [], back = [];
-      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${!kg ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
+      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${kg == null ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
       if (was.flag !== y.flag) lost.push("your flag"); if (was.notes !== y.notes) lost.push("your note");
       if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it. The change is kept in Me › App, where you can send it again.` + (lost.length ? ` This is removed from this phone's log: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
       if (!parkAdd(it)) { D.log[r - 5] = now; digest(); noRoom(); return; }
@@ -7141,10 +7141,10 @@ document.addEventListener("click", async ev => {
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { showOdd(setEl, ld, q)._pick = pick; return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x), H = savedH(x); trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else x._ld = x._hs = null;
+    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else x._ld = x._hs = null;
     lastSave = { r: x.r, k, at: Date.now() };
     if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", ...same && cur, load: lv, split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new" || !x.load) x.load = lastLoad(x) || "";
-    if (+H || lastLoad(x)) x.s.forEach((z, j) => { if (z.reps !== "" && !z.load) z.load = j === k || !H ? "0" : H; });   // "" is read as the load of the lift: beside a set with a load, no load is 0
+    if (+H) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = H; });   // a set with no load of its own has the load that the row had until now, not the new one
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
