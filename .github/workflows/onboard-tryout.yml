@@ -1,0 +1,87 @@
+# Test only, never merged: made-up new users try the app on the API credit (Kyle, 27 Dec 23:45 to 23:48).
+# Label try-<group> on this pull request starts one group. Each tester has its own phone and its own fake sheet.
+name: Onboarding tryout
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: startsWith(github.event.label.name, 'try-') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      who: ${{ steps.p.outputs.who }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - id: p
+        env: { G: "${{ github.event.label.name }}" }
+        run: echo "who=$(jq -c --arg g "${G#try-}" '[.[] | select(.group == $g or .id == $g)]' tools/test/tryout/people.json)" >> "$GITHUB_OUTPUT"
+  try:
+    needs: plan
+    if: needs.plan.outputs.who != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions: { contents: read, id-token: write }
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        who: ${{ fromJSON(needs.plan.outputs.who) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - uses: ./.github/actions/browser
+      - name: Start the phone
+        env: { PHONE: "${{ toJSON(matrix.who.phone) }}" }
+        run: |
+          mkdir -p /tmp/ob
+          nohup node tools/test/tryout/drive.js serve "$PHONE" > /tmp/serve.txt 2>&1 &
+          for i in $(seq 60); do grep -q ready /tmp/serve.txt && break; sleep 1; done; cat /tmp/serve.txt; grep -q ready /tmp/serve.txt
+          cp tools/test/tryout/drive.js /tmp/phone.js; cp tools/test/tryout/brief.md /tmp/brief.md
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: tryout
+          budget_usd: "${{ matrix.who.usd }}"
+          month_cap_usd: "12"
+          minutes: "60"
+          max_turns: "${{ matrix.who.turns }}"
+          tools: "Read,Write,Edit,Bash(node /tmp/phone.js:*)"
+          prompt: |
+            Read /tmp/brief.md and follow it. You are this person:
+            ${{ matrix.who.story }}
+      - name: What was saved, read by the script
+        if: always()
+        run: |
+          node /tmp/phone.js saved > /tmp/ob/saved-final.txt || true
+          cp /tmp/serve.txt /tmp/ob/ || true; tail -n 3 /tmp/ob/actions.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: "try-${{ matrix.who.id }}", path: /tmp/ob, retention-days: 30 }
+      - if: always() && steps.c.outputs.line != ''
+        run: printf '%s' "$L" > "$RUNNER_TEMP/line.txt"
+        env: { L: "${{ steps.c.outputs.line }}" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && steps.c.outputs.line != ''
+        with: { name: "spend-try-${{ matrix.who.id }}", path: "${{ runner.temp }}/line.txt", retention-days: 3 }
+  lines:
+    needs: try
+    if: always() && needs.try.result != 'skipped'
+    runs-on: ubuntu-latest
+    outputs:
+      lines: ${{ steps.l.outputs.lines }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { pattern: "spend-try-*", path: /tmp/sl }
+      - id: l
+        run: echo "lines=$(cat /tmp/sl/*/line.txt 2>/dev/null | tr -d '\n')" >> "$GITHUB_OUTPUT"
+  spend:
+    needs: lines
+    if: always() && needs.lines.outputs.lines != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.lines.outputs.lines }}" }

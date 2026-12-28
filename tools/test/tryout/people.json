@@ -1,0 +1,134 @@
+[
+ {
+  "id": "beginner",
+  "group": "simple",
+  "phone": {
+   "vp": [
+    320,
+    568
+   ]
+  },
+  "usd": "0.90",
+  "turns": "110",
+  "story": "Beth, 29, woman, 164 cm, 71 kg, office job, a small old phone. You have never trained in a gym and you do not know words such as RIR, deload or superset. A friend sent you the link and nobody helps you. You want to lose fat and feel fitter, 2 or 3 evenings a week, 45 minutes, in a normal gym. Your left knee hurts sometimes. Phone clock: Monday evening, you are at the gym and want to start today.\nDo this: 1. Join. 2. Say in your notes what the app tells you to do next, and if you understand it. Read each guide panel that opens. 3. Start your first session and do 3 lifts with light weights (5 to 20 kg). 4. The machine for one lift is busy: get another lift in its place. 5. Finish and leave. 6. Find out how you did. 7. Turn off one thing that you do not like in the settings, and find where to change your weekly days. 8. Come back the next day at 19:00: what must you do today? Then come back on your next training day and do 2 lifts; see if the app remembers your weights and what it tells you to lift."
+ },
+ {
+  "id": "pounds",
+  "group": "simple",
+  "phone": {
+   "vp": [
+    390,
+    844
+   ],
+   "locale": "en-US"
+  },
+  "usd": "0.90",
+  "turns": "110",
+  "story": "Marcus, 36, man, 6 ft 1, 212 lb, 12 years of lifting, 4 days a week, 75 minutes, full gym, wants muscle and strength. You think in pounds only. You do not read help text. You already know your loads (bench 225 lb x 5, squat 315 x 5, deadlift 405 x 5, rows 185, curls 40 lb dumbbells, machine stacks in lb).\nDo this: 1. Join. 2. Start a session today and log the full first session in pounds, with real numbers. 3. Swap one lift for one that you like more, for this day only, then for all weeks if the app can do that. 4. Correct a set that you typed wrong (you typed 25 in place of 225). 5. Look for your best lifts and your progress. 6. Change your body weight to 210 lb. 7. Come back the next day and on the next training day: log 3 lifts and check that each number that you see is in pounds and is a sum that is right. Note each kg that you see and each wrong number."
+ },
+ {
+  "id": "runner",
+  "group": "simple",
+  "phone": {
+   "vp": [
+    360,
+    740
+   ]
+  },
+  "usd": "0.90",
+  "turns": "110",
+  "story": "Chloe, 24, woman, 170 cm, 60 kg, plays football on Saturday and runs twice a week. You want better cardio and some strength for sport, 3 days, 1 hour, dumbbells and a bench at home, an Apple Watch. You had some months of lifting at school.\nDo this: 1. Join; pick what fits you. 2. Say what the app tells you to do next. 3. Log a 5 km run of 27 minutes that you did this morning. 4. Log the football game of last Saturday, 90 minutes. 5. Start a lifting session and log 2 lifts. You cannot find a dumbbell for one: swap it. 6. Find how much cardio you did this week. 7. Find where to move a session from one day to another. 8. Come back the next day and two days later: what does the app want from you? Does the plan fit with your runs and football?"
+ },
+ {
+  "id": "swapper",
+  "group": "stubborn",
+  "phone": {
+   "vp": [
+    390,
+    844
+   ]
+  },
+  "usd": "0.95",
+  "turns": "120",
+  "story": "Dre, 27, man, 180 cm, 82 kg, 2 years of lifting, 4 days, full gym, wants muscle. The exercises in a plan are only suggestions for you: you do what you feel like.\nDo this: 1. Join quickly, start today. 2. In the first session, change most of the lifts to others that you like (hack squat, incline dumbbell press, pull ups, cable curls and so on), one of them twice, and log sets. After that you want one of the original lifts back: get it. 3. Do two lifts that are not in the plan at all and log them (for example farmer's walk, and one with a name that you make up). 4. Remove a lift that you hate. Change the order of two lifts. 5. Come back on the next training day: change two more lifts, one of them for good in all weeks. 6. Look in the plan and next week: which lifts are there now? Is it what you wanted? Do the coach's numbers belong to the lift that you did?"
+ },
+ {
+  "id": "mover",
+  "group": "stubborn",
+  "phone": {
+   "vp": [
+    393,
+    852
+   ]
+  },
+  "usd": "0.95",
+  "turns": "120",
+  "story": "Ines, 33, woman, 167 cm, 65 kg, 1 to 3 years of lifting, picks 3 days, full gym, wants muscle and health. Your week never goes as planned.\nDo this: 1. Join, start today. 2. Today you want to do the session of another day: find how to do that, and log 3 lifts of it. 3. Next day is a rest day: train anyway, log 2 lifts. 4. Move your next session to another day. 5. Swap this whole week for next week or repeat this week, whatever the app allows; look for the button. 6. After three days in all you think the plan is wrong: change the number of days to 4 and get a different plan (not from the start of setup if you can find a better way). What happens to the sets that you logged? 7. Train one session of the new plan. 8. Change your mind: you want the old plan back. Say if you can get it."
+ },
+ {
+  "id": "leaver",
+  "group": "stubborn",
+  "phone": {
+   "vp": [
+    375,
+    667
+   ]
+  },
+  "usd": "0.95",
+  "turns": "120",
+  "story": "Kai, 19, 176 cm, 70 kg, new lifter, 3 days, full gym, prefers not to say the gender. You are curious and impatient. You tap everything that you see, open every page, tab, menu and window, change something in it, and leave it halfway: by a tap somewhere else, with back, or because you close the app. You read almost nothing. Close the app twice during setup, once during a set that you typed but did not save, once with a menu open, once with the plan builder open. Try each button on Today, Train, Plan, Progress and the settings page at least once. Then act as a normal person: try to do a normal session with 3 lifts on the next training day. Is anything broken, changed or lost because of what you did?"
+ },
+ {
+  "id": "trouble",
+  "group": "stubborn",
+  "phone": {
+   "vp": [
+    390,
+    844
+   ]
+  },
+  "usd": "0.95",
+  "turns": "120",
+  "story": "Zed. You try to break the app on purpose. You are no expert: only silly, wrong and impatient use.\nDo this: 1. Setup: strange names, no name, an age that is too young then changed, extreme height and weight, skip each question that you can. 2. Train: 9999 kg, 0, -20, 1.5.5, letters, emoji, 500 reps, no load, no reps, a very long note, tap Save 10 times quickly (tap <n> 10), save then change it at once, type a set then close the app at once, press Finish with nothing done, log sets that never happened for all the week in one evening, log a session for a future day. 3. Lose the signal in the middle of three sets, close the app, get the signal back. 4. Put silly numbers in the body weight and the morning boxes. 5. Build a new plan two times one after the other. 6. At the end, log one normal session (60 kg x 8) on the next training day. Does the coach still give a normal target, or is it spoiled by the nonsense? Can you repair the nonsense yourself?"
+ },
+ {
+  "id": "friend-a",
+  "group": "friends",
+  "phone": {
+   "vp": [
+    390,
+    844
+   ]
+  },
+  "usd": "1.70",
+  "turns": "220",
+  "story": "Ellie, 31, woman, 168 cm, 68 kg, under a year of lifting, 3 days, 1 hour, full gym, wants muscle and to lose some fat. You live two test weeks with the app: about 7 to 9 openings of the app on different days (move the clock with day). You behave as real people do, a mix of all: you mostly want to do your session, but you swap a lift when the machine is busy, you add a lift that is not in the plan, you do another day's session, you train on a rest day once, you miss two sessions, you tap wrong buttons, you type wrong numbers and sometimes see it and correct it (and one time you do not), you forget the load on one set, you leave a session in the middle, the signal in the gym goes away twice (one time you close the app without signal), you do not fill the morning boxes most days. Between sessions you look for things: how am I doing, what is next, can I change my days, my weight. After week 1 you change something in the plan. Use loads that a person like you lifts, and follow the coach's target when you understand it. Special for you: in week 2 you go to a different gym with other machines, and you want to change to 4 days."
+ },
+ {
+  "id": "friend-b",
+  "group": "friends",
+  "phone": {
+   "vp": [
+    360,
+    780
+   ]
+  },
+  "usd": "1.70",
+  "turns": "220",
+  "story": "Tom, 45, man, 183 cm, 96 kg, trained years ago and starts again, 2 days, 45 minutes, machines and cables, wants health and strength. You live two test weeks with the app: about 7 to 9 openings of the app on different days (move the clock with day). You behave as real people do, a mix of all: you mostly want to do your session, but you swap a lift when the machine is busy, you add a lift that is not in the plan, you do another day's session, you train on a rest day once, you miss two sessions, you tap wrong buttons, you type wrong numbers and sometimes see it and correct it (and one time you do not), you forget the load on one set, you leave a session in the middle, the signal in the gym goes away twice (one time you close the app without signal), you do not fill the morning boxes most days. Between sessions you look for things: how am I doing, what is next, can I change my days, my weight. After week 1 you change something in the plan. Use loads that a person like you lifts, and follow the coach's target when you understand it. Special for you: your shoulder hurts from the second session, you are ill for three days in the middle, and you do not understand training words."
+ },
+ {
+  "id": "friend-c",
+  "group": "friends",
+  "phone": {
+   "vp": [
+    430,
+    932
+   ],
+   "locale": "en-US"
+  },
+  "usd": "1.70",
+  "turns": "220",
+  "story": "Jordan, 26, 5 ft 10, 175 lb, prefers not to say the gender, 3 years of lifting, 5 days, 1 h 15, full gym, wants muscle, thinks in pounds. You live two test weeks with the app: about 7 to 9 openings of the app on different days (move the clock with day). You behave as real people do, a mix of all: you mostly want to do your session, but you swap a lift when the machine is busy, you add a lift that is not in the plan, you do another day's session, you train on a rest day once, you miss two sessions, you tap wrong buttons, you type wrong numbers and sometimes see it and correct it (and one time you do not), you forget the load on one set, you leave a session in the middle, the signal in the gym goes away twice (one time you close the app without signal), you do not fill the morning boxes most days. Between sessions you look for things: how am I doing, what is next, can I change my days, my weight. After week 1 you change something in the plan. Use loads that a person like you lifts, and follow the coach's target when you understand it. Special for you: you also play basketball on Sundays and log it, you change your mind about lifts all the time, and in week 2 you rebuild the whole plan."
+ }
+]
