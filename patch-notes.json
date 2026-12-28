@@ -1,4 +1,5 @@
 [
+  ["1.389.10", "2026-12-28", "fix: Conditioning takes a dumbbell, kettlebell or barbell weight only from your own sets of that same exercise, and shows it in pounds if you use pounds."],
   ["1.389.9", "2026-12-28", "fix: Hybrid starts your runs short and easy again after a break of 2 weeks or more, and builds up from there."],
   ["1.389.8", "2026-12-28", "Lifetime totals, session counts and badges now keep the sets of your earlier blocks."],
   ["1.389.7", "2026-12-28", "Review: next week's loads now show kg, lb or pin, in the unit you picked."],
