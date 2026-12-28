@@ -113,7 +113,7 @@ window.GN_ASK = (msg, btns) => { const d = document.createElement("div"), o = do
   btns.forEach(([l, f], i) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn sm" + (i ? " alt" : ""); b.textContent = l; b.onclick = () => { if (Date.now() - at < 450) return; d.remove(); f(); }; o.append(b); }); return d; };
 window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
   const eq = num(tv) === num(cur.load), sp = hs && cur.split ? String(cur.split).split("/").map(num) : null, pl = v => v.map(p).join(" / "); if (eq && !(sp && sp.join() !== hs.join())) return false;
-  const was = eq ? pl(sp) : cur.load ? f(cur.load) : "", now = eq ? pl(hs) : f(tv), n = k + 1, open = setEl.classList.contains("sopen"), go = v => { setEl._pick = v; setEl.querySelector("[data-a=save]").click(); };
+  const was = eq ? pl(sp) : +cur.load ? f(cur.load) : "", now = eq ? pl(hs) : f(tv), n = k + 1, open = setEl.classList.contains("sopen"), go = v => { setEl._pick = v; setEl.querySelector("[data-a=save]").click(); };
   setEl.querySelector(".oddask")?.remove(); setEl.classList.add("sopen");
   const d = window.GN_ASK(was ? `Set ${n} is saved with ${was}. Change it to ${now}?` : `Set ${n} is saved without a load. Add ${now}?`, [[(was ? "Change to " : "Add ") + now, () => go("new")],
     [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
