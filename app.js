@@ -10593,7 +10593,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
