@@ -321,12 +321,15 @@ window.GN_TT = A => {
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
   const gDays = () => cRows().filter(r => r[1] === "Conditioning").map(r => r[0]).sort();
+  const gKnown = () => D().cardio === null || cRows().length > 0 || D().cdAt > 0;   // an unread Cardio tab is not a break
   // Rulebook C8: 84 days or more without a session is a restart, so week 1 is the week of the first session after it. The saved start stays.
-  const gStart = () => { let from = G().start, last = from; for (const d of [...gDays().filter(d => d > from), iso(today0())]) { if (daysBetween(last, d) >= 84) from = iso(monOf(day0(d))); last = d; } return from; };
+  let gMemo = {};
+  const gStart = () => { const s = G().start, t = iso(today0()); if (!s || !gKnown()) return s; const ds = gDays().filter(d => d > s && d <= t), k = s + t + ds; if (gMemo.k === k) return gMemo.v;
+    let from = s, last = s; for (const d of [...ds, t]) { if (daysBetween(last, d) >= 84) from = iso(monOf(day0(d))); last = d; } gMemo = { k, v: from }; return from; };
   // the days off before the first session of week w since `from`; in this week, before today when there is none yet
   function gGap(from, w) {
-    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop(), d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
-    return last && d ? daysBetween(last, d) : 0;
+    const a = iso(dAdd(day0(from), (w - 1) * 7)), b = iso(dAdd(day0(from), w * 7)), t = iso(today0()), ds = gDays().filter(d => d >= from && d <= t), last = ds.filter(d => d < a).pop() || from, d = ds.find(d => d >= a && d < b) || (t >= a && t < b ? t : "");
+    return d && gKnown() ? daysBetween(last, d) : 0;
   }
   const gBack = () => !!G().start && gGap(gStart(), gWeek()) >= 14;   // the week of a return: no Hard session, no benchmark
   const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(gStart(), iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
@@ -350,12 +353,11 @@ window.GN_TT = A => {
     return out;
   }
   function grindLvl() {   // one step a week (3.3): +1 round, then rest -5 s, then load +2.5-5%, then harder scaling; every 4th week holds
-    const g = G(), start = gStart(), again = start !== g.start, lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, again ? {} : g.lv), wk = gWeek(), F = foundWeeks();
+    const g = G(), start = gStart(), again = start !== g.start, was = g.bk && g.bk.s === start ? g.bk : again ? {} : g, lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, was.lv), wk = gWeek(), F = foundWeeks();
     const down = (o, n) => { for (; n > 0; n--) { const k = ["sc", "load", "rest", "r"].find(k => o[k] > 0); if (k) o[k]--; } return o; }, steps = w => { const d = start ? gGap(start, w) : 0; return d >= 28 ? 2 : d >= 14 ? 1 : 0; };   // Rulebook C8
-    let ev = again ? 0 : g.ev || 0, kept = null;
-    for (let w = ev + 1; w < wk; w++) {
-      const off = steps(w); if (off) { kept = kept || { lv: { ...lv }, ev }; ev = w; down(lv, off); continue; }
-      ev = w;
+    let ev = was.ev || 0, side = again || was === g.bk;   // from the first break on, the level lives in bk: lv and ev stay as they were before it
+    for (let w = ev + 1; w < wk; w++) { ev = w;
+      const off = steps(w); if (off) { side = true; down(lv, off); continue; }
       if (w % 4 === 0) continue;                                                   // hold week
       const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(start), (w - 1) * 7)) && x.d < iso(dAdd(day0(start), w * 7)) && x.plan);
       if (!ss.length) continue;                                                     // a week with no sessions holds
@@ -369,8 +371,7 @@ window.GN_TT = A => {
       else if (lv.load < 4 && w > F && s0.st.some(k => MV[k][5] && MV[k][5] !== "mach" && MV[k][5] !== "bar")) lv.load++;
       else if (w > F && s0.st.some(k => MV[k][7] && allowed(MV[k][7]))) lv.sc++;
     }
-    kept = kept || { lv: { ...lv }, ev };   // from the first break on, the level comes from the log on each draw: the saved level never goes down for time off
-    if (!again && kept.ev > (g.ev || 0)) { g.lv = kept.lv; g.ev = kept.ev; save(); }
+    if (ev > (was.ev || 0) && D().cdAt >= +monOf(today0())) { const o = { lv: { ...lv }, ev }; if (side) g.bk = { s: start, ...o }; else Object.assign(g, o); save(); }   // only when the Cardio tab was read this week: an old copy misses sessions of another phone
     return down(lv, steps(wk));
   }
   // a session for week wk, session n of the week. Foundations: 30/30 or EMOM, Moderate, 20-25 min (8 weeks for a slow start)
