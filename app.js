@@ -405,7 +405,7 @@ async function rowsCheck() {
     if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
     if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
       const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
-      if (!moves.has(b.q)) moves.set(b.q, {}); sib.forEach((id, i) => moves.get(b.q)[id] = hits[i] ?? 0); continue; }
+      if (hits.length <= sib.length) { if (!moves.has(b.q)) moves.set(b.q, {}); sib.forEach((id, i) => moves.get(b.q)[id] = hits[i] ?? 0); continue; } }   // more rows than this rename names: which one is not known, so it waits
     if (hits.length !== 1) throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
     if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = hits[0];
   }
@@ -687,7 +687,8 @@ function digest() {
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
-  if (window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey)) { const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
+  const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
+    const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
     const plain = v[16]; if (!plain) continue;
@@ -1146,7 +1147,7 @@ function queueOnto(d, since) {
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], c0 = colIdx(g[3]), K = ROWKEY[tab], key = q.k?.[tab + "!" + g[4]]; let r0 = +g[4];
-    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (nm[r0 - K[0]] !== key && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
+    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
       const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
@@ -3612,9 +3613,9 @@ async function setEx(x, v) {
 }
 async function setMods(x, on) {
   const nn = modsName(x.name, on); if (nn === x.name) return;
-  const v = D.log[x.r - 5]; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
+  const v = D.log[x.r - 5], id = "Log!" + x.r, key = n => ({ [id]: keyJoin([x.week, x.day, n]) }), ren = { k: key(x.name), q: { kn: key(nn) } }; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
   digest(); if (route === "train") render(); modsDrawer();
-  await enqueue([{ range: `Log!C${x.r}`, values: [[textSafe(nn)]] }   /* SH8: names read back from the sheet can start with = */]);
+  await enqueue([{ range: `Log!C${x.r}`, values: [[textSafe(nn)]] }   /* SH8: names read back from the sheet can start with = */], null, ren);   // a badge that waits finds its row by the old name, as a rename does
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
@@ -7844,7 +7845,7 @@ document.addEventListener("click", async ev => {
     const key = n => normQ(n).replace(/ /g, ""), same = key(c.name) && [...libList(), ...altList(), ...catList()].find(z => key(z.name) === key(c.name));   // case, spacing and hyphens only: "Curl 2" and "Prone Y raise" are their own lifts
     if (same) { pick.custom = null; return choose(same.name, same.cred); }
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
-    await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
+    await ensureLibrary(c.name, c.cred); if (!pick) return; pick.custom = null; return choose(c.name, c.cred);
   }
   if (b.dataset.pick) { const e = [...libList(), ...altList(), ...catList()].find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
   if (b.closest("[data-pf=sets]")) { pick.sets = +b.dataset.v; pick.ssWith = $("pSS")?.value || ""; return drawPicker(); }
@@ -7867,7 +7868,7 @@ function foldSwap(box, html) {
 }
 document.addEventListener("input", ev => { if (ev.target.id === "pSearch" && pick) { pick.q = ev.target.value; foldSwap($("plist"), plistHTML()); } });
 function choose(name, cred) {
-  if (pick.mode === "swap") { const x = pick.x; closePicker(); return swapTo(x, name, cred); }
+  if (pick.mode === "swap") { const x = rows.find(y => y.r === pick.x.r) || pick.x; closePicker(); return swapTo(x, name, cred); }
   if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
   pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
 }
