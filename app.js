@@ -4176,7 +4176,7 @@ function setLine(x, k) {
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
   const extra = [partTxt(s.part), rp && `+${rp} rest-pause`, s.v && s.v !== "str" && esc(varLabel(s.v))].filter(Boolean).join(", ");
-  const keys = ["0", "1", "2", "3", "4+", ...(strOK(x) || s.v === "str" ? ["M"] : [])].map(q => `<i${q === (rir === "Max" ? "M" : rir.slice(4)) ? ' class="on"' : ""}>${q}</i>`).join("");
+  const on = rir === "Max" ? "M" : rir.slice(4), keys = [...new Set(["0", "1", "2", "3", "4+", ...(strOK(x) && !old70() ? ["M"] : []), ...(on ? [on] : [])])].map(q => `<i${q === on ? ' class="on"' : ""}>${q}</i>`).join("");
   return `<button type="button" class="fsl${txt.replace(/ (kg|lb)/, "").length > 8 ? " wd" : ""}" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<u>${keys}</u><small>${extra}</small></button>`;
 }
 function card(x, i) {
