@@ -1214,6 +1214,7 @@ async function loadAll(maySkip) {
     return "same";
   }
   layoutP = null; await ensureGrid();
+  const own = ls.get(BIG_KEY, null) || (localStorage.getItem("gl.cacheIdb") ? await bigGet() : null);   // the phone's own copy, also in coach view
   await colAdders(); const s1 = set1Done();
   const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
@@ -1224,11 +1225,11 @@ async function loadAll(maySkip) {
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
-  const was = D && D.sid === cvSid() ? D : {}, own = cvKeep || D;
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, cv: from !== sid, at: Date.now(), s1 };
+  const was = D && D.sid === cvSid() ? D : {};
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
-  if (own && !own.cv && !D.cv && !saving.size && blkOther(own, D)) marksDrop();   // a set on its way to the queue is not in D yet
+  if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
@@ -10528,11 +10529,11 @@ async function loadBlocks(look) {
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
 function marksDrop() { for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k); }
-/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: not one logged set of the copy on this phone (a) is in the sheet just read (b).
-   shortcut: a block with no logged set cannot be told from the next one; compare the plan too if that is seen */
+/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: the copy on this phone (a) has sets of earlier days, and not one of their times (Log AV) is in the sheet just read (b).
+   shortcut: a block with sets of today only is not compared, because two devices in one session write over each other's times; compare the plan too if that is seen */
 function blkOther(a, b) {
-  const [was, now] = [a, b].map(d => (d.log || []).map(parseRow).filter(loggedSets));
-  return was.length > 0 && !was.some(o => now.some(n => n.at && o.at ? n.at === o.at : n.week === o.week && n.day === o.day && n.plain === o.plain));
+  const [was, now] = [a, b].map(l => (l || []).map(v => String((v || [])[47] || "")).filter(Boolean)), day = isoDay(new Date()), old = was.filter(t => t < day);
+  return old.length > 0 && !old.some(t => now.includes(t));
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
