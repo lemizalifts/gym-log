@@ -4688,7 +4688,7 @@ function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || loadOut(x)));
-const sLoad = (x, z) => num(z.load) ?? num(x.load);
+const sLoad = (x, z) => num(z.load) ?? num(x._ld != null ? loadOut(x) : x.load);
 /* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
    stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
    so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
@@ -4782,7 +4782,7 @@ const saving = new Map();   // row object -> { n: saves in flight, sid, base: re
 function rowNow(x, o) {
   if (rows.includes(x) || CV() || o.sid !== settings.sheetId) return;
   const ys = rows.filter(y => y.week === x.week && y.day === x.day && y.name === x.name), y = ys.length === 1 ? ys[0] : ys.find(y => y.r === x.r); if (!y) return;
-  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, at: x.at || y.at, vr: x.vr, ex: x.ex };
+  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, _hs: x._hs, _ld: x._ld, _ldS: x._ldS, at: x.at || y.at, vr: x.vr, ex: x.ex };
   for (const k in x) delete x[k]; Object.assign(x, y, keep); x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
