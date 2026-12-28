@@ -20,7 +20,8 @@ const run = (id, conclusion, status = "completed", of = id) => ({ id, status, co
 const pr = (sha, head, merged_at, number, body = null) => [{ merge_commit_sha: sha, head: { sha: head }, merged_at, number, title: "t", body }], runs = (...r) => ({ check_runs: r });
 // One merged 10:00, Two merged 11:00; run 22 began 10:30, after One was merged
 const good = () => ({ "actions/workflows/deploy.yml/runs": { workflow_runs: [{ head_sha: c0 }] }, [`commits/${c1}/pulls`]: pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11), [`commits/${c2}/pulls`]: pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12),
-  "commits/h1aaaaaaa/check-runs": runs(run(11, "success")), "commits/h2aaaaaaa/check-runs": runs(run(22, "success")), "actions/runs/11": { created_at: "2026-01-01T09:30:00Z" }, "actions/runs/22": { created_at: "2026-01-01T10:30:00Z" } });
+  "commits/h1aaaaaaa/check-runs": runs(run(11, "success")), "commits/h2aaaaaaa/check-runs": runs(run(22, "success")), "actions/runs/11": { created_at: "2026-01-01T09:30:00Z" }, "actions/runs/22": { created_at: "2026-01-01T10:30:00Z" },
+  "pulls/11/files": [{ filename: "README.md" }], "pulls/12/files": [{ filename: "README.md" }], "issues/12/comments": [] });
 const gate = (change = {}, down = 0, SHA = "") => { fs.writeFileSync(db, JSON.stringify({ down, api: { ...good(), ...change } }));
   const r = spawnSync(process.execPath, [GATE], { cwd: d, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, R: "o/r", WAIT: "0", BASE: "", SHA }, encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
 const H1 = "commits/h1aaaaaaa/check-runs", H2 = "commits/h2aaaaaaa/check-runs", early = { "actions/runs/22": { created_at: "2026-01-01T09:45:00Z" } };
@@ -52,6 +53,10 @@ const lateLink = { turns: [[], [], [], pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z
 r = gate({ [`commits/${c1}/pulls`]: lateLink }); check("GitHub links a merge late: goes", r.code === 0 && !/no pull request/.test(r.out), r);
 r = gate({ ...red, [`commits/${c1}/pulls`]: lateLink }); check("a red merge that is linked late is still red", r.code === 1 && /One.*Break-it is failure/.test(r.out), r);
 r = gate({ ...red, [`commits/${c1}/pulls`]: [] }); check("a merge that is never linked stops the release", r.code === 1 && /no usable answer/.test(r.out), r);
+const code = { "pulls/12/files": [{ filename: "app.css" }] }, STACKS = "Stacks: astack a | mstack b | pstack+ponytail loaded 2026-01-01T08:00Z, first edit 2026-01-01T08:05Z, c | gstack in the review", review = { "issues/12/comments": [{ id: 1, user: { login: "lemizalifts" }, body: "REVIEW h2aaaaaaa VERIFIED data:no sheet:no look:no\ngstack: 0 findings, 0 open. The Stacks line is true." }] };
+r = gate(code); check("code merged by hand without the proof of the four stacks: stop", r.code === 1 && /FAIL .*Two.*Stacks line.*no separate review/.test(r.out), r);
+r = gate({ ...code, ...review, ...two(STACKS) }); check("with the proof: goes", r.code === 0, r);
+r = gate({ ...code, [`commits/${c2}/pulls`]: [{ ...pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12)[0], title: "Revert \"One\"" }] }); check("a revert needs no proof", r.code === 0, r);
 r = gate({}, 3); check("GitHub fails three times: tries again, then goes", r.code === 0, r);
 r = gate({}, 99); check("GitHub never answers: stop, and it says why", r.code === 1 && /no usable answer.*502/.test(r.out), r);
 const wf = f => fs.readFileSync(path.join(ROOT, ".github/workflows", f), "utf8"), dep = wf("deploy.yml");

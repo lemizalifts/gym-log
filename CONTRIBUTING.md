@@ -15,7 +15,11 @@ Kyle set these rules on 22 Dec 2026, after one day of bug hunts found more than 
 6. A tested and reviewed pull request merges by itself (`.github/workflows/merge.yml`, rules in `tools/merge-gate.js`). It needs:
    - `test`, `secrets`, `coach-replay` and `break-it` green on the exact head;
    - a comment that only gives the reviewer's result and starts with `REVIEW <full sha of the head> VERIFIED data:no sheet:no look:no` (or `look:yes`); a review with a fault is `REVIEW <full sha> CONCERN`, and it must be the newest comment of our account: any later comment stops the merge until a new review;
-   - in the pull request text, on a line of its own, `Kyle's yes: <link>` or `Safe fix: tools/test/cases/<file>.js`.
+   - in the pull request text, on a line of its own, `Kyle's yes: <link>` or `Safe fix: tools/test/cases/<file>.js`;
+   - for a code change, the proof of the four stacks (`tools/stacks.js`; the method is `00-GLOBAL-GOVERNANCE/standards/four-stacks.md` in the-company), also for a merge by hand, because the release stops without it. A revert needs none:
+     - in the pull request text, on one line: `Stacks: astack <notes read, new fact or none> | mstack <the test, red then green> | pstack+ponytail loaded <2026-12-28T10:00Z>, first edit <2026-12-28T10:05Z>, <playbook and smallest choice> | gstack in the review`;
+     - in the review, on a line of its own: `gstack: <N> findings, 0 open. The Stacks line is true.`;
+     - the check `red-green` green when a root `.js` file changed: a test that you add or edit fails on the old code and passes on the new code. When no test can fail first, the pull request says `No red test: <reason>` and the review says `No red test: agreed, <reason>`.
 
    The lock holds a change to code that writes saved data or the sheet, and a change to these rules. It cannot see each number that the app saves later, so the reviewer writes `data:yes` or `sheet:yes` when the change alters what is saved. The lead looks at a held change and merges it by hand; saved data and the sheet layout only after Kyle's own yes. The label `hold` stops one pull request. An open issue with the label `merge-stop` stops them all.
 

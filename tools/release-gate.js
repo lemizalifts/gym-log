@@ -5,9 +5,11 @@
    whose Break-it is green and began after that merge releases it (break-it.yml excuses only a fault that is live, so not
    the fault of a stopped change). After a Break-it that is not green (red, or running again) it must also say "Repairs #N" or "Reverts #N" in its title or text:
    each pull request gets another random sample, so a green one alone does not prove that the fault is gone.
+   It also stops a merged pull request without the proof of the four stacks (tools/stacks.js), so a merge by hand has no side
+   door. To release: add the missing part to that pull request, then start Deploy again. A revert needs no proof.
    Never waits for a Break-it that still runs: it holds the lock that an undo needs.
    Run: R=<owner/repo> [BASE=<commit>] [SHA=<commit>] node tools/release-gate.js   (needs gh; WAIT=0 makes the pauses short) */
-const { execFileSync } = require("child_process"), R = process.env.R, SLOW = process.env.WAIT === "0" ? 0.001 : 1;
+const { execFileSync } = require("child_process"), STACKS = require("./stacks.js"), R = process.env.R, SLOW = process.env.WAIT === "0" ? 0.001 : 1;
 const run = (c, a) => execFileSync(c, a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26, timeout: 60000 });
 const lines = (...a) => run("git", a).split("\n").filter(Boolean), sleep = s => new Promise(r => setTimeout(r, s * 1000 * SLOW));
 // an empty or failed answer is asked again after 5, 10, 20, 40 and 60 s; then the release stops
@@ -19,6 +21,10 @@ const api = async (what, ok = () => true, none) => { let why, empty = 0; for (co
 // filter=all: with the default, a red one that was run again and then cancelled is not in the answer
 const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
   .filter(x => x.app.slug === "github-actions" && !["skipped", "cancelled"].includes(x.conclusion)).sort((a, b) => b.id - a.id)[0];
+const all = async what => { const list = []; let k = 1, more; do list.push(...(more = await api(`${what}?per_page=100&page=${k++}`, Array.isArray))); while (more.length === 100); return list; };
+const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`)).map(f => f.filename); if (!STACKS.isCode(files)) return "";
+  const { check_runs } = await api(`commits/${pr.head.sha}/check-runs?check_name=red-green&filter=all&per_page=100`, v => Array.isArray(v.check_runs));
+  return STACKS.judge({ title: pr.title, body: pr.body, comments: await all(`issues/${pr.number}/comments`), sha: pr.head.sha, files, redGreen: STACKS.newest(check_runs, "red-green") }).map(m => m.why).join("; "); };
 (async () => {
   const sha = lines("rev-parse", process.env.SHA || "HEAD")[0];
   const base = process.env.BASE || (await api("actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1", v => v.workflow_runs && v.workflow_runs[0])).workflow_runs[0].head_sha;
@@ -29,6 +35,7 @@ const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=
     // GitHub can link a fresh merge late: a title that names its pull request gets every try
     const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), /\(#\d+\)$/.test(title) ? undefined : [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
+    const miss = pr ? await stacks(pr) : ""; if (miss) { bad++; console.log(`FAIL ${name}: ${miss}`); continue; }
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
     const why = !pr ? "no pull request" : !b ? `no Break-it ran on ${pr.head.sha.slice(0, 7)}` : `Break-it is ${b.conclusion || b.status} on ${pr.head.sha.slice(0, 7)}`;

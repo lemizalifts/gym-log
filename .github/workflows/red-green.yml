@@ -1,0 +1,39 @@
+# The proof of "test first" (Kyle 28 Dec, tools/stacks.js): a test that the pull request adds or edits must fail on the old
+# code and pass on the new code. The script comes from main. No Claude, no cost. The label "red-green" starts it again.
+name: Red-green
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+permissions:
+  contents: read
+jobs:
+  red-green:
+    if: ${{ !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'red-green') }}
+    concurrency:
+      group: red-green-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false, ref: "${{ github.event.pull_request.head.sha }}" }
+      - id: need
+        env: { SHA: "${{ github.event.pull_request.head.sha }}" }
+        run: |
+          git diff --no-renames --name-only "$(git merge-base "$SHA" origin/main)" "$SHA" > "$RUNNER_TEMP/files"
+          if grep -E '^[^/]+\.js$' "$RUNNER_TEMP/files" | grep -qvE '^(config|sw)\.js$'; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "No app code changed: no red test is needed." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.need.outputs.go == 'yes'
+        with: { node-version: 22 }
+      - uses: ./.github/actions/browser
+        if: steps.need.outputs.go == 'yes'
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
+      - name: The changed tests on the old code and on the new code
+        if: steps.need.outputs.go == 'yes'
+        env: { SHA: "${{ github.event.pull_request.head.sha }}", NOSWEEP: "1" }
+        run: |
+          git show origin/main:.github/claude/first-check.sh > "$RUNNER_TEMP/first-check.sh"
+          out=$(bash "$RUNNER_TEMP/first-check.sh" "$SHA" "$RUNNER_TEMP/fc"); echo "$out"
+          cat "$RUNNER_TEMP/fc/redgreen.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -qE '^tests=[0-9]+ red=[1-9]' <<< "$out"
