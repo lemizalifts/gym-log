@@ -10,12 +10,17 @@ const drain = h => until(h, "!saving.size && !queue.length", 15000), cells = (h,
 const rowOf = (h, n) => h.ev(`(rows.find(x => x.added && x.plain === ${JSON.stringify(n)}) || {}).r || 0`), tail = (h, r) => cells(h, r).slice(44).join("|");
 const add = (h, n) => h.ev(`addExercise(${JSON.stringify(n)}, 3, "8-12", "1-2").then(() => 1)`), addNow = async (h, n) => { await add(h, n); await drain(h); return rowOf(h, n); };
 const offAdd = async (h, n) => { await h.ev(`void addExercise(${JSON.stringify(n)}, 3, "8-12", "1-2")`); await until(h, `rows.some(x => x.added && x.plain === ${JSON.stringify(n)})`, 15000); await h.page.waitForTimeout(400); };
-const show = async (h, n) => { await h.ev(`(x => { curEx = slideIx(dayRows(week, day), x); trMore.add(x.r); trTools.add(x.r); render(); return 1; })(rows.find(x => x.added && x.plain === ${JSON.stringify(n)}))`); await h.page.waitForTimeout(400); };
+const show = async (h, n, r) => { await h.ev(`(x => { curEx = slideIx(dayRows(week, day), x); trMore.add(x.r); trTools.add(x.r); render(); return 1; })(rows.find(x => x.added && x.plain === ${JSON.stringify(n)} && (!${r || 0} || x.r === ${r || 0})))`); await h.page.waitForTimeout(400); };
 const C = n => `.card:has(.h2btn:text-is("${n}")) `;
-const remove = async (h, n) => { await show(h, n); const b = C(n) + "[data-a=remove]"; await h.page.click(b); await h.page.waitForTimeout(700); await h.page.click(b); await h.page.waitForTimeout(400); };
-const logSet = async (h, n, kg, reps) => { await show(h, n); const s = C(n) + '.set[data-k="0"] '; await h.page.fill(C(n) + "[data-a=load]", String(kg)); await h.page.fill(s + "[data-a=reps]", String(reps)); await h.page.click(s + '.rir button[data-v="2"]'); await h.page.click(s + "[data-a=save]"); await h.page.waitForTimeout(400); };
+const remove = async (h, n, r) => { await show(h, n, r); const b = r ? `.card[data-r="${r}"] [data-a=remove]` : C(n) + "[data-a=remove]"; await h.page.click(b); await h.page.waitForTimeout(700); await h.page.click(b); await h.page.waitForTimeout(400); };
+const logSet = async (h, n, kg, reps, k = 0) => { await show(h, n); const s = C(n) + `.set[data-k="${k}"] `; await h.page.fill(C(n) + "[data-a=load]", String(kg)); await h.page.fill(s + "[data-a=reps]", String(reps)); await h.page.click(s + '.rir button[data-v="2"]'); await h.page.click(s + "[data-a=save]"); await h.page.waitForTimeout(400); };
+// the next write that holds txt never reaches the sheet ("before"), or reaches it and its answer is lost ("after"); then there is no signal
+const lose = async (h, txt, how) => { let done = 0; await h.page.route("**/values:batchUpdate*", rt => { const q = rt.request(); if (done || !(q.postData() || "").includes(txt)) return rt.fallback(); done = 1; if (how === "after") h.sheet.handle("POST", q.url(), q.postData()); h.state.mode = "offline"; return rt.abort(); }); };
+const back = async h => { h.state.mode = "ok"; await h.ev("void flush(), 1"); await drain(h); await h.page.waitForTimeout(1200); };
+// phone A adds Hack squat with 80 x 6 and no signal; phone B has Leg curl with 40 x 11 in the same row
+const clash = async on => { const a = await on(), b = await on(a.sheet); a.state.mode = "offline"; await offAdd(a, "Hack squat"); await logSet(a, "Hack squat", 80, 6); await addNow(b, "Leg curl"); await logSet(b, "Leg curl", 40, 11); await drain(b); return [a, b]; };
 // what the added rows of the sheet hold: lift, reps and load of set 1
-const added = h => (h.sheet.read("Log!A5:AV700") || []).filter(v => /\(added\)/.test(v[2] || "") || (!v[2] && v[8])).map(v => [v[26] || v[2] || "no name", v[8] || "", v[29] || ""].join()).sort().join(" ");
+const added = h => (h.sheet.read("Log!A5:AV700") || []).filter(v => /\(added\)/.test(v[2] || "") || (!v[2] && v[8])).map(v => [v[26] || v[2] || "no name", v[8] || "", v[29] || "", ...(v[10] ? [v[10]] : [])].join()).sort().join(" ");
 const end = async (name, hs) => { const e = hs.flatMap(h => h.errs).slice(0, 3); check(name + ": no error in the page", !e.length, e); for (const h of hs) await h.browser.close(); };
 const job = async (name, f) => { const hs = []; try { await f(async s => { const h = await start(s); hs.push(h); return h; }); } catch (e) { check(name + ": the steps ran", false, String(e).slice(0, 400)); } await end(name, hs); };
 
@@ -52,4 +57,21 @@ const job = async (name, f) => { const hs = []; try { await f(async s => { const
     const a = await on(), r = await addNow(a, "Hack squat"), b = await on(a.sheet); a.state.mode = "offline"; await remove(a, "Hack squat");
     await remove(b, "Hack squat"); await drain(b); const r2 = await addNow(b, "Leg curl"); await logSet(b, "Leg curl", 40, 11); await drain(b); check("start: another lift has the row now", r2 === r, [r, r2]);
     a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); await drain(a); check("a removal that waited does not erase the new lift", added(a) === "Leg curl,11,40", added(a)); });
+  // from the attack reviews
+  await Promise.all([
+    job("the same lift twice", async on => {
+      const h = await on(), r = await addNow(h, "Hack squat"); await logSet(h, "Hack squat", 80, 6); await drain(h); await addNow(h, "Hack squat"); await h.page.waitForTimeout(300); check("start: two rows of one lift", added(h) === "Hack squat,, Hack squat,6,80", added(h));
+      await lose(h, '"values":[["","","","","",""]]', "after"); await remove(h, "Hack squat", r + 1); await h.page.waitForTimeout(600); await back(h); check("the empty one is removed, its answer is lost: the one with the set stays", added(h) === "Hack squat,6,80", added(h)); }),
+    job("a superset whose partner is removed", async on => {
+      const a = await on(), b = await on(a.sheet); a.state.mode = "offline"; await offAdd(a, "Hack squat"); await a.ev(`void addExercise("Cable fly", 3, "8-12", "1-2", [], ${await rowOf(a, "Hack squat")})`); await until(a, 'rows.some(x => x.added && x.plain === "Cable fly")', 15000); await a.page.waitForTimeout(400); await remove(a, "Cable fly"); await logSet(a, "Hack squat", 80, 6);
+      await addNow(b, "Leg curl"); await logSet(b, "Leg curl", 40, 11); await drain(b); await back(a); check("two waiting lifts do not get into one row", added(a) === "Hack squat,6,80 Leg curl,11,40", added(a)); }),
+    job("signal lost after the move", async on => {
+      const [a] = await clash(on); await lose(a, "Hack squat", "before"); a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); await logSet(a, "Hack squat", 80, 5, 1); await back(a); check("the next set goes to its own lift", added(a) === "Hack squat,6,80,5 Leg curl,11,40", added(a)); }),
+  ]);
+  await Promise.all([
+    job("removed after the move", async on => { const [a] = await clash(on); await lose(a, "Hack squat", "before"); a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); await remove(a, "Hack squat"); await back(a); check("the removal finds the moved lift", added(a) === "Leg curl,11,40", added(a)); }),
+    job("a badge from the other phone", async on => { const a = await on(), r = await addNow(a, "Hack squat"); a.state.mode = "offline"; await remove(a, "Hack squat"); a.sheet.write(`Log!C${r}`, [["Hack squat [DS] (added)"]], "RAW"); await back(a); check("the lift is removed", added(a) === "", added(a)); }),
+  ]);
+  await job("two windows", async on => { const [a] = await clash(on), p2 = await a.page.context().newPage(); await p2.goto("http://gn.test/#train"); await p2.waitForTimeout(2500); const w = { page: p2, sheet: a.sheet, state: a.state, ev: s => p2.evaluate(x => window.__ev(x), s) };
+    await lose(a, "Hack squat", "after"); a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); a.state.mode = "ok"; await w.ev("void flush(), 1"); await drain(w); await p2.waitForTimeout(1200); await back(a); check("one window moved the lift, the other sends it: it is not doubled", added(a) === "Hack squat,6,80 Leg curl,11,40", added(a)); });
 })();
