@@ -10510,6 +10510,7 @@ async function loadBlocks(look) {
   // look (a full load): the sheet's own tab names say which blocks exist. The settings can miss one (settings lost on a
   // new phone with no App settings tab, or the answer to "Start the next block" lost), and its records were then never read.
   if (look) try { for (const z of (await layoutRead()).sheets || []) { const k = +(String(z.properties.title).match(/^Block (\d+) Log$/) || [])[1]; if (k > 0 && !known[k]) known[k] = {}; } } catch (_) {}
+  if (cvSid() !== sid) return;   // the reads below would go to the other sheet
   const found = new Set(Object.keys(known).map(Number).filter(n => !(settings.blocks || {})[n] && n > last));
   const want = Object.keys(known).map(Number).filter(n => n > 0 && !(D.hist || []).some(b => b.n === n)); if (!want.length) return;
   const got = [];

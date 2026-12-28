@@ -27,6 +27,10 @@ const { FakeSheet } = require("../monkey-sheet.js"), seed = () => JSON.parse(fs.
   check("back in the own sheet the own earlier block is there, not the one of the lifter", v + "" === "1," + v[1] + ",1" && mine + "" === "true", [v, mine]);
   await h.ev("(D.hist = [], Promise.all([loadBlocks(true), loadBlocks(true)]).then(() => 1))"); const ns = await h.ev("D.hist.map(b => b.n)");
   check("two slow reads store an earlier block once", ns + "" === "1", ns);
+  // own sheet, then the lifter while the tab names are read, then the own sheet again: the read of the block went to the lifter's sheet
+  const aba = await h.ev(`(async () => { const f = window.fetch, me = ls.get("gl.cview", null), w = ms => new Promise(r => setTimeout(r, ms)); D.hist = []; layoutP = null; window.fetch = async (u, ...a) => { const s = decodeURIComponent(String(u.url || u)), r = await f(u, ...a); if (!s.includes("${ID}") && !/Block 1|values/.test(s)) await w(600); if (s.includes("${ID}")) await w(1500); return r; };
+    const p = loadBlocks(true); await w(200); ls.set("gl.cview", { id: "${ID}", name: "Lifter", who: "Lifter", at: Date.now() }); const there = cvSid() === "${ID}"; await w(1000); ls.del("gl.cview"); await p; window.fetch = f; return [there, CV() ? 1 : 0, D.hist.filter(b => JSON.stringify(b.log[0]).includes("200")).length]; })()`);
+  check("own sheet, lifter, own sheet: the lifter's block does not stay in the own data", aba + "" === "true,0,0", aba);
   // the data on the screen is of another sheet than the one in the settings (left coach view offline): one read, no endless repeat
   const reads = await h.ev(`(async () => { let n = 0; const f = window.fetch, sid = D.sid; window.fetch = (u, ...a) => { if (/Cardio!/.test(decodeURIComponent(String(u.url || u)))) n++; return f(u, ...a); }; D.sid = "${ID}"; loadCardio(); await new Promise(r => setTimeout(r, 9000)); window.fetch = f; D.sid = sid; return n; })()`);
   check("a mismatch of sheets does not repeat the read without end", reads <= 2, reads);
