@@ -420,16 +420,20 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   /* An added lift takes the first free row that this phone knows, but another phone can have a lift there by the time the write goes out.
-     Then this write and the later ones of that row move to a row that is free on both. What a removed lift left in the row is emptied by a
+     Then this write and the later ones of that row move to a row that is free on both, or to the row that has this lift already (the same
+     lift added on the other phone, or sent by a second window of the app). What a removed lift left in the row is emptied by a
      request of its own: in the waiting write, a second send (its answer was lost) would empty what another phone saved on this lift. */
   async function addPlace(q, queue, moved) {
     let v; try { [v] = await G.getRanges([`Log!A${G.ADD0}:AV${G.ADDN}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return true; }   // 400: a sheet with fewer columns
     if (!v) throw { code: "offline" };
     const row = r => v[r - G.ADD0] || [], any = (r, a, b) => row(r).slice(a, b).some(c => String(c ?? "") !== ""), sets = r => [8, 10, 12, 14, 16].some(c => any(r, c, c + 1)), txt = c => String(c ?? "").replace(/^'/, "");
-    const at = a => q.data.find(w => new RegExp(`^Log!${a}${q.add}(:|$)`).test(w.range)).values[0], me = at("A"), r = q.add;
+    const at = a => q.data.find(w => new RegExp(`^Log!${a}${q.add}(:|$)`).test(w.range)).values[0], me = at("A"), nm = at("AA")[0], r = q.add;
+    const own = r => txt(row(r)[0]) === txt(me[0]) && txt(row(r)[1]) === txt(me[1]) && (txt(row(r)[2]) === txt(me[2]) || txt(row(r)[26]) === txt(nm));
+    if (own(r)) return true;
     if (any(r, 0, 3)) {
-      if (txt(row(r)[0]) === txt(me[0]) && txt(row(r)[1]) === txt(me[1]) && (txt(row(r)[2]) === txt(me[2]) || txt(row(r)[26]) === txt(at("AA")[0]))) return true;   // this lift is in the sheet already
-      let n = G.ADD0; while (n <= G.ADDN && (any(n, 0, 3) || sets(n) || String(G.D.log[n - 5]?.[0] ?? ""))) n++;
+      const log = G.D.log, used = n => String(log[n - 5]?.[0] ?? "") !== "" || queue.some(z => z.data.some(w => new RegExp(`^Log![A-Z]+${n}(:|$)`).test(w.range)));
+      let n = G.ADD0; while (n <= G.ADDN && (used(n) || !own(n))) n++;
+      if (n > G.ADDN) { n = G.ADD0; while (n <= G.ADDN && (used(n) || any(n, 0, 3) || sets(n))) n++; }
       if (n > G.ADDN) throw { code: "moved", own: "moved", q, msg: "The sheet has no free rows for added exercises. Your exercise is kept on this phone." };
       const id = k => k === "Log!" + r ? "Log!" + n : k, cell = new RegExp(`^(Log![A-Z]+)${r}(?:(:[A-Z]+)${r})?$`);
       for (const z of queue.slice(queue.indexOf(q))) {
@@ -437,7 +441,9 @@ window.GN_PT = G => {
         for (const f of ["k", "kn"]) if (z[f]) z[f] = Object.fromEntries(Object.entries(z[f]).map(([k, x]) => [id(k), k === "_n" ? x.map(id) : x]));
         if (z.u?.r === r) z.u.r = n; if (z.add === r) z.add = n;
       }
-      moved();
+      log[n - 5] = log[r - 5]; log[r - 5] = row(r); G.ls.set("gl.cache", G.D);
+      G.rows.forEach(x => { if (x.r === r) x.r = n; }); document.querySelectorAll(`#view .card[data-r="${r}"]`).forEach(c => { c.dataset.r = n; });
+      moved(); if (own(n)) return true;
     }
     if (!sets(q.add) && (any(q.add, 7, 20) || any(q.add, 29, 48))) await G.api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [["H", "T", 13], ["AD", "AV", 19]].map(([a, b, n]) => ({ range: `Log!${a}${q.add}:${b}${q.add}`, values: [Array(n).fill("")] })) }, 20000);
     return true;

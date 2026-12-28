@@ -90,23 +90,6 @@ function orderOf(A) {
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
 
-/* The sheet was read again and its Log rows changed places (sorted on a PC, a lift added above). A Train card on the page knows its lift by
-   its place in the list, so a typed set went to the lift that now has that place. This gives each card its own lift again. A lift that is
-   no longer in that session (deleted, or swapped on another device): its card goes, so the set never counts for another lift.
-   -> true when something moved. Also: drafts of an older version, kept by row number, get the key of their lift. */
-window.GN_FOLLOW = (old, rows, ls, key) => {
-  const l = ls.get("gl.loaddraft", null), d = ls.get("gl.tdraft", null), num = m => Object.keys(m || {}).some(k => +k), byLift = m => Object.fromEntries(Object.entries(m).flatMap(([k, v]) => { const x = +k && rows.find(y => y.r === +k); return !+k ? [[k, v]] : x ? [[key(x), v]] : []; }));
-  if (key && num(l)) ls.set("gl.loaddraft", byLift(l)); if (key && num(d?.r)) ls.set("gl.tdraft", { ...d, r: byLift(d.r) });
-  const lift = x => [x.week, x.day, x.plain].join("|"), full = x => lift(x) + "|" + x.name, to = new Map();
-  if (old.every((x, k) => rows[k]?.r === x.r && full(rows[k]) === full(x))) return false;
-  const group = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return m; };
-  for (const f of [lift, full]) { const a = group(old, f), b = group(rows, f);   // lift: only a badge changed. The same lift twice in a session: the first stays the first
-    a.forEach((l, k) => { const n = b.get(k) || []; l.forEach((x, j) => { const y = l.length === n.length ? n[j] : n.find(z => z.r === x.r); if (y) to.set(x, y); }); }); }
-  document.querySelectorAll("#view .card[data-i]").forEach(c => { const y = to.get(old[c.dataset.i]), i = rows.indexOf(y), b = c.querySelector("[id^=ld]"), t = c.querySelector("label[for^=ld]"); if (!y) return c.remove();
-    c.dataset.r = y.r; for (const e of [c, ...c.querySelectorAll("[data-i]")]) e.dataset.i = i; if (b) b.id = "ld" + i; if (t) t.htmlFor = "ld" + i; });
-  return r => { const x = old.find(y => y.r === r); return x && to.get(x); };   // old row number -> the lift now
-};
-
 /* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
    dust at the edges only, in about half a second. Nothing flashes and nothing falls. The effect plays on a copy laid over the
    card (clipped to the part of it on screen), and the app removes the real card at once, so the next card fades in under the
@@ -140,4 +123,21 @@ window.GN_CRUMBLE = (c) => {
       if (k < 1) requestAnimationFrame(step); else s.remove(); };
     requestAnimationFrame(step);
   };
+};
+
+/* The sheet was read again and its Log rows changed places (sorted on a PC, a lift added above). A Train card on the page knows its lift by
+   its place in the list, so a typed set went to the lift that now has that place. This gives each card its own lift again. A lift that is
+   no longer in that session (deleted, or swapped on another device): its card goes, so the set never counts for another lift.
+   -> true when something moved. Also: drafts of an older version, kept by row number, get the key of their lift. */
+window.GN_FOLLOW = (old, rows, ls, key) => {
+  const l = ls.get("gl.loaddraft", null), d = ls.get("gl.tdraft", null), num = m => Object.keys(m || {}).some(k => +k), byLift = m => Object.fromEntries(Object.entries(m).flatMap(([k, v]) => { const x = +k && rows.find(y => y.r === +k); return !+k ? [[k, v]] : x ? [[key(x), v]] : []; }));
+  if (key && num(l)) ls.set("gl.loaddraft", byLift(l)); if (key && num(d?.r)) ls.set("gl.tdraft", { ...d, r: byLift(d.r) });
+  const lift = x => [x.week, x.day, x.plain].join("|"), full = x => lift(x) + "|" + x.name, to = new Map();
+  if (old.every((x, k) => rows[k]?.r === x.r && full(rows[k]) === full(x))) return false;
+  const group = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return m; };
+  for (const f of [lift, full]) { const a = group(old, f), b = group(rows, f);   // lift: only a badge changed. The same lift twice in a session: the first stays the first
+    a.forEach((l, k) => { const n = b.get(k) || []; l.forEach((x, j) => { const y = l.length === n.length ? n[j] : n.find(z => z.r === x.r); if (y) to.set(x, y); }); }); }
+  document.querySelectorAll("#view .card[data-i]").forEach(c => { const y = to.get(old[c.dataset.i]), i = rows.indexOf(y), b = c.querySelector("[id^=ld]"), t = c.querySelector("label[for^=ld]"); if (!y) return c.remove();
+    c.dataset.r = y.r; for (const e of [c, ...c.querySelectorAll("[data-i]")]) e.dataset.i = i; if (b) b.id = "ld" + i; if (t) t.htmlFor = "ld" + i; });
+  return r => { const x = old.find(y => y.r === r); return x && to.get(x); };   // old row number -> the lift now
 };

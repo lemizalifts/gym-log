@@ -397,7 +397,9 @@ async function rowsCheck() {
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
-    if (b.q.rm && hits.length !== 1) { moves.set(b.q, { [b.id]: 0 }); continue; }   // a removed lift that is not in the sheet any more: its row can hold another lift now
+    if (b.q.rm) {   // rm: how many rows this phone had with that name. An empty row = removed already. With two rows of one lift, the name does not say which
+      if (stripTags(now[b.id]) === stripTags(b.key)) { b.q.k[b.id] = now[b.id]; continue; }   // only its badge changed
+      if (now[b.id] === "" || hits.length !== 1 || b.q.rm > 1) { moves.set(b.q, { [b.id]: 0 }); continue; } }
     { const [w1, ...a1] = b.key.split("|"), [w2, ...a2] = now[b.id].split("|"); if (!hits.length && tab === "Log" && a1[0] && a1.join("|") === a2.join("|") && names().has(now[b.id]))   // only the week is another one, and it is a week of the plan: a pause moved the row (FR7)
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(a1[1] || "")} is in week ${w2} of your sheet now, not in week ${w1}: the plan was paused, or its weeks were changed. Your sets are kept on this phone. Remove the pause or change the week back, then try again.` }; }
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
@@ -439,7 +441,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}) } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -7065,8 +7067,8 @@ document.addEventListener("click", async ev => {
   if (a === "remove") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
-    const fx = !reduceMotion && window.GN_CRUMBLE?.(cardEl), r = x.r, k = { ["Log!" + r]: keyJoin(D.log[r - 5].slice(0, 3)) }; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
-    enqueue([{ range: `Log!A${r}:F${r}`, values: [Array(6).fill("")] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AV${r}`, values: [Array(19).fill("")] }], 0, { k, q: { rm: 1 } });
+    const fx = !reduceMotion && window.GN_CRUMBLE?.(cardEl), r = x.r, nm = v => keyJoin((v || []).slice(0, 3)), k = nm(D.log[r - 5]), rm = D.log.filter(v => nm(v) === k).length; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
+    enqueue([{ range: `Log!A${r}:F${r}`, values: [Array(6).fill("")] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AV${r}`, values: [Array(19).fill("")] }], 0, { k: { ["Log!" + r]: k }, q: { rm } });
     return;
   }
   if (a === "setmore") return setFx(x, true, () => setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)));
