@@ -419,6 +419,29 @@ window.GN_PT = G => {
     if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
     awBack(q, sv); return false;
   }
+  /* An added lift takes the first free row that this phone knows, but another phone can have a lift there by the time the write goes out.
+     Then this write and the later ones of that row move to a row that is free on both. What a removed lift left in the row is emptied by a
+     request of its own: in the waiting write, a second send (its answer was lost) would empty what another phone saved on this lift. */
+  async function addPlace(q, queue, moved) {
+    let v; try { [v] = await G.getRanges([`Log!A${G.ADD0}:AV${G.ADDN}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return true; }   // 400: a sheet with fewer columns
+    if (!v) throw { code: "offline" };
+    const row = r => v[r - G.ADD0] || [], any = (r, a, b) => row(r).slice(a, b).some(c => String(c ?? "") !== ""), sets = r => [8, 10, 12, 14, 16].some(c => any(r, c, c + 1)), txt = c => String(c ?? "").replace(/^'/, "");
+    const at = a => q.data.find(w => new RegExp(`^Log!${a}${q.add}(:|$)`).test(w.range)).values[0], me = at("A"), r = q.add;
+    if (any(r, 0, 3)) {
+      if (txt(row(r)[0]) === txt(me[0]) && txt(row(r)[1]) === txt(me[1]) && (txt(row(r)[2]) === txt(me[2]) || txt(row(r)[26]) === txt(at("AA")[0]))) return true;   // this lift is in the sheet already
+      let n = G.ADD0; while (n <= G.ADDN && (any(n, 0, 3) || sets(n) || String(G.D.log[n - 5]?.[0] ?? ""))) n++;
+      if (n > G.ADDN) throw { code: "moved", own: "moved", q, msg: "The sheet has no free rows for added exercises. Your exercise is kept on this phone." };
+      const id = k => k === "Log!" + r ? "Log!" + n : k, cell = new RegExp(`^(Log![A-Z]+)${r}(?:(:[A-Z]+)${r})?$`);
+      for (const z of queue.slice(queue.indexOf(q))) {
+        z.data.forEach(w => { w.range = w.range.replace(cell, (_, a, b) => a + n + (b ? b + n : "")); });
+        for (const f of ["k", "kn"]) if (z[f]) z[f] = Object.fromEntries(Object.entries(z[f]).map(([k, x]) => [id(k), k === "_n" ? x.map(id) : x]));
+        if (z.u?.r === r) z.u.r = n; if (z.add === r) z.add = n;
+      }
+      moved();
+    }
+    if (!sets(q.add) && (any(q.add, 7, 20) || any(q.add, 29, 48))) await G.api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [["H", "T", 13], ["AD", "AV", 19]].map(([a, b, n]) => ({ range: `Log!${a}${q.add}:${b}${q.add}`, values: [Array(n).fill("")] })) }, 20000);
+    return true;
+  }
   const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
   // a set from another phone can land in a row of the Return week just before or after this write empties it: the row gets its lift back
   const awLate = q => { const old = q.aw.old || {}, ids = Object.keys(old); if (ids.length) for (const ms of [0, 4000]) setTimeout(async () => { try {
@@ -632,5 +655,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, addPlace, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };
