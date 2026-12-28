@@ -10825,10 +10825,13 @@ function sportWait() {
   if (!hasGoal("sport")) return 0;
   let s = settings.sport; const t = today0();
   if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
-  const b = isoDay(addD(new Date(s.start + "T00:00:00"), -28));
-  if ((D && D.cardio || []).some(r => r && r[0] >= b && r[3] === "hard")) return 0;   // used to Hard work, or a Hard session logged since
+  // Rulebook C8: 84 days or more between two logged sessions is a new start, 28 or more hold Hard work for a week
+  const at = d => new Date(d + "T00:00:00"), days = (a, b) => Math.round((at(b) - at(a)) / dayMs), log = (D && D.cardio || []).filter(r => r && r[0]), now = isoDay(t); let from = s.start, back = 0, last = "";
+  for (const d of [...log.map(r => r[0]).filter(d => d <= now).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
+  const b = isoDay(addD(at(from), -28));
+  if (log.some(r => r[0] >= b && r[3] === "hard")) return back;   // used to Hard work, or a Hard session logged since
   const slow = ageNow() >= 60 || bmi30() || settings.exp === "start";
-  return Math.max(0, (slow ? 8 : 4) - Math.floor(Math.round((t - new Date(s.start + "T00:00:00")) / dayMs) / 7));
+  return Math.max(back, (slow ? 8 : 4) - Math.floor(days(from, now) / 7));
 }
 
 /* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
