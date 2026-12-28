@@ -15,6 +15,10 @@ const { open, check, until, rested } = require("../lib.js");
   check("block 2, no weight logged yet: weight and calories stay", after + "" === before + "", [before, after]);
   await h.ev("(setTodayWeight(83), 1)"); await until(h, "!saving.size && !queue.length", 15000);
   check("the first weight of block 2 counts", await h.ev("bwNow()") === 83, await h.ev("bwNow()"));
+  await h.ev(`(() => { const i = dailyIndexFor(today0()); setTodayWeight(185); D.daily[i][8] = ""; return 1; })()`);
+  check("a wrong weight that is cleared again leaves nothing behind", await h.ev("bwNow()") === 85, await h.ev("bwNow()"));
+  const typed = await h.ev(`(() => { const t = D.targets.find(v => String(v[0]).trim() === "Start bodyweight"), w = t[1]; t[1] = "78"; const n = bwNow(); t[1] = w; return [n, bwNow()]; })()`);
+  check("a Start bodyweight typed in the sheet after the new block counts", typed + "" === "78,85", typed);
   // the new block starts next Monday: a weight of today has no row in the Daily tab yet
   const early = await h.ev(`(() => { const st = start, d = D.daily, r = [], lb = JSON.stringify(settings.lastBlock); start = addD(today0(), 7); D.daily = []; setTodayWeight(80); r.push(dailyIndexFor(today0()) < 0, bwNow(), JSON.stringify(settings.lastBlock) === lb); start = st; D.daily = d; return r; })()`);
   check("a weight entered before the new block starts counts", early[0] && early[1] === 80, early); check("and leaves the record of the last block alone, which another phone can have newer", early[2]);

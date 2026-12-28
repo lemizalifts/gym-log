@@ -19,10 +19,14 @@ const { FakeSheet } = require("../monkey-sheet.js"), seed = () => JSON.parse(fs.
   check("a slow answer from the own sheet does not land in the lifter's data", mix + "" === "false,false", mix);
   const cell = () => other.read("Targets!A1:B40").find(r => /Calorie target, now/.test(r[0]))[1];
   check("the calorie target is the lifter's own, on the screen and in the sheet", +await h.ev("tgt('Calorie target, now')") === 2900 && +cell() === 2900, [await h.ev("tgt('Calorie target, now')"), cell()]);
+  const cw = await h.ev("(() => { const a = JSON.stringify([settings.weight, settings.bwLast]); setTodayWeight(60); return [a, JSON.stringify([settings.weight, settings.bwLast])]; })()");
+  check("a weight typed in coach view is not the coach's own", cw[0] === cw[1], cw);
   await h.ev("cvExit().then(() => 1)"); await until(h, "!CV() && D && D.sid === cvSid()", 15000); await until(h, "(D.hist || []).length", 12000); await h.page.waitForTimeout(500);
   const v = await h.ev("[(D.hist || []).length, hrows.length, ((ls.get('gl.cache', {}) || {}).hist || []).length]");
   const mine = await h.ev("(D.hist || []).map(b => JSON.stringify(b.log[0]).includes('77'))");
   check("back in the own sheet the own earlier block is there, not the one of the lifter", v + "" === "1," + v[1] + ",1" && mine + "" === "true", [v, mine]);
+  await h.ev("(D.hist = [], Promise.all([loadBlocks(true), loadBlocks(true)]).then(() => 1))"); const ns = await h.ev("D.hist.map(b => b.n)");
+  check("two slow reads store an earlier block once", ns + "" === "1", ns);
   // the data on the screen is of another sheet than the one in the settings (left coach view offline): one read, no endless repeat
   const reads = await h.ev(`(async () => { let n = 0; const f = window.fetch, sid = D.sid; window.fetch = (u, ...a) => { if (/Cardio!/.test(decodeURIComponent(String(u.url || u)))) n++; return f(u, ...a); }; D.sid = "${ID}"; loadCardio(); await new Promise(r => setTimeout(r, 9000)); window.fetch = f; D.sid = sid; return n; })()`);
   check("a mismatch of sheets does not repeat the read without end", reads <= 2, reads);
