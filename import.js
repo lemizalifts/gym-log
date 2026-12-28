@@ -211,8 +211,8 @@ function exportData() {
   return { app: "Gym Nut", version: CFG.version, exported: new Date().toISOString(), sheetId: settings.sheetId, phone: keep, sheetCopy: G_.D, waitingChanges: G_.queue };
 }
 async function exportAll() {
-  let miss = "";   // loadStr keeps an empty list when its read fails, so an empty list is read again here
-  if (G_.D && G_.D.str !== null && !(G_.D.str || []).length && !G_.PRACTICE) try { await strRead(); await loadStr(); } catch (_) { miss = "The Strength log tab could not be read, so this file has no Strength sets. Sets that you saved there are still in your sheet.\n"; }
+  let miss = "";   // loadStr keeps an empty list when its read fails, so an empty list is read again here; no answer in 8 s = failed
+  if (G_.D && G_.D.str !== null && !(G_.D.str || []).length && !G_.PRACTICE) try { await Promise.race([strRead().then(r => loadStr().then(() => { if (r && r.rows.length && !(G_.D.str || []).length) throw 0; })), new Promise((_, no) => setTimeout(no, 8000))]); } catch (_) { miss = "The Strength log tab could not be read, so this file has no Strength sets. Sets that you saved there are still in your sheet.\n"; }
   const ff = await loadFflate(), en = t => ff.strToU8(t);
   const z = ff.zipSync({ "sets-strong-format.csv": en(setsCsv()), "daily.csv": en(G_.D ? dailyCsv() : ""), "gym-nut-everything.json": en(JSON.stringify(exportData(), null, 1)),
     "README.txt": en("Gym Nut export, " + isoOf(new Date()) + ".\nsets-strong-format.csv: every logged set, in the layout Strong uses (Hevy and others import it).\ndaily.csv: one row a day of this block. The days of an earlier block are in its Block 1 Daily, Block 2 Daily ... tab in your sheet.\ngym-nut-everything.json: settings, notes and marks kept on the phone, and the copy of your sheet.\n" + miss + "Your Google Sheet keeps the full record.\n") });
