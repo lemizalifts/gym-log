@@ -19,7 +19,7 @@ g diff --no-renames "$BASE" "$SHA" > "$OUT/pr.diff"
 g diff --no-renames --name-only "$BASE" "$SHA" > "$OUT/files.txt"
 { echo "| Test file | Before the fix | With the fix | Reading |"; echo "|---|---|---|---|"; } > "$OUT/redgreen.md"
 n=0; red=0; bad=0
-for f in $(g diff --no-renames --name-only --diff-filter=AM "$BASE" "$SHA" -- tools/test/cases | grep '\.js$' | head -12); do
+for f in $(g diff --no-renames --name-only --diff-filter=AM "$BASE" "$SHA" -- tools/test/cases | grep '\.js$' | head "-${MAX:-12}"); do
   t=$(basename "$f" .js); n=$((n + 1))
   (cd "$OUT/base" && timeout 240 node "$f" > "$OUT/res/$t-base.txt" 2>&1) &
   (cd "$OUT/fix" && timeout 240 node "$f" > "$OUT/res/$t-fix.txt" 2>&1; echo $? > "$OUT/res/$t-fix.rc"); wait
@@ -27,9 +27,13 @@ for f in $(g diff --no-renames --name-only --diff-filter=AM "$BASE" "$SHA" -- to
   bp=$(c PASS base); bf=$(c FAIL base); fp=$(c PASS fix); ff=$(c FAIL fix)
   rc=$(cat "$OUT/res/$t-fix.rc")
   if [ "$ff" -gt 0 ] || [ "$fp" -eq 0 ] || [ "$rc" != 0 ]; then r="NOT GREEN with the fix (exit code $rc)"; bad=$((bad + 1))
-  elif [ "$bf" -gt 0 ] || [ "$bp" -lt "$fp" ]; then r="red before, green with the fix"; red=$((red + 1))
+  elif [ "$bf" -gt 0 ] || [ "$bp" -lt "$fp" ]; then r="red before, green with the fix"
+    # one failure can be chance: it must fail again
+    (cd "$OUT/base" && timeout 240 node "$f" > "$OUT/res/$t-again.txt" 2>&1)
+    if [ "$(c FAIL again)" -gt 0 ] || [ "$(c PASS again)" -lt "$fp" ]; then red=$((red + 1)); else r="red before only once, so it proves nothing"; fi
   else r="passes before the fix too: it proves nothing about this change"; fi
   echo "| $t.js | $bp pass, $bf fail | $fp pass, $ff fail | $r |" >> "$OUT/redgreen.md"
+  [ -n "${NOSWEEP:-}" ] && [ "$red" -gt 0 ] && break   # one is enough for the check red-green
 done
 all=$(g diff --no-renames --name-only --diff-filter=AM "$BASE" "$SHA" -- tools/test/cases | grep -c '\.js$')
 [ "$all" -gt "$n" ] && echo "| ($((all - n)) more) | not run | not run | Only the first $n test files were run. |" >> "$OUT/redgreen.md"

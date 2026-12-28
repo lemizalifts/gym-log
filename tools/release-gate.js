@@ -22,7 +22,8 @@ const api = async (what, ok = () => true, none) => { let why, empty = 0; for (co
 const breakIt = async head => (await api(`commits/${head}/check-runs?check_name=break-it&filter=all&per_page=100`, v => Array.isArray(v.check_runs))).check_runs
   .filter(x => x.app.slug === "github-actions" && !["skipped", "cancelled"].includes(x.conclusion)).sort((a, b) => b.id - a.id)[0];
 const all = async what => { const list = []; let k = 1, more; do list.push(...(more = await api(`${what}?per_page=100&page=${k++}`, Array.isArray))); while (more.length === 100); return list; };
-const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`)).flatMap(f => [f.filename, f.previous_filename || f.filename]); if (!STACKS.isCode(files)) return "";
+const stacks = async pr => { if (STACKS.undo(pr.title, pr.body || "")) return "";   // first, so that a failed read cannot stop an undo
+  const files = (await all(`pulls/${pr.number}/files`)).flatMap(f => [f.filename, f.previous_filename || f.filename]); if (!STACKS.isCode(files)) return "";
   const { check_runs } = await api(`commits/${pr.head.sha}/check-runs?check_name=red-green&filter=all&per_page=100`, v => Array.isArray(v.check_runs));
   return STACKS.judge({ title: pr.title, body: pr.body, comments: await all(`issues/${pr.number}/comments`), sha: pr.head.sha, files, redGreen: STACKS.newest(check_runs, "red-green") }).map(m => m.why).join("; "); };
 (async () => {
@@ -30,12 +31,12 @@ const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`
   const base = process.env.BASE || (await api("actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1", v => v.workflow_runs && v.workflow_runs[0])).workflow_runs[0].head_sha;
   run("git", ["merge-base", "--is-ancestor", base, sha]);
   const own = lines("log", "--first-parent", "--format=%H%x09%ae%x09%ct%x09%s", `${base}..${sha}`).map(l => l.split("\t")).filter(([, mail, , s]) => !(/github-actions\[bot\]@/.test(mail) && s.startsWith("chore(version):")));
-  const names = (l, n) => new RegExp(`\\b(repairs|reverts)\\s+(${R})?#${n}\\b`, "i").test(l.words), later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
+  const names = (l, n) => new RegExp(`\\b(repairs|reverts)\\s+(${R})?#${n}\\b`, "i").test(l.words), takesBack = (l, n, c) => new RegExp(`^(repairs|reverts)\\s+(${R})?#${n}\\b`, "im").test(l.words) || c.startsWith((/^This reverts commit ([0-9a-f]{7,40})/m.exec(l.words) || [])[1] || "none"), later = []; let bad = 0;   // newest first; later = the green pull requests seen so far: when their Break-it began, and their words
   for (const [c, , secs, title] of own) {
     // GitHub can link a fresh merge late: a title that names its pull request gets every try
     const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), /\(#\d+\)$/.test(title) ? undefined : [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
-    const miss = pr ? await stacks(pr) : ""; if (miss && !later.some(l => names(l, pr.number))) {   // a change that is taken back or repaired later needs no late proof
+    const miss = pr ? await stacks(pr) : ""; if (miss && !later.some(l => takesBack(l, pr.number, c))) {   // a change that is taken back or repaired later needs no late proof
       bad++; console.log(`FAIL ${name}: ${miss}. To release: add it to #${pr.number} and start Deploy again, or merge a pull request that says "Reverts #${pr.number}".`); continue; }
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
