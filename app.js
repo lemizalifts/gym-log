@@ -4566,7 +4566,7 @@ function applyMode0() {
     // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
     x.sets = dlSets(x, x.setsBase, g);
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
-  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
+  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x) && !x.added) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
@@ -7670,7 +7670,7 @@ async function setPlain(x, plain, note) {
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
 async function swapTo(x, name, cred, how) {
-  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => goEx(slideIx(dayRows(week, day), x), false), i: rows.indexOf(x), n: loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
@@ -7801,7 +7801,7 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   const used = new Set(D.log.map((v, i) => (v && v[0] !== undefined && v[0] !== "") ? i + 5 : 0));
   let r = ADD0; while (r <= ADDN && used.has(r)) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
-  if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain && loggedSets(y)), x = ys.find(y => y.r === from.r) || ys[0]; if (!x) return;   // the rest of the sets of this lift goes to the new one
+  if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
     const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0; }
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {

@@ -119,7 +119,7 @@ window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
     [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
   ["input", "click"].forEach(t => setEl.closest(".card").addEventListener(t, e => d.contains(e.target) || d.remove(), true)); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
 window.GN_SWAPASK = ({ open, i, n, a, b, haptic, go }) => {
-  const c = document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; if (!c) return false; if (!c.offsetParent) open();
+  const f = () => document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; let c = f(); if (!c?.offsetParent) { open(); c = f(); } if (!c) return true;
   c.querySelector(".swapask")?.remove();
   const d = window.GN_ASK(`You saved ${one ? "1 set" : n + " sets"} of ${a}. What do you want to do?`, [[`Keep ${one ? "it" : "them"}, do the rest as ${b}`, () => go(+c.dataset.i, "rest")], [`${one ? "It was" : "They were"} ${b} already`, () => go(+c.dataset.i, "all")], ["Cancel", () => {}]]);
   d.classList.add("swapask"); c.querySelector(".ch").after(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
