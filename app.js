@@ -725,16 +725,17 @@ const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["som
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
 
 function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
-  settings.weight = w; saveSettings(); if (!D) return;
-  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
+  if (CV()) return; const i = D ? dailyIndexFor(today0()) : -1, out = i < 0 || i >= D.daily.length;
+  settings.weight = w; if (out) settings.bwLast = [w, num(tgt("Start bodyweight"))]; saveSettings(); if (out) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D);
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
   const ws = []; (D?.daily || []).forEach((r, i) => { const v = bwKg(r && r[8]); if (v != null && v >= BW_KG[0] && v <= BW_KG[1]) ws.push([i, v]); });   // a typo kept in the sheet (8, 800, 9999 or -5 kg) does not move the targets
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
-  return num(tgt("Start bodyweight")) || num(settings.weight) || null;
+  return bw0() || num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
+const bw0 = () => { const b = settings.bwLast; return !CV() && b && b[1] === num(tgt("Start bodyweight")) ? num(b[0]) : null; };   // [last known weight, "Start bodyweight" at that time], for a new block with no weight yet: a start weight typed later wins
 /* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
    Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
    came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
@@ -953,7 +954,7 @@ function calMark(from, to) {
 function nutriApply() {
   if (!D || !D.targets) return null;
   if (settings.kitchenPlan && !settings.kitchenLink && !CV()) { settings.kitchenLink = 1; saveSettings(); }   // tells the Kitchen that this app reads its number
-  const n = settings.nutri === "auto" ? nutriPlan() : null, w = [], send = () => { ls.set("gl.cache", D); if (!w.length) return;   // several changes in a row go out as one write
+  const n = nutriAuto() && !CV() ? nutriPlan() : null, w = [], send = () => { ls.set("gl.cache", D); if (!w.length) return;   // several changes in a row go out as one write
     nutriApply.q = Object.assign(nutriApply.q || {}, Object.fromEntries(w.map(x => [x.range, x])));
     clearTimeout(nutriApply.t); nutriApply.t = setTimeout(() => { const q = Object.values(nutriApply.q || {}); nutriApply.q = {}; if (q.length) enqueue(q); }, 600); };
   const put = (row, v) => { if (!row) return null; const r = D.targets[row - 1] || (D.targets[row - 1] = []); while (r.length < 2) r.push(""); if (num(r[1]) === v) return null; r[1] = String(v); return { range: `Targets!B${row}`, values: [[v]] }; };
@@ -1223,11 +1224,9 @@ async function loadAll(maySkip) {
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
-  const cardioWas = D ? D.cardio : undefined, strWas = D && D.sid === cvSid() ? D.str : undefined, histWas = D ? D.hist : undefined;
+  const was = D && D.sid === cvSid() ? D : {};
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
-  if (cardioWas !== undefined) D.cardio = cardioWas;
-  if (strWas !== undefined) D.str = strWas;
-  if (histWas) D.hist = histWas;
+  for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
@@ -5981,7 +5980,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ bwNow, tgt, pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -8583,7 +8582,7 @@ function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) retu
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
 function bwAt(i, none = 77) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = wAvg(j) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
-  return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || none;
+  return bw0() || num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || none;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
    part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
@@ -10508,11 +10507,12 @@ function histRowsOf() {
 // "10 Dec 26" or "10 Dec 2026" (the Daily tab's date column as shown) -> Date
 function parseDayText(t) { const m = String(t || "").trim().match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{2}|\d{4})$/); if (!m) return null; const mi = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; if (mi < 0 || mi % 1) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, mi, +m[1]); }
 async function loadBlocks(look) {
-  if (!settings.sheetId || !D) return;
+  if (!settings.sheetId || !D) return; const sid = cvSid();
   const known = Object.assign({}, settings.blocks), last = (settings.lastBlock || {}).n || 0; for (let k = 1; k <= last; k++) known[k] = known[k] || {};
   // look (a full load): the sheet's own tab names say which blocks exist. The settings can miss one (settings lost on a
   // new phone with no App settings tab, or the answer to "Start the next block" lost), and its records were then never read.
   if (look) try { for (const z of (await layoutRead()).sheets || []) { const k = +(String(z.properties.title).match(/^Block (\d+) Log$/) || [])[1]; if (k > 0 && !known[k]) known[k] = {}; } } catch (_) {}
+  if (cvSid() !== sid) return;   // the reads below would go to the other sheet
   const found = new Set(Object.keys(known).map(Number).filter(n => !(settings.blocks || {})[n] && n > last));
   const want = Object.keys(known).map(Number).filter(n => n > 0 && !(D.hist || []).some(b => b.n === n)); if (!want.length) return;
   const got = [];
@@ -10526,8 +10526,8 @@ async function loadBlocks(look) {
       got.push({ n, start: st, log: (log || []).map(v => (v || []).some((c, k) => k >= 8 && k <= 17 && k % 2 === 0 && String(c ?? "") !== "") ? v : []) });
     } catch (_) {}   // no tab (deleted or renamed): that block is left out
   }));
-  if (!got.length) return;
-  D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
+  if (!got.length || (D.sid || sid) !== sid) return;
+  D.hist = [...(D.hist || []), ...got.filter(g => !(D.hist || []).some(b => b.n === g.n))].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
@@ -10553,7 +10553,7 @@ function nbFinish(p) {
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
   for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
-  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
+  delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
   const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;
@@ -10595,7 +10595,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  const sid = cvSid(), other = () => (D.sid || sid) !== sid, again = () => D.sid === cvSid() ? loadCardio1() : undefined;   // coach view opened or closed during the read: the answer belongs to the other person
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return again(); D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; if (other()) return again(); cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
