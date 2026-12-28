@@ -1,1 +1,0 @@
-The app asks before it saves a set without a load, and before the load of a saved set changes.
