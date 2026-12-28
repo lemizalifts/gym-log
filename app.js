@@ -681,7 +681,7 @@ function parseRow(v, i) {
 }
 let rowsFar = 0, digD = null, digTeen = "";   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return; const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
+  if (!D) return; blkMarks(); const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
   biasCache = null; cdCache = null; recMemo = null;
   if (old.length) trDraftTake();
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
@@ -10527,6 +10527,14 @@ async function loadBlocks(look) {
   if (!got.length) return;
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
+/* These marks name a week and a day, or a row, so they fit one block of one sheet (gl.blk). A lower block number is an older window of the app: the marks stay.
+   shortcut: sets logged in the new block before the settings are read lose their session clock; read the settings first if that is seen */
+function blkMarks(now) {
+  const id = settings.sheetId, n = (settings.lastBlock || {}).n || 0, was = ls.get("gl.blk", null);
+  if (!now && (!id || (D.sid || id) !== id || (was && was[0] === id && was[1] >= n))) return;
+  if (now || was) for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k);
+  ls.set("gl.blk", [id, n]);
+}
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
 /* Me › Week 1 start: a typing slip in the year (1926, 2062, 2100) moved the whole block decades away with no word */
@@ -10545,13 +10553,13 @@ function startDateErr(v) {
    a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
 function nbFinish(p) {
   settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
-  for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.nbPending"]) ls.del(k);
+  ls.del("gl.nbPending");
   /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
      into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
-  for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
   delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
+  blkMarks(true);
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
   const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;

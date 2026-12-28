@@ -88,6 +88,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     await wait(h, 3000);
     check("B3 setup: the first load made a copy", S.backups.length === 1, S.backups.length);
     S.backups.push({ id: "older", name: "Gym Nut backup 2026-12-09", createdTime: "2026-12-09T09:00:00.000Z", src: "x", tabs: JSON.parse(JSON.stringify(S.backups[0].tabs)) });
+    await h.ev(`(ls.set("gl.fin", { "1|D1": 1 }), 1)`);
     S.gone = true;   // the person deleted the sheet
     await h.ev(`enqueue([{ range: "Daily!I20", values: [["80.1"]] }])`); await wait(h, 800);   // typed after the sheet was lost
     await h.ev("refresh(true).catch(() => {})"); await wait(h, 2500);
@@ -99,6 +100,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     await tap(h, "#banner [data-act=bakuse]"); await wait(h, 4000);
     check("B3 a new sheet is made from the copy, and the copy stays", S.restored.length === 1 && S.backups.filter(b => b.src === "x").length === 2 && (S.restored[0] || {}).from === S.backups.find(b => b.src === "x" && b.createdTime.startsWith("2026-12-16")).id && ((S.restored[0] || {}).appProperties || {}).gn === "log", S.restored);
     check("B3 the app now uses the new sheet", (await h.ev("settings.sheetId")) === "restored1" && (await h.ev("rows[0] && rows[0].s[0].reps")) == "9", [await h.ev("settings.sheetId"), await h.ev("rows[0] && JSON.stringify(rows[0].s[0])")]);
+    check("B3 a copy of the same block: the finished session stays finished", (await h.ev(`ls.get("gl.fin", {})["1|D1"]`)) === 1);
     check("B3 the change that waited on the phone is in the new sheet", (S.get("Daily!I20:I20")[0] || [])[0] === "80.1" && (await h.ev("queue.length")) === 0, [S.get("Daily!I20:I20"), await h.ev("queue.length")]);
     check("B3 the lost-sheet message is gone", !/cannot open|backup copy/i.test(await banner(h)), await banner(h));
     check("B3 no page errors", !h.errs.length, h.errs.slice(0, 3));
@@ -194,6 +196,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     const said = []; h.page.on("dialog", d => { said.push(d.message()); d.accept().catch(() => {}); });
     await wait(h, 3000); await h.ev("nbCheck()"); await wait(h, 1500);
     await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 4500);
+    await h.ev(`(ls.set("gl.fin", { "1|D1": 1 }), 1)`);
     S.gone = true;
     await h.ev(`enqueue([{ range: "Log!H5:J5", values: [["60", "5", "0"]] }])`); await wait(h, 800);   // a set of the NEW block, typed after the sheet was lost
     await h.ev("refresh(true).catch(() => {})"); await wait(h, 2500);
@@ -202,6 +205,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     const row = (S.get("Log!H5:J5")[0] || []).join(",");
     check("R3 setup: the restored sheet holds the old block", (await h.ev("settings.sheetId")) === "restored1" && (S.get("Log!C5:C5")[0] || [])[0] !== "Bench press", [await h.ev("settings.sheetId"), S.get("Log!C5:C5")]);
     check("R3 the old block's logged set is not written over", row === "50,9,1", row);
+    check("R3 a finished session of the new block is not finished in the old one", !(await h.ev(`ls.get("gl.fin", {})["1|D1"]`)));
     check("R3 the change is parked, not deleted, and the message says so", (await h.ev("parkedHere().length")) === 1 && (await h.ev("queue.length")) === 0 && /another block/i.test(said.at(-1)), [await h.ev("parkedHere().length"), await h.ev("queue.length"), said]);
     check("R3 the phone no longer says a block is archived that the restored sheet does not hold", !(await h.ev("settings.lastBlock")), await h.ev("JSON.stringify(settings.lastBlock || null)"));
     // R7: "Send again" for a change of another block asks first; with No the sheet and the parked change stay as they are

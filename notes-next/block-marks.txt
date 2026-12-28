@@ -1,0 +1,1 @@
+After "Start the next block", your other phone starts the new block clean too: no session already finished, no skipped boxes from the old one.

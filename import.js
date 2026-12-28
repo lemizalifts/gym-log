@@ -629,6 +629,7 @@ async function bakUse(id, day) {
     if (parked().length !== pk.length) { pickBanner("This phone's storage is full, so the app cannot keep the changes that wait. Free some storage, then try again."); return; }
     settings.sheetId = nid; if (rs) settings.revSets = rs; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
     for (const k of Object.keys(settings.blocks || {})) if (+k > last) delete settings.blocks[k];
+    if (same) ls.set("gl.blk", [nid, (settings.lastBlock || {}).n || 0]);   // the same block: the marks on the phone still fit (blkMarks)
     const keep = G_.queue.filter(it => !mv.includes(it)); G_.queue.length = 0; G_.queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
     saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = ""; bn.dataset.kind = "";
     await refresh(true); await flush();
