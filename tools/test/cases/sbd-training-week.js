@@ -26,7 +26,7 @@ const S = "Barbell squat", labels = h => h.ev(`(() => { const d = document.creat
   check("a wrong saved date changes no load", await h.ev(`["zz", "21/12/2026", { a: 1 }, 9e9, null].every(d => { settings.pl.ease.squat = { d, pick: "y" }; return plEase({ key: "squat" }, 2) === 1; })`)); await end(h);
   // the last week of an earlier block: its days stay together and stay out of week 1 of this block
   const SEED = require("../seed.json"), fill = (v, l) => { while (v.length < 47) v.push(""); v[2] = v[26] = S; v[7] = v[29] = l; v[5] = "2"; v[8] = "5"; v[9] = "1"; return v; };
-  const mut = D => { D.targets.find(r => String(r[0]).startsWith("Week 1 start"))[1] = "2027-03-08"; D.hist = [{ n: 1, start: "2026-12-14", log: [["D1", "150"], ["D5", "152.5"]].map(([d, l]) => { const r = fill(JSON.parse(JSON.stringify(SEED.log.find(r => r[1] === "D1" && r[26]))), l); r[0] = "12"; r[1] = d; return r; }) }]; };
+  const mut = D => { D.targets.find(r => String(r[0]).startsWith("Week 1 start"))[1] = "2027-03-08"; D.sid = "x"; D.hist = [{ n: 1, start: "2026-12-14", log: [["D1", "150"], ["D5", "152.5"]].map(([d, l]) => { const r = fill(JSON.parse(JSON.stringify(SEED.log.find(r => r[1] === "D1" && r[26]))), l); r[0] = "12"; r[1] = d; return r; }) }]; };
   ({ h, t } = await card([[1, "D1", S, 140, 2]], "2027-03-10T18:00:00", "", { mut, settings: { lastBlock: { n: 1, tops: {} }, blocks: { 1: { start: "2026-12-14" } } } }));
   check("the last week of an earlier block is one week, apart from week 1", t.rows.join() === "Week 12,Week 1" && !t.hard, t); await end(h);
   const same = D => { mut(D); D.targets.find(r => String(r[0]).startsWith("Week 1 start"))[1] = "2027-03-01"; };
