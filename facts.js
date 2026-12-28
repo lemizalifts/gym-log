@@ -400,7 +400,7 @@ function howMany(n, it) {
   if (n >= 10) return nfmt(n) + " " + it.p;
   if (n >= k && n - k < 0.08) return w(k);
   if (f >= 1 && n >= f + 0.5 && n - f - 0.5 < 0.08) return f + "½ " + it.p;
-  if (c - n <= Math.min(0.25, 0.15 * c)) return "almost " + w(c);
+  if (c - n <= Math.min(0.25, 0.15 * c) + 1e-9) return "almost " + w(c);
   return "more than " + w(f);
 }
 const weightOf = (n, it) => howMany(n, it).replace(/^(almost |more than )?/, "$1the weight of ");
