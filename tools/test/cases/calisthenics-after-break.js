@@ -55,15 +55,17 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
       const z = await g.ev('[settings.ttBody.st.push.i, settings.ttBody.lg.push.length]'); check('second device, page still open 50 days later, a session on the other phone in between: read again, no second step down', z[0] === 3 && z[1] === 3, z); } await g.browser.close(); }
   // the Log tab counts as practice of the skill
   await h.ev('window.pu = rows.find(x => !x.arch); window.puWas = [pu.plain, pu.s, pu.week]; pu.plain = "Push-up"; pu.s = [{ ...pu.s[0], reps: "12", load: "" }]');
-  const inLog = async n => { await h.page.clock.setFixedTime(new Date(NOW)); return h.ev(`(() => { const k = dailyIndexFor(today0()) - ${n}; pu.di = k; return dIndexOf(pu) === k; })()`); };
+  const inLog = async n => { await h.page.clock.setFixedTime(new Date(NOW)); return h.ev(`(() => { const k = dailyIndexFor(today0()) - ${n}; pu.di = k; pu.at = ""; pu.week = 1; return dIndexOf(pu) === k; })()`); };
   check('(test setup) the Log row has its day', await inLog(9)); p = await at([ses(44), ses(40)]);
   check('40 days without the skill card, push-ups in the Log 9 days ago: no step down', p.i === 4, p);
   await inLog(33); p = await at([ses(44), ses(40)]); check('push-ups in the Log 33 days ago: one step down', p.i === 3, p);
   await inLog(28); p = await at([ses(94), ses(90)]); check('90 days without the card, push-ups in the Log until 28 days ago: one step down, not two', p.i === 3, p);
   await inLog(27); p = await at([ses(94), ses(90)]); check('push-ups in the Log until 27 days ago: no step down', p.i === 4, p);
-  await inLog(-5); p = await at([ses(44), ses(40)]); check('a Log row with a day in the future: still one step down', p.i === 3, p);
+  await inLog(-1); p = await at([ses(94), ses(90)]); check('sets done today on a row planned for tomorrow: no step down', p.i === 4, p);
+  await inLog(35); await h.ev(`(pu.at = "${ago(1)}T12:00:00.000Z", 1)`); p = await at([ses(44), ses(40)]); check('sets done yesterday on a row planned weeks ago: no step down', p.i === 4 && await h.ev('dailyIndexFor(today0()) - dIndexOf(pu) >= 28'), [p, await h.ev('dailyIndexFor(today0()) - dIndexOf(pu)')]);
+  await inLog(84); p = await at([ses(118), ses(114)], { i: 3, since: ago(86) }); check('one step came off on day 28, push-ups in the Log on day 30, back on day 114: one more step, two in all', p.i === 2, p);
   await inLog(15); await h.ev('pu.arch = 1'); p = await at([ses(44), ses(40)]); check('push-ups 15 days ago in the block before this one: no step down', p.i === 4, p); await h.ev('delete pu.arch');
-  await h.ev('[pu.plain, pu.s] = puWas; delete pu.di');
+  await h.ev('[pu.plain, pu.s] = puWas; delete pu.di; pu.week = puWas[2]');
 
   // every day for 60 days: the list keeps all of the last 2 weeks, so an old test beside it is not a break
   const daily = async (from, days, ts) => { await at([ses(from)], { i: 4 }, { ts: { push: ts } }); const seen = [];
