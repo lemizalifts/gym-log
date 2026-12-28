@@ -19,11 +19,12 @@ const n0 = git("rev-parse", "HEAD"); git("checkout", "-q", "-b", "bare", c0); co
 const run = (id, conclusion, status = "completed", of = id) => ({ id, status, conclusion, app: { slug: "github-actions" }, details_url: `https://github.com/o/r/actions/runs/${of}/job/9` });
 const pr = (sha, head, merged_at, number, body = null) => [{ merge_commit_sha: sha, head: { sha: head }, merged_at, number, title: "t", body }], runs = (...r) => ({ check_runs: r });
 // One merged 10:00, Two merged 11:00; run 22 began 10:30, after One was merged
-const good = () => ({ "actions/workflows/deploy.yml/runs": { workflow_runs: [{ head_sha: c0 }] }, [`commits/${c1}/pulls`]: pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11), [`commits/${c2}/pulls`]: pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12),
-  "commits/h1aaaaaaa/check-runs": runs(run(11, "success")), "commits/h2aaaaaaa/check-runs": runs(run(22, "success")), "actions/runs/11": { created_at: "2026-01-01T09:30:00Z" }, "actions/runs/22": { created_at: "2026-01-01T10:30:00Z" } });
+const good = () => ({ "actions/workflows/deploy.yml/runs": { workflow_runs: [{ head_sha: c0 }] }, [`commits/${c1}/pulls`]: pr(c1, "a1aaaaaaa", "2026-01-01T10:00:00Z", 11), [`commits/${c2}/pulls`]: pr(c2, "a2aaaaaaa", "2026-01-01T11:00:00Z", 12),
+  "commits/a1aaaaaaa/check-runs": runs(run(11, "success")), "commits/a2aaaaaaa/check-runs": runs(run(22, "success")), "actions/runs/11": { created_at: "2026-01-01T09:30:00Z" }, "actions/runs/22": { created_at: "2026-01-01T10:30:00Z" },
+  "pulls/11/files": [{ filename: "README.md" }], "pulls/12/files": [{ filename: "README.md" }], "issues/12/comments": [] });
 const gate = (change = {}, down = 0, SHA = "") => { fs.writeFileSync(db, JSON.stringify({ down, api: { ...good(), ...change } }));
   const r = spawnSync(process.execPath, [GATE], { cwd: d, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, R: "o/r", WAIT: "0", BASE: "", SHA }, encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
-const H1 = "commits/h1aaaaaaa/check-runs", H2 = "commits/h2aaaaaaa/check-runs", early = { "actions/runs/22": { created_at: "2026-01-01T09:45:00Z" } };
+const H1 = "commits/a1aaaaaaa/check-runs", H2 = "commits/a2aaaaaaa/check-runs", early = { "actions/runs/22": { created_at: "2026-01-01T09:45:00Z" } };
 let r = gate(); check("both green: the release goes; the version commits need nothing", r.code === 0 && /2 merged changes/.test(r.out), r);
 r = gate({ [H2]: runs(run(22, "skipped")) }); check("the newest was skipped: stop", r.code === 1 && /FAIL .*Two.*no Break-it ran/.test(r.out), r);
 r = gate({ [H2]: runs() }); check("the newest never ran it: stop", r.code === 1, r);
@@ -31,7 +32,7 @@ r = gate({ [H2]: runs(run(22, "failure")) }); check("the newest is red: stop", r
 r = gate({ [H2]: runs(run(21, "success"), run(22, "failure")) }); check("green, then red on the same commit: stop", r.code === 1, r);
 r = gate({ [H2]: runs(run(22, "success"), run(23, "skipped")) }); check("green, then skipped by another label: goes", r.code === 0, r);
 r = gate({ [H1]: runs(run(11, "failure")), ...early }); check("an older change that was stopped does not go out with the next one", r.code === 1 && /FAIL .*One/.test(r.out), r);
-const two = body => ({ [`commits/${c2}/pulls`]: pr(c2, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12, body) }), red = { [H1]: runs(run(11, "failure")) };
+const two = body => ({ [`commits/${c2}/pulls`]: pr(c2, "a2aaaaaaa", "2026-01-01T11:00:00Z", 12, body) }), red = { [H1]: runs(run(11, "failure")) };
 r = gate(red); check("a red change does not go out with a green one that says nothing about it", r.code === 1 && /FAIL .*One/.test(r.out), r);
 r = gate({ ...red, ...two("Reverts o/r#11") }); check("a red change goes with its green revert", r.code === 0 && /later pull request/.test(r.out), r);
 r = gate({ ...red, ...two("Repairs #11.") }); check("a red change goes with its green repair", r.code === 0, r);
@@ -40,18 +41,29 @@ r = gate({ ...red, ...two("Repairs #112, see #11") }); check("another number doe
 r = gate({ [H1]: runs(run(11, "failure"), run(13, null, "in_progress")) }); check("a red Break-it that runs again still needs a named repair", r.code === 1 && /FAIL .*One.*in_progress/.test(r.out), r);
 r = gate({ [H1]: runs(run(11, null, "queued")), ...two("Repairs #11") }); check("and it goes with that repair", r.code === 0, r);
 r = gate({ [H1]: runs() }); check("a change that never ran Break-it goes when the next one passed with it", r.code === 0, r);
-const p2 = c => ({ [`commits/${c}/pulls`]: pr(c, "h2aaaaaaa", "2026-01-01T11:00:00Z", 12) });
+const p2 = c => ({ [`commits/${c}/pulls`]: pr(c, "a2aaaaaaa", "2026-01-01T11:00:00Z", 12) });
 r = gate({ ...p2(d3), [`commits/${d4}/pulls`]: [] }, 0, d4); check("a commit with no pull request: stop", r.code === 1 && /FAIL .*by hand: no pull request/.test(r.out), r);
 r = gate({ ...p2(d2), [`commits/${d1}/pulls`]: [] }, 0, d2); check("it goes when a later pull request passed with it", r.code === 0 && /by hand: no pull request, but/.test(r.out), r);
 r = gate({ ...p2(d2), [`commits/${d1}/pulls`]: [], ...early }, 0, d2); check("but not when that Break-it began before it", r.code === 1, r);
-r = gate({ ...p2(d2), [`commits/${d1}/pulls`]: { turns: [[], [], pr(d1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11)] }, ...early }, 0, d2); check("two empty answers are enough for it: no long wait", r.code === 1 && /no pull request/.test(r.out), r);
+r = gate({ ...p2(d2), [`commits/${d1}/pulls`]: { turns: [[], [], pr(d1, "a1aaaaaaa", "2026-01-01T10:00:00Z", 11)] }, ...early }, 0, d2); check("two empty answers are enough for it: no long wait", r.code === 1 && /no pull request/.test(r.out), r);
 r = gate({ [H1]: runs(run(11, "failure"), run(13, "cancelled")) }); check("red, then run again and cancelled: still red", r.code === 1 && /One.*Break-it is failure/.test(r.out), r);
 r = gate({ [H1]: runs(run(11, "failure"), run(13, "success", "completed", 11)) }); check("red, then green in a second run: goes", r.code === 0, r);
 r = gate({ [H2]: runs(run(22, null, "in_progress")) }); check("Break-it still runs: stops at once, the lock is free for an undo", r.code === 1 && /Break-it is in_progress/.test(r.out), r);
-const lateLink = { turns: [[], [], [], pr(c1, "h1aaaaaaa", "2026-01-01T10:00:00Z", 11)] };
+const lateLink = { turns: [[], [], [], pr(c1, "a1aaaaaaa", "2026-01-01T10:00:00Z", 11)] };
 r = gate({ [`commits/${c1}/pulls`]: lateLink }); check("GitHub links a merge late: goes", r.code === 0 && !/no pull request/.test(r.out), r);
 r = gate({ ...red, [`commits/${c1}/pulls`]: lateLink }); check("a red merge that is linked late is still red", r.code === 1 && /One.*Break-it is failure/.test(r.out), r);
 r = gate({ ...red, [`commits/${c1}/pulls`]: [] }); check("a merge that is never linked stops the release", r.code === 1 && /no usable answer/.test(r.out), r);
+const code = { "pulls/12/files": [{ filename: "app.css" }] }, STACKS = "Stacks: astack a | mstack b | pstack+ponytail loaded 2026-01-01T08:00Z, first edit 2026-01-01T08:05Z, c | gstack in the review", review = { "issues/12/comments": [{ id: 1, user: { login: "lemizalifts" }, body: "REVIEW a2aaaaaaa VERIFIED data:no sheet:no look:no\ngstack: 0 findings, 0 open. The Stacks line is true." }] };
+r = gate(code); check("code merged by hand without the proof of the four stacks: stop", r.code === 1 && /FAIL .*Two.*Stacks line.*no separate review/.test(r.out), r);
+r = gate({ ...code, ...review, ...two(STACKS) }); check("with the proof: goes", r.code === 0, r);
+r = gate({ ...code, [`commits/${c2}/pulls`]: [{ ...pr(c2, "a2aaaaaaa", "2026-01-01T11:00:00Z", 12)[0], title: "Revert \"One\"", body: "Reverts #11" }] }); check("a revert needs no proof", r.code === 0, r);
+r = gate({ "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [], ...two("Reverts #11") }); check("a merge without proof that is taken back does not stop the release", r.code === 0, r);
+const bare = { "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [] };
+r = gate({ ...bare, ...two(`This reverts commit ${c1}.`) }); check("also with the text of git revert", r.code === 0, r);
+r = gate({ ...bare, ...two("It neither repairs nor reverts #11") }); check("but not with a sentence about it", r.code === 1, r);
+r = gate({ ...code, "pulls/12/files": undefined, [`commits/${c2}/pulls`]: [{ ...pr(c2, "a2aaaaaaa", "2026-01-01T11:00:00Z", 12)[0], title: "Revert \"One\"", body: "Reverts #11" }] }); check("a failed read does not stop an undo", r.code === 0, r);
+r = gate({ "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [], ...red, ...two("Repairs #11"), ...early }); check("and it still needs a Break-it that began after a red merge", r.code === 1 && /One.*Break-it is failure/.test(r.out), r);
+r = gate({ "pulls/11/files": [{ filename: "app.js" }], "issues/11/comments": [] }); check("without the revert it stops, and says how to go on", r.code === 1 && /One.*Reverts #11/.test(r.out), r);
 r = gate({}, 3); check("GitHub fails three times: tries again, then goes", r.code === 0, r);
 r = gate({}, 99); check("GitHub never answers: stop, and it says why", r.code === 1 && /no usable answer.*502/.test(r.out), r);
 const wf = f => fs.readFileSync(path.join(ROOT, ".github/workflows", f), "utf8"), dep = wf("deploy.yml");
