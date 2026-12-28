@@ -5424,7 +5424,7 @@ let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
-    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, wkIdx, wkDay, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
+    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, wkIdx, wkDay, easeOld, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
       BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
@@ -5551,7 +5551,7 @@ function exPageHTML(n) {
   if (!n) return `<section class="card"><p class="sub">Pick an exercise: tap its name anywhere in the app, then "Open the exercise page".</p></section>`;
   const all = vrows().filter(y => y.plain === n && loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(a) - tkey(b));
   const e1 = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
-  const wk = {}; all.forEach(y => { const k = wkIdx(dIndexOf(y)), v = e1(y); const o = wk[k] = wk[k] || { e: 0, sets: 0, w: wkNo(y) }; o.e = Math.max(o.e, v); o.sets += loggedSets(y); });
+  const wk = {}; all.forEach(y => { const k = wkIdx(dIndexOf(y)), v = e1(y); const o = wk[k] = wk[k] || { e: 0, sets: 0, w: wkNo(y) }; o.e = Math.max(o.e, v); o.sets += loggedSets(y); if (!y.arch) o.w = y.week; });
   const ks = Object.keys(wk).map(Number).sort((a, b) => a - b).slice(-12), best = all.length ? Math.max(...all.map(e1)) : 0, last = all[all.length - 1];
   const nowK = wkIdx(dailyIndexFor(today0())), old = ks.filter(k => k <= nowK - 4).pop(), ch = old != null && wk[old].e && ks.length ? (wk[ks[ks.length - 1]].e / wk[old].e - 1) * 100 : null;
   const lib = libList().find(e => e.name === n) || catList().find(e => e.name === n) || catOf(n) || {}, cred = lib.cred || MUSC.map(() => 0);
@@ -9009,7 +9009,7 @@ function plData() {
       const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
       let e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), o.fam, ref).e;
       if (+z.reps >= e1Min() && !(o.wk[wkI] >= e)) o.wk[wkI] = e;
-      if (!y.str || y.week >= 0) o.wn[wkI] ??= wkNo(y);   // a strength day before this block has no week number
+      if (!y.str || y.week >= 0) o.wn[wkI] = y.arch ? o.wn[wkI] ?? y.bw : y.week;   // a strength day before this block has no week number
       if (+z.reps === 1 && w > o.single) o.single = w;   // a true single: the only thing that proves a level or a club
       (o.sets[wkI] || (o.sets[wkI] = [])).push({ w, r: +z.reps, q: z.fq ?? (z.rir === "" ? null : +z.rir), felt: z.felt, plan: rirT(y.rirBase ?? y.rir) });
       for (const r of [1, 2, 3, 5]) if (+z.reps >= r && !(o.rep[r] >= w)) { o.rep[r] = w; o.repAt[r] = di; } } }
@@ -9051,7 +9051,9 @@ function plFatigue(o) {
   const run = rowsW.length >= 2 && rowsW[rowsW.length - 1].hard && rowsW[rowsW.length - 2].hard;
   return { rows: rowsW, dip, run, flag: dip || run, wk: n ? s[n - 1][0] : null };
 }
-const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && [-1, 0, 1].some(i => e.d === wkDay(nowWk - i)) ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
+/* a choice of an older app version has no date (wk = the Thursday week of Daily): it counts until the last one has ended, 13 Jan 2027 */
+const easeOld = (e, w) => !e.d && today0() < new Date(2027, 0, 14) && [0, 1].includes(w - e.wk);
+const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && ([-1, 0, 1].some(i => e.d === wkDay(nowWk - i)) || easeOld(e, Math.floor(dailyIndexFor(today0()) / 7))) ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
 function plMeet() {
   const d = plCfg().date; if (noMax() || !/^\d{4}-\d\d-\d\d$/.test(d)) return null;
   const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0) || isoDay(t) !== d) return null;   // 2027-02-29 typed in the sheet would count to 1 March
