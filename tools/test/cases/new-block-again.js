@@ -52,4 +52,35 @@ const again = (name, before) => job(name, async a => {
       await at(a, isWrite, async rt => { await a.ev(setOn(r, 15, 65)); await a.page.waitForTimeout(1500); rt._done = 1; return rt.fulfill({ status: 403, contentType: "application/json", body: '{"error":{"code":403,"message":"x"}}' }); });
       const m = await newBlock(a); await drain(a); await a.page.waitForTimeout(1000); check("a set saved during a write that fails goes to its own lift", !/^done/.test(m) && sets(a) === "60x10,61x11,65x15" && !await parks(a), [m, sets(a), await parks(a)]); }),
   ]);
+  // from the third review: the phone took the new start date before the new block was in the sheet
+  const slow = (h, re, ms, on = () => true) => h.page.route(/sheets\.googleapis/, async rt => { if (on() && re.test(decodeURIComponent(rt.request().url()))) await new Promise(z => setTimeout(z, ms)); return rt.fallback(); });
+  const url = rt => decodeURIComponent(rt.request().url()), end = async a => { await drain(a); await a.page.waitForTimeout(3000); await drain(a); };
+  await Promise.all([
+    job("a target goes first", async (a, hs) => { const b = await open({ ...O, sheet: a.sheet }); hs.push(b); await rested(b); const r = (await first(b))[0], t = await b.ev('tgtRow("Start bodyweight")'); await newBlock(a);
+      await slow(b, /./, 600); const out = b.page.waitForRequest(q => q.method() === "POST" && /values:batchUpdate/.test(q.url())); await b.ev(`(void enqueue([{ range: "Targets!B${t}", values: [["81.5"]] }]), 1)`); await out; await b.ev("(setTodayWeight(84), 1)"); await b.ev(setOn(r, 11, 60)); await end(b);
+      const p = await parks(b); check("a set and a weight behind a target stay out of the new block", !sets(a) && !weights(a) && p.includes(`Log!H${r}`) && /Daily!I\d/.test(p), [sets(a), weights(a), p]); }),
+    job("a slow read, saved while the new block is read back", async a => { const r = (await first(a))[1]; let w = 0; await slow(a, new RegExp(`Log!H${r}:R${r}`), 2500); await slow(a, /./, 300, () => w);
+      await a.page.route(/sheets\.googleapis/, async rt => { if (isWrite(rt)) w = 1; else if (w === 1 && /Log!A5:AV700/.test(url(rt)) && /Machines/.test(url(rt))) { w = 2; await a.ev(setOn(r, 11, 60)); } return rt.fallback(); });
+      const m = await newBlock(a); await end(a); const p = await parks(a); check("the set stays out of the new block", w === 2 && /^done/.test(m) && !sets(a) && p.includes(`Log!H${r}`), [w, m, sets(a), p]); }),
+    job("a slow read, saved before the write", async a => { const r = (await first(a))[2]; await session(a, 1); await slow(a, new RegExp(`Log!H${r}:R${r}`), 3200); await at(a, lib, () => a.ev(setOn(r, 15, 65)));
+      const m = await newBlock(a); await end(a); const p = await parks(a); check("the set goes to its own lift or is kept", /^done/.test(m) ? !sets(a) && p.includes(`Log!H${r}`) : sets(a).includes("65x15"), [m, sets(a), p]); }),
+  ]);
+  await Promise.all([
+    job("a weight before the write", async a => { a.sheet.write("Daily!I10", [["80.5"]], "RAW"); await a.ev("loadAll().then(() => 1)"); await at(a, lib, async () => { await a.ev("(setTodayWeight(86), 1)"); await a.page.waitForTimeout(1500); });
+      const m = await newBlock(a); await end(a); check("the weight goes to its own day", !/^done/.test(m) && weights(a) === "80.5,86", [m, weights(a)]); check("the next press takes it along", /^done/.test(await newBlock(a)) && weights(a, "'Block 1 Daily'") === "80.5,86", weights(a, "'Block 1 Daily'")); }),
+    job("a set behind another change, during the last check", async a => { await session(a, 1); const r = (await first(a))[2]; let go = 0, d = 0;
+      await a.page.route(/sheets\.googleapis/, async rt => { const p = rt.request().postData() || ""; if (!d && /=FORMULA/.test(url(rt))) { d = 1; void a.ev('(enqueue([{ range: "Targets!C20", values: [["x"]] }]), 1)'); await a.page.waitForTimeout(500); }
+        else if (/Targets!C20/.test(p)) { for (let i = 0; i < 40 && !go; i++) await a.page.waitForTimeout(100); await a.page.waitForTimeout(100); }
+        else if (d === 1 && /'Block 1 Tape'!A5/.test(url(rt))) { d = 2; const q = rt.request(), z = a.sheet.handle(q.method(), q.url(), q.postData()); await a.ev(setOn(r, 15, 65)); go = 1; await a.page.waitForTimeout(700); return rt.fulfill({ status: z.status, contentType: "application/json", body: JSON.stringify(z.body) }); } return rt.fallback(); });
+      const m = await newBlock(a); await end(a); const p = await parks(a); check("the set is not emptied", d === 2 && ((sets(a) + sets(a, "'Block 1 Log'")).includes("65x15") || p.includes(`Log!H${r}`)), [d, m, sets(a), sets(a, "'Block 1 Log'"), p]); }),
+    job("no set yet, a press that stopped, then a moved start", async a => { await failWrite(a); await newBlock(a, "2026-12-28"); const t = await a.ev('tgtRow("Week 1 start")'); a.sheet.write(`Targets!B${t}`, [["2026-12-14"]], "USER_ENTERED");
+      await a.ev(`(D.targets[${t - 1}][1] = "2026-12-21", digest(), void enqueue([{ range: "Targets!B${t}", values: [["2026-12-21"]] }]), 1)`); await end(a); check("the new Week 1 start is in the sheet", a.sheet.tabs.has("Block 1 Log") && a.sheet.read(`Targets!B${t}:B${t}`)[0][0] === "2026-12-21" && !await parks(a), [a.sheet.read(`Targets!B${t}:B${t}`), await parks(a)]); }),
+  ]);
+  await Promise.all([
+    job("no signal after the write", async a => { const r = (await first(a))[3]; await session(a, 1); let d = 0;
+      await a.page.route(/sheets\.googleapis/, async rt => { if (isWrite(rt)) { const q = rt.request(); a.sheet.handle(q.method(), q.url(), q.postData()); d = 1; return rt.fulfill({ status: 200, contentType: "application/json", body: "{}" }); } if (!d) return rt.fallback(); if (d === 1) { d = 2; await a.ev(setOn(r, 15, 65)); } return rt.abort(); });
+      await newBlock(a); await a.page.waitForTimeout(700); await a.page.unroute(/sheets\.googleapis/); await a.page.reload(); await a.page.waitForTimeout(6000); await a.ev("void flush(), 1"); await end(a); const p = await parks(a); check("the set stays out of the new block and is kept", d === 2 && !sets(a) && p.includes(`Log!H${r}`), [d, sets(a), p]);
+      await a.ev(setOn((await first(a))[0], 9, 50)); await end(a); check("a new set is saved", sets(a) === "50x9", [sets(a), await a.ev("queue.length")]); }),
+    job("the last block of another sheet", async a => { await a.ev('settings.lastBlock = { n: 3, at: "2026-12-01", tops: {}, sid: "another-sheet" }, 1'); await session(a, 2); await failWrite(a); await newBlock(a); const m = await newBlock(a); check("one block is copied once", /^done/.test(m) && !a.sheet.tabs.has("Block 2 Log"), [m, tabs(a)]); }),
+  ]);
 })();
