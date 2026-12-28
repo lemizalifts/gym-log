@@ -301,7 +301,7 @@ function obpClick(b) {
 document.addEventListener("keydown", e => {
   if (!G.ob || G.ob.pc == null || !$("onboard")?.classList.contains("obpc") || document.querySelector("#onboard .obthsheet")) return;
   if (e.target.tagName === "INPUT" && e.key !== "Enter" && e.key !== "Escape") return;
-  if (e.key === "Enter" && !(e.target.tagName === "BUTTON")) { e.preventDefault(); obpGo(1); }
+  if (e.key === "Enter" && (e.target.tagName !== "BUTTON" || e.target.matches(".op-tile.on"))) { e.preventDefault(); obpGo(1); }
   else if (e.key === "Escape") obpGo(-1);
   else if (obpK() === "goals" && /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const t = document.querySelectorAll("#onboard .op-page:not(.leaving) .op-tile")[+e.key - 1]; if (t) t.click(); }
 });
