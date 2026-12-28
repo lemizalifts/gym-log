@@ -7023,7 +7023,7 @@ document.addEventListener("click", async ev => {
   const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
-    x._bump = null; x._ld = null; render(); return;
+    x._bump = null; x.load = loadOut(x); x._ld = null; render(); return;
   }
   if (a === "painswap") { x._pain = null; openPicker("swap", x); return; }
   if (a === "bump") {
@@ -7131,11 +7131,11 @@ document.addEventListener("click", async ev => {
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
-    const own = pick === "own" || cur.reps !== "" && cur.load && (!tv || pick !== "new" && !hand), lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set, and an empty box is no load to change to
+    const own = pick === "own" || cur.reps !== "" && (cur.load && !tv || pick !== "new" && !hand), lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set, and an empty box is no load to change to
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { showOdd(setEl, ld, q)._pick = pick; return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else x._ld = x._hs = null;
+    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else { if (own) x.load = lastLoad(x) || H || ""; x._ld = x._hs = null; }
     lastSave = { r: x.r, k, at: Date.now() };
     if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", ...same && cur, load: lv, split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new" || !x.load) x.load = lastLoad(x) || "";
     if (+H) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = H; });   // a set with no load of its own has the load that the row had until now, not the new one
@@ -7671,7 +7671,7 @@ async function setPlain(x, plain, note) {
   x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(lbv(mk(x)) ? lbKg(num(t)) : Math.round(num(t) * 0.4536 * 2) / 2);
-  if (toKg) { x.load = kgOf(loadOut(x)); x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
+  if (toKg) { x.load = kgOf(loadOut(x)); x._ld = null; x.s.forEach(z => { if (z.load) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {

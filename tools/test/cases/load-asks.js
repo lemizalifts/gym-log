@@ -86,6 +86,6 @@ const tag = q => ({ pre: `setTag(mk(rows.find(x => x.week === 2 && x.day === "D1
   await Promise.all([
     job("Apply on the advice of the first set drops the typed load: it is not the load of the lift", {}, async t => { await t.set(0, 60, 9); await t.load(100); await t.p.keyboard.press("Tab"); await t.p.evaluate(q => document.querySelector(q).insertAdjacentHTML("beforeend", '<button type="button" data-a="r3" data-v="1" data-lvl="cut">Apply</button>'), t.C.trim()); await t.p.evaluate(q => document.querySelector(q).click(), t.C + "[data-a=r3]"); await t.set(1, 60, 8); return t.sheet(); }, "60,9,2 | 60,8,2 H60"),
     job("a swap from pounds to kg with a typed load: the set without its own load gets the row load in kg", {}, async t => { await t.h.ev(`(async () => { const x = ${ROW}; x.s = x.s.map((z, k) => ({ ...z, reps: k ? "" : "8", rir: k ? "" : "2", load: "" })); x.load = "100"; x.vr = "Zed"; saveMach(mk(x), { 9: "lb" }); cacheLog(x); x.load = "130"; ldMark(x);
-      await setPlain(x, rows.find(y => y.plain !== x.plain && unitOf(mk(y)) === "kg").plain, "swap"); })()`); await t.idle(); return t.sheet().split(" ").map(v => v.replace(/,8,2/, "")).join(" "); }, "45.5 | ,, H45.5"),
+      await setPlain(x, rows.find(y => y.plain !== x.plain && unitOf(mk(y)) === "kg").plain, "swap"); })()`); await t.idle(); return t.sheet(); }, "45.5,, | ,, H45.5"),
   ]);
 })();
