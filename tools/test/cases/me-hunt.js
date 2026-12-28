@@ -130,7 +130,7 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     execSync(`head -c 300000000 /dev/zero > "${dir}/sleeps.csv" && cd "${dir}" && zip -q -9 bomb.zip sleeps.csv && rm sleeps.csv`);
     const h = await open({ hash: "#me/wear", token: true, settings: { source: "Whoop" } });
     await h.page.setInputFiles("#whoopFile", z);
-    let st = ""; for (let i = 0; i < 30; i++) { await h.page.waitForTimeout(300); st = await h.page.evaluate(() => document.getElementById("whoopStatus").textContent); if (!/Reading/.test(st)) break; }
+    let st = ""; for (let i = 0; i < 30; i++) { await h.page.waitForTimeout(300); st = await h.page.evaluate(() => document.getElementById("whoopStatus").textContent); if (st && !/Reading/.test(st)) break; }
     const mem = await h.page.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0);
     check("a zip that unpacks to 300 MB is refused before it is unpacked", /too big/i.test(st) && mem < 150e6, { st, mb: Math.round(mem / 1e6) });
     await h.browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
