@@ -52,8 +52,12 @@ jobs:
           max_turns: "${{ matrix.who.turns }}"
           tools: "Read,Write,Edit,Bash(node /tmp/phone.js:*)"
           prompt: |
-            Read /tmp/brief.md and follow it. You are this person:
+            Read /tmp/brief.md and follow it from start to end. You are this person:
             ${{ matrix.who.story }}
+            Your first action after the brief is `node /tmp/phone.js look`. The folder /tmp/ob exists. The only shell
+            command that works here is `node /tmp/phone.js ...`; if another one is refused, go on with the phone, it is
+            never a reason to stop. The job is done only when every numbered step or day of the story is done on the
+            phone and /tmp/ob/report.md has all five parts. That takes 60 or more calls. Do not end before.
       - name: What was saved, read by the script
         if: always()
         run: |
