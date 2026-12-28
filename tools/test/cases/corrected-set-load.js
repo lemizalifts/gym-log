@@ -34,4 +34,10 @@ const two = async t => { await t.set(0, 60, 12); await t.set(1, 50, 10); await t
     job("the number that the box already shows is typed for set 1 on purpose: it goes in", {}, async t => { await two(t); await t.load(50); await t.type(t.S(0) + "[data-a=reps]", 11); await t.save(0); }, { sets: "50,11,2 | 50,10,2" }),
     job("a load typed last goes into set 1 only, not into the next set that is corrected", {}, async t => { await two(t); await t.type(t.S(0) + "[data-a=reps]", 11); await t.load(65); await t.p.evaluate(q => document.querySelector(q).click(), t.S(0) + "[data-a=save]"); await t.p.waitForTimeout(1200); await until(t.h, "!saving.size && !queue.length"); await t.edit(1); await t.type(t.S(1) + "[data-a=reps]", 9); await t.save(1); }, { sets: "65,11,2 | 50,9,2" }),
   ]);
+  // 9999 was refused with a sentence, but the same tap then saved the old number
+  const huge = tap => async t => { await t.set(0, 60, 12); await t.type(t.S(1) + "[data-a=reps]", 10); await t.rir(1, 2); await t.load(9999); await tap(t); await t.p.waitForTimeout(1200); const s = t.row(); if (s[10]) throw "saved " + [s[30], s[10], s[11]]; await t.load(65); await t.save(1); };
+  await Promise.all([
+    job("a load of 9999 saves nothing; after it 65 is typed and saved", {}, huge(t => t.p.click(t.S(1) + "[data-a=save]")), { sets: "60,12,2 | 65,10,2" }),
+    job("the same, and the cursor stays in the box", {}, huge(t => t.p.evaluate(q => document.querySelector(q).click(), t.S(1) + "[data-a=save]")), { sets: "60,12,2 | 65,10,2" }),
+  ]);
 })();

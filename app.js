@@ -7109,6 +7109,7 @@ document.addEventListener("click", async ev => {
     saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap"); ld?.blur();   // an iPhone leaves the cursor in the box: its number is taken in before the save, not after it
+    if (Date.now() - (ld?._bad || 0) < 1000) return;   // this tap took in a load that is refused: the old number is back in the box, and it is not what was typed
     if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k];
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
@@ -7948,7 +7949,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
+  if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); el._hand = 0; el._bad = Date.now(); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
   if (el.dataset.a === "load") { x.load = boxKg(mk(x), el).trim(); ldMark(x);   // a load changed after the last set stays in the box when the card is drawn again (a slow save put the old load back)
     if (lbv(mk(x))) el.dataset.kg = x.load; draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, x.load, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(x.load)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(x.load)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
