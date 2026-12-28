@@ -1,0 +1,45 @@
+// Calisthenics: the ladder after a break (Rulebook P12, T4, T5). Passes from before a break of 14 days do not count, 28 and 84 days off take one and two steps off, and no all-out test comes in the first 2 weeks back.
+const { open, check } = require('../lib.js');
+const NOW = '2026-12-29T09:00:00', ago = n => new Date(Date.UTC(2026, 11, 29 - n)).toISOString().slice(0, 10);
+const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, '', '2', '', '']) });
+(async () => {
+  const h = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30' } }); await h.ev('ttLoad().then(() => 1)'); await h.ev('setTab = true');
+  const at = async (lg, st = {}, x = {}) => { await h.page.clock.setFixedTime(new Date(NOW)); await h.ev(`(() => { settings.ttBody = { set: 1, skills: ["push"], eq: [], st: { push: Object.assign({ i: 4, since: "${ago(300)}", start: "${ago(300)}", own: 3 }, ${JSON.stringify(st)}) }, lg: { push: ${JSON.stringify(lg)} }, ts: ${JSON.stringify(x.ts || {})} }; render(); })()`); return see(); };
+  const see = () => h.ev(`(() => { render(); const s = settings.ttBody.st.push, t = $("view").textContent; return { i: s.i, own: s.own, test: /test day/.test(t), passed: (t.match(/(\\d)\\/2 sessions passed/) || [])[1], n: settings.ttBody.lg.push.length }; })()`);
+  const later = async days => { await h.page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 29 + days, 9))); return see(); };
+
+  let p = await at([ses(124), ses(120)]);
+  check('120 days off after 2 passed sessions: two steps down, not one up', p.i === 2, p);
+  check('120 days off: no all-out test', !p.test && p.passed === '0', p);
+  check('120 days off: the logged sessions stay', p.n === 2, p);
+  p = await later(1); check('the next day: no second move', p.i === 2, p);
+  p = await later(40); check('40 days later and still no session: no more steps down', p.i === 2, p);
+  p = await at([ses(44), ses(40)]);
+  check('40 days off: one step down, no test', p.i === 3 && !p.test, p);
+  p = await later(50); check('the same break reaches 90 days: the second step', p.i === 2, p);
+  p = await at([ses(24), ses(20)]);
+  check('20 days off after 2 passed sessions: the step stays, the old passes do not count, no test', p.i === 4 && p.passed === '0' && !p.test, p);
+  p = await at([ses(24), ses(20), ses(1)]);
+  check('20 days off, then one session: it is the first of the two', p.i === 4 && p.passed === '1' && !p.test, p);
+  p = await at([ses(120, 12, 0)], { i: 0, own: -1 });
+  check('120 days off on the first step: it stays there', p.i === 0, p);
+  p = await at([ses(120)], { i: 1, own: 0 });
+  check('120 days off on the second step: down to the first', p.i === 0, p);
+  p = await at([ses(140), ses(120)], { since: ago(2) });
+  check('CONTROL the person set another step 2 days ago: that choice stays', p.i === 4 && !p.test, p);
+
+  p = await at([ses(124), ses(120), ses(13), ses(9), ses(5)], { since: ago(13) });
+  check('13 days back: still no all-out test', !p.test, p);
+  p = await at([ses(124), ses(120), ses(15, 8), ses(9, 8), ses(5, 8)], { since: ago(15) });
+  check('CONTROL 15 days back: the test is due again', p.test, p);
+  p = await at([ses(5), ses(1)]);
+  check('CONTROL no break, 2 passed sessions: one step up', p.i === 5, p);
+  p = await at([ses(13), ses(11)]);
+  check('CONTROL 11 days off: the 2 passes still count', p.i === 5, p);
+  p = await at([]);
+  check('CONTROL no session logged yet: the step stays and the test is due', p.i === 4 && p.test, p);
+  await h.ev('settings.sheetId = "x"; setTab = undefined'); p = await at([ses(124), ses(120)]);
+  check('a second device with an old copy moves no step before it has read the sheet, and asks for no test', p.i === 4 && !p.test, p);
+  await h.ev('setTab = true'); p = await see(); check('after the read the steps come off', p.i === 2, p);
+  check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+})();

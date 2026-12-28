@@ -197,11 +197,20 @@ window.GN_TT = A => {
     if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0 && (!s.hold || todayIso >= s.hold)) return "down";   // never a second step down inside the 1-week hold
     return "";
   }
+  const testsOf = id => ((B().ts || {})[id] || []);
+  const practised = id => [...((B().lg || {})[id] || []), ...testsOf(id)].map(e => e.d).filter(d => d <= iso(today0())).sort();
+  // the first day back after the last break of 14 days or more, today while the break lasts, "" with no break
+  const backOn = id => { const ds = [...practised(id), iso(today0())]; return ds.filter((d, k) => k && daysBetween(ds[k - 1], d) >= 14).pop() || ""; };
+  const onStep = (id, from = "") => { const s = stOf(id); return ((B().lg || {})[id] || []).filter(e => e.d < iso(today0()) && e.i === s.i && e.d >= s.since && e.d >= from && !e.n); };   // the finished sessions on the current step
+  // steps to take off after 28 and 84 days without the skill, less those taken when the current step began in the same break
+  const offSteps = id => { const last = practised(id).pop(), by = d => { const n = last ? daysBetween(last, d) : 0; return n >= 84 ? 2 : n >= 28 ? 1 : 0; }; return by(iso(today0())) - by(stOf(id).since); };
   function bodyEval() {   // runs on each draw: applies at most one move per skill, from finished sessions (before today)
     const b = B(); if (!b.st) return []; const t = iso(today0()), out = [];
-    for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = ((b.lg || {})[id] || []).filter(e => e.d < t && e.i === s.i && e.d >= s.since && !e.n);
+    for (const id of Object.keys(b.st)) { if (!skOf(id) || !b.st[id]) continue; const s = b.st[id], lg = onStep(id), off = Math.min(s.i, offSteps(id));
+      if (off > 0) { if (A.setWait()) continue; s.i -= off; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); continue; }
       if (lg.length && lg[lg.length - 1].d <= (s.ev || "")) continue;
-      const mv = ladderMove(id, s, lg, t); s.ev = lg.length ? lg[lg.length - 1].d : s.ev;
+      let mv = ladderMove(id, s, lg, t); if (mv === "up") mv = ladderMove(id, s, onStep(id, backOn(id)), t);   // a pass from before a break does not count (Rulebook P12)
+      s.ev = lg.length ? lg[lg.length - 1].d : s.ev;
       if (mv === "up") { s.own = Math.max(s.own ?? s.i - 1, s.i); s.i++; s.since = t; s.hold = ""; out.push([id, "up"]); }
       else if (mv === "down") { s.i--; s.since = t; s.hold = iso(dAdd(today0(), 7)); out.push([id, "down"]); } }
     if (out.length) { b.moved = { d: t, m: out }; save(); }
@@ -213,8 +222,7 @@ window.GN_TT = A => {
     const lg = ((b.lg = b.lg || {})[id] = b.lg[id] || []); let e = lg.find(x => x.d === t && x.i === b.st[id].i); if (!e) lg.push(e = { d: t, i: b.st[id].i, s: [] }); e.p = 1;
     save();
   }
-  const testsOf = id => ((B().ts || {})[id] || []);
-  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (A.holdOn && A.holdOn()) || (s.tnext && iso(today0()) < s.tnext)) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
+  const testDue = id => { const ts = testsOf(id), s = stOf(id); if (!s || (A.holdOn && A.holdOn()) || (s.tnext && iso(today0()) < s.tnext) || backOn(id) && daysBetween(backOn(id), iso(today0())) < 14) return false; const last = ts.length ? ts[ts.length - 1].d : s.start || s.since;
     return daysBetween(last, iso(today0())) >= (ts.length ? 28 : 14); };   // every 4-6 weeks, never inside 2 weeks
   // progress on a test only above the smallest real change: max(5 reps, 20%) or max(5 s, 15%) (1.7); baseline = best of the first 2 tests on the step
   function testLine(id) {
@@ -253,7 +261,7 @@ window.GN_TT = A => {
   function bodyCard() {
     const b = B(), ids = (b.skills || []).filter(id => stOf(id)), t = iso(today0()); if (!ids.length) return "";
     const mv = b.moved && b.moved.d === t ? b.moved.m : [];
-    const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since && !e.n), okAt = k => on.length >= k && meets(st, on[on.length - k], st[3]) && !on[on.length - k].p, passed = okAt(1) ? okAt(2) ? 2 : 1 : 0;
+    const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = onStep(id, backOn(id)), okAt = k => on.length >= k && meets(st, on[on.length - k], st[3]) && !on[on.length - k].p, passed = okAt(1) ? okAt(2) ? 2 : 1 : 0;
       const td = lg.find(e => e.d === t && e.i === s.i) || { s: [] }, wk = Math.floor(daysBetween(s.since, t) / 7) + 1, m = mv.find(z => z[0] === id);
       if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">${A.noFail() ? "One" : "One all-out"} set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. ${A.noFail() ? st[4] === "s" ? "Stop just before the form breaks" : "Stop with 1 good rep left" : "Stop when the form breaks"}.</p>
         <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" id="tt-test-${id}" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
