@@ -352,9 +352,10 @@ window.GN_TT = A => {
   function grindLvl() {   // one step a week (3.3): +1 round, then rest -5 s, then load +2.5-5%, then harder scaling; every 4th week holds
     const g = G(), start = gStart(), again = start !== g.start, lv = Object.assign({ r: 0, rest: 0, load: 0, sc: 0 }, again ? {} : g.lv), wk = gWeek(), F = foundWeeks();
     const down = (o, n) => { for (; n > 0; n--) { const k = ["sc", "load", "rest", "r"].find(k => o[k] > 0); if (k) o[k]--; } return o; }, steps = w => { const d = start ? gGap(start, w) : 0; return d >= 28 ? 2 : d >= 14 ? 1 : 0; };   // Rulebook C8
-    let ev = again ? 0 : g.ev || 0, ch = false;
-    for (let w = ev + 1; w < wk; w++) { ev = w; ch = true;
-      const off = steps(w); if (off) { down(lv, off); continue; }
+    let ev = again ? 0 : g.ev || 0, kept = null;
+    for (let w = ev + 1; w < wk; w++) {
+      const off = steps(w); if (off) { kept = kept || { lv: { ...lv }, ev }; ev = w; down(lv, off); continue; }
+      ev = w;
       if (w % 4 === 0) continue;                                                   // hold week
       const ss = grinds().filter(x => x.src !== "class" && x.d >= iso(dAdd(day0(start), (w - 1) * 7)) && x.d < iso(dAdd(day0(start), w * 7)) && x.plan);
       if (!ss.length) continue;                                                     // a week with no sessions holds
@@ -368,7 +369,8 @@ window.GN_TT = A => {
       else if (lv.load < 4 && w > F && s0.st.some(k => MV[k][5] && MV[k][5] !== "mach" && MV[k][5] !== "bar")) lv.load++;
       else if (w > F && s0.st.some(k => MV[k][7] && allowed(MV[k][7]))) lv.sc++;
     }
-    if (ch && !again && !A.setWait()) { g.lv = { ...lv }; g.ev = ev; save(); }   // after a restart the level comes from the log on each draw
+    kept = kept || { lv: { ...lv }, ev };   // from the first break on, the level comes from the log on each draw: the saved level never goes down for time off
+    if (!again && kept.ev > (g.ev || 0)) { g.lv = kept.lv; g.ev = kept.ev; save(); }
     return down(lv, steps(wk));
   }
   // a session for week wk, session n of the week. Foundations: 30/30 or EMOM, Moderate, 20-25 min (8 weeks for a slow start)

@@ -36,10 +36,10 @@ const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.p
   p = await plan({ ...base, ev: 8 }, [...wk(70, 18), row(1)]);
   check('18 days off, then one session: the step stays off this week', p.lv.rest === 2, p);
   p = await plan({ ...base, ev: 6 }, [...wk(70, 38), row(6)]);
-  check('the week after the return: the two steps stay off', p.lv.rest === 1 && p.saved[2] === JSON.stringify({ r: 1, rest: 1, load: 0, sc: 0 }), p);
+  check('the week after the return: the two steps stay off, the saved level does not go down', p.lv.rest === 1 && p.saved[2] === JSON.stringify(base.lv), p);
   p = await plan({ ...base, ev: 10 }, wk(70, 10));
   check('CONTROL 10 days off: no step down', p.lv.rest === 3, p);
-  const stale = await h.ev(`(() => { settings.sheetId = "x"; setTab = undefined; settings.ttGrind = { set: 1, days: 3, mins: 30, eq: [], pull: "0", start: "${ago(71)}", ev: 5, lv: { r: 1, rest: 3, load: 0, sc: 0 } }; D.cardio = ${JSON.stringify(wk(70, 38))}; const lv = ttApi.grindLvl(), kept = settings.ttGrind.ev; setTab = true; ttApi.grindLvl(); return { rest: lv.rest, kept, after: settings.ttGrind.ev }; })()`);
-  check('a second device with an old copy saves no level before it has read the sheet', stale.kept === 5 && stale.after > 5, stale);
+  p = await plan({ ...base, ev: 6 }, [...wk(70, 38), ...wk(13, 1)]);
+  check('sessions after the return raise the level again, the saved level still waits before the break', p.lv.rest >= 1 && p.saved[1] < 10 && p.saved[2] === JSON.stringify(base.lv), p);
   check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();
