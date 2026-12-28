@@ -681,7 +681,7 @@ function parseRow(v, i) {
 }
 let rowsFar = 0, digD = null, digTeen = "";   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return; blkMarks(); const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
+  if (!D) return; const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
   biasCache = null; cdCache = null; recMemo = null;
   if (old.length) trDraftTake();
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
@@ -1224,10 +1224,11 @@ async function loadAll(maySkip) {
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
-  const was = D && D.sid === cvSid() ? D : {};
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
+  const was = D && D.sid === cvSid() ? D : {}, own = cvKeep || D;
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, cv: from !== sid, at: Date.now(), s1 };
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
+  if (own && !own.cv && !D.cv && !saving.size && blkOther(own, D)) marksDrop();   // a set on its way to the queue is not in D yet
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
@@ -10526,13 +10527,12 @@ async function loadBlocks(look) {
   if (!got.length || (D.sid || sid) !== sid) return;
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
-/* These marks name a week and a day, or a row, so they fit one block of one sheet (gl.blk). A lower block number is an older window of the app: the marks stay.
-   shortcut: sets logged in the new block before the settings are read lose their session clock; read the settings first if that is seen */
-function blkMarks(now) {
-  const id = settings.sheetId, n = (settings.lastBlock || {}).n || 0, was = ls.get("gl.blk", null);
-  if (!now && (!id || (D.sid || id) !== id || (was && was[0] === id && was[1] >= n))) return;
-  if (now || was) for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k);
-  ls.set("gl.blk", [id, n]);
+function marksDrop() { for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k); }
+/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: not one logged set of the copy on this phone (a) is in the sheet just read (b).
+   shortcut: a block with no logged set cannot be told from the next one; compare the plan too if that is seen */
+function blkOther(a, b) {
+  const [was, now] = [a, b].map(d => (d.log || []).map(parseRow).filter(loggedSets));
+  return was.length > 0 && !was.some(o => now.some(n => n.at && o.at ? n.at === o.at : n.week === o.week && n.day === o.day && n.plain === o.plain));
 }
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
@@ -10552,13 +10552,12 @@ function startDateErr(v) {
    a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
 function nbFinish(p) {
   settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
-  ls.del("gl.nbPending");
+  marksDrop(); ls.del("gl.nbPending");
   /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
      into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
   delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
-  blkMarks(true);
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
   const p = ls.get("gl.nbPending", null); if (!p || p.sid !== settings.sheetId) return null;
