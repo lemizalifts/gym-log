@@ -7108,7 +7108,7 @@ document.addEventListener("click", async ev => {
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
     saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
-    haptic("tap");
+    haptic("tap"); ld?.blur();   // an iPhone leaves the cursor in the box: its number is taken in before the save, not after it
     if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k];
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
@@ -7126,7 +7126,7 @@ document.addEventListener("click", async ev => {
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
-    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
+    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue && !e._hand);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
     const lv = own ? cur.load : hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? "" : lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
@@ -7972,7 +7972,7 @@ document.addEventListener("focusin", ev => {
 });
 // torque-arm horns: keep the total in step while typing
 document.addEventListener("input", ev => {
-  const el = ev.target; if (el.dataset.a !== "horn") return;
+  const el = ev.target; if (/^(load|horn)$/.test(el.dataset.a)) el._hand = 1; if (el.dataset.a !== "horn") return;
   const c = el.closest(".card"), tot = [...c.querySelectorAll("[data-a=horn]")].reduce((a, h) => a + (num(h.value) || 0), 0);
   c.querySelector("[data-tot]").textContent = fmtKg(tot); c.querySelector("[data-a=load]").value = fmtKg(tot);
 });
