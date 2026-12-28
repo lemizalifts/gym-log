@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.390.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.390.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
 const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
@@ -220,14 +220,19 @@ async function exportAll() {
    person's own file: the app does not delete it, and the message says where to delete it. */
 const SC24_TABS = ["App settings", "Gyms", "Cards"];
 async function deleteAll() {
-  const t = prompt("This deletes the app's tabs in your sheet, ends the app's access to your Google account and clears this phone. An export downloads first. Type DELETE to go on.");
+  if (CV() || G_.PRACTICE) { alert(`Delete works on your own sheet only. ${CV() ? "Go back to your sheet" : "End practice"} first.`); return false; }
+  const t = prompt("This deletes the tabs App settings, Gyms and Cards in your sheet, ends the app's access to your Google account and clears this phone. An export downloads first. Type DELETE to go on.");
   if ((t || "").trim().toUpperCase() !== "DELETE") return false;
   try { await exportAll(); } catch (_) { if (!confirm("The export did not work. Delete anyway?")) return false; }
-  try { G_.layoutP = null; const m = await layoutRead(), own = !(m.sheets || []).some(z => z.properties.title === "Cards") || await getRanges(["Cards!A1:C1"]).then(([v]) => (v[0] || []).join() === "Card,Locked at,Session date").catch(() => false),   // a person's own tab named Cards stays
-      ids = (m.sheets || []).filter(z => SC24_TABS.includes(z.properties.title) && (own || z.properties.title !== "Cards")).map(z => z.properties.sheetId);
-    if (ids.length) await api("POST", ":batchUpdate", { requests: ids.map(sheetId => ({ deleteSheet: { sheetId } })) }); } catch (_) {}
+  let left = [], go, sent = false;
+  if (settings.sheetId) try { G_.layoutP = null; const m = await layoutRead(), own = !(m.sheets || []).some(z => z.properties.title === "Cards") || await getRanges(["Cards!A1:C1"]).then(([v]) => (v[0] || []).join() === "Card,Locked at,Session date").catch(() => { left = ["Cards"]; return false; }),   // a person's own tab named Cards stays
+      mine = (m.sheets || []).map(z => z.properties).filter(p => SC24_TABS.includes(p.title) && (own || p.title !== "Cards"));
+    go = mine.map(p => p.title);
+    if (mine.length) { sent = true; await api("POST", ":batchUpdate", { requests: mine.map(p => ({ deleteSheet: { sheetId: p.sheetId } })) }); } } catch (_) { left = go ? go.concat(left) : SC24_TABS; }
+  const tabs = left.join(", ");
+  if (tabs && !confirm(`The app could not delete its tabs in your sheet (${tabs}). To try again, tap Cancel, check your signal and sign in, then tap Delete again. Tap OK to clear this phone now and delete the tabs yourself in Google Sheets.`)) { if (sent) location.reload(); return false; }   // the app still counts on a tab that can be gone now: read the sheet again
   const sid = settings.sheetId;
-  alert("Done. Your training sheet is still in your Google Drive" + (sid ? " (docs.google.com/spreadsheets/d/" + sid + ")" : "") + ". Delete it there if you want it gone too.");
+  alert((tabs ? `These tabs can still be in your training sheet: ${tabs}. The sheet is` : "Done. Your training sheet is still") + " in your Google Drive" + (sid ? " (docs.google.com/spreadsheets/d/" + sid + ")" : "") + (tabs ? ". Delete the tabs there, or the whole sheet if you want it gone too." : ". Delete it there if you want it gone too."));
   qClear(); await signOutAll(true); return true;
 }
 /* ================= Old workouts import (Strong, Hevy, any spreadsheet saved as CSV) =================
