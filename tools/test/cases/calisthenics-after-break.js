@@ -1,5 +1,5 @@
 // Calisthenics: the ladder after a break (Rulebook P12, T4, T5). Passes from before a break of 14 days do not count, 28 and 84 days off take one and two steps off, and no all-out test comes in the first 2 weeks back.
-const { open, check } = require('../lib.js');
+const { open, check, pass } = require('../lib.js');
 const NOW = '2026-12-29T09:00:00', ago = n => new Date(Date.UTC(2026, 11, 29 - n)).toISOString().slice(0, 10);
 const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, '', '2', '', '']) });
 (async () => {
@@ -71,8 +71,8 @@ const ses = (n, v = 12, i = 4) => ({ d: ago(n), i, s: [1, 2, 3].map(() => [v, ''
   seen = await daily(20, 20, []);
   check('every day after a break of 20 days: no all-out test in the first 14 days', !seen.slice(0, 14).some(Boolean) && seen.slice(14).some(Boolean), seen.map(Number).join(''));
 
-  { const g = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: body(back.slice(0, 2)) }, google: (route, u) => u.searchParams.getAll('ranges').some(r => /^'App settings'!A2/.test(r)) ? new Promise(z => setTimeout(z, 1500)).then(() => route.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[{"values":[]},{"values":[]}]}' })) : route.abort() });
-    await g.ev('setTab = true'); await g.ev('ttLoad().then(() => 1)'); await g.page.fill('#tt-v-push', '11'); await g.page.waitForTimeout(2500);
+  { let sent; const typed = new Promise(z => { sent = z; }); const g = await open({ fast: true, now: NOW, hash: '#train', token: true, settings: { styles: ['pump', 'body'], trMode: 'body', age: '30', ttBody: body(back.slice(0, 2)) }, google: (route, u) => u.searchParams.getAll('ranges').some(r => /^'App settings'!A2/.test(r)) ? typed.then(() => route.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[{"values":[]},{"values":[]}]}' })) : route.abort() });
+    await g.ev('setTab = true'); await g.ev('ttLoad().then(() => 1)'); await g.page.fill('#tt-v-push', '11'); sent(); await g.page.waitForTimeout(500); await pass(g, 4000); await g.page.waitForTimeout(200);
     const z = await g.ev('[$("tt-v-push") && $("tt-v-push").value, document.activeElement && document.activeElement.id]'); check('a number typed while the sheet is read stays, with the cursor', z[0] === '11' && z[1] === 'tt-v-push', z);
     await g.ev('(() => { document.activeElement.blur(); render(); })()'); const st1 = await g.ev('[settings.ttBody.st.push.i, ls.get("gl.setT", {}).ttBody < 2000000000]'); check('the step comes down at the next draw, and its stamp does not beat a session that another phone has not sent', st1[0] === 3 && st1[1], st1);
     await g.ev(`(settings.ttBody = ${JSON.stringify(body(back.slice(0, 2)))}, ls.set("gl.cview", { id: "x", name: "L" }), 1)`); await g.page.waitForTimeout(50);
