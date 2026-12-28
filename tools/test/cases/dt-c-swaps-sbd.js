@@ -11,7 +11,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true }); await h.page.waitForTimeout(500);
     await h.ev('saveMach("Hack squat" + VSEP + "Prime plate", {9: "lb"}); setVariant(rows[39], "Prime plate"); render(); 1');
     await logSet(h, 39, 0, 10, 2, 220); await h.page.waitForTimeout(300); await logSet(h, 39, 1, 9, 1, 220); await h.page.waitForTimeout(300);
-    await moreAll(h); await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500);
+    await moreAll(h); await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500); await h.page.locator('.swapask button', { hasText: 'already' }).click(); await h.page.waitForTimeout(500);
     const s = await h.ev('[rows[39].plain, rows[39].vr, mk(rows[39]), D.log[rows[39].r - 5][45] || ""]');
     check('#296 a swap drops the old exercise\'s machine variant', s[0] === 'Pendulum squat' && s[1] === '' && s[2] === 'Pendulum squat' && s[3] === '', s);
     const t = await h.ev('[document.getElementById("tX").textContent, (ls.get("gl.rest", {}) || {}).txt || ""]'); await h.page.waitForTimeout(400);

@@ -25,7 +25,7 @@ const named = 'D.log.filter(r => r && r[1] && r[2]).length';
     const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true }); await h.page.waitForTimeout(500);
     await h.ev('saveMach("Hack squat" + VSEP + "Prime plate", {9: "lb"}); setVariant(rows[39], "Prime plate"); render(); 1');
     await logSet(h, 39, 0, 10, 2, 220); await h.page.waitForTimeout(300);
-    await moreAll(h); await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500);
+    await moreAll(h); await h.page.selectOption('.card[data-i="39"] select[data-a=swap]', { index: 1 }); await h.page.waitForTimeout(500); await h.page.locator('.swapask button', { hasText: 'already' }).click(); await h.page.waitForTimeout(500);
     const r = await h.ev('[unitOf(mk(rows[39])), sLoad(rows[39], rows[39].s[0]), D.log[rows[39].r - 5][29]]');
     check('#296 sets logged in lb before a swap are the same weight in kg after it (220 lb = 100 kg)', r[0] === 'kg' && r[1] === 100 && String(r[2]) === '100', r);
     await h.browser.close();
