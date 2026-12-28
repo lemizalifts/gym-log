@@ -35,8 +35,7 @@ const stacks = async pr => { const files = (await all(`pulls/${pr.number}/files`
     // GitHub can link a fresh merge late: a title that names its pull request gets every try
     const pr = (await api(`commits/${c}/pulls`, v => v.some(p => p.merge_commit_sha === c), /\(#\d+\)$/.test(title) ? undefined : [])).find(p => p.merge_commit_sha === c && p.merged_at);
     const b = pr && await breakIt(pr.head.sha), name = `${c.slice(0, 7)} ${title}`;
-    const miss = pr ? await stacks(pr) : ""; if (miss) {   // a change that is taken back or repaired later needs no late proof
-      if (later.some(l => names(l, pr.number))) { console.log(`PASS ${name}: ${miss}, but a later pull request takes it back or repairs it`); continue; }
+    const miss = pr ? await stacks(pr) : ""; if (miss && !later.some(l => names(l, pr.number))) {   // a change that is taken back or repaired later needs no late proof
       bad++; console.log(`FAIL ${name}: ${miss}. To release: add it to #${pr.number} and start Deploy again, or merge a pull request that says "Reverts #${pr.number}".`); continue; }
     if (b && b.conclusion === "success") { console.log(`PASS ${name}`);
       if (own.length > 1) later.push({ t: Date.parse((await api(`actions/runs/${b.details_url.match(/runs\/(\d+)/)[1]}`, v => v.created_at)).created_at), words: `${pr.title}\n${pr.body || ""}` }); continue; }
