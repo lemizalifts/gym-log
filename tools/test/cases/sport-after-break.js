@@ -4,7 +4,7 @@ const NOW = '2026-12-29T09:00:00', ago = n => new Date(Date.UTC(2026, 11, 29 - n
 const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.push(row(n, n % 2 ? 'hard' : 'mod')); return o; };
 (async () => {
   const h = await open({ fast: true, now: NOW, hash: '#plan/cardio', token: true, settings: { goals: ['sport'], styles: ['pump'], cardioPlan: false } }); await h.ev('ttLoad().then(() => 1)'); await h.ev('rows.splice(0); setTab = true');
-  const plan = async (cardio, set = {}) => h.ev(`(() => { Object.assign(settings, { age: "30", exp: "", sport: { start: "${ago(300)}" } }, ${JSON.stringify(set)}); D.cardio = ${JSON.stringify(cardio)}; render();
+  const plan = async (cardio, set = {}, at = 1) => h.ev(`(() => { Object.assign(settings, { age: "30", exp: "", sport: { start: "${ago(300)}" } }, ${JSON.stringify(set)}); D.cardio = ${JSON.stringify(cardio)}; D.cdAt = ${at}; render();
     return { wait: sportWait(), hard: ttApi.weekPlan(new Date(2027, 0, 5)).flatMap(d => d.goal || []).filter(g => g.hard || g.fast).length, txt: ($("view").textContent.match(/Fast work(In \\d+ weeks?|Sprints and jumps)/) || [])[1], start: settings.sport.start }; })()`);
 
   let p = await plan(wk(299, 120));
@@ -35,5 +35,19 @@ const wk = (from, to) => { const o = []; for (let n = from; n >= to; n -= 3) o.p
   check('CONTROL nothing logged since the start 300 days ago: no change', p.wait === 0 && p.hard > 0, p);
   p = await plan(wk(20, 5), { sport: { start: ago(10) } });
   check('CONTROL new goal, used to Hard work: no wait', p.wait === 0 && p.hard > 0, p);
+  for (const [last, want] of [[27, 0], [28, 1], [83, 1], [84, 4]]) { p = await plan([...wk(299, last), row(last, 'hard')]); check(`${last} days off: wait ${want}`, p.wait === want, p); }
+  for (const [n, want] of [[6, 1], [7, 0]]) { p = await plan([...wk(299, 40), row(n)]); check(`${n} days after the return: wait ${want}`, p.wait === want, p); }
+  p = await plan([row(8), row(2), ...wk(299, 120)]);
+  check('rows out of date order: the break still counts', p.wait === 3 && !p.hard, p);
+  p = await plan([row(200), row(100), row(80), row(60), row(40), row(20), row(1)], { sport: { start: ago(10) } });
+  check('a return from before the goal start does not shorten the wait', p.wait === 3, p);
+  p = await plan([], {}, 0);
+  check('a phone that has no log yet, or whose read failed: no hard work', p.wait > 0 && !p.hard, p);
+  p = await h.ev('(D.cardio = null, sportWait())');
+  check('CONTROL a sheet with no Cardio tab: no change', p === 0, p);
+
+  const full = wk(100, 1), g = await open({ fast: true, now: NOW, hash: '#today', token: true, mut: D => { delete D.cardio; }, settings: { goals: ['sport'], styles: ['pump'], cardioPlan: false, age: '30', sport: { start: ago(300) } }, google: (route, u) => u.searchParams.getAll('ranges').some(r => /^Cardio!A2/.test(r)) ? new Promise(z => setTimeout(z, 1500)).then(() => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ valueRanges: [{ values: full }] }) })) : route.abort() });
+  await g.ev('window.draws = 0; new MutationObserver(() => { window.draws++; }).observe($("view"), { childList: true }); 1'); const before = await g.ev('sportWait()'); await g.ev('loadCardio().then(() => 1)'); await g.page.waitForTimeout(200);
+  const after = await g.ev('[sportWait(), window.draws]'); check('Today is drawn again after the first read of the log', before === 1 && after[0] === 0 && after[1] > 0, [before, after]); await g.browser.close();
   check('no page errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();

@@ -37,7 +37,7 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
   check('Hybrid, hard run under 6 h ago: leg lifts set to skip, and back once the 6 h are over', why === 'hard run today' && h2.length && h2.every(x => x === '0skip') && h7.every(x => parseInt(x) > 0), { why, h2, h7 }); await h.browser.close();
 
   // ---------- Sport and Mobility (CE 14.2, 14.17, 23.2, 23.3) ----------
-  const mk = (s, rows = [], now = '2026-12-21T09:00:00', mut) => open({ fast: true, now, hash: '#plan/week', token: true, settings: Object.assign({ goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false, age: '30' }, s), mut: D => { D.cardio = rows; if (mut) mut(D); } });
+  const mk = (s, rows = [], now = '2026-12-21T09:00:00', mut) => open({ fast: true, now, hash: '#plan/week', token: true, settings: Object.assign({ goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false, age: '30' }, s), mut: D => { D.cardio = rows; D.cdAt = 1; if (mut) mut(D); } });
   const wk = x => x.ev(`ttApi.weekPlan().map(d => d.n + ":" + (d.lift ? d.lift.legs ? "LEGS" : "lift" : "-") + (d.goal || []).map(g => " " + g.lab + (g.hard ? " HARD" : "")).join(" +"))`);
   const legs = (x, L) => x.ev(`(() => { for (let k = -14; k < 77; k++) { const d = addD(new Date(2026, 11, 21), k), p = planFor(d); if (p && p.code) dayRows(p.week, p.code).filter(legLift).forEach(x => x.sets = ${JSON.stringify(L)}.includes((d.getDay() + 6) % 7) ? 3 : 0); } })()`);
   const OLD = [['2026-12-05', 'Other', 60, 'hard', 'Football', '', '18:00']];   // a Hard session in the last 28 days: this person is not new to Hard work
