@@ -2839,7 +2839,7 @@ html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>:is(.repw,.rir){displa
 /* Kyle 24 Dec 15:48: finished sets are one joined block. Load, RIR and extras stand together, the tick is small with a 44 px tap area */
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave){padding:0 16px 0 10px;margin:0 -16px 0 -10px;background:color-mix(in srgb,var(--grn) 15%,var(--card))}html:not(.dsk) .tc .sh+.set.saved{margin-top:6px}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.fsl{all:unset;grid-column:2/4;box-sizing:border-box;display:grid;grid-template-columns:minmax(88px,auto) auto minmax(0,1fr);align-items:center;gap:10px;min-height:44px;cursor:pointer;font:700 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.fsl i{font-style:normal}.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.vtag{display:none}
+.fsl>u{display:none}.fsl i{font-style:normal}.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.vtag{display:none}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.save:not(.arm){justify-self:end;width:44px;border:0;box-shadow:none;background:radial-gradient(circle,var(--grn) 12.5px,transparent 13.5px);font-size:14px}
 html:not(.dsk) .tc .mo-setab{display:flex;flex-wrap:wrap;gap:0 8px;margin:2px 0 0;padding:8px 0}
 html:not(.dsk) .tc .mo-setab .ic{position:absolute;inset:0;margin:auto;visibility:hidden}

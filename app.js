@@ -4176,7 +4176,8 @@ function setLine(x, k) {
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
   const extra = [partTxt(s.part), rp && `+${rp} rest-pause`, s.v && s.v !== "str" && esc(varLabel(s.v))].filter(Boolean).join(", ");
-  return `<button type="button" class="fsl" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<small data-r="${rir}">${extra}</small></button>`;
+  const on = rir === "Max" ? "M" : rir.slice(4), keys = [...new Set(["0", "1", "2", "3", "4+", ...(strOK(x) && !old70() ? ["M"] : []), ...(on ? [on] : [])])].map(q => `<i${q === on ? ' class="on"' : ""}>${q}</i>`).join("");
+  return `<button type="button" class="fsl${txt.replace(/ (kg|lb)/, "").length > 8 ? " wd" : ""}" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<u>${keys}</u><small>${extra}</small></button>`;
 }
 function card(x, i) {
   machSet(x);
@@ -4217,8 +4218,7 @@ function card(x, i) {
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${lbv(mk(x)) ? fmtL(mk(x), co.load) : fmtKg(co.load) + " kg"} total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   ${boxTop ? boxes : ""}${machOf(mk(x)).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
   <div class="sh"><span>Set</span><span style="text-align:center">${sessApi && sessApi.hold(x) ? "Seconds" : "Reps"}${uni ? " L · R" : ""}</span><span style="text-align:center">Reps in reserve</span>${moGst() ? `<span class="mo-gstc">${esc(moGst().name)}</span>` : ""}<span></span></div>`;
-  const adj = setAdj(x), up = ph && !moGst() && x.s[0].reps !== "" && failK(x) && trSetOpen !== x.r + "|0";   // Kyle 27 Dec (FS18): beside the finished sets, under them while set 1 is open
-  if (up) h += adj;
+  const adj = setAdj(x), low = ph && !moGst() && loggedSets(x) > 0;   // Kyle 28 Dec (FS43): beside "What stopped set 3?"
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     const nosv = saved && failK(x) === k;
@@ -4229,7 +4229,7 @@ function card(x, i) {
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
   if (moGst()) h += `<p class="mo-gstn">${esc(moGst().name)}'s sets are kept only on this phone for today and are never written to your sheet.</p>`;
-  if (!up) h += adj;
+  if (!low) h += adj;
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
   const bp = x._bump, w = bp && capTop(x, bp.w);   // x._bump stays as it is: the maximum can be typed or corrected after the set
@@ -4271,7 +4271,7 @@ function card(x, i) {
   ${notes}${state}${clear}${lastFin(x)}</section>`;
   else {   // the flags wait for a saved set (Pain is a link until then); what is not needed during a set is under More tools
     const flagged = !!loggedSets(x) || !!pv || !!fl.trim(), on = trTools.has(x.r), own = x.notes.replace(/^swap:[^·]*(· )?/, "").trim();
-    h += `${issueHint(x.plain)}${own ? `<div class="wu ownnote"><b>Note</b> ${esc(own)}</div>` : ""}${flagged ? chips + painBoxes : ""}${state}
+    h += `${issueHint(x.plain)}${own ? `<div class="wu ownnote"><b>Note</b> ${esc(own)}</div>` : ""}${low ? adj : ""}${flagged ? chips + painBoxes : ""}${state}
   <div class="tfoot">${loggedSets(x) ? `<div class="fb">${feedback(x)}</div>` : ""}${flagged ? "" : `<button type="button" class="linkbtn" data-a="fP">Pain</button>`}${why}<button type="button" class="linkbtn" data-a="tools" aria-expanded="${on}">${on ? "Fewer tools" : "More tools"}</button></div>${flagged ? "" : painBoxes}
   <div class="tfold"${on ? "" : " hidden"}>${flagged ? "" : chips}<div class="tl">${cue}${x._var ? "" : varPick(x)}${setupLine(x, p, "edit")}</div>${notes}${clear}</div>${lastFin(x)}</section>`;
   }
@@ -7044,7 +7044,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
   if (a === "setopen") {
-    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen"); if (setEl.dataset.k === "0") { const b = setEl.previousElementSibling; if (b?.matches(".mo-setab")) { const l = [...cardEl.querySelectorAll(".set")].pop(); (l.closest(".mo-setw") || l).after(b); } }
+    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen");
     setEl.querySelector(".rir .on, .rir button")?.focus({ preventScroll: true }); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
