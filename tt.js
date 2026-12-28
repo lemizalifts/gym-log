@@ -535,7 +535,7 @@ window.GN_TT = A => {
     let res = {};
     if (T.o.hold) { const el = $("tttimer"); el.hidden = true; const v = Math.round(T.work), tg = T.o.hold; T = null; const inp = typeof tg === "string" && document.querySelector(tg);
       if (v > 0 && inp) { inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); } else if (v > 0) A.quickMsg(`Hold: ${v} s.`, true); return; }
-    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (!el && sec > 0) A.quickMsg(`Run: ${mmss(sec)}. Tap Log a run to save it.`, true); if (el) { el.innerHTML = runForm(/Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
+    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (!el && sec > 0) A.quickMsg(`${/^Bike/.test(k) ? "Bike" : "Run"}: ${mmss(sec)}. Tap ${/^Bike/.test(k) ? "Log" : "Log a run"} to save it.`, true); if (el) { el.innerHTML = runForm(/^Bike/.test(k) ? "Bike" : /Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
     if (s.fmt === "int") res = { plan: s.sets, done: Math.floor(doneMain.filter(g => g.k === "work").length / s.rounds) };
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
@@ -682,7 +682,8 @@ window.GN_TT = A => {
     const ir = I(), cd = countdown(), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
     const on = !!A.holdOn && A.holdOn(), c0 = on ? countdown(day0(S().hold)) : cd, pctOf = c => c && c.row ? num(String(c.row[3]).split("-").pop()) / 100 : 0.75;   // Rulebook G8: with Hold progress on, no run gets longer, no hard run is added and no time trial is booked; a taper still cuts
     const pct = on ? Math.min(pctOf(cd), pctOf(c0)) : pctOf(cd), base = !cd || cd.phase === "Base" || on && (!c0 || c0.phase === "Base");
-    const done = runs().filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
+    const bikes = cRows().filter(r => r[1] === "Bike" && more(r).k === "Bike").map(r => ({ d: r[0], min: num(r[2]) || 0, eff: r[3], kind: "Bike" }));   // logged in place of a planned run
+    const done = [...runs(), ...bikes].filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
     done.forEach(r => { const d = days.find(z => z.iso === r.d); if (d) d.runs.push({ kind: r.kind, min: r.min, hard: r.eff === "hard" || /Tempo|Interval|Race|Time trial/.test(r.kind), done: true }); });
     const back = runBreaks(t), lg30 = back.log.reduce((a, r) => daysBetween(r.d, t) <= 30 ? Math.max(a, r.min) : a, 0), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : Math.min(25, Math.round(su * (on ? 1 : 1.1)) || 25);   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
     const novice = back.walk || ir.run30 === "no" && !runs().some(r => !r.old && r.min >= 20 && r.kind !== "Walk");
@@ -762,16 +763,16 @@ window.GN_TT = A => {
   function ironTrain() {
     const ir = I(); if (!ironSet()) return ironSetup();
     const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0()), easy = runBreaks(t).noHard;
-    const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
+    const doneRuns = runs().filter(x => x.d === t).concat(td ? td.runs.filter(x => x.done && x.kind === "Bike") : []), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
     // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
     const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
-    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const mn = A.tMin(r[6]) || 0, h = Math.floor(mn / 60), m = mn % 60; return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
-    const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
+    const hardRunAt = cRows().filter(r => r[0] === t && (r[1] === "Run" || r[1] === "Bike" && more(r).k === "Bike") && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const mn = A.tMin(r[6]) || 0, h = Math.floor(mn / 60), m = mn % 60; return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
+    const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6, hardSay = `hard ${doneRuns.some(x => x.kind === "Bike") ? "session" : "run"}`;
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
-    const upOnly = !lift || !lift.legs || lift.done ? "" : liftShort ? "hard run today" : cd && !cd.ret && !raceLegs(r.dist, cd.days) ? "race soon" : cd && cd.ret && t < cd.heavyBack ? "race just done" : "";
-    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}" data-up="${upOnly}" data-upt="${liftShort ? +hardRunAt + 216e5 : ""}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
-    const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
+    const upOnly = !lift || !lift.legs || lift.done ? "" : liftShort ? `${hardSay} today` : cd && !cd.ret && !raceLegs(r.dist, cd.days) ? "race soon" : cd && cd.ret && t < cd.heavyBack ? "race just done" : "";
+    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? ` Your ${hardSay} ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts.` : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}" data-up="${upOnly}" data-upt="${liftShort ? +hardRunAt + 216e5 : ""}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
+    const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/^Bike|Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
     if (liftFirst) { if (liftItem) items.push(liftItem); items.push(...runItems); } else { items.push(...runItems); if (liftItem) items.push(liftItem); }
     let gap = "";
     if (lift && runP.length) { const at = (lift.rows.map(x => x.at).filter(Boolean).sort()[0] || "").split("T")[1], hard = runP.some(p => p.hard);
@@ -793,6 +794,9 @@ window.GN_TT = A => {
       ${rows.length ? card("", `<h2>Recent runs</h2><ul class="tt-list">${rows.map(x => `<li><b>${esc(fmtDate(day0(x.d)))}${x.d.slice(0, 4) === iso(today0()).slice(0, 4) ? "" : " " + x.d.slice(0, 4)} · ${esc(x.kind)}</b><span>${x.km ? `${x.km} km in ${mmss(x.sec)}, ${mmss(x.sec / x.km)} per km` : `${x.min} min`}</span></li>`).join("")}</ul>`) : ""}`;
   }
   function runForm(kind) {
+    if (kind === "Bike") return card("tt-runf", `<h2>Log your bike session</h2><label class="tt-f"><span>Time (h:mm:ss or m:ss)</span><input id="tt-rt" placeholder="30:00"></label>
+      <div class="tt-lab">Effort</div>${chips("reff", EFF.map(e => [e[0], e[1]]), "easy")}<p class="hint" id="tt-rtalk">${EFF[0][2]}</p>
+      <div class="tt-btns"><button type="button" class="btn full" data-tt="rsave" data-kind="Bike">Save session</button></div><p class="sub" id="tt-rmsg" role="status"></p>`);
     return card("tt-runf", `<h2>Log a run</h2><div class="tt-lab">Kind</div>${chips("rkind", ["Easy", "Long", "Tempo", "Interval", "Race", "Time trial", "Hyrox-style"].map(k => [k, k]), kind || "Easy")}
       <div class="tt-row"><label class="tt-f sm"><span>Distance, km</span><input inputmode="decimal" id="tt-rk"></label><label class="tt-f sm"><span>Time (h:mm:ss or m:ss)</span><input id="tt-rt" placeholder="30:00"></label></div>
       <div class="tt-lab">Effort</div>${chips("reff", EFF.map(e => [e[0], e[1]]), kind === "Race" || kind === "Time trial" ? "hard" : "easy")}<p class="hint" id="tt-rtalk">${EFF[kind === "Race" || kind === "Time trial" ? 2 : 0][2]}</p>
@@ -927,10 +931,11 @@ window.GN_TT = A => {
     if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p0 = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p0) return; const p = b.dataset.easy ? Object.assign({}, p0, { kind: "Easy", hard: false }) : p0;
       const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: ivN(p.min), sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
       timerOpen(s, { warm: p.kind === "Interval", cool: false, run: p.kind }); return; }
-    if (a === "rsave") { const km = kmIn($("tt-rk").value), sec = parseTime($("tt-rt").value), kind = chosen("rkind")[0] || "Easy", eff = chosen("reff")[0] || "easy";
-      if (!(sec > 0) || !(km > 0 && km < 400)) { $("tt-rmsg").textContent = "Add the distance in km (for example 5 or 5.2) and the time (for example 30:00 or 1:05:00)."; return; }
-      if (sec / km < 120 || sec / km > 1800) { $("tt-rmsg").textContent = `That is ${mmss(sec / km)} per km. Check the distance and the time.`; return; }   // 5 km in 0:01 set a race prediction of 0:02
-      const row = [iso(today0()), "Run", Math.max(1, Math.round(sec / 60)), eff, "", "", A.hhmm(new Date()), "", $("tt-rh").checked ? "Hot" : "", "", JSON.stringify({ k: kind, km, s: sec })];
+    if (a === "rsave") { const bike = b.dataset.kind === "Bike", km = bike ? 0 : kmIn($("tt-rk").value), sec = parseTime($("tt-rt").value), kind = bike ? "Bike" : chosen("rkind")[0] || "Easy", eff = chosen("reff")[0] || "easy";
+      if (bike && !(sec > 0 && sec < 36e3)) { $("tt-rmsg").textContent = "Add a time under 10 hours, for example 30:00 or 1:05:00."; return; }
+      if (!bike && (!(sec > 0) || !(km > 0 && km < 400))) { $("tt-rmsg").textContent = "Add the distance in km (for example 5 or 5.2) and the time (for example 30:00 or 1:05:00)."; return; }
+      if (!bike && (sec / km < 120 || sec / km > 1800)) { $("tt-rmsg").textContent = `That is ${mmss(sec / km)} per km. Check the distance and the time.`; return; }   // 5 km in 0:01 set a race prediction of 0:02
+      const row = [iso(today0()), bike ? "Bike" : "Run", Math.max(1, Math.round(sec / 60)), eff, "", "", A.hhmm(new Date()), "", !bike && $("tt-rh").checked ? "Hot" : "", "", JSON.stringify(bike ? { k: kind, s: sec } : { k: kind, km, s: sec })];
       const ir = S().ttIron || {}; if (ir.hurt) { ir.hurtN = (ir.hurtN || 0) + 1; save(); }
       if (await addRow(row)) { A.haptic("ok"); go(); } return; }
   });
