@@ -1,4 +1,7 @@
 [
+  ["1.390.5", "2026-12-28", "Check my sheet no longer lists columns that are fine, and Export everything includes your Strength sets."],
+  ["1.390.5", "2026-12-28", "Powerlifting and the exercise page: sessions of one training week count as one week, so one hard week no longer asks for a lighter week."],
+  ["1.390.4", "2026-12-28", "fix: Sport plans no sprints or hard session right after 4 weeks or more without cardio, and starts again after 12 weeks."],
   ["1.390.3", "2026-12-28", "An exercise you add always starts clean, and two phones that add one at the same time keep both, each with its own sets."],
   ["1.390.2", "2026-12-28", "The app keeps your current body weight for calories when you start a new block, and coach view no longer mixes your numbers with those of your lifter."],
   ["1.390.0", "2026-12-28", "The app asks before it saves a set without a load, and before the load of a saved set changes."],

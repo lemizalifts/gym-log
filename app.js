@@ -1278,7 +1278,7 @@ function lateShiftH() {
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
-const dateForIndex = i => addD(start, i - 4);
+const dateForIndex = i => addD(start, i - 4), wkIdx = i => Math.floor((i - 4) / 7), wkDay = w => isoDay(dateForIndex(w * 7 + 4)), wkNo = y => y.arch ? y.bw : y.week;
 // answers for the same text are kept: a long history asks for a few hundred texts, many thousand times
 const kept = f => { const m = new Map(); return t => { let v = m.get(t); if (v === undefined) { if (m.size > 5000) m.clear(); m.set(t, v = f(t)); } return v; }; };
 // the text of a day in one style, kept: the browser takes about 0.02 ms for each, and a page asks for hundreds
@@ -5439,7 +5439,7 @@ let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
-    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
+    progApi = window.GN_PROG({ can, noMax, minReps, get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, wkIdx, wkDay, easeOld, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, plTop, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; }, get hrows() { return hrows; },
       BENCH_TNG, CV, STR_WAVE, lbv, lbNum, strDay, strOfWeek, strSets, strShown, plNext, COMP_LV, bwLift, saneRow, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, weekCodes, hiddenF, gyms, runOff, streaks, heldDay, offWhy, skipped, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plEase, plFatigue, plForecast, plGoal, plKg, plLoadFor, plMeet, plN25, plPeak, plStyleK, plThisWk, plUp25, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tapeOk, tapeChange, tgt, today0, u18, wUnit, vrows, sLoad, trueLoad, keyOf, vk, dIndexOf, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, saveSettings, render, assistK, fmtL, mk, compOf });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
@@ -5566,9 +5566,9 @@ function exPageHTML(n) {
   if (!n) return `<section class="card"><p class="sub">Pick an exercise: tap its name anywhere in the app, then "Open the exercise page".</p></section>`;
   const all = vrows().filter(y => y.plain === n && loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(a) - tkey(b));
   const e1 = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
-  const wk = {}; all.forEach(y => { const k = Math.floor(dIndexOf(y) / 7), v = e1(y); const o = wk[k] = wk[k] || { e: 0, sets: 0, w: y.week }; o.e = Math.max(o.e, v); o.sets += loggedSets(y); });
+  const wk = {}; all.forEach(y => { const k = wkIdx(dIndexOf(y)), v = e1(y); const o = wk[k] = wk[k] || { e: 0, sets: 0, w: wkNo(y) }; o.e = Math.max(o.e, v); o.sets += loggedSets(y); if (!y.arch) o.w = y.week; });
   const ks = Object.keys(wk).map(Number).sort((a, b) => a - b).slice(-12), best = all.length ? Math.max(...all.map(e1)) : 0, last = all[all.length - 1];
-  const nowK = Math.floor(dailyIndexFor(today0()) / 7), old = ks.filter(k => k <= nowK - 4).pop(), ch = old != null && wk[old].e && ks.length ? (wk[ks[ks.length - 1]].e / wk[old].e - 1) * 100 : null;
+  const nowK = wkIdx(dailyIndexFor(today0())), old = ks.filter(k => k <= nowK - 4).pop(), ch = old != null && wk[old].e && ks.length ? (wk[ks[ks.length - 1]].e / wk[old].e - 1) * 100 : null;
   const lib = libList().find(e => e.name === n) || catList().find(e => e.name === n) || catOf(n) || {}, cred = lib.cred || MUSC.map(() => 0);
   const mus = Object.keys(PB_GROUPS).map(g => [g, pbGcred(cred, g)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const pr = prog[n] || {}, inPlan = weekCodes().map(c => dayRows(planWeek || 1, c).find(x => x.plain === n) && c).filter(Boolean), px = inPlan.length ? dayRows(planWeek || 1, inPlan[0]).find(x => x.plain === n) : null;
@@ -5582,7 +5582,7 @@ function exPageHTML(n) {
       <polyline fill="none" stroke="var(--grn)" stroke-width="2.5" points="${ks.map((k, i) => X(i) + "," + Y(wk[k].e)).join(" ")}"/>${ks.map((k, i) => `<circle cx="${X(i)}" cy="${Y(wk[k].e)}" r="4" fill="var(--card)" stroke="var(--grn)" stroke-width="2"/><text x="${X(i)}" y="${Y(wk[k].e) - 9}" text-anchor="middle" font-size="11">${fmtKg(Math.round(wk[k].e * 2) / 2)}</text><text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--mut)">${wk[k].w === 0 ? "Intro" : "Wk " + wk[k].w}</text>`).join("")}</svg>
       <div class="hint"><span class="dyk" style="--k:var(--grn)"></span> Best estimated max that week, kg. Grey bars = sets logged.</div>`; }
   const reps = [1, 3, 5, 8, 10, 12], rm = r => { try { return plN25(best * pctFor(r, fam) / 100); } catch (e) { return plN25(best / (1 + r / 30)); } };
-  const hist = [...all].reverse().slice(0, 10).map(y => `<tr><td>${y.week === 0 ? "Intro" : "Week " + y.week}</td><td>${esc(fmtKg(num(y.load)))} kg</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td><td class="n">${fmtKg(Math.round(e1(y) * 2) / 2)} kg</td></tr>`).join("");
+  const hist = [...all].reverse().slice(0, 10).map(y => `<tr><td>${wkNo(y) === 0 ? "Intro" : "Week " + wkNo(y)}</td><td>${esc(fmtKg(num(y.load)))} kg</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td><td class="n">${fmtKg(Math.round(e1(y) * 2) / 2)} kg</td></tr>`).join("");
   const setup = [M.setup && ["Setup", M.setup], M.pin && ["Pin", M.pin], M.gym && ["Gym", M.gym], pr.rest && ["Rest", pr.rest]].filter(Boolean);
   const swaps = [pr.alt1, pr.alt2].filter(Boolean);
   return `<div class="expage"><section class="card exmain"><div class="nutlabel">Exercise${mus.length ? " · " + esc(mus.slice(0, 2).map(m => m[0]).join(", ")) : ""}</div><h2>${esc(nice(n))}</h2>
@@ -5602,7 +5602,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ex
    DS11 forecast, DS13 lifetime totals, DS15 variants and gyms, DS16 anchor lifts from the log, DS17 competition place. */
 let stTab = "lifts";
 function strengthMore() {
-  const out = {}, done = rows.filter(y => loggedSets(y)), t0 = today0(), nowI = dailyIndexFor(t0), nowWk = Math.floor(nowI / 7);
+  const out = {}, done = rows.filter(y => loggedSets(y)), t0 = today0(), nowI = dailyIndexFor(t0), nowWk = wkIdx(nowI);
   const dOf = y => dateForIndex(dIndexOf(y)), dd = fmtDM;
   const e1Row = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
   // DS16 anchor lifts: the first lift of each plan day, best estimated max per week from the log
@@ -6042,7 +6042,7 @@ document.addEventListener("click", ev => {
 /* ================= PRs, life-adjusted records, streaks, badges, heatmap ================= */
 const sessDay = () => { const t = dayRows(week, day).map(atMs).filter(v => v != null).sort((a, b) => a - b)[0], d = t != null ? new Date(t - Math.max(dayEndH(), lateShiftH()) * 3600000) : dateForIndex(dIndexOf({ week, day })); d.setHours(0, 0, 0, 0); return d; };   // the day the open session was done (its first saved set), else its planned day; not the day on the phone (#447)
 const pastDay = t => +sessDay() >= +today0() ? t : t.replace(/\. Today it was /g, ". In that session it was ").replace(/ since you started today\./g, " since you started, in that session.").replace(/\bis ([^.]*?) today, up from/g, "was $1 that day, up from").replace(/more (sessions?) like today/g, "more $1 like that one").replace(/\b(T|t)oday's session/g, (_, c) => (c === "T" ? "T" : "t") + "hat session").replace(/\b(T|t)oday\b/g, (_, c) => (c === "T" ? "T" : "t") + "hat day");
-const dIndexOf = y => y.di != null ? y.di : y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
+const dIndexOf = y => y.di != null ? y.di : y.week === 0 && !y.arch ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
 // the first row of each logged session of this block, oldest first: lifeTags looks up the one before y (records asks for every session)
 const sessTimes = () => { const by = new Map(); for (const z of rows) if (loggedSets(z)) { const t = tkey(z); if (!by.has(t)) by.set(t, z); } return [...by].sort((a, b) => a[0] - b[0]); };
 function lifeTags(y, S) {
@@ -8057,7 +8057,7 @@ const pbFx = (i, k) => sessApi?.pb(i, k, reduceMotion);
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "import.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, set sheetLayoutV(v) { sheetLayoutV = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs: (...z) => plApi.planFromTabs(...z), qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, set sheetLayoutV(v) { sheetLayoutV = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loadStr, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs: (...z) => plApi.planFromTabs(...z), qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, strRead, stripTags, syncBadge, tabOk, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
   s.onerror = () => { impApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const IMP_FAIL = "This part of the app did not load. Check your signal and try again.";
 const histSay = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -8983,12 +8983,12 @@ function plData() {
     const vm = vMeta[keyOf(y)], c = compOf(vm ? vm.parent : y.plain); if (!c || !out[c[0]]) continue;
     const paused = (vm && vm.code === "paused") || /competition|\bcomp\b/i.test(y.plain); if (vm && !(paused && c[0] === "bench")) continue;
     if (c[0] === "bench" && !paused) continue;
-    const o = out[c[0]], di = dIndexOf(y), wkI = Math.floor(di / 7), lad = compLadder(c[0], bwAt(di)), ref = lad ? lad[2][9] : null;
+    const o = out[c[0]], di = dIndexOf(y), wkI = wkIdx(di), lad = compLadder(c[0], bwAt(di)), ref = lad ? lad[2][9] : null;
     for (const z of y.s) { if (z.reps === "" || +z.reps < 1 || +z.reps > 10) continue;
       const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
       let e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), o.fam, ref).e;
       if (+z.reps >= e1Min() && !(o.wk[wkI] >= e)) o.wk[wkI] = e;
-      if (!y.str || y.week >= 0) o.wn[wkI] = y.week;   // a strength day before this block has no week number
+      if (!y.str || y.week >= 0) o.wn[wkI] = y.arch ? o.wn[wkI] ?? y.bw : y.week;   // a strength day before this block has no week number
       if (+z.reps === 1 && w > o.single) o.single = w;   // a true single: the only thing that proves a level or a club
       (o.sets[wkI] || (o.sets[wkI] = [])).push({ w, r: +z.reps, q: z.fq ?? (z.rir === "" ? null : +z.rir), felt: z.felt, plan: rirT(y.rirBase ?? y.rir) });
       for (const r of [1, 2, 3, 5]) if (+z.reps >= r && !(o.rep[r] >= w)) { o.rep[r] = w; o.repAt[r] = di; } } }
@@ -9030,7 +9030,9 @@ function plFatigue(o) {
   const run = rowsW.length >= 2 && rowsW[rowsW.length - 1].hard && rowsW[rowsW.length - 2].hard;
   return { rows: rowsW, dip, run, flag: dip || run, wk: n ? s[n - 1][0] : null };
 }
-const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && nowWk <= e.wk + 1 ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
+/* a choice of an older app version has no date (wk = the Thursday week of Daily): it counts until the last one has ended, 13 Jan 2027 */
+const easeOld = (e, w) => !e.d && today0() < new Date(2027, 0, 14) && [0, 1].includes(w - e.wk);
+const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && ([-1, 0, 1].some(i => e.d === wkDay(nowWk - i)) || easeOld(e, Math.floor(dailyIndexFor(today0()) / 7))) ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
 function plMeet() {
   const d = plCfg().date; if (noMax() || !/^\d{4}-\d\d-\d\d$/.test(d)) return null;
   const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0) || isoDay(t) !== d) return null;   // 2027-02-29 typed in the sheet would count to 1 March
@@ -9058,7 +9060,7 @@ function plBack(key) {
   return now(t);
 }
 function plThisWk(o, n) {
-  const ez = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)), m = plMeet(), S = strShown(), mx = S && num((strWeekRow(o.key) || [])[3]); if (mx > 0) o = Object.assign({}, o, { e1: mx });   // a lift trained this week keeps the max it was planned from
+  const ez = plEase(o, wkIdx(dailyIndexFor(today0()))), m = plMeet(), S = strShown(), mx = S && num((strWeekRow(o.key) || [])[3]); if (mx > 0) o = Object.assign({}, o, { e1: mx });   // a lift trained this week keeps the max it was planned from
   const wave = S && (!m || strNew()), pk = plPeak(o, n).W[0], w = wave ? strWave(o.key, o.e1) : S ? strMeetWk(o, pk) : pk;
   // the meet plan only. After a break: lighter, with fewer sets (after a miss too: the lower of the two loads). In a muscle deload or with Hold progress on: nothing over 80%
   const plan = m && !wave, f = plan ? plBack(o.key) : 1, dl = plan && dlNow(), kf = f < 1 ? Math.min(w.kg, plN25(pk.kg * f)) : w.kg, kg = Math.min(ez < 1 ? plN25(kf * ez) : kf, dl || plan && holdOn() ? plN25(o.e1 * 0.8) : w.kg);
@@ -9082,7 +9084,7 @@ document.addEventListener("click", ev => {
   else if (a === "wu") ls.set("gl.plwu", v === "reset" ? 24 : Math.max(0, Math.min(30, ls.get("gl.plwu", 24) + +v)));
   else if (a === "att" || a === "attundo" || a === "attreset" || a === "take") { const t = plCfg().att; if (!t) return; if (a === "att") t.res.push(v === "1"); else if (a === "attundo") { t.res.pop(); if (t.res.length < 8) t.take = 0; } else if (a === "attreset") { t.res = []; t.take = 0; } else t.take = +v; saveSettings(); }
   else if (a === "kit") { const c = plCfg(), j = +v; c.kit = (c.kit || []).includes(j) ? c.kit.filter(x => x !== j) : (c.kit || []).concat(j); saveSettings(); }
-  else if (a === "ease") { const o = plData()[plLift], f = o && plFatigue(o); if (!f || f.wk == null) return; const cfg = plCfg(); (cfg.ease || (cfg.ease = {}))[plLift] = { wk: f.wk, pick: v }; saveSettings(); }
+  else if (a === "ease") { const o = plData()[plLift], f = o && plFatigue(o); if (!f || f.wk == null) return; const cfg = plCfg(); (cfg.ease || (cfg.ease = {}))[plLift] = { d: wkDay(f.wk), pick: v }; saveSettings(); }
   else return;
   if (typeof haptic === "function") haptic("tap"); render();
 });
@@ -10575,7 +10577,7 @@ function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally((
 async function loadCardio1() {
   const sid = cvSid(), other = () => (D.sid || sid) !== sid, again = () => D.sid === cvSid() ? loadCardio1() : undefined;   // coach view opened or closed during the read: the answer belongs to the other person
   try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; if (other()) return again(); D.cardio = all; D.cdAt = Date.now(); cdBad = false; queueOnto(D); } catch (e) { if (!D) return; if (other()) return again(); cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && (hasGoal("sport") || Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f))) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); offTop().then(() => { if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render(); });   // the read itself does not wait: a newer one can start
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -10665,10 +10667,13 @@ function sportWait() {
   if (!hasGoal("sport")) return 0;
   let s = settings.sport; const t = today0();
   if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
-  const b = isoDay(addD(new Date(s.start + "T00:00:00"), -28));
-  if ((D && D.cardio || []).some(r => r && r[0] >= b && r[3] === "hard")) return 0;   // used to Hard work, or a Hard session logged since
+  // Rulebook C8: 84 days or more between two logged sessions is a new start, 28 or more hold Hard work for a week
+  const at = d => new Date(d + "T00:00:00"), days = (a, b) => Math.round((at(b) - at(a)) / dayMs), now = isoDay(t), log = (D && D.cardio || []).filter(r => r && r[0] && r[0] <= now); let from = s.start, back = D && D.cardio !== null && !D.cdAt && !log.length ? 1 : 0, last = "";   // a log that is not read yet can hide a break
+  for (const d of [...log.map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
+  const b = isoDay(addD(at(from), -28));
+  if (log.some(r => r[0] >= b && r[3] === "hard")) return back;   // used to Hard work, or a Hard session logged since
   const slow = ageNow() >= 60 || bmi30() || settings.exp === "start";
-  return Math.max(0, (slow ? 8 : 4) - Math.floor(Math.round((t - new Date(s.start + "T00:00:00")) / dayMs) / 7));
+  return Math.max(back, (slow ? 8 : 4) - Math.floor(days(from, now) / 7));
 }
 
 /* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
