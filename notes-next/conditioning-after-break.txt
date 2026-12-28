@@ -1,1 +1,0 @@
-fix: Conditioning starts easy again after a long break and eases off after 2 weeks away.
