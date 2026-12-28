@@ -424,7 +424,7 @@ window.GN_PT = G => {
     const own = q || queue.find(z => z.add === r && !z.sent); if (!own) return false;
     for (const z of q ? [q] : queue.slice(queue.indexOf(own))) {
       z.data = z.data.filter(w => !new RegExp(`^Log![A-Z]+${r}(:|$)`).test(w.range)); delete z.k?.["Log!" + r]; if (z.k?._n) z.k._n = z.k._n.filter(id => id !== "Log!" + r);
-      if (!z.data.length) G.qDrop(z); }
+      if (!z.data.length) G.qDrop(z); else if (z === own) { G.qSent([z.id]); z.id = G.qid(); } }   // a new id: a second window of the app still has the write as it was
     delete own.add; return true;
   }
   /* An added lift takes the first free row that this phone knows, but another phone can have a lift there by the time the write goes out.
