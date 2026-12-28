@@ -631,16 +631,24 @@ window.GN_TT = A => {
     if (!row) return { phase: "Base", days, wks, row: tab[0], early: wks > R[2] };   // further out than the block: base until the block starts
     return { phase: row[2], days, wks, row };
   }
-  const longest30 = () => { const t = iso(today0()); return runs().filter(r => daysBetween(r.d, t) <= 30 && daysBetween(r.d, t) >= 0).reduce((a, r) => Math.max(a, r.min), 0); };
+  // Rulebook C8 and C5: the breaks between runs, from the log. After 14 to 27 days the earlier runs count for 75%, after 28 or
+  // more for half. Hard runs wait for the first run, for a week, or (84 days or more, and a new runner) for the 4 or 8 weeks of a new user.
+  function runBreaks(t) {
+    const ir = I(), log = runs().filter(r => r.d <= t && r.kind !== "Walk"), known = num(ir.longest) || ir.prev, st = ir.start || t;
+    const said = known && !log.some(r => r.d < st && daysBetween(r.d, st) <= 30) ? st : "", ds = [...(said ? [said] : []), ...log.map(r => r.d), t].sort();   // the setup answer is a run on the setup day, unless the log has that month
+    const br = known ? [] : [{ to: ds[0], g: 84 }]; ds.forEach((d, k) => { const g = k ? daysBetween(ds[k - 1], d) : 0; if (g >= 14 && d !== said) br.push({ to: d, g }); });
+    return { log: log.map(r => ({ ...r, min: br.reduce((m, b) => r.d < b.to ? m * (b.g >= 28 ? 0.5 : 0.75) : m, r.min) })),
+      noHard: br.some(b => daysBetween(b.to, t) < (b.g >= 84 ? foundWeeks() * 7 : b.g >= 28 ? 7 : 1)), walk: br.some(b => b.g > 30 && !log.some(r => r.d >= b.to && r.min >= 20)) };
+  }
   function ironPlace(days, P) {
     const ir = I(), cd = countdown(), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
     const on = !!A.holdOn && A.holdOn(), c0 = on ? countdown(day0(S().hold)) : cd, pctOf = c => c && c.row ? num(String(c.row[3]).split("-").pop()) / 100 : 0.75;   // Rulebook G8: with Hold progress on, no run gets longer, no hard run is added and no time trial is booked; a taper still cuts
     const pct = on ? Math.min(pctOf(cd), pctOf(c0)) : pctOf(cd), base = !cd || cd.phase === "Base" || on && (!c0 || c0.phase === "Base");
     const done = runs().filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
     done.forEach(r => { const d = days.find(z => z.iso === r.d); if (d) d.runs.push({ kind: r.kind, min: r.min, hard: r.eff === "hard" || /Tempo|Interval|Race|Time trial/.test(r.kind), done: true }); });
-    const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
-    const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
-    const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
+    const back = runBreaks(t), lg30 = back.log.reduce((a, r) => daysBetween(r.d, t) <= 30 ? Math.max(a, r.min) : a, 0), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30, cap = l30 ? Math.round(l30 * (on ? 1 : 1.1)) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
+    const novice = back.walk || ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
+    const wk4 = [1, 2, 3, 4].map(k => back.log.filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
     const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : on ? best4 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
@@ -651,6 +659,7 @@ window.GN_TT = A => {
     if (cd && cd.phase === "Taper") plan.forEach(p => { if (p.kind !== "Long") p.min = Math.max(15, Math.round(p.min * pct)); });   // 2.6: the whole week shrinks, not only the long run
     if (!on && ir.start && !ir.prev && !runs().some(r => /Race|Time trial/.test(r.kind)) && Math.floor(daysBetween(ir.start, t) / 7) === 1) { const q = plan.find(p => p.hard) || plan[plan.length - 1]; Object.assign(q, { kind: "Time trial", min: 20, hard: true }); }   // the coach books a time trial in week 2
     if (cd && (cd.phase === "Race week" || cd.phase === "Race day")) { plan.forEach(p => { p.min = Math.max(15, Math.round(p.min / 2)); p.hard = false; if (p.kind !== "Easy") p.kind = "Easy"; }); plan[1] && Object.assign(plan[1], { kind: "Race pace", min: 20, hard: false }); }   // W1: keep the runs, shorten each, one short faster run
+    if (back.noHard) plan.forEach(p => { if (p.hard || p.kind === "Race pace") { p.kind = "Easy"; p.hard = false; } });
     if (cd && cd.ret) plan.forEach(p => { p.kind = "Easy"; p.hard = false; p.min = Math.min(p.min, 35); });
     if (ceil) { let tot = plan.reduce((a, p) => a + p.min, 0) + done.reduce((a, r) => a + r.min, 0); for (const p of [...plan.filter(p => p.kind === "Easy"), ...plan.filter(p => p.kind !== "Easy" && p.kind !== "Long"), ...plan.filter(p => p.kind === "Long")]) { if (tot <= ceil) break; const cut = Math.min(p.min - 15, tot - ceil); if (cut > 0) { p.min -= cut; tot -= cut; } } }   // easy runs first, then quality runs, then the long run
     plan.forEach(p => { p.min = Math.max(10, Math.min(p.min, cap)); });   // R3: every planned run, not only the long one
@@ -699,7 +708,7 @@ window.GN_TT = A => {
       <div class="tt-lab">Have a race?</div>${chips("irace", [["", "No race"], ...Object.entries(RACE).map(([k, v]) => [k, v[1]])], r.dist || "")}
       <div id="tt-rf"${r.dist ? "" : " hidden"}><label class="tt-f"><span>Race date</span><input type="date" id="tt-rd" value="${esc(r.d || "")}" min="${iso(today0())}"></label><label class="tt-f"><span>Goal time (optional, h:mm:ss)</span><input id="tt-rg" value="${r.goal ? mmss(r.goal) : ""}" placeholder="0:55:00"></label></div>
       <div class="tt-lab">A recent race or time trial? (optional)</div><div class="tt-row"><label class="tt-f sm"><span>Distance, km</span><input inputmode="decimal" id="tt-pk" value="${esc((ir.prev || {}).km || "")}"></label><label class="tt-f sm"><span>Time (m:ss)</span><input id="tt-ps" value="${(ir.prev || {}).s ? mmss(ir.prev.s) : ""}" placeholder="25:30"></label></div>
-      <p class="hint">No recent effort? The coach books a time trial in your second week, so it can set your race pace.</p>
+      <p class="hint">No recent effort? If you ran in the last month, the coach books a time trial in your second week, so it can set your race pace.</p>
       <div class="tt-btns"><button type="button" class="btn full" data-tt="isave">Save</button></div>`);
   }
   const strip = () => { const cd = countdown(), r = I().race; if (!cd) return "";
@@ -714,7 +723,7 @@ window.GN_TT = A => {
   }
   function ironTrain() {
     const ir = I(); if (!ironSet()) return ironSetup();
-    const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0());
+    const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0()), easy = runBreaks(t).noHard;
     const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
     // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
     const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
@@ -738,11 +747,11 @@ window.GN_TT = A => {
         ${items.length ? `<ol class="tt-its">${items.join(gap ? `</ol>${gap}<ol class="tt-its" start="2">` : "")}</ol>` : ""}
         ${cd && cd.row && !cd.ret ? `<p class="hint">${esc(cd.phase)}${cd.early ? " (your race block starts later)" : ""}: runs at about ${esc(cd.row[3])}% of your peak week. Lifting: ${esc(cd.row[4])}</p>` : ""}
         ${A.raceKcal && A.raceKcal() ? `<p class="hint">No calorie deficit until your race: your calorie target is at maintenance through the taper and race week.</p>` : ""}
-        ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter, with one short faster run 3 to 5 days out. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
+        ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter${easy ? "" : ", with one short faster run 3 to 5 days out"}. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
         <div class="tt-links"><button type="button" class="linkbtn" data-tt="rlog" data-kind="Easy">Log a run</button>${hurtBtn("iron")}<button type="button" class="linkbtn" data-tt="iedit">Change setup or race</button></div><div id="ttrun"></div>`)}
       ${card("", `<h2>This week</h2>${weekStrip(days)}<p class="hint">Hard runs and heavy legs go on different days. The long run is 2 days or more after heavy legs.${days.noLong ? " Your lifting plan has no day 2 days clear of heavy legs this week, so the long run is an easy run. Fewer heavy leg days make room for it." : ""}</p>`)}
       ${r && RACE[r.dist] && daysBetween(t, r.d) < 0 ? card("tt-next", `<h2>Your next race</h2><p class="sub">Your ${esc(RACE[r.dist][1].replace(/^(?!Hyrox)./, c => c.toLowerCase()))} on ${esc(fmtDate(day0(r.d)))} is done. Add your next race, and the countdown and race prediction start again.</p><button type="button" class="btn alt full" data-tt="iedit">Add your next race</button>`)
-        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !(A.holdOn && A.holdOn()) && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
+        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !easy && !(A.holdOn && A.holdOn()) && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
       ${rows.length ? card("", `<h2>Recent runs</h2><ul class="tt-list">${rows.map(x => `<li><b>${esc(fmtDate(day0(x.d)))} · ${esc(x.kind)}</b><span>${x.km ? `${x.km} km in ${mmss(x.sec)}, ${mmss(x.sec / x.km)} per km` : `${x.min} min`}</span></li>`).join("")}</ul>`) : ""}`;
   }
   function runForm(kind) {
