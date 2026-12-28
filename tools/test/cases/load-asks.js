@@ -76,4 +76,16 @@ const tag = q => ({ pre: `setTag(mk(rows.find(x => x.week === 2 && x.day === "D1
     job("a refused load is not the load of next week when no other session has a load", wk1(false), async t => { await none(t); await t.load(300); await fix(t, 0, 9); await t.tap("Leave it"); return t.h.ev(`(() => { week = 3; const y = rows.find(x => x.week === 3 && x.day === "D1" && x.plain === "${N}"); return String(coach(y).load ?? "none"); })()`); }, "none"),
     ...[["20/side", "25"], ["9999", "60"]].map(([H, v]) => job(`the lift has the odd load ${H} in the sheet: a load typed for the next set does not make it a real load`, wk1(false, H), async t => { const f = `(() => { const y = saneRow(${ROW}); return y.s.map(z => sLoad(y, z)).join(); })()`, a = await t.h.ev(f); await t.load(v); await t.p.keyboard.press("Tab"); return (await t.h.ev(f) === a) + a + " " + await t.h.ev(`${ROW}._ld`); }, "true,,,, 1")),
   ]);
+  // a load that is typed and not confirmed never gets into the row of a saved set
+  const two = async (t, a, b) => { await t.set(0, a, 10); if (!a) await t.tap("Yes, save it"); await t.set(1, b, 9); };
+  await Promise.all([
+    job("the app starts again with a typed load in the box, then only the reps are corrected: the set stays without a load", {}, async t => { await none(t); await t.load(72.5); await t.p.keyboard.press("Tab"); await t.p.reload(); await rested(t.h); await t.h.ev("curEx = 0; render(); 1"); await fix(t, 0, 9); await t.idle(); return t.sheet() + await t.ask(); }, ",9,2 | ,, H"),
+    job("two sets without a load, a load is typed, set 2 is removed, set 1 is corrected: set 1 stays without a load", {}, async t => { await two(t, "", null); await t.load(72.5); await t.tick(1); await t.tap("Remove set 2"); await fix(t, 0, 8); await t.idle(); return t.sheet() + await t.ask(); }, ",8,2 | ,, H"),
+    job("the same with loads: the lift keeps the load of its last set", {}, async t => { await two(t, 60, 60); await t.load(72.5); await t.tick(1); await t.tap("Remove set 2"); await fix(t, 0, 8); await t.idle(); return t.sheet() + await t.ask(); }, "60,8,2 | ,, H60"),
+  ]);
+  await Promise.all([
+    job("Apply on the advice of the first set drops the typed load: it is not the load of the lift", {}, async t => { await t.set(0, 60, 9); await t.load(100); await t.p.keyboard.press("Tab"); await t.p.evaluate(q => document.querySelector(q).insertAdjacentHTML("beforeend", '<button type="button" data-a="r3" data-v="1" data-lvl="cut">Apply</button>'), t.C.trim()); await t.p.evaluate(q => document.querySelector(q).click(), t.C + "[data-a=r3]"); await t.set(1, 60, 8); return t.sheet(); }, "60,9,2 | 60,8,2 H60"),
+    job("a swap from pounds to kg with a typed load: the set without its own load gets the row load in kg", {}, async t => { await t.h.ev(`(async () => { const x = ${ROW}; x.s = x.s.map((z, k) => ({ ...z, reps: k ? "" : "8", rir: k ? "" : "2", load: "" })); x.load = "100"; x.vr = "Zed"; saveMach(mk(x), { 9: "lb" }); cacheLog(x); x.load = "130"; ldMark(x);
+      await setPlain(x, rows.find(y => y.plain !== x.plain && unitOf(mk(y)) === "kg").plain, "swap"); })()`); await t.idle(); return t.sheet().split(" ").map(v => v.replace(/,8,2/, "")).join(" "); }, "45.5 | ,, H45.5"),
+  ]);
 })();
