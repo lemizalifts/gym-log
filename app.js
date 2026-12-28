@@ -6708,7 +6708,8 @@ function setNum(v, u) {
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
-  const u = unitOf(mk(x)); if (u === "pin" || u === "num" || lv === "") return null;
+  if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !x.s.some((z, j) => j !== k && z.reps !== "" && !+z.load)) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift in a session
+  const u = unitOf(mk(x)); if (u === "pin" || u === "num" || !lv) return null;
   const v = num(lv); if (!(v > 0)) return null;
   const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(lastOf(x) || "").split(" x ")[0]) || 0;
   const lb = lbv(mk(x)), U = u === "lb" ? " lb" : " kg", f = n => lb ? fmtL(mk(x), n) : fmtKg(n) + U;
@@ -6722,10 +6723,10 @@ function showOdd(setEl, ld, q) {
   const d = document.createElement("div"); d.className = "oddask"; d.setAttribute("role", "alert");
   d.innerHTML = `<span></span><div class="oddb">${q.fix ? `<button type="button" class="btn sm" data-a="oddfix" data-v="${q.fix}">Use ${q.fixL}</button>` : ""}<button type="button" class="btn sm alt" data-a="oddyes">Yes, save it</button><button type="button" class="btn sm alt" data-a="oddno">Change it</button></div>`;
   d.firstChild.textContent = q.msg; setEl.appendChild(d); haptic("warn");
-  if (reduceMotion || !d.animate) return;
+  if (reduceMotion || !d.animate) return d;
   d.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
   const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
-  inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
+  inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" }); return d;
 }
 // B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
 function flapText(el, txt) {
@@ -7082,7 +7083,7 @@ document.addEventListener("click", async ev => {
   if (a === "ld-" || a === "ld+") { const v = num(boxKg(mk(x), ld)) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; if (lbv(mk(x))) { const s = st / LB, c = lbNum(v), up = a === "ld+", r = lbNum(lbReal(x, v)); setBox(mk(x), ld, lbKg(Math.max(0, r === c ? c + (up ? s : -s) : up ? Math.ceil(c / s) * s : Math.floor(c / s) * s))); } else ld.value = fmtKg(Math.max(0, lbStack(x) ? lbSnap(x, v + (a === "ld+" ? st : -st), v) : v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; partPut(se, nx); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; const sl = se.querySelector(".fsl"); if (sl) sl.outerHTML = setLine(x, +se.dataset.k); writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
-  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
+  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se._pick = setEl.querySelector(".oddask")?._pick; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
@@ -7116,26 +7117,30 @@ document.addEventListener("click", async ev => {
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [setNum(lrL.value), setNum(lrR.value)] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
-    if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
+    const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
+    const tv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    const hand = x._ld === loggedSets(x) || [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e.value !== e.defaultValue || e._hand), pick = setEl._pick; setEl._pick = 0;
+    const same = cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v);
+    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
+    if (same && pick !== "new") {
+      if (pick !== "clr") {
       if (performance.now() - goEx.at < 1500 && b.closest(".tli.on")) return;   // the lift just opened under the finger: more fast taps on its line do not arm Clear
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
-      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; } }
       stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); await offTop(); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Enter reps as whole numbers, for example 8."); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
-    const hs = isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) : null;
-    const own = cur.reps !== "" && cur.load && x._ld !== loggedSets(x) && [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].every(e => e.value === e.defaultValue && !e._hand);   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
-    const lv = own ? cur.load : hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    const own = pick === "own" || pick !== "new" && cur.reps !== "" && cur.load && !hand, lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? "" : lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { showOdd(setEl, ld, q)._pick = pick; return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x); trSetOpen = ""; x._ld = null;
+    const wasPR = isPR(x); trSetOpen = ""; if (pick !== "own") x._ld = null;
     lastSave = { r: x.r, k, at: Date.now() };
-    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" };
+    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new") x.load = [...x.s].reverse().find(z => z.reps !== "" && z.load).load;
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
