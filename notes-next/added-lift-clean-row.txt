@@ -1,1 +1,0 @@
-An exercise you add always starts clean, and two phones that add one at the same time keep both, each with its own sets.
