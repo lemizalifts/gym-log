@@ -563,7 +563,7 @@ function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
-    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); window.GN_FLAP ? GN_FLAP(el, "In your sheet ✓", reduceMotion) : el.textContent = "In your sheet ✓"; setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
   markFailed();
 }
@@ -6730,14 +6730,6 @@ function showOdd(setEl, ld, q) {
   d.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
   const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
   inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" }); return d;
-}
-// B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
-function flapText(el, txt) {
-  if (reduceMotion || !el.animate) { el.textContent = txt; return; }
-  el.textContent = ""; const G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
-    if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
-  setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
 }
 // I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
 function dropWords(root) {

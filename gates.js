@@ -118,3 +118,11 @@ window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
   const d = window.GN_ASK(was ? `Set ${n} is saved with ${was}. Change it to ${now}?` : `Set ${n} is saved without a load. Add ${now}?`, [[(was ? "Change to " : "Add ") + now, () => go("new")],
     [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
   ["input", "click"].forEach(t => setEl.closest(".card").addEventListener(t, e => d.contains(e.target) || d.remove(), true)); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
+// B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
+window.GN_FLAP = (el, txt, reduceMotion) => {
+  if (reduceMotion || !el.animate) { el.textContent = txt; return; }
+  el.textContent = ""; const G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
+    if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
+  setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
+};
