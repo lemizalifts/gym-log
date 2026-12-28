@@ -1,4 +1,5 @@
 [
+  ["1.392.0", "2026-12-28", "A swap after a saved set asks if that set stays with the old lift or goes to the new one."],
   ["1.391.1", "2026-12-28", "fix: Calisthenics takes your skill one or two steps down after 4 or 12 weeks away, and asks for no all-out test in your first 2 weeks back."],
   ["1.391.1", "2026-12-28", "fix: Calisthenics moves you up a step as soon as the 2 weeks are over, if you have passed it."],
   ["1.391.0", "2026-12-28", "After \"Start the next block\", your other phone starts the new block clean too: no session already finished, no skipped boxes from the old one."],

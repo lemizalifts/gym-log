@@ -1,1 +1,0 @@
-A swap after a saved set asks if that set stays with the old lift or goes to the new one.
