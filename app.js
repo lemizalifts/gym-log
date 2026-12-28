@@ -376,7 +376,7 @@ let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is a
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
 const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return q.add ? ptApi.addPlace(q, queue, () => { rowsMoved = true; qKeep(); }) : ptApi.awPlace(q, skip); };
-const lastBn = () => Math.max(settings.lastBlock?.n || 0, ...((D && D.hist) || []).map(b => b.n));   // the last ended block that this phone knows
+const lastBn = () => Math.max((settings.lastBlock?.sid || settings.sheetId) === settings.sheetId && settings.lastBlock?.n || 0, ...((D && D.hist) || []).map(b => b.n));   // the last ended block that this phone knows
 const blkDone = n => settings.lastBlock?.n >= n && settings.lastBlock.sid === settings.sheetId;   // this phone knows that block n of this sheet ended
 // true = the "Block n Log" tab is a copy of the block that still runs (a new block that stopped halfway): most of its logged rows are in the Log (without G, a date that the sheet works out; with "Done at", because a plan can start again with the same sets)
 const blkRuns = (live, old, n) => { if (blkDone(n)) return false; const s = v => [...(v || []).slice(0, 18).filter((_, k) => k !== 6), (v || [])[47] ?? ""].join("|"), o = (old || []).map((v, i) => [v, i]).filter(([v]) => v && [8, 10, 12, 14, 16].some(c => String(v[c] ?? "") !== "")); return o.length > 0 && o.filter(([v, i]) => s(v) === s((live || [])[i])).length * 2 > o.length; };
@@ -713,7 +713,7 @@ function digest() {
   blockRulesMark();
   stopPut();
   hrows = histRowsOf(); vrMemo = null; tagMemo = null;
-  nutriApply();
+  if (!nb.as) nutriApply();   // not while nbGo works out the rows of a new block
   badgeSoon();
   rvSets();
 }

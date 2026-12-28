@@ -388,7 +388,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (G_.D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
-  if (back) back();
+  if (back) { back(); settings.planDays = pd0; }
   // shared plans are someone else's text: a cell that starts with = would run as a formula in this sheet (audit 21 Dec M2)
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
@@ -1056,8 +1056,8 @@ async function nbGo() {
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     const wdays = settings.wdaysNext || null, setDays = () => { if (wdays) { settings.wdays = wdays; settings.days = wdays.length; } };   // #305: days picked in an Intro replay mid-block
     const as = () => { const D = G_.D, t = D.targets[tr - 1], k = [D.prog, t[1], settings.wdays, settings.days];
-      back = () => { [D.prog, t[1], settings.wdays, settings.days] = k; back = null; digest(); };
-      setDays(); t[1] = nb.date; D.prog = []; digest(); return back; };
+      back = () => { [D.prog, t[1], settings.wdays, settings.days] = k; back = null; digest(); nb.as = 0; };
+      nb.as = 1; setDays(); t[1] = nb.date; D.prog = []; digest(); return back; };
     pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, bw: [bwNow(), num(tgt("Start bodyweight"))], pd: plan.weeks[0].sessions.length, wdays };
     ls.set("gl.nbPending", pend);
     // just before the write, so that what was saved while the copies were made is not emptied. From here until the new block is read, this phone sends nothing (nb.wr): what is on its way arrives first
