@@ -4680,7 +4680,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(dayRoll, 60000);
 // #720: a typing error in the load box ("-20", "1e9", "abc") stays in the box, but every write sends the load that the sheet already has, or the load of a saved set
 const loadOut = (x, t = setNum(x.load, unitOf(mk(x)))) => !t || isNum(t) ? t : (D.log[x.r - 5] || [])[7] || x.s.find(z => z.load)?.load || "";
-function rowVals(x) { return [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
+function rowVals(x) { return [x._ld === loggedSets(x) && [...x.s].reverse().find(z => z.reps !== "" && z.load)?.load || loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir])].map(textSafe); }   // a load typed for the next set is not the load of the sets that are done. SH8: "+5+IMAGE(...)" typed as a load is text, not a formula
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || loadOut(x)));
@@ -6708,7 +6708,7 @@ function setNum(v, u) {
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
-  if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !x.s.some((z, j) => j !== k && z.reps !== "" && !+z.load)) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift in a session
+  if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !sessApi?.hold(x) && catOf(x.plain)?.cred.some(Boolean) !== false && !x.s.some(z => z.reps !== "" && !+z.load) && (sessionsOf(x).length || !prevNoLoad(x))) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift
   const u = unitOf(mk(x)); if (u === "pin" || u === "num" || !lv) return null;
   const v = num(lv); if (!(v > 0)) return null;
   const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(lastOf(x) || "").split(" x ")[0]) || 0;
@@ -7140,7 +7140,7 @@ document.addEventListener("click", async ev => {
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x); trSetOpen = ""; if (pick !== "own") x._ld = null;
     lastSave = { r: x.r, k, at: Date.now() };
-    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new") x.load = [...x.s].reverse().find(z => z.reps !== "" && z.load).load;
+    if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", ...same && cur, load: lv, split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new") x.load = [...x.s].reverse().find(z => z.reps !== "" && z.load)?.load || "";
     stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
