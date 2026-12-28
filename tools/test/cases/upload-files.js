@@ -2,7 +2,7 @@
    photo, the exercise demo clip, the wearable data file and Me > Import (CSV, Excel and plan files). Every file here is made
    in the test; no real user file is used. A refused file must not reach Drive, the sheet or the phone copy, and the message
    must say what is wrong with the file, not "try again". */
-const zlib = require("zlib"), { open, check } = require("../lib.js");
+const zlib = require("zlib"), { open, check, until } = require("../lib.js");
 const EXE = Buffer.concat([Buffer.from("MZ\x90\x00\x03\x00\x00\x00", "binary"), Buffer.alloc(2000, 7)]);
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const BADZIP = Buffer.concat([Buffer.from("PK\x03\x04", "binary"), Buffer.alloc(300, 1)]);
@@ -54,7 +54,7 @@ const quiet = async h => JSON.stringify(await h.ev("[ls.get('gl.cache'), ls.get(
   h = await open({ now: "2026-12-20T09:00:00", hash: "#me/wear", token: true, settings: { source: "Other" } });
   for (const [n, m, b] of [["export.zip", "application/zip", EXE], ["data.csv", "text/csv", EXE], ["data.csv", "text/csv", Buffer.alloc(0)], ["export.zip", "application/zip", Buffer.alloc(0)], ["export.zip", "application/zip", BADZIP], ["data.json", "application/json", PDF], ["photo.jpg", "image/jpeg", BADJPG]]) {
     h.writes.length = 0; await h.ev("render()"); await h.page.waitForTimeout(200); const before = await quiet(h);
-    await h.page.setInputFiles("#whoopFile", { name: n, mimeType: m, buffer: b }); await h.page.waitForTimeout(1000);
+    await h.page.setInputFiles("#whoopFile", { name: n, mimeType: m, buffer: b }); await until(h, `/^(?!Reading)./.test(document.querySelector("#whoopStatus")?.textContent || "")`); await h.page.waitForTimeout(1000);
     const st = await h.page.evaluate(() => document.querySelector("#whoopStatus")?.textContent || "");
     check(`data file: ${n} (${b.length} bytes) is refused with a reason and writes nothing`, !h.writes.length && before === await quiet(h) && /could not read|no columns/i.test(st), st);
   }
