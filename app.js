@@ -6727,6 +6727,9 @@ function oddAsk(x, k, lv, reps) {
   if (v < prev * .5 && prev - v >= 10) return { msg: `Are you sure? Your last set was ${f(prev)}.` };
   return exApi?.odd(x, v, U) || null;
 }
+// for an open question or box that moves to a new card (gates.js): is this still the same lift, and the same set, on that row?
+const sameLift = x => r => rows.find(y => y.r === r && y.week === x.week && y.day === x.day && y.plain === x.plain);
+const keptSet = (x, k) => { const sig = y => y && [y.s[k].reps, y.s[k].rir, y.s[k].load, y.s[k].split, y.s[k].side, y.s[k].v, loadOut(y), unitOf(mk(y))].join(), was = sig(x), at = sameLift(x); return r => sig(at(r)) === was; };
 function showOdd(setEl, ld, q) {
   setEl.querySelector(".oddask")?.remove();
   const d = document.createElement("div"); d.className = "oddask"; d.setAttribute("role", "alert");
@@ -7078,7 +7081,7 @@ document.addEventListener("click", async ev => {
     const tv = hs && lbv(mk(x)) ? String(Math.round(hs.reduce((a, v) => a + v, 0) * 100) / 100) : setNum(boxKg(mk(x), ld), unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
     const hand = x._ld === loggedSets(x) || [...cardEl.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e.value !== e.defaultValue || e._hand), pick = setEl._pick; setEl._pick = 0;
     const same = cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v);
-    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur: { ...cur, load: cur.load || loadOut(x) }, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic, still: (sig => (was => r => rows.some(y => y.r === r && y.week === x.week && y.day === x.day && y.plain === x.plain && sig(y) === was))(sig(x)))(y => [y.s[k].reps, y.s[k].rir, y.s[k].load, y.s[k].split, y.s[k].side, y.s[k].v, loadOut(y), unitOf(mk(y))].join()) })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
+    if (!pick && cur.reps !== "" && hand && tv && isNum(tv) && window.GN_LOADASK?.({ setEl, k, cur: { ...cur, load: cur.load || loadOut(x) }, tv, hs, same, num, f: v => fmtL(mk(x), num(v)), p: v => boxTxt(mk(x), v) || 0, haptic, still: keptSet(x, k) })) return;   // Kyle 28 Dec: a wrong load of a saved set can be corrected (gates.js)
     if (same && pick !== "new") {
       if (pick !== "clr") {
       if (performance.now() - goEx.at < 1500 && b.closest(".tli.on")) return;   // the lift just opened under the finger: more fast taps on its line do not arm Clear
@@ -7093,7 +7096,7 @@ document.addEventListener("click", async ev => {
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const own = pick === "own" || cur.reps !== "" && (cur.load && !tv || pick !== "new" && !hand), lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set, and an empty box is no load to change to
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { showOdd(setEl, ld, q)._pick = pick; return; } }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { const d = showOdd(setEl, ld, q); d._pick = pick; window.GN_KEEPSET?.(d, setEl, k, keptSet(x, k)); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else { if (own) x.load = lastLoad(x) || H || ""; x._ld = x._hs = null; }
     lastSave = { r: x.r, k, at: Date.now() };
@@ -7118,13 +7121,14 @@ document.addEventListener("click", async ev => {
     ntv: f => { const v = "NT:" + b.dataset.v, had = f.includes(v); x._ntOpen = false; return [...f.filter(t => !/^NT:/.test(t)), ...(had ? [] : [v])]; },
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
   if (a === "nt") { x._ntOpen = !x._ntOpen; keepTyped(cardEl, rerender, x); return; }
-  if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
-  if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
+  if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) { pbox.hidden = true; window.GN_KEEPBOX?.(fb, sameLift(x)); } return; }
+  if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) { pbox.classList.add("open"); window.GN_KEEPBOX?.(pbox, sameLift(x)); } return; }
   if (flagActs[a]) { const all = x.flag.split(/\s+/).filter(Boolean), L = lastSet(x), typed = L < x.s.length && [...cardEl.querySelectorAll(`[data-k="${L}"] :is([data-a=reps],[data-a=repsL])`)].some(e => e.value.trim()), k = typed ? L + 1 : flagSet(x);
     const kind = t => a === "fS" ? t === "S" : a === "fT" ? t === b.dataset.v : t.replace(/@\d$/, "") === (a === "fom" ? "OM" : b.dataset.v), mine = t => { const m = t.match(LIMTOK); return m && (m[3] ? +m[3] === k : kind(limBare(t))); };   // an older flag with no set number changes only when its own chip is tapped
     if (/^(fS|fat|fom|fT)$/.test(a)) { x.flag = [...all.filter(t => !mine(t)), ...flagActs[a](all.filter(mine).map(limBare)).map(t => t + "#" + k)].join(" "); flagFix(x); } else x.flag = flagActs[a](all).join(" ");
+    if (/^(pv|fat|fom)$/.test(a)) (b.closest(".painbox") || {}).hidden = true;   // an answered box closes; the card is drawn again
     if (a === "pv") painAct(x, +b.dataset.v, num(ld && boxKg(mk(x), ld))); keepTyped(cardEl, rerender, x);
-    if ((a === "fat" && b.dataset.v === "OM" && fatKey(limOf(x.flag, flagSet(x)).map(limBare).join(" ")) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
+    if ((a === "fat" && b.dataset.v === "OM" && fatKey(limOf(x.flag, flagSet(x)).map(limBare).join(" ")) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) { fb2.hidden = false; window.GN_KEEPBOX?.(fb2, sameLift(x)); } }
     await writeLog(x, "flags"); return; }
 });
 /* Recovery rule R11, training changes only (Kyle 13 Dec: the app adjusts when the lifter says it hurts; no card, no health words).
