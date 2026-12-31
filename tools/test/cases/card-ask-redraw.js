@@ -33,4 +33,16 @@ const YES = ".oddask [data-a=oddyes]", PAIN = ".painbox:not(.fatbox)", FAT = ".f
     job("fatigue: the box stays over a new draw, an answer closes it", async t => { await t.set(0, 60, 12); await t.tap("[data-a=fF]"); await t.draw(); const a = await t.seen(FAT); await t.tap(FAT + " [data-a=fat]"); await t.idle(); const b = await t.seen(FAT); await t.draw(); return [a, b, await t.seen(FAT)].join("/"); }, "true/false/false"),
     job("another page is opened and Train again: no box and no question come back", async t => { await t.set(0, 60, 0); await t.tap("[data-a=fP]"); await t.h.ev(`location.hash = "#today"; 1`); await t.p.waitForTimeout(500); await t.h.ev(`location.hash = "#train"; 1`); await t.p.waitForTimeout(800); return [await t.seen(PAIN), await t.count(".oddask")].join("/"); }, "false/0"),
   ]);
+  const swapTo = (t, b) => t.p.evaluate(([q, b]) => { const s = document.querySelector(q + "[data-a=swap]"); if (![...s.options].some(o => o.value === b)) s.add(new Option(b)); s.value = b; s.dispatchEvent(new Event("change", { bubbles: true })); }, [t.C, b]).then(() => t.p.waitForTimeout(900));
+  // a new read of the sheet: new row objects
+  const read = async t => { await t.h.ev("D = { ...D, log: D.log.slice() }; digest(); render(); 1"); await t.p.waitForTimeout(500); };
+  await Promise.all([
+    job("a swap takes the question and the pain box of the first lift away: its button can not save on the new lift", async t => { await t.set(0, 60, 60); await t.tap("[data-a=fP]"); const a = [await t.count(".oddask"), await t.seen(PAIN)]; await swapTo(t, "Leg press (feet low)"); return [...a, await t.count(".oddask"), await t.seen(PAIN), t.sheet(8)].join("/"); }, "1/true/0/false/"),
+    job("pain: a side that was taken off stays off over a new draw", async t => { await t.set(0, 60, 12); await t.tap("[data-a=fP]"); const L = PAIN + ' [data-a=pside][data-v="l"]'; await t.tap(PAIN + " [data-a=ploc]"); await t.tap(L); await t.tap(PAIN + ' [data-a=pv][data-v="2"]'); await t.idle(); await t.tap("[data-a=fP]"); await t.tap(L); await t.draw(); return String(await t.count(L + ".on")); }, "0"),
+  ]);
+  await Promise.all([
+    job("Use it in the later weeks too: the question stays over a new read of the sheet, and Just today answers it", async t => { await swapTo(t, "Leg press (feet low)"); const a = await t.count("[data-a=fwdno]"); await read(t); const b = await t.seen("[data-a=fwdno]"); await t.tap("[data-a=fwdno]"); await read(t); return [a, b, await t.count("[data-a=fwdno]")].join("/"); }, "1/true/0"),
+    job("How many were left: the question stays over a new read of the sheet", async t => { await t.set(0, 60, 12); await t.h.ev(`rows.find(x => x.r === ${t.n})._fresh = 0; render(); 1`); const a = await t.count("[data-a=fresh]"); await read(t); return [a > 0, await t.count("[data-a=fresh]") === a].join("/"); }, "true/true"),
+    job("the offer of another load stays over a new read of the sheet", async t => { await t.set(0, 60, 12); await t.tap("[data-a=fP]"); await t.tap(PAIN + ' [data-a=pv][data-v="4"]'); await t.idle(); const a = await t.count(".bump"); await read(t); return [a > 0, await t.count(".bump") === a].join("/"); }, "true/true"),
+  ]);
 })();

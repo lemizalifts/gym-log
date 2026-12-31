@@ -153,7 +153,7 @@ window.GN_KEEPSET = (d, setEl, k, still, moved) => { const card = setEl.closest(
   window.GN_KEEP(d, card, (c, r) => { const s = c.querySelector(`.set[data-k="${k}"]`); if (!s || !still(r) || shown(c) !== was) return false; if (open) s.classList.add("sopen"); s.append(d); moved?.(s, c); return true; }); };
 // the pain and fatigue boxes of a card: a box that is still open opens on the new card too, with the place and side that were picked
 window.GN_KEEPBOX = (box, still) => { if (box._kept) return; box._kept = 1; window.GN_KEEP(box, box.closest(".card"), (c, r) => { const nb = c.querySelector(box.classList.contains("fatbox") ? ".fatbox" : ".painbox:not(.fatbox)"); if (box.hidden || !nb || !still(r)) return false;
-  box.querySelectorAll("[data-grp^=p] .on").forEach(o => nb.querySelectorAll(`[data-grp=${o.parentNode.dataset.grp}] button`).forEach(b => b.classList.toggle("on", b.dataset.v === o.dataset.v)));
+  box.querySelectorAll("[data-grp^=p] button").forEach(o => nb.querySelector(`[data-a=${o.dataset.a}][data-v="${o.dataset.v}"]`)?.classList.toggle("on", o.classList.contains("on")));
   nb.style.animation = "none"; nb.hidden = false; window.GN_KEEPBOX(nb, still); return false; }); };
 window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic, still }) => {
   const eq = num(tv) === num(cur.load), sp = hs && cur.split ? String(cur.split).split("/").map(num) : null, pl = v => v.map(p).join(" / "); if (eq && !(sp && sp.join() !== hs.join())) return false;

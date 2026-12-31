@@ -688,8 +688,10 @@ function digest() {
   biasCache = null; cdCache = null; recMemo = null;
   if (old.length) trDraftTake();
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
+  const asked = rows.filter(x => x._fwd || x._fresh != null || x._bump);   // questions that a card asks from its row
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
+  asked.forEach(o => { const y = sameLift(o)(o.r); if (y && sg(y) === sg(o)) { y._fwd = o._fwd; y._fresh = o._fresh; y._bump = o._bump; } });
   const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
     const c = document.querySelector(":is(.tli.on,.cur) .card,.card.cur"); if (c) curEx = slideIx(dayRows(week, day), rows[c.dataset.i]); rowsFar = 1; }   // gates.js
   prog = {}; sessNames = {};
@@ -6728,7 +6730,7 @@ function oddAsk(x, k, lv, reps) {
   return exApi?.odd(x, v, U) || null;
 }
 // for an open question or box that moves to a new card (gates.js): is this still the same lift, and the same set, on that row?
-const sameLift = x => r => rows.find(y => y.r === r && y.week === x.week && y.day === x.day && y.plain === x.plain);
+const sameLift = ({ week, day, plain }) => r => rows.find(y => y.r === r && y.week === week && y.day === day && y.plain === plain);   // the values of now: a swap renames the row object
 const keptSet = (x, k) => { const sig = y => y && [y.s[k].reps, y.s[k].rir, y.s[k].load, y.s[k].split, y.s[k].side, y.s[k].v, loadOut(y), unitOf(mk(y))].join(), was = sig(x), at = sameLift(x); return r => sig(at(r)) === was; };
 function showOdd(setEl, ld, q) {
   setEl.querySelector(".oddask")?.remove();
@@ -7646,7 +7648,7 @@ async function setPlain(x, plain, note) {
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
 async function swapTo(x, name, cred, how) {
   if (keepWait) return 1;
-  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), still: ((n, rest) => r => rows.some(y => y.r === r && y.week === x.week && y.day === x.day && y.plain === x.plain && loggedSets(y) === n && y.sets > n === rest))(loggedSets(x), x.sets > loggedSets(x)), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), still: ((at, n, rest) => r => { const y = at(r); return !!y && loggedSets(y) === n && y.sets > n === rest; })(sameLift(x), loggedSets(x), x.sets > loggedSets(x)), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
