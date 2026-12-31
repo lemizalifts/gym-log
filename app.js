@@ -3206,7 +3206,7 @@ const growOf = (x, p) => 1 + GROW_WK[u18() ? "new" : expLevel()] * Math.max(0, M
 // nothing the coach gives is over the machine's heaviest setting, also when last time's load was (a maximum typed later, another gym). The reps stay: less load at the same reps is never harder
 function coach(x) { const co = coach1(x), w = capTop(x, co.load); ORD.say(x, co); return w === co.load ? co : { ...co, load: w, top: true }; }
 function coach1(x) {
-  const co = ORD.settle(x, { ...coach0(x), body: bwLift(x) ? bwNow() || bwAt() : 0 }), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
+  const co = ORD.settle(x, () => ({ ...coach0(x), body: bwLift(x) ? bwNow() || bwAt() : 0 })), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
   const way = !b.now ? `↓ half of your last ${fmtL(u, b.last)} · ${b.days} days away` : (cut ? `Week ${b.wk + 1} back, up a little each week` : co.why);
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
@@ -8748,7 +8748,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, co) => co, ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min }) };
+const ORD = { same: (x, ss) => ss, say() {}, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
