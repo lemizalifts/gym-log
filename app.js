@@ -7736,6 +7736,7 @@ function openPicker(mode, x) {
 function closePicker() { const el = $("picker"); if (el) el.classList.remove("on"); pick = null; }
 function drawPicker() {
   const el = $("picker"); if (!el || !pick) return;
+  if (pick.chosen && $("pReps")) { pick.reps = $("pReps").value; pick.rir = $("pRir").value; }   // typed, then a tap on sets or an extra
   const title = pick.mode === "add" ? "Add exercise" : "Swap " + nice(pick.x.plain);
   let body;
   if (pick.custom) {
