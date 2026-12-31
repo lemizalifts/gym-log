@@ -115,6 +115,7 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     const putTape = async (site, vals) => h.page.evaluate(([site, vals]) => { const row = [...document.querySelectorAll("#tapesheet .tape")].find(r => r.querySelector("b").textContent === site); row.querySelectorAll("input").forEach((i, k) => { i.value = vals[k] ?? ""; i.dispatchEvent(new Event("input", { bubbles: true })); }); }, [site, vals]);
     await putTape("Calf R", ["around 101", "101 cm", "l01"]); await putTape("Waist at navel", ["80,5", "", ""]);
     let w0 = h.writes.length; await h.page.evaluate(() => document.querySelector("#tapesheet [data-act=tapesave]").click()); await h.page.waitForTimeout(500);
+    for (let i = 0; i < 100 && !["\"80.5\"", "\"101\""].every(x => h.writes.slice(w0).join(" ").includes(x)); i++) await h.page.waitForTimeout(100);   // a slow machine sends later than 500 ms
     const st7 = JSON.parse(await h.ev(`JSON.stringify({ open: $("tapesheet").classList.contains("on"), msg: [...document.querySelectorAll("#tapesheet .err")].map(e => e.textContent).join(" "), chest: D.tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 6), waist: D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0).slice(3, 6), lsChest: ls.get("gl.cache").tape.find(t => t[2] === "Calf R" && +t[0] === 0).slice(3, 6) })`));
     const sent = h.writes.slice(w0).join(" ");
     check(`${tag} H7 "around 101" and "l01" are not readings: the sheet stays open and says so`, st7.open && /is not a reading/.test(st7.msg), st7);
