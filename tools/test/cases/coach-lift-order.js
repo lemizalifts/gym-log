@@ -123,9 +123,25 @@ const { open, check } = require("../lib.js");
         settings.dob = i % 5 ? "" : "1953-01-01"; const o = { rg, base, strict, rir: shiftRir(base, STRICT[strict][1]), n: 0, hist: [{ sets: [0, 1, 2].map(k => [w, Math.max(1, a - k), q]), ...(late ? { other: "DB hammer curl", n: 1 + R(5) } : {}) }] };
         const get = second => { SIM({ ...o, second, done: second ? 1 + i % 5 : 0 }); const x = rows.find(v => v.plain === "Machine curl" && !loggedSets(v)), y = rows.find(v => v.plain === "DB hammer curl" && v.week === x.week); biasCache = null; const c = coach(x); return { c, x, s: setReps(x, c), last: c.none ? 0 : c.load }; }, A = get(false), B = get(true);
         if (A.c.none || B.c.none) { if (B.c.none && !A.c.none) bad.push(["no target", o]); continue; }
-        if (A.c.load === B.c.load && B.s.some((v, k) => v > A.s[k])) bad.push(["harder", A.s, B.s, o]); if (B.c.load * (30 + B.c.reps + B.c.t) > A.c.load * (30 + A.c.reps + A.c.t) + 1e-6) bad.push(["stronger", A.c, B.c, o]);
+        if (A.c.load === B.c.load && B.s.some((v, k) => v > A.s[k] && !(k && !B.c.order)))   // no order = the same place as last time: the later sets keep their own numbers
+          bad.push(["harder", A.s, B.s, o]); if (B.c.load * (30 + B.c.reps + B.c.t) > A.c.load * (30 + A.c.reps + A.c.t) + 1e-6) bad.push(["stronger", A.c, B.c, o]);
         if (Math.min(...B.s) < Math.min(...A.s, lo > 5 ? Math.max(5, lo - 2) : lo)) bad.push(["under the lowest reps", A.s, B.s, B.c.load, o]); }
       settings.dob = ""; return bad; })())`)); check("300 random lifts: late is never harder on any set, and never under the lowest reps", !bad.length, { n: bad.length, first: bad.slice(0, 2) }); }
+  // the twelfth review: Hold progress, pain and form flags, a fixed late place, a big step in a range from 4 reps
+  { const L = (n, k, f) => ({ sets: [0, 1, 2].map(j => [40, n - j, 1]), f, ...(k ? { other: H, n: k } : {}) }), q = { rg: "8-12", base: "1", rir: "1" };
+    for (const [name, o, f] of [["Hold progress", { hold: true }], ["pain each time", {}, { flag: "P4" }], ["bad form each time", {}, { flag: "FM" }]]) {
+      r = await sim({ ...q, ...o, hist: [L(12, 0, f), L(10, 4, f)] }); check(`${name}: first, late with its target met, first again: 12 reps, not 10 and not 13`, r.load === 40 && r.reps === 12, r); }
+    r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ rg: "8-12", base: "1", rir: "1", hold: true, hist: ${JSON.stringify([L(12, 0), L(10, 4)])} }); const x = rows.find(v => v.plain === "Machine curl" && !loggedSets(v)); return setReps(x, coach(x)); })())`)); check("Hold progress: the later sets come back too", r.join() === "12,11,10", r);
+    r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ rg: "6-10", second: true, done: 4, hist: [1, 2, 3].map(() => ({ sets: [[100, 10, 0], [100, 9, 0], [100, 8, 0]], other: "DB hammer curl", n: 4 })) }); const x = rows.at(-1); return setReps(x, coach(x)); })())`)); check("always after 4 sets, 10, 9, 8 each time: the later sets do not climb", r.join() === "10,9,8", r);
+    const at = (w, a, n) => ({ sets: a.map(v => [w, v, 0]), ...(n ? { other: H, n } : {}) }), late0 = (rg, done, ...hist) => sim({ rg, base: "0", rir: "0", ...(done ? { second: true, done } : {}), hist });
+    for (const [name, want, got] of [
+      ["20 kg x 4 of 4-6, the next lighter weight is 12% less: the same target, not 17.5 kg", "20x4", late0("4-6", 3, at(20, [4, 3, 2]))],
+      ["10 reps late in a plan of 12-15, first today: the load did not fail", "20x12", late0("12-15", 0, at(20, [10, 9, 9], 3))],
+      ["7 reps late in a plan of 8-12, as late today: the same target again, not 2.5 kg less", "20x7", late0("8-12", 2, at(20, [7, 6, 5], 2))],
+      ["the same reps one set later is rounding, not a gain: the load does not go up", "40x6", late0("4-6", 5, at(40, [7, 6, 6], 3), at(40, [7, 6, 5], 4))],
+      ["the later sets get less back than set 1: more reps first, not more load", "40x10", sim({ rg: "6-10", base: "1", rir: "1", hist: [{ sets: [8, 7, 7].map(v => [40, v, 1]), other: H, n: 6 }] })]]) { r = await got; check(name, r.load + "x" + r.reps === want, r); }
+    await h.ev(`settings.mtop = { "Machine curl": 100 }`); r = [await late0("6-10", 0, at(100, [15, 14, 13], 6)), await late0("6-10", 0, at(100, [15, 14, 13]))]; await h.ev(`delete settings.mtop`);
+    check("at the heaviest setting, 15 late, first today: more than 1 rep more, as the place explains", r[1].reps === 16 && r[0].reps > 16 && r[0].reps <= 18, r); }
   // the third review
   { const o = { rg: "6-10", second: true, base: "0", rir: "0", hist: [{ sets: [10, 9, 8].map(v => [100, v, 2]), other: H }] }, a = await sim(o), b = await sim({ ...o, second: false, hist: [{ sets: o.hist[0].sets }] });
     check("late last time and late today: the plain coach's answer, not a heavier load", a.load === b.load && a.reps === b.reps && !/first/.test(a.why), { a, b }); }

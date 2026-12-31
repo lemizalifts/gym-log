@@ -3,12 +3,15 @@ const { open, check, logSet } = require("../lib.js");
 (async () => {
   const h = await open({ token: true, hash: "#train", now: "2026-12-14T09:00:00" }); await h.page.waitForTimeout(400);
   const [a, b] = await h.ev(`(() => { const R = dayRows(week, day), b = R.find((x, k) => R.slice(0, k).some(y => ORD.shares(x, y))), a = R.find(y => y !== b && ORD.shares(b, y)), p = rows.find(y => y.plain === b.plain && y.week === b.week - 1);
-    p.load = "20"; p.at = "2026-12-07T18:00"; [14, 13, 12].forEach((r, k) => Object.assign(p.s[k], { reps: String(r), rir: "1", load: "20" })); render(); return [rows.indexOf(a), rows.indexOf(b)]; })()`);
+    { const v = D.lib.find(v => v && v[0] === b.plain); while (v.length < 21) v.push(""); v[20] = "TA"; } p.load = "20"; p.at = "2026-12-07T18:00"; [14, 13, 12].forEach((r, k) => Object.assign(p.s[k], { reps: String(r), rir: "1", load: "20", split: "10/5/5" })); render(); return [rows.indexOf(a), rows.indexOf(b)]; })()`);
   await h.page.waitForTimeout(300);
   const seen = () => h.ev(`document.querySelector('.card[data-i="${b}"] .coach').textContent.match(/× (\\d+)/)[1]`), box = `.card[data-i="${b}"] .set[data-k="0"] input[data-a="reps"]`, one = await seen();
   await h.page.evaluate(q => { document.querySelector(q).value = "11"; }, box);
+  const plates = `.card[data-i="${b}"] [data-a="horn"]`, onPlates = () => h.page.$$eval(plates, l => l.map(e => e.value).join("/"));
+  await h.page.evaluate(q => document.querySelectorAll(q).forEach((e, k) => { e.value = [5, 7.5, 10][k]; e.dispatchEvent(new Event("input", { bubbles: true })); }), plates);
   for (let k = 0; k < 3; k++) { await logSet(h, a, k, 10, 0, 30); await h.page.waitForTimeout(1500); }
   check("3 sets of the lift above are saved: the next card shows fewer reps", +await seen() < +one, [one, await seen()]);
   check("... and reps already typed there stay", await h.page.inputValue(box) === "11", await h.page.inputValue(box));
+  check("... and so do the plates typed there", await onPlates() === "5/7.5/10" && await h.page.inputValue(`.card[data-i="${b}"] [data-a="load"]`) === "22.5", await onPlates());
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();

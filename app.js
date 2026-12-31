@@ -3192,7 +3192,7 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
   const d = n > 1 && !co.none && !isDlRow(x) ? ORD.drop(x, co) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
   const out = Array.from({ length: n }, (_, k) => d ? Math.max(low, co.reps - d[Math.min(k, 4)]) : co.reps), z = x.sets - 1;
   if (d && z > 0 && z < n && /set F$/.test(x.rir)) out[z] = Math.min(out[z - 1], out[z] + Math.round(co.t));   // "last set F": the reps in reserve are done too
-  if (holdOn() && !co.none && !isDlRow(x)) { const p = sessionsOf(x).filter(y => !isDlRow(y)).slice(0, 1).map(lbRow)[0];   // Hold progress: no later set asks for more than last time, and a set that was not there for more than the one before it
+  if (holdOn() && !co.none && !isDlRow(x)) { const p = (x._late ? [x._late] : sessionsOf(x).filter(y => !isDlRow(y))).slice(0, 1).map(lbRow)[0];   // Hold progress: no later set asks for more than last time, and a set that was not there for more than the one before it
     if (p && p.s.some((q, k) => k && !q.v && repsOf(q) > 0 && (cLoad(p, q) ?? num(p.load)) === co.load)) for (let k = 0; k < n; k++) { const q = p.s[k], r = q && !q.v && repsOf(q) > 0 && (cLoad(p, q) ?? num(p.load)) === co.load ? repsOf(q) : out[k - 1];
       if (r) out[k] = Math.min(out[k], Math.max(ageNow() >= 70 ? 3 : 1, r)); } }
   return out;
@@ -7163,7 +7163,10 @@ function orderCards(x) {
   for (const c of document.querySelectorAll("#view .card[data-i]")) {
     const y = rows[+c.dataset.i], was = c.querySelector(".coach"); if (!y || y === x || !was || loggedSets(y) || !ORD.shares(y, x)) continue;
     const d = document.createElement("div"); d.innerHTML = card(y, rows.indexOf(y)); if (d.querySelector(".coach")?.textContent === was.textContent) continue;
-    const t = typedSets(c, y); c.replaceWith(...d.childNodes); putTyped(y, t);
+    const t = typedSets(c, y), typed = [...c.querySelectorAll("input,textarea,select")].some(e => !e.closest(".set") && (e._hand || e.matches("input:not([type=checkbox],[type=radio]),textarea") && e.value !== e.defaultValue));
+    if (typed) { was.replaceWith(d.querySelector(".coach")); const n = d.querySelectorAll(".set"); c.querySelectorAll(".set").forEach((e, k) => { if (n[k]) e.replaceWith(n[k]); }); }   // plates, a machine name or a setup typed on this card stay
+    else c.replaceWith(...d.childNodes);
+    putTyped(y, t);
   }
 }
 function keepTyped(cardEl, redraw, x) {
