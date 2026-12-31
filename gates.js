@@ -116,13 +116,17 @@ function orderOf(app) {
     return { ...co, reps, lost: one.load === co.load ? Math.max(0, one.reps - reps) : co.order ? co.lost : 0 };
   }
   /* Sessions that came after 2+ more of those sets than today's lift does are left out when they were weaker, at the same load, than the
-     newest session that did not (21 days at most). Another load, pain, a form or range flag, 0 reps, or a session back
+     newest session that did not (21 days at most). Another load (but see eased), pain, a form or range flag, 0 reps, or a session back
      after illness or a break, on either side: the normal rules decide, and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
   function same(x, ss, c) {
     x._late = null; if (ss.length < 2 || A.holdOn()) return ss;
     const n = aheadN(x), N = n == null ? [] : ss.map(then), late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
-    if (!ok || odd(ok) || A.dnum(x) - A.dnum(ok) > 21) return ss;
-    const o = c(ok), kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || l.Lw !== o.Lw; });
+    if (!ok || odd(ok)) return ss;
+    /* A lighter load that only the later place gave (one step of rounding at most), with the plan's reps done, is no loss of strength: it never becomes
+       the new start, or a lifter who only meets each target would slide down (Kyle, 31 Dec). So it has no limit of 21 days. */
+    const P = placer(x), K = A.assistK(x), o = c(ok), e = q => K ? K - q.Lw : q.Lw + (q.B || 0), near = A.dnum(x) - A.dnum(ok) <= 21;
+    const eased = (y, l) => e(l) < e(o) && e(l) >= e(o) * (1 - P.loss(y)) / (1 - P.loss(ok)) - A.stepFor(x, o.Lw) && +y.s[0].reps >= A.range(y.reps)[0];
+    const kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || !(l.Lw === o.Lw ? near : eased(y, l)); });
     if (odd(kept[0]) || c(kept[0]).cap < o.cap) return ss;
     if (kept[0] !== ss[0]) x._late = kept[0]; return kept;
   }
