@@ -84,7 +84,7 @@ function orderOf(app) {
       return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
     return Object.assign(P, { n, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
   }
-  // with pain or bad form in the history: the last session in the same or a later place, if no session after it was worse. Today asks no less than that, or it goes down a step each round
+  // with pain or bad form in the history: the last session in the same or a later place, if no session after it was worse. Today asks no less than that when it is in the rep range, or it goes down a step each round
   function again(x, n, ew) {
     const newer = []; let bad = false;
     for (const y of A.sessionsOf(x).filter(y => !A.isDlRow(y)).slice(0, 8)) {
@@ -107,7 +107,7 @@ function orderOf(app) {
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
     const floor = all > 0 && again(x, P.n, ew), least = floor && floor.r + Math.min(0, floor.rir - co.t);
-    if (floor && least >= A.e1Min() && (ew(load) < floor.e || load === floor.w && reps < least)) { load = floor.w; reps = least; }
+    if (floor && least >= lo && (ew(load) < floor.e || load === floor.w && reps < least)) { load = floor.w; reps = least; }
     const out = { ...co, load, reps, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
