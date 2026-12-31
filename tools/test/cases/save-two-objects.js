@@ -1,7 +1,6 @@
 /* SH17, cases from the code review: a save that starts while an older save of the same row still waits, and a PC edit
    of the row that the re-read brings in.
-   uw-rev : the old save waits for its U:W read; the sheet is read again; the next set is saved; the new save's read answers first
-   uw-fwd : the same, the old save's read answers first
+   uw     : the old save waits for the read after its write (H:AV, with U:W); the sheet is read again; the next set is saved and waits behind it
    ad     : the old save waits for its row read (mergeRemote); the sheet is read again; the next set is saved
    pc     : the old save waits; a PC types a note, a set and 5 planned sets on the row; the sheet is read again */
 const { open, logSet, check } = require("../lib.js"), F = require("../fakesheet.js");
@@ -14,7 +13,7 @@ async function run(CASE) {
     S.handler(cap, u); await new Promise(ok => held[k].push(ok)); try { saved ? await rt.fulfill(saved) : await rt.abort(); } catch (_) {} };
   const g = async (rt, u) => {
     if (rt.request().method() === "GET") { const q = decodeURIComponent(String(u));
-      if (on.uw && /Log!U\d+:W\d+/.test(q)) return slow(rt, u, "uw");
+      if (on.uw && /Log!H\d+:AV\d+/.test(q)) return slow(rt, u, "uw");
       if (on.ad && /Log!AD\d+:AH\d+/.test(q)) return slow(rt, u, "ad"); }
     try { await S.handler(rt, u); } catch (_) {} };
   const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, google: g });
@@ -24,13 +23,12 @@ async function run(CASE) {
   const reread = async () => { await h.ev(`rows[${await idx()}].__old=1`); h.ev("refresh(false)"); const ok = await until(async () => !(await h.ev(`rows[${await idx()}].__old`)), 8000); await wait(300); return ok; };
   await logSet(h, i, 0, 12, 2, 40); await idle(); await wait(800);
   let want = "12,11,10";
-  if (CASE === "uw-rev" || CASE === "uw-fwd") {
+  if (CASE === "uw") {
     on.uw = true;
     await logSet(h, await idx(), 1, 11, 2, 40); check("old save waits for its U:W read", await until(() => held.uw.length === 1, 5000));
     check("sheet read again: rows holds a new object", await reread());
-    await logSet(h, await idx(), 2, 10, 2, 40); check("new save waits for its U:W read", await until(() => held.uw.length === 2, 5000));
-    const order = CASE === "uw-rev" ? [1, 0] : [0, 1];
-    held.uw[order[0]](); await wait(700); held.uw[order[1]](); await wait(700);
+    await logSet(h, await idx(), 2, 10, 2, 40); check("the new save is kept and waits behind the old one", await until(() => h.ev("queue.length === 2"), 5000));
+    held.uw[0](); check("then the new save waits for its own read", await until(() => held.uw.length === 2, 5000)); held.uw[1](); await wait(700);
   } else if (CASE === "ad") {
     on.ad = true;
     await logSet(h, await idx(), 1, 11, 2, 40); check("old save waits for its row read", await until(() => held.ad.length === 1, 5000));
@@ -66,4 +64,4 @@ async function run(CASE) {
   //, JSON.stringify(await h.ev(`($("banner")||{}).textContent||""`)));
   check(`${CASE}: no page errors`, !h.errs.length, h.errs.join(" | ")); await h.browser.close();
 }
-(async () => { for (const c of ["uw-rev", "uw-fwd", "ad", "pc"]) await run(c); })();
+(async () => { for (const c of ["uw", "ad", "pc"]) await run(c); })();

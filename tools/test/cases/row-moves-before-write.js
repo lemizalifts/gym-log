@@ -5,14 +5,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async f => { const t = Date.now(); while (Date.now() - t < 15000) { if (await f()) return true; await wait(50); } return false; };
 const errs = [];
 /* two: two sets wait with no signal and go together. on: the moment (a read or a write of the first set just got its answer). move: what the PC does */
-async function run(name, two, on, move) {
+async function run(name, two, on, move, next) {
   const S = F.make(JSON.parse(JSON.stringify(require('../seed.json')))), t = S.tabs.Log, say = (l, ok, x) => check(`${name}: ${l}`, ok, x); let r = 0, moved = 0;
+  let rq = ''; S.onWrite = () => { if (r && moved < on.length && on[moved] === 'write' && sent(rq, r)) move(t, r - t.r0, moved++, S); };   // just before the cells are written
   const h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, google: async (rt, u) => {
-    await S.handler(rt, u); const what = rt.request().method() === 'GET' ? u.searchParams.getAll('ranges').join() : rt.request().postData() || '';
-    if (r && moved < on.length && S.mode === 'ok' && on[moved](what, r)) move(t, r - t.r0, moved++, S); } });
+    rq = rt.request().method() === 'POST' ? rt.request().postData() || '' : rq; await S.handler(rt, u); const what = rt.request().method() === 'GET' ? u.searchParams.getAll('ranges').join() : rt.request().postData() || '';
+    if (r && moved < on.length && S.mode === 'ok' && on[moved] !== 'write' && on[moved](what, r)) move(t, r - t.r0, moved++, S); } });
   const idle = async () => { await until(() => h.ev('!queue.length && !flushing && !saving.size')); await wait(500); await until(() => h.ev('!queue.length && !flushing && !saving.size')); };
   await until(() => S.reads.some(x => x.includes('Log!A5:AV700'))); await wait(1500); await idle();
-  const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'), lift = await h.ev(`rows[${i}].name`), others = () => JSON.stringify(t.rows.filter(x => x && x[0] && x[2] !== lift)), before = others();
+  const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'), lift = await h.ev(`rows[${i}].name`), r0 = () => r || row, row = await h.ev(`rows[${i}].r`), others = () => t.rows.filter(x => x && x[0] && x[2] !== lift).map(v => v.map(c => String(c ?? '').replace(/^'/, '')).join('|').replace(/\|+$/, ''));   // as the sheet shows them
+  if (next) { const j = await h.ev(`rows.findIndex(x => x.r === rows[${i}].r + 1)`); await logSet(h, j, 0, 8, 1, 50); await idle(); await logSet(h, j, 1, 7, 1, 52.5); await idle(); } const before = others(), k = before.findIndex(v => v.startsWith('2|D1|') && v.split('|')[2] === String(S.get('Log', r0() + 1)[2])), late = next === 'late' && { k, v: before[k].split('|').map((c, i) => i === 12 ? '5' : i === 13 ? '1' : i === 31 ? '55' : c).join('|') };
   const at = () => h.ev(`rows.findIndex(x => x.week === 2 && x.day === "D1" && x.name === ${JSON.stringify(lift)})`), own = () => { const v = t.rows.find(x => x && x[0] === '2' && x[1] === 'D1' && x[2] === lift) || []; return [v[8], v[10], v[12]].join(); };
   const phone = async () => h.ev(`rows.find(x => x.week === 2 && x.day === "D1" && x.name === ${JSON.stringify(lift)}).s.slice(0, 3).map(s => s.reps).join()`);
   r = await h.ev(`rows[${i}].r`); if (two) S.mode = 'offline';
@@ -22,7 +24,22 @@ async function run(name, two, on, move) {
   say('the row moved at that moment', moved === on.length, moved); say('the sets are in the row of their own lift', own() === (two ? '12,11,' : '12,,'), own());
   if (!two) { await logSet(h, await at(), 1, 11, 2, 40); await idle(); }
   say('all sets are in the sheet and on the phone', own() === '12,11,' && await phone() === '12,11,', [own(), await phone()]);
-  say('no other lift changed', others() === before); errs.push(...h.errs); await h.browser.close();
+  say('no other lift changed', !others().some((v, k) => v !== (late && k === late.k ? late.v : before[k])), others().flatMap((v, k) => v === before[k] ? [] : [before[k], v]).slice(0, 2)); errs.push(...h.errs); await h.browser.close();
+}
+/* sets wait with no signal on two lifts in rows next to each other, another phone logs a set, and the two rows change places after the names were read.
+   mine: [lift, set, reps]; other: [lift, reps]; want: the reps that each lift must have, in any order */
+async function both(name, mine, other, want) {
+  const S = F.make(JSON.parse(JSON.stringify(require('../seed.json')))), t = S.tabs.Log; let r = 0, moved = 0;
+  const h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, google: async (rt, u) => { await S.handler(rt, u);
+    if (r && !moved && S.mode === 'ok' && rt.request().method() === 'GET' && u.searchParams.getAll('ranges').join().startsWith(`Log!A${r}:C${r}`)) { moved = 1; swap(t, r - t.r0); } } });
+  const idle = async () => { await until(() => h.ev('!queue.length && !flushing && !saving.size')); await wait(500); };
+  await until(() => S.reads.some(x => x.includes('Log!A5:AV700'))); await wait(1500); await idle();
+  const L = await h.ev('(a => a.map(x => ({ i: rows.indexOf(x), r: x.r, name: x.name })))([dayRows(week, day)[0], rows.find(y => y.r === dayRows(week, day)[0].r + 1)])'); r = L[0].r; S.mode = 'offline';
+  for (const [l, k, reps] of mine) await logSet(h, L[l].i, k, reps, 2, 40); await wait(500);
+  const o = L[other[0]].r; S.set('Log', o, 7, '50'); S.set('Log', o, 8, String(other[1])); S.set('Log', o, 9, '1'); S.set('Log', o, 29, '50');
+  S.mode = 'ok'; await h.ev('(flush(), 1)'); await until(() => moved); await idle(); await idle();
+  const sheet = L.map(x => { const v = t.rows.find(y => y && y[0] === '2' && y[1] === 'D1' && y[2] === x.name); return [8, 10, 12, 14, 16].map(c => v[c]).filter(Boolean).sort().join(); }), phone = await h.ev(`${JSON.stringify(L.map(x => x.name))}.map(n => rows.find(x => x.week === 2 && x.day === "D1" && x.name === n).s.map(s => s.reps).filter(Boolean).sort().join())`);
+  check(`${name}: each set is on its own lift, none is lost`, sheet.join('|') === want.map(w => w.split(',').sort().join()).join('|') && phone.join('|') === sheet.join('|'), [sheet, phone]); errs.push(...h.errs); await h.browser.close();
 }
 const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"Log!H${r}:`), swap = (t, a) => { [t.rows[a], t.rows[a + 1]] = [t.rows[a + 1], t.rows[a]]; };
 (async () => {
@@ -30,6 +47,12 @@ const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"L
     run('two waiting sets, moved after the first was sent', true, [sent], swap)]);
   await Promise.all([run('a blank row inserted above it', false, [names], (t, a) => t.rows.splice(a, 0, [])),
     run('moved, and moved back when the app looks again', false, [names, (w, r) => /^Log!A5:C700$/.test(w)], swap)]);
+  await Promise.all([run('moved in the last moment before the write', false, ['write'], swap), run('the same, and the other lift has sets', false, ['write'], swap, true)]);
+  await Promise.all([run('two waiting sets, moved just before the first write, the other lift has sets', true, ['write'], swap, true), run('a blank row inserted just before the write', false, ['write'], (t, a) => t.rows.splice(a, 0, []))]);
+  // the other phone logs set 3 on the lift that was written over, after the write and before the app gives that lift its sets back
+  await run('the other lift gets a set from another phone before it is corrected', false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r},Log!H${r}:`)], (t, a, n) => { if (!n) return swap(t, a); const v = t.rows[a]; v[12] = '5'; v[13] = '1'; v[31] = '55'; }, 'late');
   await Promise.all([run('the names of the row emptied, the lift is nowhere', false, [names], (t, a) => t.rows[a].splice(0, 3, '', '', '')),
     run('the name of the lift emptied', false, [names], (t, a) => { t.rows[a][2] = ''; })]);
+  await Promise.all([both('sets of two lifts wait, the other phone logged on the first', [[0, 0, 12], [1, 0, 9]], [0, 7], ['12,7', '9']), both('sets of two lifts wait, the other phone logged on the second', [[0, 0, 12], [1, 0, 9]], [1, 6], ['12', '6,9']),
+    both('three sets of one lift wait, the other phone logged one', [[0, 0, 12], [0, 1, 11], [0, 2, 10]], [0, 7], ['10,11,12,7', ''])]);
   check('no page errors', !errs.length, errs.slice(0, 3)); })().catch(e => { console.log('CRASH', e); process.exit(1); });

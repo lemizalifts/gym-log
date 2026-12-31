@@ -664,6 +664,19 @@ window.GN_PT = G => {
     Object.assign(e, { o, n: q.k?.["Log!" + r], back: null, at: performance.now(), d: Math.min(8000, 1500 + 2 * ms) }); logWait(r, e);
   }
   const logWait = (r, e) => { clearTimeout(e.t); e.t = setTimeout(() => logCheck(r, e).catch(() => { if (logs.get(r) === e) logWait(r, e); }), e.d); };
+  /* The row can also move in the request between that read and the write. So the row is read once more after the write (instead of the read that
+     writeLog1 made there). Another name in it = the write went over that lift, or the row moved a moment later. The set stays in the queue: its row
+     is looked up and it is sent again, which changes nothing when it is there already. A lift that was written over gets back what this phone knows of it. */
+  async function logLanded(q, r, queue, again) {
+    let a, b; try { [a, b] = await G.getRanges([`Log!A${r}:C${r}`, `Log!H${r}:AV${r}`], 5000); } catch (_) { return true; }   // no answer: as before this check
+    const id = "Log!" + r, key = q.k?.[id], now = G.keyJoin((a || [])[0]), T = (b || [])[0] || []; q.u.after = T.slice(13, 16);
+    if (G.noWrite() || !a || !key || now === key || q.saw === id + now || !queue.includes(q)) return true;   // saw: the row was looked up after this name was read, and this is the right row (its name was emptied)
+    q.saw = id + now;
+    const own = G.D.log.filter(v => G.keyJoin((v || []).slice(0, 3)) === now), cells = q.data.flatMap(w => { const c = G.colIdx(G.RANGE1.exec(w.range)[2]); return w.values[0].map((v, j) => [c + j, v]); });
+    if (own.length === 1 && cells.every(([c, v]) => v == null || ![8, 10, 12, 14, 16, 47].includes(c) || txt(v) === txt(T[c - 7])))   // the reps and the time of this write are on that lift
+      queue.unshift({ data: q.data.map(w => { const c = G.colIdx(G.RANGE1.exec(w.range)[2]); return { range: w.range, values: [w.values[0].map((v, j) => v == null ? null : c + j > 33 && own[0][c + j] ? "'" + own[0][c + j] : G.textSafe(own[0][c + j] ?? ""))] }; }), t: Date.now(), st: q.st, bn: q.bn, k: { [id]: now }, id: G.qid(), u: { r, v: [...own[0].slice(0, 7), ...T], w: +own[0][0], d: own[0][1], i: q.u.i } });   // u: logPlace compares it, so a set that the other device saves there meanwhile stays
+    again(); return false;
+  }
   // T = the row in the sheet, failAt = when a write last could not go. For each place: 1 = this phone's new set is gone, 2 = this phone's change was put back to an older value
   function logLost(r, T, failAt = 0) {
     const e = logs.get(r), out = []; if (!e || e.sid !== G.cvSid() || failAt > e.at || performance.now() - e.at > LOG_LATE) return out;
@@ -704,5 +717,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, logSent, logLanded, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };

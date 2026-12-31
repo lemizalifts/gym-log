@@ -386,7 +386,7 @@ let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and w
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
 async function rowsCheck() {
-  const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
+  const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
   const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); } }
   const waits = (q, id) => renamedBefore.get(q).has(id), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
@@ -472,20 +472,20 @@ async function cardioPlace(q) {
    this phone's set takes the next free one, as in mergeRemote. A set that both changed keeps this phone's value, as before. */
 const qMerged = new WeakSet(), rowReadOk = new Map();   // writes whose row was just read; rows that mergeRemote just read
 const logRowOf = q => +((q.u && (q.data || []).map(w => /^Log!H(\d+):/.exec(w?.range || "")).find(Boolean)) || [])[1] || 0;
+let wrote = {};   // the write that is in the sheet and whose row is read again: a sheet read that started later has it, so it does not go onto that copy again
 let failAt = 0;   // when a write last could not go. After a wait, another value in the sheet is a correction by the person, so logLost puts nothing back
 const qAgain = () => { failAt = performance.now(); blkSt = ""; queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); };
 async function logPlace(first, seen) {
-  const r = logRowOf(first); if (!r) return;
+  const r = logRowOf(first); if (!r || qMerged.has(first)) return;
   let got; try { [got] = await getRanges([`Log!A${r}:AV${r}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return; }   // no answer: the write waits. 400 (a sheet with fewer columns): it is sent as before
   if (PRACTICE || CV()) return;
   // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
-  const id = "Log!" + r, key = first.k?.[id], now = keyJoin(((got || [])[0] || []).slice(0, 3)); if (key && now !== key && now !== first.kn?.[id] && seen !== id + now) { qChecked.delete(first); await rowsCheck(); return logPlace(first, id + now); }
-  if (qMerged.has(first)) return;
+  const id = "Log!" + r, key = first.k?.[id], now = keyJoin(((got || [])[0] || []).slice(0, 3)); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
-  const slots = v => REPS.map((_, k) => at(v, k)), steps = [];   // steps: the row after each waiting write. One of them can be in the sheet already (its answer was lost)
-  all.forEach(q => { qMerged.add(q); cells(q, (c, v) => { if (v != null) O[c] = txt(v); }); steps.push(slots(O)); });
+  const slots = v => REPS.map((_, k) => at(v, k)), steps = [];   // steps: the row after each waiting write. One of them can be in the sheet already (its answer was lost). The later ones are not read again, so their names are checked again before the send
+  all.forEach(q => { qMerged.add(q); if (q !== first) qChecked.delete(q); cells(q, (c, v) => { if (v != null) O[c] = txt(v); }); steps.push(slots(O)); });
   const t = slots(T), L = ptApi?.logLost(r, T, failAt) || [], b = slots(B).map((z, k) => L[k] === 1 ? at([], k) : z), o = slots(O), M = o.slice(), eq = (a, c) => JSON.stringify(a) === JSON.stringify(c), theirs = [], toks = v => txt(v[18]).split(/\s+/).filter(Boolean); let flag = toks(O);
   const hit = rows.filter(y => keyJoin([y.week, y.day, y.name]) === keyJoin(T.slice(0, 3))), x = hit.length === 1 ? hit[0] : null, X = x && x.s.slice();   // L: sets of this phone that the other device just wrote over (1) or put back to an older value (2)
   t.forEach((z, k) => {
@@ -541,7 +541,7 @@ function flush() {
       const first = queue[0];
       try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); wrote = { q: q0, t }; if (r && (await ptLoad(), ptApi) && !await ptApi.logLanded(q0, r, queue, () => { qChecked.delete(q0); qMerged.delete(q0); wrote = {}; rowsMoved = true; qKeep(); })) continue; landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -1165,7 +1165,7 @@ const readPast = async (v, tab, lastCol, cap) => (v || []).length >= cap - 1 ? (
 function queueOnto(d, since) {
   if (CV()) return;
   if (since != null) landed = landed.filter(l => performance.now() - l.t < 6e5);   // 10 minutes is far longer than any read. Not Date.now(): the phone's clock can be set back
-  for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
+  for (const q of [...(since != null ? landed.filter(l => l.t >= since) : []), ...queue.filter(q => q !== wrote.q || wrote.t >= since)]) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], c0 = colIdx(g[3]), K = ROWKEY[tab], key = q.k?.[tab + "!" + g[4]]; let r0 = +g[4];
     if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
@@ -4834,7 +4834,7 @@ async function writeLog1(x, kind) {
   const sent = enqueue(data, was, { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
   const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
   if (ok && !PRACTICE) {
-    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
+    try { const r1 = x.r, [v] = was.after ? [[was.after]] : await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
