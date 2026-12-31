@@ -65,7 +65,9 @@ const { open, check } = require("../lib.js");
   r = await now({ second: true, done: true, ez: true }); check("easy sets (4 left) before it take nothing off", r.load === 100 && r.reps === 8, r);
   r = await now({ second: true, done: true, blank: true }); check("sets with no reps in reserve logged count as the plan says", r.load === 100 && r.reps === 7, r);
   r = await now({ second: true, by: "Leg extension" }); check("leg work before it: the full target", r.load === 100 && r.reps === 8, r);
-  r = await now({ second: true, by: "Pulldown test" }); check("a helper muscle counts half: 7 reps", r.load === 100 && r.reps === 7, r);
+  r = await now({ second: true, by: "Pulldown test" }); check("a helper muscle counts half: 7 reps", r.load === 100 && r.reps === 7 && r.ahead[1] === 1.5, r);
+  { const n = k => h.ev(`(() => { SIM({ rg: "6-10", second: true, hist: [${JSON.stringify({ sets: S([10, 9, 8], 100) })}] }); const x = rows[rows.length - 1]; rows[rows.length - 2].sets = ${k}; const c = coach(x); return [c.load, c.reps, ORD.placer(x).loss(x)].join(); })()`), a = await n(6), b = await n(12);
+    check("6% is the most: 12 sets before it give the target of 6", a === b && /,0\.06$/.test(a), { a, b }); }
   r = await sim({ rg: "8-12", second: true, hist: [at100] }); check("reps under the range: less load instead", r.load < 100 && r.load >= 92.5 && r.reps >= 8, r);
   r = await sim({ rg: "6-10", second: true, hist: [{ ...late([6, 6, 5], { w: 100 }) }] }); check("late last time and late today: nothing comes off twice", r.load === 100 && r.reps === 6, r);
   r = await sim({ rg: "6-10", hist: [late([6, 6, 5], { w: 100 })] }); check("6 reps late last time, first today: 7 or 8, not 6", r.load === 100 && r.reps >= 7 && r.reps <= 8, r);
@@ -83,7 +85,12 @@ const { open, check } = require("../lib.js");
   check("the lift is moved to the front today: the full target comes back", r[0] === 7 && r[1] === 8, r);
   r = await now({ second: true, hold: true }); check("Hold progress, late today: fewer reps, not a failed session", r.load === 100 && r.reps === 7, r);
   r = await sim({ rg: "6-10", hold: true, hist: [late([6, 6, 5], { w: 100 })] }); check("Hold progress, first today: not more than last time", r.load === 100 && r.reps === 6, r);
-  r = await now({ second: true, done: true, by: "Pulldown test" }); check("... and a helper muscle counts the same when it is done", r.reps === 7, r);
+  r = await now({ second: true, done: true, by: "Pulldown test" }); check("... and a helper muscle counts the same when it is done", r.reps === 7 && r.ahead[1] === 1.5, r);
+  /* Kyle, 31 Dec: "it gets adjusted down then I keep going easy in the gym just to hit my target, and then the number just keeps getting adjusted downward".
+     The lower target is for today only: a lifter who does exactly the target each time, 14 sessions first or third, never gets less in the same place. */
+  { const run = pat => h.ev(`(() => { const hist = [${JSON.stringify(at100)}], out = []; for (let w = 2; w <= 14; w++) { const n = ${JSON.stringify(pat)}[w % ${pat.length}]; SIM({ rg: "6-10", second: n > 0, base: "0", rir: "0", hist: hist.slice(-2) }); const x = rows.find(v => v.plain === "Machine curl" && !loggedSets(v)), c = coach(x), s = setReps(x, c); out.push(c.load + "x" + c.reps);
+      hist.push({ sets: s.slice(0, 3).map(r => [c.load, r, 0]), ...(n ? { other: "DB hammer curl", n } : {}) }); } return [...new Set(out)].sort().join(); })()`);
+    for (const [name, pat, want] of [["always first", [0], "100x8"], ["always third", [3], "100x7"], ["first, third, first", [0, 3], "100x7,100x8"], ["two first, two third", [0, 0, 3, 3], "100x7,100x8"]]) { r = await run(pat); check(`only meets each target, ${name}: the target never slides down`, r === want, r); } }
   // faults that the reviewers found, 31 Dec
   r = await sim({ rg: "1-3", second: true, hist: [{ sets: S([2, 2, 2], 200) }] }); check("a plan of 1-3 reps keeps a target late in the session", !!r.load && r.load <= 200 && r.reps >= 1 && r.reps <= 2, r);
   r = await sim({ rg: "3-5", second: true, hist: [{ sets: S([1, 1, 1], 200) }] }); check("... and after singles too", !!r.load && r.load <= 200, r);
