@@ -638,7 +638,7 @@ async function bakUse(id, day) {
     settings.sheetId = nid; if (rs) settings.revSets = rs; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
     for (const k of Object.keys(settings.blocks || {})) if (+k > last) delete settings.blocks[k];
     const keep = G_.queue.filter(it => !mv.includes(it)); G_.queue.length = 0; G_.queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
-    saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = ""; bn.dataset.kind = "";
+    saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = bn.blk = ""; bn.dataset.kind = "";
     await refresh(true); await flush();
     if (n) alert(`${n} change${n > 1 ? "s were" : " was"} not sent. The backup copy holds another block than the one ${n > 1 ? "they were" : "it was"} made for. ${n > 1 ? "They are" : "It is"} kept in Me › App.`);   // not in the banner: the "saving" messages of the new sheet cover it at once
   } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not make a sheet from that copy. Check your connection and try again."); }
