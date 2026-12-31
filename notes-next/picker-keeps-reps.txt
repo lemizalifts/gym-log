@@ -1,0 +1,1 @@
+Reps and RIR that you type in Add exercise stay when you then pick the number of sets.
