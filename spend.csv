@@ -676,3 +676,4 @@ date,job,model,usd,run
 2026-12-31,review,claude-sonnet-5-5,0.0873,52868295431
 2026-12-31,deep,claude-sonnet-5-5,0.3420,52886156667
 2026-12-31,deep,claude-sonnet-5-5,0.8008,52886156667
+2026-12-31,qa,claude-sonnet-5-5,0.6729,52889432283
