@@ -153,11 +153,13 @@ window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic }) => {
   const d = window.GN_ASK(was ? `Set ${n} is saved with ${was}. Change it to ${now}?` : `Set ${n} is saved without a load. Add ${now}?`, [[(was ? "Change to " : "Add ") + now, () => go("new")],
     [was ? "Keep " + was : "Leave it", () => same ? open || setEl.classList.remove("sopen") : go("own")], ...(same ? [["Remove set " + n, () => go("clr")]] : [])]);
   ["input", "click"].forEach(t => setEl.closest(".card").addEventListener(t, e => d.contains(e.target) || d.remove(), true)); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
-window.GN_SWAPASK = ({ open, i, n, left, a, b, haptic, go }) => {
+window.GN_SWAPASK = ({ open, i, n, left, a, b, haptic, go, still }) => {
   const f = () => document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; let c = f(); if (!c?.offsetParent) { open(); c = f(); } if (!c) return true;
   c.querySelector(".swapask")?.remove();
   const d = window.GN_ASK(`You saved ${one ? "1 set" : n + " sets"} of ${a}. What do you want to do?`, [...(left ? [[`Keep ${one ? "it" : "them"}, do the rest as ${b}`, () => { const w = window.GN_ASK(`Adding ${b}…`, []); w.classList.add("swapask"); c.querySelector(".ch").after(w); go(+c.dataset.i, "rest").finally(() => w.remove()); }]] : []), [`${one ? "It was" : "They were"} ${b} already`, () => go(+c.dataset.i, "all")], ["Cancel", () => {}]]);
-  d.classList.add("swapask"); c.querySelector(".ch").after(d); haptic("warn"); d.scrollIntoView({ block: "center" }); return true; };
+  d.classList.add("swapask"); c.querySelector(".ch").after(d); haptic("warn"); d.scrollIntoView({ block: "center" });
+  // a draw replaces the card (the save of the set, a new read of the sheet): the open question moves to the new card. An answer takes d out of its card, so d has no parent then
+  new MutationObserver((_, m) => { if (d.isConnected) return; const card = d.parentNode && still(+c.dataset.r) && document.querySelector(`#view .card[data-r="${c.dataset.r}"]`); if (!card) return m.disconnect(); c = card; c.querySelector(".ch").after(d); }).observe(document.getElementById("view"), { childList: true, subtree: true }); return true; };
 // B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
 window.GN_FLAP = (el, txt, reduceMotion) => {
   if (reduceMotion || !el.animate) { el.textContent = txt; return; }
