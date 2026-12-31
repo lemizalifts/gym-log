@@ -6,7 +6,7 @@ const TABS = { Log: ["log", 5], Daily: ["daily", 6], Cardio: ["cardio", 2], Tape
 const colN = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const apply = writes => D => { for (const w of writes) { let j; try { j = JSON.parse(w); } catch (_) { continue; }
   for (const d of j.data || []) { const m = /^'?([A-Za-z ]+)'?!([A-Z]+)(\d+)/.exec(d.range || ""); if (!m || !TABS[m[1]]) continue; const [k, r0] = TABS[m[1]], c0 = colN(m[2]);
-    (d.values || []).forEach((vals, y) => { const t = D[k] || (D[k] = []), i = +m[3] + y - r0; while (t.length <= i) t.push([]); const row = t[i] || (t[i] = []); vals.forEach((v, x) => { while (row.length <= c0 + x) row.push(""); row[c0 + x] = String(v).replace(/^'/, ""); }); }); } } };
+    (d.values || []).forEach((vals, y) => { const t = D[k] || (D[k] = []), i = +m[3] + y - r0; while (t.length <= i) t.push([]); const row = t[i] || (t[i] = []); vals.forEach((v, x) => { while (row.length <= c0 + x) row.push(""); if (v != null) row[c0 + x] = String(v).replace(/^'/, ""); }); }); } } };
 const setStart = s => D => { D.targets.find(r => /^Week 1 start/.test(r[0] || ""))[1] = s; };
 (async () => {
   for (const [start, now, iso] of [["1969-12-29", "1970-01-07T09:00:00", "1970-01-07"], ["2038-01-18", "2038-01-20T09:00:00", "2038-01-20"]]) {

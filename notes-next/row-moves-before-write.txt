@@ -1,0 +1,1 @@
+A set stays on its exercise when someone moves rows in the sheet at the same moment.

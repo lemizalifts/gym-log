@@ -386,7 +386,7 @@ let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and w
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
 async function rowsCheck() {
-  const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
+  const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
   const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); } }
   const waits = (q, id) => renamedBefore.get(q).has(id), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
@@ -406,6 +406,7 @@ async function rowsCheck() {
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
+    if (b.q.fix && hits.length !== 1) { moves.set(b.q, { [b.id]: 0 }); continue; }   // the lift that gets its sets back is not in the sheet now
     if (b.q.rm) {   // rm: how many rows this phone had with that name. An empty row = removed already. With two rows of one lift, the name does not say which
       if (stripTags(now[b.id]) === stripTags(b.key)) { b.q.k[b.id] = now[b.id]; continue; }   // only its badge changed
       if (now[b.id] === "" || hits.length !== 1 || b.q.rm > 1) { moves.set(b.q, { [b.id]: 0 }); continue; } }
@@ -473,16 +474,19 @@ async function cardioPlace(q) {
 const qMerged = new WeakSet(), rowReadOk = new Map();   // writes whose row was just read; rows that mergeRemote just read
 const logRowOf = q => +((q.u && (q.data || []).map(w => /^Log!H(\d+):/.exec(w?.range || "")).find(Boolean)) || [])[1] || 0;
 let failAt = 0;   // when a write last could not go. After a wait, another value in the sheet is a correction by the person, so logLost puts nothing back
-const qAgain = () => { failAt = performance.now(); blkSt = ""; queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); };
-async function logPlace(first) {
+const qLook = () => queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }), qAgain = () => { failAt = performance.now(); blkSt = ""; qLook(); };
+async function logPlace(first, seen) {
   const r = logRowOf(first); if (!r || qMerged.has(first)) return;
   let got; try { [got] = await getRanges([`Log!A${r}:AV${r}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return; }   // no answer: the write waits. 400 (a sheet with fewer columns): it is sent as before
   if (PRACTICE || CV()) return;
+  // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
+  const id = "Log!" + r, key = first.k?.[id], now = keyJoin([0, 1, 2].map(c => got?.[0]?.[c])); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
+  if (first.fix) return ptApi ? ptApi.logFix(first, got?.[0] || []) : Promise.reject({ code: "offline" });
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
   const slots = v => REPS.map((_, k) => at(v, k)), steps = [];   // steps: the row after each waiting write. One of them can be in the sheet already (its answer was lost)
-  all.forEach(q => { qMerged.add(q); cells(q, (c, v) => { if (v != null) O[c] = txt(v); }); steps.push(slots(O)); });
+  all.forEach(q => { qMerged.add(q); q.nm = now; cells(q, (c, v) => { if (v != null) O[c] = txt(v); }); steps.push(slots(O)); });
   const t = slots(T), L = ptApi?.logLost(r, T, failAt) || [], b = slots(B).map((z, k) => L[k] === 1 ? at([], k) : z), o = slots(O), M = o.slice(), eq = (a, c) => JSON.stringify(a) === JSON.stringify(c), theirs = [], toks = v => txt(v[18]).split(/\s+/).filter(Boolean); let flag = toks(O);
   const hit = rows.filter(y => keyJoin([y.week, y.day, y.name]) === keyJoin(T.slice(0, 3))), x = hit.length === 1 ? hit[0] : null, X = x && x.s.slice();   // L: sets of this phone that the other device just wrote over (1) or put back to an older value (2)
   t.forEach((z, k) => {
@@ -538,7 +542,10 @@ function flush() {
       const first = queue[0];
       try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data);
+        // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
+        const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }] } : { data }) }, 20000), t = performance.now();
+        if (r && ptApi?.logHit(q0, r, j, log, queue)) { qLook(); rowsMoved = true; qKeep(); continue; } landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r && !q0.fix) ptApi?.logSent(q0, r, t - t0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -4914,7 +4921,7 @@ async function skipChange() {
     await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; })); setTimeout(() => { skipRead = false; }, 0);
     if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
     hardErr = false; return flush(); }
-  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r && !q.fix === !q0.fix) : [q0];
   const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
