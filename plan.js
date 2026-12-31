@@ -298,7 +298,7 @@ async function savePlan0() {
       let v;
       if (old && !x.was) { v = old; while (v.length < 39) v.push(""); }
       else { v = Array(39).fill(""); if (old) { for (const c of [6, 7, 8, 9, 10, 11, 12, 13]) v[c] = old[c] ?? ""; } else { v[6] = v[7] = 3; v[8] = v[9] = 4; v[10] = 2; v[11] = "8-12"; v[12] = "1-2"; v[13] = "2 min"; }
-        v[17] = g; (cred || MUSC.slice(0, 19).map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : "")).forEach((c, k) => v[20 + k] = c || ""); }
+        v[17] = g; (cred || MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : "")).slice(0, 19).forEach((c, k) => v[20 + k] = c || ""); }
       v[0] = code; v[1] = WDN3[S.day]; v[2] = xi === 0 ? S.name : ""; v[3] = x.name; v[16] = pl; prog.push(v); }); });
     while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
     const w1 = G_.rows.filter(x => x.week > 0).map(x => x.r), w0 = G_.rows.filter(x => x.week === 0).map(x => x.r);
