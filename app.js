@@ -376,7 +376,7 @@ function rowKeys(data) {
 }
 // writePlan and savePlan0 (plan.js) put a new text in this empty cell each time. A waiting change keeps the text of its plan (pl), so it is certain when the plan is another one
 const PLAN_AT = "Program!A3", planMark = v => v === null ? v : String(v?.[0]?.[0] ?? ""), planNew = () => ({ range: PLAN_AT, values: [["Plan saved " + new Date().toISOString()]] });
-let planOff = false;   // Google refused the cell (the tab was deleted, renamed or protected). Sets do not need it, so they go without it until the next full read, and no plan counts as a new one (null)
+let planOff = false;   // Google refused the cell (the tab was deleted, renamed or protected). Sets and plans do not need it, so they go without it until the next full read, and no plan counts as a new one (null)
 const planRead = async rs => { if (!planOff) try { return await getRanges([...rs, PLAN_AT], 20000); } catch (e) { if (![400, 403].includes(e?.status)) throw e; } const v = rs.length ? await getRanges(rs, 20000) : []; planOff = true; return [...v, null]; };
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
@@ -562,12 +562,12 @@ function flush() {
       const first = queue[0];
       try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await swapPlace(first); if (queue[0] !== first) continue; await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
-      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data);
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data).filter(w => !planOff || w.range !== PLAN_AT);
         // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
         const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }, ...(q0.pl != null && !planOff ? [{ range: PLAN_AT, values: [[null]] }] : [])] } : { data }) }, 20000), t = performance.now();
         if (r && ptApi?.logHit(q0, r, j, log, queue)) { qLook(); rowsMoved = true; qKeep(); continue; } landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r && !q0.fix) ptApi?.logSent(q0, r, t - t0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
-        if ([400, 403].includes(e?.status) && logRowOf(q0) && q0.pl != null && (planOff = !planOff)) continue;   // once more without the cell of the plan
+        if ([400, 403].includes(e?.status) && (logRowOf(q0) && q0.pl != null || q0.data.some(w => w.range === PLAN_AT)) && (planOff = !planOff)) continue;   // once more without the cell of the plan
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
         movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile

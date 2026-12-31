@@ -397,9 +397,10 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
   if (opt.last) await opt.last();
-  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []), planNew(),
+  const send = mark => api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []), ...mark,
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
+  await send([planNew()]).catch(e => { if (![400, 403].includes(e?.status)) throw e; return send([]); });   // a sheet that protects this cell still gets the plan
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (G_.D.lib = G_.D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift

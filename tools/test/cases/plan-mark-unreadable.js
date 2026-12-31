@@ -21,4 +21,11 @@ const two = l => Promise.all(l.map(j => run(...j))), slow = h => h.page.route(/s
   await two([["the cell is protected, writes get 400", { bad: refuse(400, "write") }], ["each request for the cell gets 403, the set waited and its row moved", { bad: refuse(403), off: 1, move: 1 }]]);
   await two([["the Program tab was deleted, a set of a swapped lift waited", { bad: gone, off: 1, swap: 1 }], ["a slow signal, the set waited and its row moved", { bad: slow, off: 1, move: 1 }]]);
   await run("the Program tab was deleted, no plan was ever marked", { bad: gone, off: 1, mark: false });
+  // a plan edit and a new plan on a sheet that protects the cell
+  const edit = async () => { const h = await open(O); await rested(h); await refuse(400, "write")(h); const x = await h.ev("(x => ({ r: x.r, i: rows.indexOf(x) }))(dayRows(week, 'D2')[0])"), y = await h.ev("(x => ({ r: x.r, i: rows.indexOf(x) }))(dayRows(week, day)[0])");
+    await logSet(h, y.i, 0, 11, 2, 60); await h.plan(`(pedBuild(), (e => { e.was = e.name; e.name = "Zorb lift"; })(G_.ped.sessions[1].ex[0]), savePlanEditor().then(() => 1))`); await until(h, "!queue.length && !saving.size && !flushing", 15000).catch(() => {}); await h.page.waitForTimeout(700);
+    check("the plan editor on a protected sheet: the new lift is in the sheet", h.sheet.read(`Log!C${x.r}`)[0]?.[0] === "Zorb lift", h.sheet.read(`Log!C${x.r}`)); check("the plan editor on a protected sheet: nothing waits", await h.ev("!queue.length && !parked().length"), await h.page.evaluate(() => document.getElementById("banner").textContent)); errs.push(...h.errs); await h.browser.close(); };
+  const fresh = async () => { const h = await open(O); await rested(h); await refuse(403, "write")(h); const P = { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: [{ name: "Day 1", ex: [{ name: "Zercher squat", sets: 3, reps: "8-12", rir: "1-2" }] }] })) };
+    const w = await h.plan(`writePlan(${JSON.stringify(P)}, {}).then(() => "written", e => e.code + ": " + e.msg)`); check("a new plan on a protected sheet is written", w === "written" && h.sheet.read("Log!C5")[0]?.[0] === "Zercher squat", w); errs.push(...h.errs); await h.browser.close(); };
+  await Promise.all([edit(), fresh()]);
   check("no page errors", !errs.length, errs.slice(0, 3)); })().catch(e => { console.log("CRASH", e); process.exit(1); });
