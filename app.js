@@ -491,6 +491,7 @@ async function swapPlace(q) {
     if (is && keyJoin([is]) !== keyJoin([was]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== q.pl) {
       if (q.add) { q.data = q.data.filter(w => RANGE1.exec(w.range)?.[3] !== n); for (const f of ["k", "kn", "aa"]) if (q[f]) delete q[f][id]; qKeep(); continue; }   // only the badge of its superset partner is dropped, as in rowsCheck
       await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(z => z === q || !z.add && z.pl === q.pl && z.aa?.[id] === was)); } }
+  if (q.only) { await ptLoad(); if (!ptApi) throw { code: "offline" }; await ptApi.takenQ(q); }
 }
 async function logPlace(first, seen) {
   const r = logRowOf(first); if (!r || qMerged.has(first)) return;

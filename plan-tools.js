@@ -423,17 +423,23 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   // two changes of the last block can stop one after the other: the banner keeps what it said about the first. blk = what it says until OK, also after an error of the sync took its place
-  const blkShow = () => { const b = $("banner"), { n, m, p } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>${p ? "Your plan changed on another device." : "Your sheet has a new block."}</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your ${p ? "old plan" : "last block"}, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
-  const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
+  const blkShow = () => { const b = $("banner"), { n, m, p } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>${p === 2 ? "Nothing was replaced." : p ? "Your plan changed on another device." : "Your sheet has a new block."}</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your ${p ? "old plan" : "last block"}, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
+  const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: p === 2 ? 0 : n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
   // changes made for the old plan, for a lift that is not in the new one: kept under Parked changes, the writes of one row together, so that they do not hold back the later ones. A day that has no set then loses its mark
-  function goneQ(bad) {
+  function goneQ(bad, why) {
     G.qKeep(); const all = G.queue(), by = new Map(), days = []; for (const q of bad) { if (!all.includes(q)) continue;   // another window parked or sent it in the meantime
       const k = q.u ? q.u.r + q.k?.["Log!" + q.u.r] : q; by.set(k, [...(by.get(k) || []), q]); }
     for (const qs of by.values()) { const u = qs[0].u;   // the same id in each window of the app: a second window does not park it again, and does not replace a fuller one
-      const it = { ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), id: "p" + qs[0].id, own: 1 }, had = G.parked().find(p => p.id === it.id);
+      const it = { ...G.parkOf(qs, settings.sheetId, why || "It was made for your old plan. Another device saved a new plan."), id: "p" + qs[0].id, own: 1 }, had = G.parked().find(p => p.id === it.id);
       if (!(had && had.data.length >= it.data.length) && !G.parkAdd(it)) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
       if (u) days.push(u); qs.forEach(G.qDrop); }
-    if (by.size) blkSay(by.size, "", 1, () => days.forEach(u => G.noDay(u.i, u.d)));
+    if (by.size) blkSay(why ? 0 : by.size, why ? "That exercise has another entry in your sheet, so the app did not send your change. It is kept in Me › App, under Parked changes." : "", why ? 2 : 1, () => days.forEach(u => G.noDay(u.i, u.d)));
+  }
+  // "Send again" of a change that the person could not compare with the sheet (only): it goes to empty cells, or it is parked again. The same values = its answer was lost. The time (AV) can be shown in another form. Of two writes to one cell the last one counts
+  async function takenQ(q) {
+    const txt = v => String(v ?? "").replace(/^'/, "").replace(/,/g, ".").trim(), d = q.data.filter(w => /^Log!(?!AV)/.test(w.range));
+    const got = await Promise.all(d.map(w => G.getRanges([w.range], 20000).catch(e => { if (e?.status !== 400) throw e; return []; })));   // 400: a sheet without that column
+    if (d.some((w, i) => w.values[0].some((c, n) => c != null && !d.some((z, j) => j > i && z.range === w.range && z.values[0][n] != null) && txt(got[i][0]?.[0]?.[n]) && txt(got[i][0][0][n]) !== txt(c)))) goneQ([q], "That exercise has another entry in your sheet. Nothing was replaced.");
   }
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
@@ -736,5 +742,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, goneQ, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, goneQ, takenQ, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };
