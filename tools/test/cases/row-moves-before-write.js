@@ -4,6 +4,8 @@ const { open, check, logSet } = require('../lib.js'), F = require('../fakesheet.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async f => { const t = Date.now(); while (Date.now() - t < 15000) { if (await f()) return true; await wait(50); } return false; };
 const errs = [];
+// what the other phone writes on the lift that was written over, before this phone gives that lift its sets back: a third set, or another first set
+const OTHER = { late: { 12: '5', 13: '1', 31: '55' }, first: { 8: '9', 9: '1', 29: '50' } }, put = (v, o) => { for (const c in o) v[c] = o[c]; };
 /* two: two sets wait with no signal and go together. on: the moment (a read or a write of the first set just got its answer). move: what the PC does */
 async function run(name, two, on, move, next) {
   const S = F.make(JSON.parse(JSON.stringify(require('../seed.json')))), t = S.tabs.Log, say = (l, ok, x) => check(`${name}: ${l}`, ok, x); let r = 0, moved = 0;
@@ -14,7 +16,7 @@ async function run(name, two, on, move, next) {
   const idle = async () => { await until(() => h.ev('!queue.length && !flushing && !saving.size')); await wait(500); await until(() => h.ev('!queue.length && !flushing && !saving.size')); };
   await until(() => S.reads.some(x => x.includes('Log!A5:AV700'))); await wait(1500); await idle();
   const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'), lift = await h.ev(`rows[${i}].name`), r0 = () => r || row, row = await h.ev(`rows[${i}].r`), others = () => t.rows.filter(x => x && x[0] && x[2] !== lift).map(v => v.map(c => String(c ?? '').replace(/^'/, '')).join('|').replace(/\|+$/, ''));   // as the sheet shows them
-  if (next) { const j = await h.ev(`rows.findIndex(x => x.r === rows[${i}].r + 1)`); await logSet(h, j, 0, 8, 1, 50); await idle(); await logSet(h, j, 1, 7, 1, 52.5); await idle(); } const before = others(), k = before.findIndex(v => v.startsWith('2|D1|') && v.split('|')[2] === String(S.get('Log', r0() + 1)[2])), late = next === 'late' && { k, v: before[k].split('|').map((c, i) => i === 12 ? '5' : i === 13 ? '1' : i === 31 ? '55' : c).join('|') };
+  if (next) { const j = await h.ev(`rows.findIndex(x => x.r === rows[${i}].r + 1)`); await logSet(h, j, 0, 8, 1, 50); await idle(); await logSet(h, j, 1, 7, 1, 52.5); await idle(); } const before = others(), k = before.findIndex(v => v.startsWith('2|D1|') && v.split('|')[2] === String(S.get('Log', r0() + 1)[2])), late = OTHER[next] && { k, v: before[k].split('|').map((c, i) => OTHER[next][i] ?? c).join('|') };
   const at = () => h.ev(`rows.findIndex(x => x.week === 2 && x.day === "D1" && x.name === ${JSON.stringify(lift)})`), own = () => { const v = t.rows.find(x => x && x[0] === '2' && x[1] === 'D1' && x[2] === lift) || []; return [v[8], v[10], v[12]].join(); };
   const phone = async () => h.ev(`rows.find(x => x.week === 2 && x.day === "D1" && x.name === ${JSON.stringify(lift)}).s.slice(0, 3).map(s => s.reps).join()`);
   r = await h.ev(`rows[${i}].r`); if (two) S.mode = 'offline';
@@ -41,6 +43,16 @@ async function both(name, mine, other, want) {
   const sheet = L.map(x => { const v = t.rows.find(y => y && y[0] === '2' && y[1] === 'D1' && y[2] === x.name); return [8, 10, 12, 14, 16].map(c => v[c]).filter(Boolean).sort().join(); }), phone = await h.ev(`${JSON.stringify(L.map(x => x.name))}.map(n => rows.find(x => x.week === 2 && x.day === "D1" && x.name === n).s.map(s => s.reps).filter(Boolean).sort().join())`);
   check(`${name}: each set is on its own lift, none is lost`, sheet.join('|') === want.map(w => w.split(',').sort().join()).join('|') && phone.join('|') === sheet.join('|'), [sheet, phone]); errs.push(...h.errs); await h.browser.close();
 }
+/* the row moves just after the write: nothing was written over. The set leaves the queue with one write, and the other lift keeps what this phone never read */
+async function after(name, other, none) {
+  const S = F.make(JSON.parse(JSON.stringify(require('../seed.json')))), t = S.tabs.Log; let r = 0, moved = 0, n = 0; S.noValues = none;
+  const h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, google: async (rt, u) => { await S.handler(rt, u);
+    if (r && sent(rt.request().postData() || '', r)) { n++; if (!moved++ && !none) { put(t.rows[r + 1 - t.r0], other); swap(t, r - t.r0); } } } });
+  await until(() => S.reads.some(x => x.includes('Log!A5:AV700'))); await wait(1500); const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'), o = i => h.ev(`rows[${i}].r`); r = await o(i);
+  const mine = S.get('Log', r)[2], lift = S.get('Log', r + 1)[2]; S.set('Log', r + 1, 47, ''); await logSet(h, i, 0, 12, 2, 40); await until(() => moved); await until(() => h.ev('!queue.length && !flushing && !saving.size')); await wait(1500);
+  const row = l => t.rows.find(v => v && v[0] === '2' && v[1] === 'D1' && v[2] === l), v = row(lift);
+  check(`${name}: one write, and both lifts are right`, n === 1 && row(mine)[8] === '12' && Object.keys(other).every(c => v[c] === other[c]) && await h.ev('!queue.length'), [n, row(mine).slice(7, 11), v.slice(7, 20)]); errs.push(...h.errs); await h.browser.close();
+}
 const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"Log!H${r}:`), swap = (t, a) => { [t.rows[a], t.rows[a + 1]] = [t.rows[a + 1], t.rows[a]]; };
 (async () => {
   await Promise.all([run('moved after the names were read', false, [names], swap),
@@ -50,7 +62,10 @@ const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"L
   await Promise.all([run('moved in the last moment before the write', false, ['write'], swap), run('the same, and the other lift has sets', false, ['write'], swap, true)]);
   await Promise.all([run('two waiting sets, moved just before the first write, the other lift has sets', true, ['write'], swap, true), run('a blank row inserted just before the write', false, ['write'], (t, a) => t.rows.splice(a, 0, []))]);
   // the other phone logs set 3 on the lift that was written over, after the write and before the app gives that lift its sets back
-  await run('the other lift gets a set from another phone before it is corrected', false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r},Log!H${r}:`)], (t, a, n) => { if (!n) return swap(t, a); const v = t.rows[a]; v[12] = '5'; v[13] = '1'; v[31] = '55'; }, 'late');
+  await run('the other lift gets a set from another phone before it is corrected', false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r}`)], (t, a, n) => { n ? put(t.rows[a], OTHER.late) : swap(t, a); }, 'late');
+  await Promise.all([run('the other phone changed set 1 of that lift before it is corrected', false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r}`)], (t, a, n) => { n ? put(t.rows[a], OTHER.first) : swap(t, a); }, 'first'),
+    run('moved just before the write and back just after it', false, ['write', sent], swap, true), run('moved before the write, back, and moved again before the next one', false, ['write', sent, 'write'], swap, true)]);
+  await Promise.all([after('moved just after the write, the other lift has the same set from another phone', { 7: '30', 8: '12', 9: '2', 29: '30', 47: '2026-12-21T09:00' }), after('moved just after the write, a load and a note typed on the other lift', { 7: '77', 19: 'PC note' }), after('Google does not send the values back: the set is saved as before', {}, true)]);
   await Promise.all([run('the names of the row emptied, the lift is nowhere', false, [names], (t, a) => t.rows[a].splice(0, 3, '', '', '')),
     run('the name of the lift emptied', false, [names], (t, a) => { t.rows[a][2] = ''; })]);
   await Promise.all([both('sets of two lifts wait, the other phone logged on the first', [[0, 0, 12], [1, 0, 9]], [0, 7], ['12,7', '9']), both('sets of two lifts wait, the other phone logged on the second', [[0, 0, 12], [1, 0, 9]], [1, 6], ['12', '6,9']),
