@@ -28,6 +28,7 @@ const FWD = "[data-a=fwdno]", FRESH = "[data-a=fresh]", BUMP = ".bump [data-a=bu
     job("later weeks too: stays over a new read", async t => { await t.swap(); return over(t, FWD); }, stays),
     job("later weeks too: goes when the other phone swapped the lift again", async t => { await t.swap(); return over(t, FWD, `v[26] = "Hack squat"`); }, goes),
     job("later weeks too: goes when the sheet is another one", async t => { await t.swap(); const a = await t.count(FWD); await t.h.ev(`D = { ...D, sid: "other", log: D.log.slice() }; digest(); render(); 1`); await t.p.waitForTimeout(500); return `${a > 0}/${await t.count(FWD)}`; }, "true/0"),
+    job("later weeks too: goes when the other phone changed a later week", async t => { await t.swap(); const r = await t.h.ev(`rows.find(x => x.week === 3 && x.day === "D1" && x.orig === "${N}").r`), a = await t.count(FWD); await t.h.ev(`(() => { const log = Array.from(D.log), v = log[${r} - 5] = log[${r} - 5].slice(); while (v.length < 27) v.push(""); v[26] = "Hack squat"; D = { ...D, log }; digest(); render(); })()`); await t.p.waitForTimeout(500); return `${a > 0}/${await t.count(FWD)}`; }, "true/0"),
     job("later weeks too: an answer stays an answer", async t => { await t.swap(); await t.tap(FWD); await t.read(); return String(await t.count(FWD)); }, "0"),
   ]);
   await Promise.all([
