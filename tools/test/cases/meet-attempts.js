@@ -41,6 +41,10 @@ const att = h => h.ev(`JSON.stringify((settings.pl.calls || []).at(-1) || settin
   await setDate(h, "2027-01-21"); check("a meet a week later starts empty", await good(h) === 0, await cells(h)); await tap(h, "att", 1);
   await setDate(h, "2027-01-14"); check("back to the first meet: its three calls show", await good(h) === 3, await cells(h));
   await tap(h, "att", 1); check("the next call joins them, with one entry for each meet", await good(h) === 4 && await h.ev(`settings.pl.calls.map(t => t.d + ":" + t.res.length).sort().join()`) === "2027-01-14:4,2027-01-21:1", await h.ev(`JSON.stringify(settings.pl.calls)`)); await end(h);
+  h = await page(); for (const v of [1, 1, 0]) await tap(h, "att", v);
+  await setDate(h, "2027-01-21"); await tap(h, "att", 1); await setDate(h, ""); check("no meet date: the calls of today show, not those of a later meet", await good(h) === 3, await cells(h));
+  await tap(h, "att", 1); await setDate(h, "2027-01-14"); check("a call without a meet date joins the calls of today", await good(h) === 4 && await h.ev(`settings.pl.calls.length`) === 2, await h.ev(`JSON.stringify(settings.pl.calls)`)); await end(h);
+  h = await page({ calls: [{ ...old, d: "2026-12-01" }], date: "" }); check("no meet date and only an older meet: its calls show, as before", await good(h) === 2, await cells(h)); await end(h);
   for (const [why, d, date] of [["one day early", "2027-01-13", "2027-01-14"], ["two days early", "2027-01-12", "2027-01-14"], ["one day late, seen two days after the meet", "2027-01-13", "2027-01-12"], ["a week late, corrected to today", "2027-01-21", "2027-01-14"]]) {
     h = await page({ calls: [{ ...old, d }], date }); check(`a meet date that was ${why}: the calls stay`, await good(h) === 2, await cells(h)); await end(h); }
   for (const bad of [{ calls: {} }, { calls: [{}, null] }, { att: "x" }, { att: { s: "std" } }]) {

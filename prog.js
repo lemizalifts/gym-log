@@ -259,7 +259,7 @@ const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
    settings.pl.att is what an older app version saved for one meet: only read, never changed. */
 const plMeets = () => [].concat(plCfg().att || [], plCfg().calls || []).filter(t => t && Array.isArray(t.res));
 function plCalls() {
-  const L = plMeets().reverse(), D = plCfg().date, now = isoDay(today0()), off = t => Math.abs(new Date(t.d) - new Date(D)) / 864e5;
+  const L = plMeets().reverse(), D = plCfg().date, now = isoDay(today0()), off = t => Math.abs(new Date(t.d) - new Date(D || now)) / 864e5;
   const near = L.filter(t => off(t) <= 2).sort((a, b) => off(a) - off(b))[0];   // two days: a date that was typed wrong and then corrected keeps its calls
   return near || (L[0] && (!D || D <= now && !(L[0].d < now)) ? L[0] : { res: [], take: 0 });
 }
