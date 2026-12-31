@@ -69,6 +69,8 @@ function orderOf(app) {
   // one answer per past session in one task, as gapMemo in app.js: a card asks several times. Today's lift is never kept
   let memo = null; const then = y => { if (!memo) { memo = new Map(); queueMicrotask(() => { memo = null; }); } if (!memo.has(y)) memo.set(y, aheadN(y)); return memo.get(y); };
   const flagged = y => /\bP\d/.test(y.flag) || A.techOf(y.flag).length > 0, away = y => A.illSess(y) || A.gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0), odd = y => flagged(y) || away(y);
+  // today's place, null = the order does not count: after pain or bad form last time the coach matches that session, as before
+  const today = x => { const p = A.sessionsOf(x).find(y => !A.isDlRow(y)); return p && flagged(p) ? null : aheadN(x); };
   const set = (y, k) => { const z = y.s[k]; return z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null; };
   const first = y => { const z = y.s[0]; return z && !z.v && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, A.rirT(y.rir)) } : null; };
   /* placer(x)(y) = the past session y as it would be in the place that the lift x has today, so the coach judges a session by its place. A place that is
@@ -76,10 +78,10 @@ function orderOf(app) {
      Push takes 1 rep in reserve less, which is 2.6% of strength. Where the plan has none left to take, a later place takes 2.5 points less off, never under 0.
      So Careful, Standard and Push stay 2 to 3% apart, and the difference never counts twice. */
   function placer(x) {
-    const n = aheadN(x), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, LOSS * m);
+    const n = today(x), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, LOSS * m);
     const max = y => A.holdOn() || flagged(y);
     const P = y => { const m = n == null || y === x ? null : then(y); if (m == null) return y;
-      let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, pain or bad form: never more than last time
+      let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, or pain or bad form that day: never more than then
       return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
     return Object.assign(P, { n, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
   }
@@ -118,7 +120,7 @@ function orderOf(app) {
      after illness or a break, on either side: the normal rules decide, and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
   function same(x, ss, c) {
     x._late = null; if (ss.length < 2) return ss;
-    const n = aheadN(x), N = n == null ? [] : ss.map(then), top = n == null ? 0 : met(x, ss, N, n, c); if (top) { x._late = { ...ss[top], flag: ss[0].flag }; return [x._late, ...ss.slice(top + 1)]; }   // pain or form of last time still holds the target
+    const n = today(x), N = n == null ? [] : ss.map(then), top = n == null ? 0 : met(x, ss, N, n, c); if (top) { x._late = { ...ss[top], flag: ss[0].flag }; return [x._late, ...ss.slice(top + 1)]; }
     if (A.holdOn()) return ss;
     const late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
     if (!ok || odd(ok) || A.dnum(x) - A.dnum(ok) > 21) return ss;
@@ -129,14 +131,15 @@ function orderOf(app) {
   /* Kyle, 31 Dec: a lower target is for that place only. Load steps and whole reps round it down, so without this a lifter who only meets each target
      slides down when the lift changes place. The start is the strongest session (set 1, place taken into account) in today's place or an earlier one, if in each session after it the
      lift came later and set 1 gave what that place asks: no more than 1 rep off (1.5 at a lighter load), or the top of the range, at the same load or one that the place and
-     one step explain. Up to half a rep more is rounding too. A lighter load after pain, bad form or a set under the range was needed: it is never raised here. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
+     one step explain. Up to half a rep more is rounding too. A lighter load after pain, bad form or a set under the range was needed: it is not raised here. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
     for (let k = 0; k < ss.length && k < 8 && N[k] != null && !away(ss[k]); k++) {
       const y = ss[k], z = first(y), B = c(y).B || 0; if (!z) break;
-      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
+      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, g: f, n: N[k], hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
+      for (let j = k; j && S[j].hurt; j--) { S[j - 1].n = Math.max(S[j - 1].n, S[j].n); S[j - 1].g = Math.min(S[j - 1].g, S[j].g); }   // after pain or bad form the target was that session again
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || N[j] > N[k] && q.e <= o.e && q.e >= o.e * q.f / o.f - o.step && (q.ok || !q.hurt) && (q.e === o.e || o.ok && !q.hurt) && (q.w - o.w * q.f / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.f / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.f / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.f / o.f <= q.e / 2))) best = k;
+      if (S.every((q, j) => j === k || q.n > N[k] && q.e <= o.e && q.e >= o.e * q.g / o.f - o.step && (q.e === o.e || o.ok && !o.hurt) && (q.w - o.w * q.g / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.g / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.g / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.g / o.f <= q.e / 2))) best = k;
     }
     return best;
   }
@@ -164,7 +167,7 @@ function orderOf(app) {
     return out;
   }
   // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail
-  const under = (x, y, lo) => lo > 5 && !flagged(y) && !A.isDlRow(x) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
+  const under = (x, y, lo) => lo > 5 && !A.isDlRow(x) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
   return { aheadN, under, shares, same, say, drops, placer, settle };
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
