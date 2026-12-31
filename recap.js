@@ -282,6 +282,7 @@ function goalsSave(form) {
 
 /* ===== the story: full screen on a phone, a 9:16 frame in the middle of a PC screen ===== */
 let cur = null;   // { kind, P, i, title, opener }
+const titleOf = p => p.own && cur.kind === "goals" ? p.k : cur.title;   // the goals button opens two years
 function open(kind, opener) {
   gDraft = null; css();
   const t = today0(); if (kind === "five") bfMonth = new Date(t.getFullYear(), t.getMonth() - (t.getDate() <= 7 ? 1 : 0), 1);
@@ -312,7 +313,7 @@ function pageHTML(p) {
 function draw(dir) {
   const el = $("rcap"); if (!el || !cur) return; const p = cur.P[cur.i], n = cur.P.length;
   el.innerHTML = `<div class="rc-frame"><div class="rc-seg" aria-hidden="true">${cur.P.map((_, i) => `<i class="${i < cur.i ? "done" : i === cur.i ? "on" : ""}"></i>`).join("")}</div>
-    <div class="rc-top"><b>${esc(cur.title)}</b><span class="rc-pos">${cur.i + 1} of ${n}</span>${p.goals ? "" : `<button type="button" class="rc-ib" data-rcshare aria-label="Share this page as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>`}<button type="button" class="rc-ib" data-rcx aria-label="Close">✕</button></div>
+    <div class="rc-top"><b>${esc(titleOf(p))}</b><span class="rc-pos">${cur.i + 1} of ${n}</span>${p.goals ? "" : `<button type="button" class="rc-ib" data-rcshare aria-label="Share this page as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>`}<button type="button" class="rc-ib" data-rcx aria-label="Close">✕</button></div>
     <div class="rc-stage${dir ? (dir > 0 ? " in-r" : " in-l") : ""}" data-rcstage>${pageHTML(p)}</div>
     <div class="rc-nav"><button type="button" class="rc-chip" data-rcgo="-1"${cur.i ? "" : " disabled"}>‹ Back</button>${cur.i < n - 1 ? `<button type="button" class="rc-chip" data-rcgo="1">Next ›</button>` : `<button type="button" class="rc-chip" data-rcx>Done</button>`}</div></div>`;
   const b = el.querySelector(".rc-big[data-n]");
@@ -354,7 +355,7 @@ async function share() {
   const T = (s, x, y, f, col, al) => { g.font = f; g.fillStyle = col || ink; g.textAlign = al || "left"; g.fillText(s, x, y); };
   const wrap = (s, x, y, mw, lh, f, col) => { g.font = f; let line = ""; for (const w of String(s).split(" ")) { const t = line ? line + " " + w : w; if (g.measureText(t).width > mw && line) { T(line, x, y, f, col); y += lh; line = w; } else line = t; } if (line) { T(line, x, y, f, col); y += lh; } return y; };
   const fit = (s, mw, max) => { let z = max; do { g.font = `400 ${z}px 'Dela Gothic One', sans-serif`; } while (g.measureText(s).width > mw && (z -= 6) > 40); return z; };
-  T("GYM NUT · " + cur.title.toUpperCase(), 80, 140, "700 30px 'Space Mono', monospace"); g.fillRect(80, 168, 120, 8);
+  T("GYM NUT · " + titleOf(p).toUpperCase(), 80, 140, "700 30px 'Space Mono', monospace"); g.fillRect(80, 168, 120, 8);
   let y = 330; T(String(p.k).toUpperCase(), 80, y, "700 40px 'Space Mono', monospace"); y += 40;
   const goals = p.goals ? goalsOf(goalYr()) : null;
   if (p.big) { const z = fit(p.big, W - 160, 230); y += z; T(p.big, 80, y, `400 ${z}px 'Dela Gothic One', sans-serif`); y += 30; }

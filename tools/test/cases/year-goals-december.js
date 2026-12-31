@@ -18,7 +18,8 @@ const story = (h, kind) => h.ev(`(() => { recApi.open("${kind}"); const o = recA
   const over = await h.ev(`(async () => { settings.yrGoals[2026] = [{ k: "text", t: "Do ten strict pull-ups in a row, all from a dead hang and with no swing", done: true }, { k: "text", t: "Do ten strict pull-ups in a row", done: true }]; recApi.open("goals"); recApi.show(1);
     const F = CanvasRenderingContext2D.prototype, was = F.fillText, D = []; F.fillText = function (s, x, y) { const w = this.measureText(s).width, l = this.textAlign === "right" ? x - w : x; D.push([s, l, l + w, y]); return was.apply(this, arguments); };
     document.querySelector("#rcap .rc-top [data-rcshare]").click(); for (let i = 0; i < 60 && !document.querySelector(".rc-img img"); i++) await new Promise(r => setTimeout(r, 50)); F.fillText = was;
-    return D.filter((a, i) => a[2] > 1081 || D.some((b, j) => j > i && Math.abs(a[3] - b[3]) < 30 && a[1] < b[2] && b[1] < a[2])).map(a => a[0]).concat(D.some(a => /Marked as done/.test(a[0])) ? [] : "nothing drawn"); })()`);
+    return D.filter((a, i) => a[2] > 1081 || D.some((b, j) => j > i && Math.abs(a[3] - b[3]) < 30 && a[1] < b[2] && b[1] < a[2])).map(a => a[0]).concat(D.some(a => /Marked as done/.test(a[0])) ? [] : "nothing drawn", D.some(a => a[0] === "GYM NUT · 2026 GOALS") ? [] : "wrong year: " + D[0][0]); })()`);
+  check("the 2026 page has 2026 in its top line, not the year of the form", await h.ev(`document.querySelector("#rcap .rc-top b").textContent`) === "2026 goals", await h.ev(`document.querySelector("#rcap .rc-top b").textContent`));
   check("the share picture draws no text over other text", !over.length, over);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   h = await go("2027-01-10T09:00:00", { 2026: G26, 2027: [{ k: "weeks", n: 40 }] });
