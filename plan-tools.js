@@ -436,14 +436,14 @@ window.GN_PT = G => {
     if (by.size) blkSay(why ? 0 : by.size, why ? "Your sheet has another entry in that place, so the app did not send your change. It is kept in Me › App, under Parked changes." : "", why ? 2 : 1, () => days.forEach(u => G.noDay(u.i, u.d)));
   }
   // "Send again" of a change that the person could not compare with the sheet (only): it goes to empty cells, or it is parked again. The same values = its answer was lost.
-  // The time (AV) can be shown in another form. true = the row has another name than at the check of the names
-  async function takenQ(q) {
+  // The time (AV) can be shown in another form. true = the row has another name than at the check of the names, so they are checked once more (again). Another name after that: parked
+  async function takenQ(q, again) {
     const txt = v => String(v ?? "").replace(/^'/, "").replace(/,/g, ".").trim(), same = (a, b) => a === b || a !== "" && b !== "" && +a === +b, want = {}, has = {}, d = q.data.map(w => w.range).filter(r => /^Log!/.test(r)), ids = Object.keys(q.k || {}).filter(id => /^Log!/.test(id)), at = [...new Set([...d, ...ids.map(id => `Log!A${id.slice(4)}:C${id.slice(4)}`)])];
     const got = await Promise.all(at.map(r => G.getRanges([r], 20000).catch(e => { if (e?.status !== 400) throw e; return []; })));   // 400: a sheet without that column
     const put = (o, r, v) => { const g = G.RANGE1.exec(r), c = G.colIdx(g[2]); (v || []).forEach((x, n) => { if (x != null) o[g[3] + "|" + (c + n)] = txt(x); }); };
     at.forEach((r, i) => put(has, r, got[i][0]?.[0])); q.data.forEach(w => d.includes(w.range) && put(want, w.range, w.values[0]));
-    if (ids.some(id => { const now = G.keyJoin([0, 1, 2].map(c => has[id.slice(4) + "|" + c])); return now !== txt(q.k[id]) && now !== txt(q.kn?.[id]); })) return true;
-    if (Object.keys(want).some(c => !c.endsWith("|47") && has[c] && !same(has[c], want[c]))) goneQ([q], "Your sheet has another entry in that place. Nothing was replaced.");
+    const moved = ids.some(id => { const now = G.keyJoin([0, 1, 2].map(c => has[id.slice(4) + "|" + c])); return now !== txt(q.k[id]) && now !== txt(q.kn?.[id]); }); if (moved && !again) return true;
+    if (moved || Object.keys(want).some(c => !c.endsWith("|47") && has[c] && !same(has[c], want[c]))) goneQ([q], "Your sheet has another entry in that place. Nothing was replaced.");
   }
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
