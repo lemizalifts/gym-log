@@ -72,7 +72,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#284 Strength not in the plan: only the no-Strength card on Train', !t[0] && t[1], t);   // Progress still opens on SBD: training-sections.js asks for it
     await h.page.evaluate(() => document.querySelector('.trempty [data-act=trbuild]').click()); await h.page.waitForTimeout(700);
     await h.page.locator('[data-act=pbbuild]').click(); await h.page.waitForTimeout(800);
-    await h.ev('api = async m => { if (m === "GET") throw { code: "offline" }; return {}; }; loadAll = async () => { render(); }; 1');   // as qa-train-days.js: the harness has no sheet to read back
+    await h.ev('api = async (m, p) => { if (m === "GET" && /Log!A5:R700/.test(decodeURIComponent(p))) return { valueRanges: [{}] }; if (m === "GET") throw { code: "offline" }; return {}; }; loadAll = async () => { render(); }; 1');   // as qa-train-days.js: the harness has no sheet to read back
     await h.page.locator('[data-act=pbuse]').click(); await h.page.waitForTimeout(2500);
     const s = await h.ev('[JSON.stringify(settings.styles), (settings.trMode = "str", trInPlan())]');
     check('#283 a block built from the Strength card puts Strength in the plan', /power/.test(s[0]) && s[1] === true, s);
