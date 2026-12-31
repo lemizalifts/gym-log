@@ -349,7 +349,7 @@ const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; c
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
 // cp: a write to a copied row of a Return week (FR7): a row at the end of the Log that has a Prog idx, which a lift added by hand never has
 const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), pl: D?.pl, k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -372,6 +372,8 @@ function rowKeys(data) {
   if (n.length) Object.defineProperty(k, "_n", { value: n, enumerable: true });
   return k;
 }
+// writePlan and savePlan0 (plan.js) put a new text in this empty cell each time. A waiting change keeps the text of its plan (pl), so it is certain when the plan is another one
+const PLAN_AT = "Program!A3", planMark = v => String(v?.[0]?.[0] ?? ""), planNew = () => ({ range: PLAN_AT, values: [["Plan saved " + new Date().toISOString()]] });
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
@@ -388,8 +390,8 @@ const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkA
 async function rowsCheck() {
   const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
-  const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); } }
-  const waits = (q, id) => renamedBefore.get(q).has(id), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
+  const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); if (q.data.some(w => w.range === PLAN_AT)) seen.add(PLAN_AT); } }
+  const waits = (q, id) => renamedBefore.get(q).has(id) || renamedBefore.get(q).has(PLAN_AT), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
   todo.forEach(q => { if (Object.keys(q.k || {}).some(id => waits(q, id))) qChecked.delete(q); });   // checked again when it is first in line: the rename can move to another row
   const ids = [...new Set(todo.flatMap(q => keyed(q).map(([id]) => id)))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
@@ -398,12 +400,13 @@ async function rowsCheck() {
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  (await getRanges(tabs.map(colOf), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
-  const moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
+  const cols = await getRanges([...tabs.map(colOf), PLAN_AT], 20000), pl = planMark(cols.pop()); cols.forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  const gone = new Set(), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
+    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) { gone.add(b.q); continue; }   // a new plan was saved since this change was made, and its lift is not there: the change goes to no other lift
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
     if (b.q.fix && hits.length !== 1) { moves.set(b.q, { [b.id]: 0 }); continue; }   // the lift that gets its sets back is not in the sheet now
@@ -422,6 +425,7 @@ async function rowsCheck() {
     if (hits.length !== 1) throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
     if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = hits[0];
   }
+  if (gone.size) { await ptLoad(); if (!ptApi) throw { code: "offline" }; ptApi.goneQ([...gone]); gone.forEach(q => moves.delete(q)); }
   for (const [q, mv] of moves) { rowsMoved = true;
     q.data = q.data.filter(w => { const g = RANGE1.exec(w?.range || ""), to = g && mv[g[1] + "!" + g[3]]; if (to) w.range = `${g[1]}!${g[2]}${to}` + (g[4] ? `:${g[4]}${to}` : ""); return to !== 0; });
     for (const f of ["k", "kn"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
@@ -451,7 +455,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { pl: qs[0].pl, k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -544,7 +548,7 @@ function flush() {
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data);
         // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
-        const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }] } : { data }) }, 20000), t = performance.now();
+        const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }, ...(q0.pl != null ? [{ range: PLAN_AT, values: [[null]] }] : [])] } : { data }) }, 20000), t = performance.now();
         if (r && ptApi?.logHit(q0, r, j, log, queue)) { qLook(); rowsMoved = true; qKeep(); continue; } landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r && !q0.fix) ptApi?.logSent(q0, r, t - t0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
@@ -708,7 +712,7 @@ function digest() {
   const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
   // a card's own questions are held on the row. They come with it only while its lift, plan, sets, flags and later weeks are as they were (old is empty for another sheet)
   const offer = x => JSON.stringify([laterSlots(x).map(y => [y.r, y.plain]), x.orig, x.plain, x.vr, x.sets, x.reps, x.rir, x.flag, x.s.map(z => [num(z.reps), num(z.load), String(z.rir), z.v, z.side])]), asked = old.filter(x => x._fwd || x._fresh != null || x._bump).map(o => [o, offer(o)]);   // before rows changes: the later weeks are read from it
-  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
+  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); rows.forEach(x => x.pl = D.pl); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
   asked.forEach(([o, was]) => { const y = sameLift(o)(o.r); if (y && offer(y) === was) { y._fwd = o._fwd; y._fresh = o._fresh; y._bump = o._bump; } });
   const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
@@ -1170,9 +1174,11 @@ function queueOnto(d, since) {
   if (CV()) return;
   if (since != null) landed = landed.filter(l => performance.now() - l.t < 6e5);   // 10 minutes is far longer than any read. Not Date.now(): the phone's clock can be set back
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
+    if (w.range === PLAN_AT) d.pl = planMark(w.values);
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], c0 = colIdx(g[3]), K = ROWKEY[tab], key = q.k?.[tab + "!" + g[4]]; let r0 = +g[4];
-    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at; }   // the rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
+    if (key) { const nm = (d[K[4]] || []).map(v => keyJoin((v || []).slice(K[2], K[3] + 1))), at = nm.indexOf(key); if (![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]]) && at >= 0 && at === nm.lastIndexOf(key)) r0 = K[0] + at;
+      else if (q.pl != null && q.pl !== d.pl && tab !== "Library" && ![key, q.kn?.[tab + "!" + g[4]] ?? key].includes(nm[r0 - K[0]])) continue; }   // the change is for a lift of the old plan: not onto a lift of the new one. The rows changed places: the waiting set goes onto its own lift, as rowsCheck will send it
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
       const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
@@ -1227,7 +1233,7 @@ const setLoad = () => setTimeout(async () => { const d = D, L = settings.deloadW
   if (!await loadSettingsTab() && d === D && marksSync(0, off()) && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
-  if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
+  if (maySkip && mod && D && D.at && D.pl != null && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
     if (setTabFail) setLoad();   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
@@ -1242,7 +1248,7 @@ async function loadAll(maySkip) {
   await colAdders(); const s1 = set1Done();
   const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh, pl] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4", PLAN_AT]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
   if (signedOut()) throw { code: "out" };
@@ -1250,7 +1256,7 @@ async function loadAll(maySkip) {
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
   const was = D && D.sid === cvSid() ? D : {};
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl) };
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
   if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
@@ -4817,6 +4823,8 @@ async function writeLog(x, kind) {
   const o = saving.get(x) || { n: 0, st: stNow() }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
+// the sheet was read again while this save waited, and it has a new plan without this lift (rowNow found no row for it)
+const oldPlan = x => x.pl != null && x.pl !== D.pl;
 async function writeLog1(x, kind) {
   $("swtoast")?.remove();   // no Undo of a swap in the middle of a session
   if (kind === "sets") pracTick("log");
@@ -4825,20 +4833,20 @@ async function writeLog1(x, kind) {
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
-  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) { flagFix(x); return writeLog(x, "all"); } }   // BS92: another device saved sets here first
+  if (kind === "sets" && !oldPlan(x)) { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) { flagFix(x); return writeLog(x, "all"); } }   // BS92: another device saved sets here first
   if (kind === "sets") flagFix(x);   // a set flag follows its set: full or half is settled by the reps and load just saved
-  const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
+  const lost = oldPlan(x), was = { r: x.r, v: lost ? Array.from({ length: 27 }, (_, c) => [x.week, x.day, x.name][c] ?? (c === 26 ? x.plain : "")) : (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   const atv = vrJoin(x) === String(was.v[45] || "") ? null : textSafe(vrJoin(x));   // AT (machine variant): written only when this phone holds another value than its copy of the sheet; else left alone, because the other device can have set it since
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }, { range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }]
     : x.notes !== String(was.v[19] || "") ? [{ range: `Log!T${x.r}`, values: [[textSafe(x.notes)]] }] : [];
   if (kind !== "all" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   if (!data.length) return true;
-  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; if (!lost) cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
-  const sent = enqueue(data, was, { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
+  const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
   const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
-  if (ok && !PRACTICE) {
+  if (ok && !PRACTICE && !oldPlan(x)) {
     try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
@@ -6008,7 +6016,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ bwNow, tgt, pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, lastBn, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf, saving, setOnly }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ bwNow, tgt, pbLen, planDl, minReps, draftMove, get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, planNew, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, lastBn, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf, saving, setOnly }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -10854,7 +10862,7 @@ let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
     capTop,
-    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noWrite: () => CV() || PRACTICE });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noDay: (i, d) => { if (dval(i, "G") === d && !markOther(-1, d, dateForIndex(i))) { D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]); } }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }

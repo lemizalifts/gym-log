@@ -216,6 +216,8 @@ Header row 6. Data starts on row 7.
 
 Header row 4. Data starts on row 5.
 
+Cell A3: the app writes "Plan saved" and the time each time it saves a complete plan. Another phone then knows that its waiting changes were made for an older plan.
+
 | Column | Header | Kind |
 |---|---|---|
 | A | Day | input |

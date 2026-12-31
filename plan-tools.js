@@ -423,8 +423,16 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   // two changes of the last block can stop one after the other: the banner keeps what it said about the first. blk = what it says until OK, also after an error of the sync took its place
-  const blkShow = () => { const b = $("banner"), { n, m } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
-  const blkSay = (n, ...m) => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.blk = { n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...m])] }; blkShow(); }), 0);
+  const blkShow = () => { const b = $("banner"), { n, m, p } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>${p ? "Your plan changed on another device." : "Your sheet has a new block."}</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your ${p ? "old plan" : "last block"}, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
+  const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
+  // changes made for the old plan, for a lift that is not in the new one: kept under Parked changes, the writes of one row together, so that they do not hold back the later ones. A day that has no set then loses its mark
+  function goneQ(bad) {
+    const by = new Map(), days = []; for (const q of bad) { const k = q.u ? q.u.r : q; by.set(k, [...(by.get(k) || []), q]); }
+    for (const qs of by.values()) { const u = qs[0].u;
+      if (!G.parkAdd({ ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), own: 1 })) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
+      if (u) days.push(u); qs.forEach(G.qDrop); }
+    blkSay(by.size, "", 1, () => days.forEach(u => G.noDay(u.i, u.d)));
+  }
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
@@ -673,7 +681,7 @@ window.GN_PT = G => {
     const v = i => j?.responses?.[i]?.updatedData?.values?.[0] || [], name = l => G.keyJoin([0, 1, 2].map(c => (l || [])[c])), n = q.data.length, id = "Log!" + r, key = q.k?.[id], now = name(v(n));
     if (!j?.responses?.[n]?.updatedData || !key || now === key || now === q.nm || !queue.includes(q) || (q.hit = (q.hit || 0) + 1) > 5) return false;
     if (now === "||" && (noName || q.hit > 1)) { noName = 1; return false; }
-    const own = log.filter(l => name(l) === now), fix = [];   // fix: [column, what this write put there, what was there]
+    const own = q.pl != null && String(v(n + 1)[0] ?? "") !== q.pl ? [q.u.v] : log.filter(l => name(l) === now), fix = [];   // fix: [column, what this write put there, what was there]
     if (own.length === 1) q.data.forEach((w, i) => { const c = G.colIdx(G.RANGE1.exec(w.range)[2]); w.values[0].forEach((x, k) => x != null && fix.push([c + k, txt(v(i)[k]), txt(own[0][c + k])])); });
     if (fix.some(f => f[1] !== f[2])) { const b = { fix, t: Date.now(), st: q.st, bn: q.bn, k: { [id]: now }, id: G.qid(), u: { ...q.u, r, v: own[0] } }; fixData(b, r, () => true); queue.unshift(b); }
     return true;
@@ -726,5 +734,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, goneQ, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };

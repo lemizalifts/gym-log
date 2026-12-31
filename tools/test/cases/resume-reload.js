@@ -9,7 +9,7 @@ const { open, check } = require('../lib.js');
     sheetMod = async () => "M-new-block"; ls.set("gl.mod", { [settings.sheetId]: "M-old" });
     const tr = tgtRow("Week 1 start"), t = D.targets.map(r => (r || []).slice()); t[tr - 1][1] = "2027-01-04";
     const log = D.log.map(r => (r || []).map((v, k) => k >= 7 && k <= 17 ? "" : v)), hd = []; hd[2] = "Exercise"; hd[7] = "Load"; hd[26] = "Plain name";
-    const ans = { "Machines!A2:N200": D.mach, "Log!A5:AV700": log, "Program!A5:Q45": D.prog, "Targets!A1:B24": t, "Daily!A6:BP177": D.daily.map(r => []), "'Weekly Review'!A7:BU31": D.review, "Library!A5:AL400": D.lib, "Tape!A5:H200": D.tape, "'Weekly Review'!A3:BU6": D.rvHead || [], "Log!A4:AV4": [hd] };
+    const ans = { "Machines!A2:N200": D.mach, "Log!A5:AV700": log, "Program!A5:Q45": D.prog, "Targets!A1:B24": t, "Daily!A6:BP177": D.daily.map(r => []), "'Weekly Review'!A7:BU31": D.review, "Library!A5:AL400": D.lib, "Tape!A5:H200": D.tape, "'Weekly Review'!A3:BU6": D.rvHead || [], "Log!A4:AV4": [hd], "Program!A3": [] };
     window.__loads = 0; const gr = getRanges; getRanges = async q => q.every(r => r in ans) && (q.length < 10 || ++window.__loads) ? q.map(r => JSON.parse(JSON.stringify(ans[r] || []))) : gr(q);
     return isoDay(start); })()`;
   const hide = async ms => { await h.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
