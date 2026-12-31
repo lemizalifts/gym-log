@@ -1,4 +1,6 @@
 [
+  ["1.394.17", "2026-12-31", "fix: on a slow phone the exercise list no longer opens again after you close it."],
+  ["1.394.16", "2026-12-31", "On lifts with plate boxes, the plates you type stay in the boxes, and Use the suggested load corrects them too."],
   ["1.394.15", "2026-12-31", "Goals you mark as done on two devices now both stay."],
   ["1.394.14", "2026-12-31", "A set stays on its exercise when someone moves rows in the sheet at the same moment."],
   ["1.394.12", "2026-12-31", "Reps and RIR that you type in Add exercise stay when you then pick the number of sets."],
