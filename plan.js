@@ -272,10 +272,11 @@ async function savePlan0() {
   // SH14: another device may have changed the plan or logged a set since this screen opened, and the save below rewrites both tabs from the phone's copy
   const waits = () => G_.queue.some(q => q.data.some(w => /^Program!/.test(w.range))); if (waits()) await flush();
   if (waits()) throw { msg: "An earlier change to your plan is not in your sheet yet. Nothing was saved. Wait until it is saved, then try again." };
+  const kept = libKept(await libFml(), new Set(G_.ped.sessions.flatMap(S => S.ex.map(x => stripTags(x.name).toLowerCase())))); if (kept.length) await enqueue(kept);   // before the check below: a set of another phone must not come in between that and the plan write
   if (await Promise.race([loadAll().then(() => 0), new Promise(r => setTimeout(() => r(1), 20000))])) throw { msg: "Your sheet did not answer. Nothing was saved. Try again." };   // T22: every wait in a plan save has a time limit
   const stale = pedSig(G_.D.prog) && pedSig(G_.D.prog) !== G_.ped.sig ? "The plan in your sheet changed after you opened this screen (on another device or in the sheet)." : pedLocked() && !G_.ped.locked ? "A set was logged after you opened this screen, so your block has started." : "";
   if (stale) { render(); throw { msg: stale + " Nothing was saved. Close this, look at the plan, then make your change again." }; }
-  const [[full], fml] = await Promise.all([getRanges(["Program!A5:AM45"], 20000), G_.ped.locked ? [] : libFml()]), lib = [...libList(), ...catList()], data = [];
+  const [full] = await getRanges(["Program!A5:AM45"], 20000), lib = [...libList(), ...catList()], data = [];
   const order = G_.ped.sessions.slice().sort((a, b) => a.day - b.day);
   // C39 (22 Dec): "Lat pull down" or "Leg  press" (autocorrect, a double space) found no lift, so it counted for no muscle at all
   const sq = sqName, credOf = n => { const e = lib.find(v => v.name.toLowerCase() === n.toLowerCase()) || lib.find(v => sq(v.name) === sq(n)); return e ? e.cred : null; };
@@ -312,7 +313,7 @@ async function savePlan0() {
     const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
     while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
     wkReset(); saveSettings();   // the sessions get new numbers, so the old day changes do not fit
-    data.push(...libKept(fml, new Set(prog.map(v => v[16].toLowerCase()))), { range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
+    data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
     G_.D.prog = prog.map(v => v.slice(0, 17));
   }
   G_.cdCache = null; ls.set("gl.cache", G_.D); G_.ped.locked ? draftMove(digest) : digest();
