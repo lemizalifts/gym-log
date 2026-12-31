@@ -461,14 +461,16 @@ async function cardioPlace(q) {
   const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
   const w = (q.cdWas || (q.data || []).some(w => w?.range === "Cardio!G1:K1")) && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
   const r = +/\d+/.exec(w.range)[0], rows = (await readPast((await getRanges(["Cardio!A2:K1000"], 20000))[0], "Cardio", "K", 1000)) || [];
+  if (queue[0] !== q) return;   // another window sent it during the read
   // the sheet can show a date, a number or a time in another form than it was written
-  const key = v => JSON.stringify([+parseDay(v[0]) || v[0], v[1], num(v[2]) ?? v[2], v[3], cardioTime(v)]), full = (rows[r - 2] || []).some(c => String(c ?? "").trim());
-  const own = key(q.cdWas || w.values[0]), at = q.cdWas ? !full ? -1 : key(rows[r - 2]) === own ? r - 2 : rows.findIndex(v => key(v) === own) : rows.findIndex((v, i) => i >= r - 2 && key(v) === own);   // a delete whose row is empty was done already: it never takes a session that is alike
+  const key = v => JSON.stringify([+parseDay(v[0]) || v[0], v[1], num(v[2]) ?? v[2], v[3], cardioTime(v)]), own = key(q.cdWas || w.values[0]), has = rows[r - 2] || [], full = has.some(c => String(c ?? "").trim());
+  // tried: it was sent before and its answer can be lost. A delete whose row is empty then is done, so it never takes a session that is alike
+  const at = q.cdWas && q.tried && !full ? -1 : key(has) === own ? r - 2 : rows.findIndex((v, i) => (q.cdWas || q.tried || i >= r - 2) && key(v) === own); q.tried = 1;
   if (at !== r - 2 && (at >= 0 || full || q.cdWas)) rowsMoved = true;
   if (at >= 0) w.range = w.range.replace(/\d+/g, at + 2);
-  else if (q.cdWas) { queue.splice(queue.indexOf(q), 1); qSent([q.id]); }
+  else if (q.cdWas) { queue.shift(); qSent([q.id]); }
   else if (full) { const by = rows.length + 2 - r;   // the rows from r on in this phone's list are its own waiting ones, so they all move together
-    for (const l of queue.slice(queue.indexOf(q))) l.data.forEach(d => { const g = /^Cardio!A(\d+):([A-Z]+)\d+$/.exec(d?.range || ""); if (g && +g[1] >= r) d.range = `Cardio!A${+g[1] + by}:${g[2]}${+g[1] + by}`; }); }
+    for (const l of queue) l.data.forEach(d => { const g = /^Cardio!A(\d+):([A-Z]+)\d+$/.exec(d?.range || ""); if (g && +g[1] >= r) d.range = `Cardio!A${+g[1] + by}:${g[2]}${+g[1] + by}`; }); }
   qKeep();
 }
 /* A set can wait on this phone for hours (no signal, the app stopped). Its write holds the whole row, so a set that another
