@@ -23,7 +23,7 @@ const FRIEND = { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true };
   // 4. built plan: quick swaps in Program E:F, not in the same session; 5. Swap list leaves out lifts already in the session
   h = await open({ now: "2026-12-14T09:00:00", token: true, settings: FRIEND, hash: "#train" });
   const alts = await h.ev(`(async () => { pb = { o: Object.assign(pbDefaults(), { exp: "new", days: 3, mins: 60, kit: "full", pri: [] }), plan: null }; pb.plan = pbBuild(pb.o);
-    const real = api; let data = null; api = async (m, p, b) => { if (m === "GET") throw { code: "offline" }; if (b && b.data) data = b.data; return {}; };
+    const real = api; let data = null; api = async (m, p, b) => { if (m === "GET" && /Log!A5:R700/.test(decodeURIComponent(p))) return { valueRanges: [{}] }; if (m === "GET") throw { code: "offline" }; if (b && b.data) data = b.data; return {}; };
     try { await writePlan(pb.plan); } catch (e) { if (e.code !== "offline") return String(e.msg || e.code); } finally { api = real; }
     const prog = data.find(d => d.range.startsWith("Program!A5")).values.filter(r => r[0]);
     const bad = prog.filter(r => (r[4] && prog.some(q => q[0] === r[0] && q[3] === r[4])) || (r[5] && prog.some(q => q[0] === r[0] && q[3] === r[5])));

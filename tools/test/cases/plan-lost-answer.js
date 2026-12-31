@@ -4,7 +4,7 @@
 const { open, check } = require('../lib.js');
 const { OWN_PLAN } = require('../friends.js');
 const RUN = fail => `(async () => { const real = api, sheet = {}; let n = 0;
-  api = async (m, p, b) => { if (m === "GET") throw { code: "offline" };
+  api = async (m, p, b) => { if (m === "GET" && /Log!A5:R700/.test(decodeURIComponent(p))) return { valueRanges: [{}] }; if (m === "GET") throw { code: "offline" };
     for (const d of (b && b.data) || []) sheet[d.range] = JSON.stringify(d.values);
     if (n++ === 0 && ${JSON.stringify(fail)}) { const f = ${JSON.stringify(fail)}; if (f === "lost") throw { code: "offline" }; if (f === "broken") throw new SyntaxError("Unexpected end of JSON input"); throw { code: "http", status: +f, msg: "HTTP " + f }; }
     return {}; };
