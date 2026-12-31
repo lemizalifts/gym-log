@@ -1,0 +1,13 @@
+const { open, rested, check } = require("../lib.js"), O = { now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true };
+// Plate boxes (T-bar row): plates that were typed but not saved went away when the card was drawn again, and the set was saved with 0/0/0 or the old plates.
+(async () => {
+  const h = await open(O); await rested(h); const r = await h.ev('(() => { const x = dayRows(week, day)[0], L = D.lib.find(v => v && v[0] === x.plain); while (L.length < 21) L.push(""); L[20] = "TA"; curEx = 0; render(); return x.r; })()'); h.sheet.write("Library!U" + (await h.ev(`5 + D.lib.findIndex(v => v && v[20] === "TA")`)), [["TA"]], "RAW"); 
+  const type = hs => h.page.evaluate(([r, hs]) => [...document.querySelectorAll(`.card[data-r="${r}"] [data-a=horn]`)].forEach((e, i) => { e.value = hs[i]; for (const t of ["input", "change"]) e.dispatchEvent(new Event(t, { bubbles: true })); }), [r, hs]);
+  const see = () => h.page.evaluate(r => { const c = document.querySelector(`.card[data-r="${r}"]`); return [...c.querySelectorAll("[data-a=horn]")].map(e => +e.value).join("/") + " = " + c.querySelector("[data-tot]").textContent; }, r);
+  await type(["20", "10", "5"]); await h.ev("(render(), 1)"); check("typed plates stay after a new draw", await see() === "20/10/5 = 35", await see());
+  await h.ev("refresh(true).then(() => 1)"); await h.page.waitForTimeout(500); check("and after a new read of the sheet", await see() === "20/10/5 = 35", await see());
+  const back = await h.ev(`(x => { const v = x.vr; setVariant(x, "Machine B"); const L = taPrefill(x); x.vr = v; return JSON.stringify(L); })(rows.find(x => x.r === ${r}))`); check("another machine does not get them", back !== "[20,10,5]", back);
+  await h.page.evaluate(r => { const s = document.querySelector(`.card[data-r="${r}"] .set[data-k="0"]`), e = s.querySelector("[data-a=reps]"); e.value = "8"; e.dispatchEvent(new Event("input", { bubbles: true })); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector("[data-a=save]").click(); }, r); await h.page.waitForTimeout(300);
+  await type(["25", "10", "5"]); await h.page.waitForTimeout(2500); check("plates changed while the first set is saved stay", await see() === "25/10/5 = 40", await see());
+  check("the saved set has its own plates", h.sheet.read(`Log!AI${r}`).join() === "20/10/5", h.sheet.read(`Log!AI${r}`)); await h.page.evaluate(async r => { const b = () => document.querySelector(`.card[data-r="${r}"] [data-a=reset]`); b().click(); await new Promise(k => setTimeout(k, 600)); b().click(); }, r); await h.page.waitForTimeout(1500); check("Reset clears them", !/^25\/10\/5/.test(await see()), await see()); check("no page errors", !h.errs.length, h.errs); process.exit();
+})();

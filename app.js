@@ -705,10 +705,10 @@ function digest() {
   if (!D) return; const old = digD && digD !== D && (digD.sid || D.sid) === D.sid && !PRACTICE && !CV() ? rows.map(x => ({ ...x })) : []; digD = D; digTeen = noFail() + "|" + old70();
   biasCache = null; cdCache = null; recMemo = null;
   if (old.length) trDraftTake();
-  const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid()), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
+  const lds = rows.filter(x => x._ld > 0 && x._ldS === cvSid() || x._ht), sg = x => x.s.map(z => [num(z.reps), num(z.load)]).join();
   // a card's own questions are held on the row. They come with it only while its lift, plan, sets, flags and later weeks are as they were (old is empty for another sheet)
   const offer = x => JSON.stringify([laterSlots(x).map(y => [y.r, y.plain]), x.orig, x.plain, x.vr, x.sets, x.reps, x.rir, x.flag, x.s.map(z => [num(z.reps), num(z.load), String(z.rir), z.v, z.side])]), asked = old.filter(x => x._fwd || x._fresh != null || x._bump).map(o => [o, offer(o)]);   // before rows changes: the later weeks are read from it
-  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
+  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); lds.forEach(o => { const x = rows.find(y => y.r === o.r && y.plain === o.plain && sg(y) === sg(o)); if (x) Object.assign(x, o._ld > 0 && o._ldS === cvSid() ? { load: o.load, _hs: o._hs, _ld: o._ld, _ldS: o._ldS } : 0, { _ht: o._ht }); });   // the sheet was read again in the rest: a load changed since the last set stays in the box, if the sets are the same (with no set yet, gl.loaddraft keeps it)
   saving.forEach((o, x) => rowNow(x, o));   // SH17
   asked.forEach(([o, was]) => { const y = sameLift(o)(o.r); if (y && offer(y) === was) { y._fwd = o._fwd; y._fresh = o._fresh; y._bump = o._bump; } });
   const to = window.GN_FOLLOW?.(old, rows, ls, CV() ? null : draftKey); if (to) { if (pick?.x && !(pick.x = to(pick.x.r))) closePicker(); if (modFor && !(modFor = to(modFor)?.r)) $("modsheet").classList.remove("on");   // an open swap list or drawer stays with its lift, or closes when the lift is gone
@@ -3555,7 +3555,10 @@ const isTA = x => { if (x.vr) { const t = tagsOf(mk(x)); if (t.includes("ta")) r
 const parseSplit = t => { const m = String(t || "").split("/").map(v => num(v) || 0); return m.length === 3 ? m : null; };
 const splitTot = sp => sp ? sp[0] + sp[1] + sp[2] : null;
 const HORN = ["Begin", "Mid", "End"];
+// plates that were typed and not saved: for this lift, day, machine and number of sets only
+const htKey = x => [x.week, x.day, x.plain, x.vr, loggedSets(x), cvSid()].join("|");
 function taPrefill(x, co) {
+  if (x._ht?.k === htKey(x)) return x._ht.hs;
   if (x._hs && x._ld === loggedSets(x)) return x._hs;
   const own = [...x.s].reverse().find(z => z.reps !== "" && z.split); if (own) return parseSplit(own.split);
   const p = prevDone(x); const last = p && [...p.s].reverse().find(z => z.reps !== "" && z.split);
@@ -4813,7 +4816,7 @@ const saving = new Map();   // row object -> { n: saves in flight, sid, base: re
 function rowNow(x, o) {
   if (rows.includes(x) || CV() || o.sid !== settings.sheetId) return;
   const ys = rows.filter(y => y.week === x.week && y.day === x.day && y.name === x.name), y = ys.length === 1 ? ys[0] : ys.find(y => y.r === x.r); if (!y) return;
-  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, _hs: x._hs, _ld: x._ld, _ldS: x._ldS, at: x.at || y.at, vr: x.vr, ex: x.ex };
+  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, _hs: x._hs, _ht: x._ht, _ld: x._ld, _ldS: x._ldS, at: x.at || y.at, vr: x.vr, ex: x.ex };
   for (const k in x) delete x[k]; Object.assign(x, y, keep); x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
@@ -6741,7 +6744,7 @@ function setNum(v, u) {
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(",", ".");
   return isNum(t) ? String(+t) : t;
 }
-function oddAsk(x, k, lv, reps) {
+function oddAsk(x, k, lv, reps, hs) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
   if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !sessApi?.hold(x) && catOf(x.plain)?.cred.some(Boolean) !== false && !x.s.some(z => z.reps !== "" && !+z.load) && (sessionsOf(x).length || !prevNoLoad(x))) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift
@@ -6749,10 +6752,11 @@ function oddAsk(x, k, lv, reps) {
   const v = num(lv); if (!(v > 0)) return null;
   const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(lastOf(x) || "").split(" x ")[0]) || 0;
   const lb = lbv(mk(x)), U = u === "lb" ? " lb" : " kg", f = n => lb ? fmtL(mk(x), n) : fmtKg(n) + U;
-  if (!prev) return v > 250 ? { msg: `Are you sure? ${f(v)} is a big first set on this lift.` } : exApi?.odd(x, v, U) || null;
-  if (v > prev * 1.5 && v - prev >= 20) { const d = v / 10; return { msg: `Are you sure? Your last set was ${f(prev)}.` + (Math.abs(d - prev) <= prev * .25 ? ` Did you mean ${f(d)}?` : ""), fix: Math.abs(d - prev) <= prev * .25 ? boxTxt(mk(x), kgTxt(mk(x), d)) : null, fixL: f(d) }; }
+  const many = hs?.filter(Boolean).length > 1, far = () => { const q = exApi?.odd(x, v, U) || null; return q && many ? { msg: q.msg.replace(/ Did you mean.*/, "") } : q; };   // more than one plate box: not known which one is wrong
+  if (!prev) return v > 250 ? { msg: `Are you sure? ${f(v)} is a big first set on this lift.` } : far();
+  if (v > prev * 1.5 && v - prev >= 20) { const d = v / 10, near = !many && Math.abs(d - prev) <= prev * .25; return { msg: `Are you sure? Your last set was ${f(prev)}.` + (near ? ` Did you mean ${f(d)}?` : ""), fix: near ? boxTxt(mk(x), kgTxt(mk(x), d)) : null, fixL: f(d) }; }
   if (v < prev * .5 && prev - v >= 10) return { msg: `Are you sure? Your last set was ${f(prev)}.` };
-  return exApi?.odd(x, v, U) || null;
+  return far();
 }
 // for an open question or box that moves to a new card (gates.js): is this still the same lift, and the same set, on that row?
 const sameLift = ({ week, day, plain }) => r => rows.find(y => y.r === r && y.week === week && y.day === day && y.plain === plain);   // the values of now: a swap renames the row object
@@ -7017,7 +7021,7 @@ document.addEventListener("click", async ev => {
   if (a === "painswap") { x._pain = null; openPicker("swap", x); return; }
   if (a === "bump") {
     const W = +b.dataset.w;
-    if (isTA(x)) { const hs = cardEl.querySelectorAll("[data-a=horn]"), tot = [...hs].reduce((s2, h) => s2 + (num(h.value) || 0), 0); hs[0].value = fmtKg(Math.max(0, (num(hs[0].value) || 0) + (lbv(mk(x)) ? lbNum(W) : W) - tot)); hs[0].dispatchEvent(new Event("input", { bubbles: true })); }
+    if (isTA(x)) { const hs = cardEl.querySelectorAll("[data-a=horn]"), tot = [...hs].reduce((s2, h) => s2 + (num(h.value) || 0), 0); hs[0].value = fmtKg(Math.max(0, (num(hs[0].value) || 0) + (lbv(mk(x)) ? lbNum(W) : W) - tot)); for (const e of ["input", "change"]) hs[0].dispatchEvent(new Event(e, { bubbles: true })); }
     else { setBox(mk(x), ld, W); x.load = boxKg(mk(x), ld); ldMark(x); draftLoad(x); }
     x._bump = null; b.closest(".bump").remove(); return;
   }
@@ -7069,7 +7073,7 @@ document.addEventListener("click", async ev => {
   if (a === "ld-" || a === "ld+") { const v = num(boxKg(mk(x), ld)) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; if (lbv(mk(x))) { const s = st / LB, c = lbNum(v), up = a === "ld+", r = lbNum(lbReal(x, v)); setBox(mk(x), ld, lbKg(Math.max(0, r === c ? c + (up ? s : -s) : up ? Math.ceil(c / s) * s : Math.floor(c / s) * s))); } else ld.value = fmtKg(Math.max(0, lbStack(x) ? lbSnap(x, v + (a === "ld+" ? st : -st), v) : v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; partPut(se, nx); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; const sl = se.querySelector(".fsl"); if (sl) sl.outerHTML = setLine(x, +se.dataset.k); writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
-  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se._pick = setEl.querySelector(".oddask")?._pick; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
+  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { const h = [...cardEl.querySelectorAll("[data-a=horn]")].find(e => num(e.value)); if (h) h.value = b.dataset.v, h.dispatchEvent(new Event("change", { bubbles: true })); ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se._pick = setEl.querySelector(".oddask")?._pick; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
@@ -7079,7 +7083,7 @@ document.addEventListener("click", async ev => {
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
+    stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; x._ht = null; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); await offTop(); rerender(); return;
   }
   if (a === "remove") {
@@ -7123,9 +7127,9 @@ document.addEventListener("click", async ev => {
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter the reps you did." : !on ? "Pick how many reps you had left (RIR)." : "Enter reps as a whole number, for example 8."); return; }
     const own = pick === "own" || cur.reps !== "" && (cur.load && !tv || pick !== "new" && !hand), lv = own ? cur.load : tv;   // a corrected set keeps its own load: a box that nobody changed shows the load of the last set, and an empty box is no load to change to
     if (!own && lv && !isNum(lv)) { flash(setEl, isDot(lv) ? `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.` : "Load must be a number from 0 up, for example 22.5."); return; }   // "1.000" is 1 or 1000
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps); if (q) { const d = showOdd(setEl, ld, q); d._pick = pick; window.GN_KEEPSET?.(d, setEl, k, keptSet(x, k)); return; } }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, own ? null : lv, reps, hs); if (q) { const d = showOdd(setEl, ld, q); d._pick = pick; window.GN_KEEPSET?.(d, setEl, k, keptSet(x, k)); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
-    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else { if (own) x.load = lastLoad(x) || H || ""; x._ld = x._hs = null; }
+    const wasPR = isPR(x), H = (D.log[x.r - 5] || [])[7]; trSetOpen = ""; if (pick === "own") { x.load = tv; x._hs = hs; ldMark(x); } else { if (own) x.load = lastLoad(x) || H || ""; x._ld = x._hs = x._ht = null; }
     lastSave = { r: x.r, k, at: Date.now() };
     if (!own && (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== ""))) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", ...same && cur, load: lv, split: own ? cur.split : hs ? hs.join("/") : "" }; if (pick === "new" || !x.load) x.load = lastLoad(x) || "";
     if (+H) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = H; });   // a set with no load of its own has the load that the row had until now, not the new one
@@ -7957,7 +7961,7 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = boxTxt(mk(x), x.load || ""); el._hand = 0; el._bad = Date.now(); return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
   if (el.dataset.a === "load") { x.load = boxKg(mk(x), el).trim(); ldMark(x);   // a load changed after the last set stays in the box when the card is drawn again (a slow save put the old load back)
     if (lbv(mk(x))) el.dataset.kg = x.load; draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, x.load, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(x.load)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(x.load)) || "<span data-wu></span>"; return; }
-  if (el.dataset.a === "horn") return;
+  if (el.dataset.a === "horn") { x._ht = { k: htKey(x), hs: [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(boxKg(mk(x), h)) || 0) }; return; }   // typed plates stay when the card is drawn again
   // blur: a load still in its box is taken in first, so that the switch clears it
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); if (el.value === "__new" || el.closest(".eqbox")) eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; document.activeElement?.blur(); if (!CV()) pickSave(x, el.value); setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
