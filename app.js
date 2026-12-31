@@ -381,6 +381,7 @@ const lastBn = () => Math.max((settings.lastBlock?.sid || settings.sheetId) === 
 const blkDone = n => settings.lastBlock?.n >= n && settings.lastBlock.sid === settings.sheetId;   // this phone knows that block n of this sheet ended
 // true = the "Block n Log" tab is a copy of the block that still runs (a new block that stopped halfway): most of its logged rows are in the Log (without G, a date that the sheet works out; with "Done at", because a plan can start again with the same sets)
 const blkRuns = (live, old, n) => { if (blkDone(n)) return false; const s = v => [...(v || []).slice(0, 18).filter((_, k) => k !== 6), (v || [])[47] ?? ""].join("|"), o = (old || []).map((v, i) => [v, i]).filter(([v]) => v && [8, 10, 12, 14, 16].some(c => String(v[c] ?? "") !== "")); return o.length > 0 && o.filter(([v, i]) => s(v) === s((live || [])[i])).length * 2 > o.length; };
+const setOnly = q => q.data.every(w => /^'App settings'!/.test(w?.range));   // no block owns that tab, so such a write goes without a look at the block
 let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and when it was read
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
@@ -535,7 +536,7 @@ function flush() {
     if (performance.now() - blkAt > 300) blkSt = "";   // each send looks again; only the read just before it counts
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const t0 = performance.now(); await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const t = performance.now(), r = logRowOf(q0); landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r) ptLoad().then(() => ptApi?.logSent(q0, r, t - t0)); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
