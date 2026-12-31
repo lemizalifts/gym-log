@@ -139,13 +139,13 @@ function orderOf(app) {
       const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, g: f, n: N[k], hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       for (let j = k; j && S[j].hurt; j--) { S[j - 1].n = Math.max(S[j - 1].n, S[j].n); S[j - 1].g = Math.min(S[j - 1].g, S[j].g); }   // after pain or bad form the target was that session again
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || q.n > N[k] && q.e <= o.e && q.e >= o.e * q.g / o.f - o.step && (q.e === o.e || o.ok && !o.hurt) && (q.w - o.w * q.g / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.g / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.g / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.g / o.f <= q.e / 2))) best = k;
+      if (S.every((q, j) => j === k || q.n > N[k] && q.e <= o.e && q.e >= o.e * q.g / o.f - o.step && (q.e === o.e || o.ok && !o.hurt && !S.some((p, i) => i > j && p.hurt && p.e > q.e)) && (q.w - o.w * q.g / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.g / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.g / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.g / o.f <= q.e / 2))) best = k;
     }
     return best;
   }
   function say(x, co) {   // the reason names the session that was used
     if (!x._late || !co.why) return;
-    const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + (x._late.matched ? " · last time only matched the session before it" : " · last time you did other sets for this muscle first");
+    const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + (x._late.matched ? " · last time came after a session with pain or bad form" : " · last time you did other sets for this muscle first");
   }
   /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
      A lifter loses reps from set to set: 10, 8, 7 at one load is normal
