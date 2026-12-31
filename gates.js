@@ -70,7 +70,7 @@ function orderOf(app) {
   let memo = null; const then = y => { if (!memo) { memo = new Map(); queueMicrotask(() => { memo = null; }); } if (!memo.has(y)) memo.set(y, aheadN(y)); return memo.get(y); };
   const flagged = y => /\bP\d/.test(y.flag) || A.techOf(y.flag).length > 0, away = y => A.illSess(y) || A.gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0), odd = y => flagged(y) || away(y);
   // today's place, null = the order does not count: after pain or bad form last time the coach matches that session, as before
-  const today = x => { const p = A.sessionsOf(x).find(y => !A.isDlRow(y)); return p && flagged(p) ? null : aheadN(x); };
+  const today = x => { const ss = A.sessionsOf(x); return [ss[0], ss.find(y => !A.isDlRow(y))].some(p => p && flagged(p)) ? null : aheadN(x); };
   const set = (y, k) => { const z = y.s[k]; return z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null; };
   const first = y => { const z = y.s[0]; return z && !z.v && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, A.rirT(y.rir)) } : null; };
   /* placer(x)(y) = the past session y as it would be in the place that the lift x has today, so the coach judges a session by its place. A place that is
@@ -79,18 +79,17 @@ function orderOf(app) {
      So Careful, Standard and Push stay 2 to 3% apart, and the difference never counts twice. */
   function placer(x) {
     const n = today(x), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, LOSS * m);
-    const max = y => A.holdOn() || flagged(y);
     const P = y => { const m = n == null || y === x ? null : then(y); if (m == null) return y;
-      let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, or pain or bad form that day: never more than then
+      let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (A.holdOn() || flagged(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, or pain or bad form that day: never more than then
       return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
-    return Object.assign(P, { n, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
+    return Object.assign(P, { n, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
   }
   // the answer in its place: at most 2 reps over the reps really done last time (Kyle, 25 Dec), and the reason with the place in it
   function place(x, co) {
     const past = co.none || co.start || A.isDlRow(x) ? null : x._late || A.sessionsOf(x).find(y => !A.isDlRow(y)), P = past && placer(x); if (!past || P.n == null || then(past) == null) return co;
     const last = A.lbRow(past), was = P.loss(past), full = P.loss(x), all = full > was ? Math.max(was, full - P.less) : full, d = all - was, K = A.assistK(x), [lo] = A.range(x.reps), s = last.s.filter(z => +z.reps > 0 && !z.v); if (!s.length) return co;
     const ew = w => K ? K - w : w + (co.body || 0), top = w => { const v = s.filter(z => A.sLoad(last, z) === w).map(z => +z.reps); return v.length ? Math.max(v[0], v.slice().sort((a, b) => a - b)[(v.length - 1) >> 1]) : 0; };
-    const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49 && !(d < 0 && P.max(past)); let { load, reps, why } = co;
+    const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49 && !(d < 0 && A.holdOn()); let { load, reps, why } = co;
     if ((d > 0 && hit || kept) && !lighter && ew(load) < ew(Lw) * 0.9) {   // the next lighter setting is far too light: the same load with the reps that setReps allows under the range
       const z = P(last).s.find(z => (z._r || kept && +z.reps > 0) && A.sLoad(last, z) === Lw), n = z ? Math.floor((z._r || +z.reps) + Math.min(0, A.rirOf(z, co.t) - co.t)) : 0; if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo - 1)) { load = Lw; reps = lo > 5 ? n : Math.max(lo, n); } }
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
@@ -134,7 +133,8 @@ function orderOf(app) {
      one step explain. Up to half a rep more is rounding too. A lighter load after pain, bad form or a set under the range was needed: it is not raised here. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
-    for (let k = 0; k < ss.length && k < 8 && N[k] != null && !away(ss[k]); k++) {
+    // 8 sessions at most. One with pain or bad form, and the one that matched it, do not count: the start would go out of reach. With Hold progress a break changes nothing
+    for (let k = 0, own = 0; k < ss.length && own < 8 && N[k] != null && (A.holdOn() || !away(ss[k])); own += !flagged(ss[k]) && !(ss[k + 1] && flagged(ss[k + 1])), k++) {
       const y = ss[k], z = first(y), B = c(y).B || 0; if (!z) break;
       const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, g: f, n: N[k], hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       for (let j = k; j && S[j].hurt; j--) { S[j - 1].n = Math.max(S[j - 1].n, S[j].n); S[j - 1].g = Math.min(S[j - 1].g, S[j].g); }   // after pain or bad form the target was that session again
