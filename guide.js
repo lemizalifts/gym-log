@@ -55,8 +55,11 @@ function guideShow() {
 }
 // "Use this plan" stays bright and works while the guide is open: new people tap it first. Not where the text box needs the place.
 function guideHole() {
-  const { g } = G.on, u = document.querySelector("#view .pbuse1 .btn"), b = u && u.getBoundingClientRect(), r = u && parseFloat(getComputedStyle(u).borderRadius) || 0, a = (x, y) => `a${r} ${r} 0 0 1 ${x * r} ${y * r}`;
-  g.style.clipPath = b && g.querySelector(".gtip").getBoundingClientRect().bottom < b.top ? `path(evenodd,"M0 0H${innerWidth}V${innerHeight}H0ZM${b.left + r} ${b.top}H${b.right - r}${a(1, 1)}V${b.bottom - r}${a(-1, 1)}H${b.left + r}${a(-1, -1)}V${b.top + r}${a(1, -1)}Z")` : "";
+  const { g, steps, k } = G.on, u = document.querySelector("#view .pbuse1 .btn"), tip = g.querySelector(".gtip"); if (!u) { g.style.clipPath = ""; return; }
+  const b = u.getBoundingClientRect(), r = parseFloat(getComputedStyle(u).borderRadius) || 0, a = (x, y) => `a${r} ${r} 0 0 1 ${x * r} ${y * r}`, up = b.top - tip.offsetHeight - 24;
+  if (steps[k][0] === u) g.querySelector(".gspot").style.top = b.top - 6 + "px";   // a scroll to the end moves the button up
+  if ((!steps[k][2] || steps[k][0] === u) && tip.getBoundingClientRect().bottom > b.top - 18 && up >= 8) tip.style.top = up + "px";
+  g.style.clipPath = tip.getBoundingClientRect().bottom < b.top ? `path(evenodd,"M0 0H${innerWidth}V${innerHeight}H0ZM${b.left + r} ${b.top}H${b.right - r}${a(1, 1)}V${b.bottom - r}${a(-1, 1)}H${b.left + r}${a(-1, -1)}V${b.top + r}${a(1, -1)}Z")` : "";
 }
 addEventListener("click", ev => { if (G.on && ev.target.closest?.("#view .pbuse1 .btn")) guideEnd(); }, true);
 // closes a line the guide opened, also after a redraw; the event at once, because a page change drops the browser's own late one and the line would stay open
@@ -65,5 +68,6 @@ function guideEnd() { if (!G.on) return; const { g, line, tools } = G.on; g.remo
   guideShut(line); if (tools) document.querySelector("#deck .tfoot [data-a=tools][aria-expanded=true]")?.click(); }   // what the guide opened closes again
 addEventListener("keydown", ev => { if (G.on && ev.key === "Escape") guideEnd(); });
 addEventListener("resize", () => { if (G.on) guideShow(); });
+addEventListener("scroll", () => { if (G.on) guideHole(); }, { passive: true });   // at the end of the page the button moves up
 return { start: guideStart, end: guideEnd };
 };

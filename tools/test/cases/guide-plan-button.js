@@ -21,10 +21,13 @@ const run = async (who, vp) => {
   check(`${who}: the button is free, and the text box is whole, on each of the ${n} steps`, n === 4 && !bad.length, bad);
   check(`${who}: the rest of the page stays covered`, await at(h, vp[0] / 2, 5) === "guide");
   check(`${who}: before the tap the example plan is still there`, await h.ev("planIsTemplate()"));
+  await h.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await h.page.waitForTimeout(200);
+  const b = await h.page.$eval("[data-act=pbuse]", e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + 4, b.bottom - 4]; });
+  if (vp[1] > 400) check(`${who}: after a scroll to the end the whole button is still free`, await at(h, b[0], b[1]) === "use" && await at(h, b[0], b[2]) === "use", b);
   await h.page.mouse.click(...await mid(h, "[data-act=pbuse]")); await h.page.waitForTimeout(200);
   check(`${who}: one tap ends the guide`, !(await h.page.$("#guide p")) || !/this plan/i.test(await h.page.$eval("#guide p", p => p.textContent)));
   await h.page.waitForFunction(() => location.hash === "#today", null, { timeout: 15000 }).catch(() => {});
   check(`${who}: and the plan is in the sheet`, await h.ev("location.hash") === "#today" && !(await h.ev("planIsTemplate()")));
   check(`${who}: no errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 };
-(async () => { await Promise.all([run("phone", [390, 844]), run("small phone", [320, 568]), run("PC", [1440, 900])]); })();
+(async () => { await Promise.all([run("phone", [390, 844]), run("small phone", [320, 568]), run("phone on its side", [844, 390]), run("PC", [1440, 900])]); })();
