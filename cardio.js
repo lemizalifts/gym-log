@@ -189,7 +189,7 @@ async function cdClick(ev) {
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const work = wv > 0 ? wv + " " + $("cdWorkU").value : "";
   const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; G_.D.cardio.push(row); ls.set("gl.cache", G_.D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
-  enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${G_.D.cardio.length + 1}:J${G_.D.cardio.length + 1}`, values: [row] }], 0, { q: { cdOld: 1 } });   // G1:K1: older sheets have no header there
+  enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${G_.D.cardio.length + 1}:J${G_.D.cardio.length + 1}`, values: [row] }]);   // G1:K1: older sheets have no header there
   haptic && haptic("ok"); render();
 }
 return { cdClick, progCardioView, viewCardio };

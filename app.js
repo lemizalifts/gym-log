@@ -451,22 +451,23 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, cdOld: qs[0].cdOld, cdWas: qs[0].cdWas, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, cdWas: qs[0].cdWas, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
-   behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
-   have a session on that row, so this one goes to the first free row. */
+   behind it waited. A write that such a version kept gets the right range here.
+   A session can wait while another phone or window writes to the tab, so each one looks for its place just before it is sent. */
 async function cardioPlace(q) {
-  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
-  const w = (q.cdOld || q.cdWas) && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
+  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
+  const w = (q.cdWas || (q.data || []).some(w => w?.range === "Cardio!G1:K1")) && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
   const r = +/\d+/.exec(w.range)[0], rows = (await readPast((await getRanges(["Cardio!A2:K1000"], 20000))[0], "Cardio", "K", 1000)) || [];
-  const key = v => (v || []).slice(0, 4).map(c => String(c ?? "").trim()).join("|"), has = rows[r - 2];
-  if (q.cdWas) {   // a deleted session: its row can have moved in the sheet since this phone read the tab
-    const to = key(has) === key(q.cdWas) ? r - 2 : rows.findIndex(v => key(v) === key(q.cdWas)); if (to !== r - 2) rowsMoved = true;
-    if (to < 0) { queue.splice(queue.indexOf(q), 1); qSent([q.id]); } else w.range = `Cardio!A${to + 2}:K${to + 2}`;
-  } else if ((has || []).some(c => String(c ?? "").trim()) && key(has) !== key(w.values[0])) {   // the same session = its answer was lost
-    const by = rows.length + 2 - r; rowsMoved = true;   // the rows from r on in this phone's list are its own waiting ones, so they all move together
+  // the sheet can show a date, a number or a time in another form than it was written
+  const key = v => JSON.stringify([+parseDay(v[0]) || v[0], v[1], num(v[2]) ?? v[2], v[3], cardioTime(v)]), full = (rows[r - 2] || []).some(c => String(c ?? "").trim());
+  const own = key(q.cdWas || w.values[0]), at = q.cdWas ? !full ? -1 : key(rows[r - 2]) === own ? r - 2 : rows.findIndex(v => key(v) === own) : rows.findIndex((v, i) => i >= r - 2 && key(v) === own);   // a delete whose row is empty was done already: it never takes a session that is alike
+  if (at !== r - 2 && (at >= 0 || full || q.cdWas)) rowsMoved = true;
+  if (at >= 0) w.range = w.range.replace(/\d+/g, at + 2);
+  else if (q.cdWas) { queue.splice(queue.indexOf(q), 1); qSent([q.id]); }
+  else if (full) { const by = rows.length + 2 - r;   // the rows from r on in this phone's list are its own waiting ones, so they all move together
     for (const l of queue.slice(queue.indexOf(q))) l.data.forEach(d => { const g = /^Cardio!A(\d+):([A-Z]+)\d+$/.exec(d?.range || ""); if (g && +g[1] >= r) d.range = `Cardio!A${+g[1] + by}:${g[2]}${+g[1] + by}`; }); }
   qKeep();
 }

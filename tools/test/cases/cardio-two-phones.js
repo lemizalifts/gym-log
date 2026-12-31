@@ -13,5 +13,16 @@ const S = (d, t, m) => [d, t, String(m), "easy", "", "", "08:00", "", "", "", ""
   put([A, B, R]); await load(a); put([B, R, E]); await a.ev('(week = 1, 1)'); await del(0); check("Delete of a session that is gone from the sheet deletes nothing else", list() === "Bike45,Row30", list());
   put([A, B, R]); await load(a); put([S("2026-12-21", "Swim", 15), A, B]); await del(0); check("Delete finds the session on its new row", list() === "Bike45,Swim15", list());
   put([A, B, R]); await load(a); await del(0); check("a normal delete still works", list() === "Bike45,Row30", list());
+  // sessions that are alike: the same day, type, minutes and effort at another time
+  const T1 = [...S("2026-12-21", "Walk", 20)], T2 = [...S("2026-12-21", "Walk", 20)], W = S("2026-12-22", "Swim", 15); T2[6] = "18:00";
+  const all = () => (a.sheet.read("Cardio!A2:K12") || []).filter(v => v && v[0]).map(v => v[1] + v[2] + "@" + v[6]).sort().join(), cut = { n: 0 };
+  await a.page.route(/values:batchUpdate/, r => { const q = r.request(); if (!cut.n || !/Cardio!A\d/.test(q.postData())) return r.fallback(); cut.n--; a.sheet.handle(q.method(), q.url(), q.postData()); return r.abort(); });
+  put([T1, T2, B]); await load(a); cut.n = 1; await a.page.evaluate(() => document.querySelector('[data-cddel="0"]').click()); await until(a, "queue.length && !flushing", 9000); await a.ev("flush().then(() => 1)"); await drain(a); await a.page.waitForTimeout(700);
+  check("Delete whose answer is lost does not delete a second session that is alike", !cut.n && all() === "Bike45@08:00,Walk20@18:00", all());
+  put([T1, T2, B]); await load(a); a.sheet.write("Cardio!A2:K5", [W, T1, T2, B], "RAW"); await del(1); check("Delete takes the right one of two alike sessions after the rows moved", all() === "Bike45@08:00,Swim15@08:00,Walk20@08:00", all());
+  put([T1, E, E]); a.sheet.write("Cardio!A5:K5", [E], "RAW"); await load(a); await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A2:J2", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await drain(a); await a.page.waitForTimeout(700);
+  check("alike sessions of two phones both stay", all() === "Walk20@08:00,Walk20@18:00", all());
+  put([W, T2, E]); await load(a); await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A2:J2", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await drain(a); await a.page.waitForTimeout(700);
+  check("a session that the other window has already saved on a new row is not saved twice", all() === "Swim15@08:00,Walk20@18:00", all());
   check("no page errors", !a.errs.length && !b.errs.length, [...a.errs, ...b.errs]); process.exit();
 })();
