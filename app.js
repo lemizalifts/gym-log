@@ -480,7 +480,7 @@ async function logPlace(first, seen) {
   let got; try { [got] = await getRanges([`Log!A${r}:AV${r}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return; }   // no answer: the write waits. 400 (a sheet with fewer columns): it is sent as before
   if (PRACTICE || CV()) return;
   // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
-  const id = "Log!" + r, key = first.k?.[id], now = keyJoin(((got || [])[0] || []).slice(0, 3)); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
+  const id = "Log!" + r, key = first.k?.[id], now = keyJoin([0, 1, 2].map(c => got?.[0]?.[c])); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
   if (first.fix) return ptApi ? ptApi.logFix(first, got?.[0] || []) : Promise.reject({ code: "offline" });
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
@@ -4921,7 +4921,7 @@ async function skipChange() {
     await (flushing = awPlace(q0, true).catch(e => { bad = e || {}; }).finally(() => { flushing = null; })); setTimeout(() => { skipRead = false; }, 0);
     if (bad) { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> The app must first see if it is already in your sheet. Try again when Google answers.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; return; }
     hardErr = false; return flush(); }
-  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r && !q.fix === !q0.fix) : [q0];
   const it = parkOf(drop, settings.sheetId, lastRefuse), noRoom = () => { const bn = $("banner"); bn.dataset.kind = "sync"; bn.innerHTML = `<div class="msg bad"><b>The change was not skipped.</b> This phone's storage is full, so the app cannot keep the change. Free some storage, then try again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`; };
   if (u) {
     const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
