@@ -1,4 +1,7 @@
 [
+  ["1.394.9", "2026-12-31", "Flagging a pain or changing a note on one phone no longer empties what another phone wrote on that exercise."],
+  ["1.394.8", "2026-12-31", "The recap now compares your lifts per machine and in kg, so a change of machine is no longer a jump."],
+  ["1.394.7", "2026-12-31", "A new plan no longer goes over a set that you logged on another phone a moment before."],
   ["1.394.6", "2026-12-31", "Each block now has its own body measurements: a new block starts with empty ones, and the old ones are in the \"Block n Tape\" tab of your sheet."],
   ["1.394.6", "2026-12-31", "A set that waits on one phone while another phone starts a new block no longer goes to a lift of the new block; the app keeps it and tells you where."],
   ["1.394.1", "2026-12-31", "A meet keeps your calls and lifted weights when you change the attempt style, and the next meet starts empty."],

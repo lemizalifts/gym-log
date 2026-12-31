@@ -7,10 +7,10 @@
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
    A page that depends on a setting says so: needs: "wearable" (gates.js); yearPages leaves it out. Motion follows the app's reduced-motion setting. */
-window.GN_RECAP_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_RECAP_V = "1.394.10";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
-const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
   records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
@@ -27,6 +27,9 @@ const reduce = () => !!G.reduceMotion;
 // a row's day: the "Done at" stamp (Log AV) when there is one, else its planned day
 const dOf = y => { const t = atMs(y); return t != null ? new Date(t) : dateForIndex(dIndexOf(y)); };
 const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const inKg = (y, w) => { const u = unitOf(mk(y)); return u === "lb" ? w * 0.4536 : u === "kg" ? w : trueLoad(y, w) || 0; };   // the number on the machine, in kg; a stack number that was never measured is 0
+const rankKg = p => p.kg || p.w / 1e6;   // never measured: below each measured set, the higher number first
+const heavier = (p, q) => !q || (rankKg(p) - rankKg(q) || p.r - q.r) > 0;
 const e1 = (w, r) => w * (1 + Math.min(r, 12) / 30);   // ranking only (Epley); the app's full estimate lives in app.js
 const FREE = ["bar", "free", "bw"], MACH = ["pin", "cable", "plate", "smith"];
 const LEGS = ["Quads", "Hamstrings", "Legs", "Glutes", "Calves"];
@@ -53,8 +56,8 @@ function stats(a, b, lite) {   // lite: totals only (the Progress card), no reco
       if (r <= 3) single++; if (r <= 8) low++; else if (r <= 12) mid++; else high++;
       if (grp) groups[grp] = (groups[grp] || 0) + 1; exSets[k] = (exSets[k] || 0) + 1;
       if (pm.as) continue;
-      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), li = lifts.get(k) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0, all: [] };
-      ps.all.push({ w: L, r, y }); if (e > ps.e) Object.assign(ps, { e, w: L, r, y }); li.ss.set(sk, ps); lifts.set(k, li); }
+      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), kg = inKg(y, L), li = lifts.get(mk(y)) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0, all: [] };
+      ps.all.push({ w: L, kg, r, y }); if (e > ps.e) Object.assign(ps, { e, w: L, kg, r, y }); li.ss.set(sk, ps); lifts.set(mk(y), li); }
   }
   const S = [...sess.values()].sort((x, y) => x.d - y.d);
   for (const s of S) {   // minutes: the session timer when it ran (this block), else first to last "Done at" stamp + one exercise
@@ -69,7 +72,7 @@ function stats(a, b, lite) {   // lite: totals only (the Progress card), no reco
     if (gap === 1) run++; else { run = 1; cur = d; }
     if (run > best.n) best = { n: run, from: cur, to: d }; prev = d; }
   const months = MON.map(() => ({ n: 0, ton: 0 })); S.forEach(s => { const m = months[s.d.getMonth()]; m.n++; m.ton += s.ton; });
-  const L = [...lifts.values()].map(li => { const ss = [...li.ss.values()].sort((x, y) => x.d - y.d), top = ss.reduce((p, q) => q.e > p.e ? q : p, ss[0]); return Object.assign(li, { ss, top, n: ss.length }); });
+  const L = [...lifts.values()].map(li => { const ss = [...li.ss.values()].sort((x, y) => x.d - y.d), top = ss.reduce((p, q) => q.e > p.e ? q : p, ss[0]); return Object.assign(li, { ss, top, e: e1(rankKg(top), top.r), n: ss.length }); });
   const hrs = S.filter(s => s.h != null).map(s => s.h), dow = [0, 0, 0, 0, 0, 0, 0]; S.forEach(s => dow[(s.d.getDay() + 6) % 7]++);
   const gymN = {}; S.forEach(s => { if (s.gym) gymN[s.gym] = (gymN[s.gym] || 0) + 1; });
   const recs = lite ? [] : records().filter(r => r.kind === "best" && r.top && (d => d >= a && d < b)(dOf(r.y)));
@@ -85,13 +88,13 @@ const gymName = id => (gyms().find(g => g.id === id) || {}).name || "";
 const liftName = li => nice(li.k);
 const topTxt = p => fmtL(mk(p.y), p.w) + " × " + p.r;
 function bestLifts(st) {   // the strongest lift of each muscle group (so five leg machines do not fill the list), then by sessions
-  const by = {}; st.L.filter(li => li.n >= 1).forEach(li => { const g = li.grp || li.k; if (!by[g] || li.top.e > by[g].top.e) by[g] = li; });
-  return Object.values(by).sort((x, y) => y.n - x.n || y.top.e - x.top.e).slice(0, 5);
+  const by = {}; st.L.filter(li => li.n >= 1).forEach(li => { const g = li.grp || li.k; if (!by[g] || li.e > by[g].e) by[g] = li; });
+  return Object.values(by).sort((x, y) => y.n - x.n || y.e - x.e).slice(0, 5);
 }
-function jumps(st) {   // first two sessions of a lift against its best later in the year; 3+ sessions over 3+ weeks
+function jumps(st) {   // first two sessions of a lift on one machine against its best later in the year; 3+ sessions over 3+ weeks
   return st.L.filter(li => li.n >= 3 && li.ss[li.n - 1].d - li.ss[0].d >= 21 * DAY).map(li => {
     const first = li.ss.slice(0, 2).reduce((p, q) => q.e > p.e ? q : p), later = li.ss.slice(2).reduce((p, q) => q.e > p.e ? q : p);
-    return { li, first, later, p: (later.e / first.e - 1) * 100 }; }).filter(j => j.p >= 1).sort((x, y) => y.p - x.p);
+    return { li, first, later, p: (later.e / first.e - 1) * 100 }; }).filter(j => j.p >= 1).sort((x, y) => y.p - x.p).filter((j, i, J) => J.findIndex(x => x.li.k === j.li.k) === i);
 }
 const TOD = [["Before 9:00", 0, 9], ["9:00 to 12:00", 9, 12], ["12:00 to 17:00", 12, 17], ["17:00 to 20:00", 17, 20], ["After 20:00", 20, 24]];
 const todOf = h => TOD.findIndex(t => h >= t[1] && h < t[2]);
@@ -221,11 +224,11 @@ function bestFive(mo) {
   ng.slice(0, 1).forEach(g => C5.push({ s: 96, d: st.gymFirst[g], k: "New gym", big: gymName(g), u: "", l: `Your first session at ${gymName(g)}, on ${ddw(st.gymFirst[g])}.` }));
   const big = st.S.reduce((p, s) => !p || s.ton > p.ton ? s : p, null);
   if (big && big.ton > 0) C5.push({ s: 95, d: big.d, k: "Biggest session", big: n0(big.ton), u: "kg", l: `Your biggest session of the month: ${plural(big.sets, "set")} on ${ddw(big.d)}.` });
-  const heavy = st.L.map(li => li.top).reduce((p, q) => !p || q.w > p.w || (q.w === p.w && q.r > p.r) ? q : p, null);
+  const heavy = st.L.map(li => li.top).reduce((p, q) => heavier(q, p) ? q : p, null);
   if (heavy && !st.recs.some(r => keyOf(r.y) === keyOf(heavy.y))) C5.push({ s: 70, d: heavy.d, k: "Heaviest set", big: topTxt(heavy), u: nice(keyOf(heavy.y)), l: `Your heaviest set of the month, on ${ddw(heavy.d)}.` });
   const wk = {}; st.S.forEach(s => { const k = isoDay(monday(s.d)); wk[k] = (wk[k] || 0) + 1; }); const bw = Object.entries(wk).sort((x, y) => y[1] - x[1])[0];
   if (bw && bw[1] >= 3) C5.push({ s: 65, d: new Date(bw[0] + "T12:00:00"), k: "Busiest week", big: String(bw[1]), u: "sessions", l: `${bw[1]} sessions in the week of ${dd(new Date(bw[0] + "T12:00:00"))}.` });
-  const fresh = st.L.filter(li => st.exFirst[li.k] >= a && st.exFirst[li.k] < b).sort((x, y) => y.top.e - x.top.e)[0];
+  const fresh = st.L.filter(li => st.exFirst[li.k] >= a && st.exFirst[li.k] < b).sort((x, y) => y.e - x.e)[0];
   if (fresh) C5.push({ s: 60, d: st.exFirst[fresh.k], k: "First time", big: nice(fresh.k), u: "", l: `You tried ${nice(fresh.k)} for the first time on ${ddw(st.exFirst[fresh.k])}. Best set: ${topTxt(fresh.top)}.` });
   if (st.reps) C5.push({ s: 50, d: b, k: "The month in reps", big: n0(st.reps), u: "reps", l: `${plural(st.n, "session")} and ${n0(st.ton)} kg in ${MON[a.getMonth()]}.` });
   const five = C5.sort((x, y) => y.s - x.s).slice(0, 5).sort((x, y) => x.d - y.d);
@@ -242,9 +245,9 @@ const gLabel = g => g.k === "lift" ? `${nice(g.ex)} ${fmtKg(g.kg)} kg × ${g.r |
 function gProg(g, Y, st) {
   st = st || stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
   if (g.k === "lift") { const li = st.L.filter(l => l.k.toLowerCase() === String(g.ex || "").toLowerCase() || nice(l.k).toLowerCase() === String(g.ex || "").toLowerCase());
-    let best = null; li.forEach(l => l.ss.forEach(s => s.all.forEach(p => { if (!best || p.w > best.w || (p.w === best.w && p.r > best.r)) best = p; })));   // every set, not only the top set of a session
-    const done = li.some(l => l.ss.some(s => s.all.some(p => p.w >= g.kg && p.r >= (g.r || 1))));
-    return { done, t: best ? `Best so far in ${Y}: ${topTxt(best)}.` : `Not logged in ${Y} yet.`, p: best ? Math.min(1, best.w / g.kg) : 0 }; }
+    let best = null; li.forEach(l => l.ss.forEach(s => s.all.forEach(p => { if (heavier(p, best)) best = p; })));   // every set, not only the top set of a session
+    const done = li.some(l => l.ss.some(s => s.all.some(p => p.kg >= g.kg && p.r >= (g.r || 1))));
+    return { done, t: best ? `Best so far in ${Y}: ${topTxt(best)}.` : `Not logged in ${Y} yet.`, p: best ? Math.min(1, best.kg / g.kg) : 0 }; }
   const have = g.k === "weeks" ? st.wks.length : g.k === "sess" ? st.n : g.k === "ton" ? st.ton / 1000 : 0;
   if (g.k === "text") return { done: !!g.done, t: g.done ? "Marked as done." : "", p: g.done ? 1 : 0 };
   return { done: have >= g.n, t: `${n0(have)} of ${n0(g.n)} so far in ${Y}.`, p: Math.min(1, have / g.n) };
