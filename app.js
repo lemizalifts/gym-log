@@ -349,7 +349,9 @@ const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; c
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
 // cp: a write to a copied row of a Return week (FR7): a row at the end of the Log that has a Prog idx, which a lift added by hand never has
 const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), pl: D?.pl, k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+// a swap changes only the plain name of a row (Log AA). { row: that name } of the swapped lifts that a change is for
+const swapOf = (data, u) => { const aa = {}; for (const w of data) { const g = RANGE1.exec(w?.range || ""), v = g?.[1] === "Log" && ((u?.r === +g[3] ? u.v : D?.log?.[g[3] - 5]) || []); if (v && v[26] && v[2] && stripTags(v[2]) !== v[26]) aa["Log!" + g[3]] = v[26]; } data.forEach(w => { const g = /^Log!AA(\d+)/.exec(w?.range || ""); if (g) delete aa["Log!" + g[1]]; }); return Object.keys(aa).length ? aa : undefined; };
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), pl: D?.pl, k: { ...rowKeys(data), ...(ren?.k) }, aa: swapOf(data, u), id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -401,14 +403,14 @@ async function rowsCheck() {
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
   const cols = await getRanges([...tabs.map(colOf), PLAN_AT], 20000), pl = planMark(cols[tabs.length]); tabs.forEach((tab, i) => all[tab] = (cols[i] || []).map(keyJoin));
-  const gone = new Set(), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
+  const gone = new Set(), keys0 = todo.flatMap(q => keyed(q).map(([, key]) => key)), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
-    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none), and to no other
+    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none; not when changes for two rows with that lift wait), and to no other
       const own = all[tab].flatMap((key, i) => stripTags(key) === stripTags(b.key) ? [i] : []);
-      if (own.length === 1) { b.q.k[b.id] = all[tab][own[0]]; moves.set(b.q, { ...moves.get(b.q), [b.id]: t[0] + own[0] }); }
+      if (own.length === 1 && !keys0.some(key => key !== b.key && stripTags(key) === stripTags(b.key))) { b.q.k[b.id] = all[tab][own[0]]; moves.set(b.q, { ...moves.get(b.q), [b.id]: t[0] + own[0] }); }
       else if (b.q.add) moves.set(b.q, { ...moves.get(b.q), [b.id]: 0 }); else gone.add(b.q);   // add: only the badge of its superset partner is dropped
       continue; }
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
@@ -432,7 +434,7 @@ async function rowsCheck() {
   if (gone.size) { await ptLoad(); if (!ptApi) throw { code: "offline" }; ptApi.goneQ([...gone]); gone.forEach(q => moves.delete(q)); }
   for (const [q, mv] of moves) { rowsMoved = true;
     q.data = q.data.filter(w => { const g = RANGE1.exec(w?.range || ""), to = g && mv[g[1] + "!" + g[3]]; if (to) w.range = `${g[1]}!${g[2]}${to}` + (g[4] ? `:${g[4]}${to}` : ""); return to !== 0; });
-    for (const f of ["k", "kn"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
+    for (const f of ["k", "kn", "aa"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
     if (q.k._n) q.k._n = [...new Set(q.k._n.flatMap(id => mv[id] ? [id, id.split("!")[0] + "!" + mv[id]] : [id]))];   // a later write of the new row waits for this one too
     if (q.u && mv["Log!" + q.u.r]) q.u.r = mv["Log!" + q.u.r];   // Skip takes the writes of this row
     if (!q.data.length && queue.includes(q)) queue.splice(queue.indexOf(q), 1), qSent([q.id]);
@@ -459,7 +461,7 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { pl: qs[0].pl, k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { pl: qs[0].pl, aa: Object.assign({}, ...qs.map(q => q.aa)), k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
@@ -483,6 +485,11 @@ const qMerged = new WeakSet(), rowReadOk = new Map();   // writes whose row was 
 const logRowOf = q => +((q.u && (q.data || []).map(w => /^Log!H(\d+):/.exec(w?.range || "")).find(Boolean)) || [])[1] || 0;
 let failAt = 0;   // when a write last could not go. After a wait, another value in the sheet is a correction by the person, so logLost puts nothing back
 const qLook = () => queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }), qAgain = () => { failAt = performance.now(); blkSt = ""; qLook(); };
+// rowsCheck compares the planned names, so it does not see a new plan with the planned lift on a row that was swapped: the change is not for that lift
+async function swapPlace(q) {
+  if (q.pl != null) for (const [id, was] of Object.entries(q.aa || {})) { const n = id.slice(4), [v] = await getRanges([`Log!A${n}:AV${n}`], 20000), is = v?.[0]?.[26];
+    if (is && keyJoin([is]) !== keyJoin([was]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== q.pl) { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(z => z === q || z.pl === q.pl && z.aa?.[id] === was)); } }
+}
 async function logPlace(first, seen) {
   const r = logRowOf(first); if (!r || qMerged.has(first)) return;
   let got; try { [got] = await getRanges([`Log!A${r}:AV${r}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return; }   // no answer: the write waits. 400 (a sheet with fewer columns): it is sent as before
@@ -490,8 +497,6 @@ async function logPlace(first, seen) {
   // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
   const id = "Log!" + r, key = first.k?.[id], now = keyJoin([0, 1, 2].map(c => got?.[0]?.[c])); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
   if (first.fix) return ptApi ? ptApi.logFix(first, got?.[0] || []) : Promise.reject({ code: "offline" });
-  { const was = first.u.v?.[26], is = got?.[0]?.[26];   // a swap changes only the plain name (AA), so rowsCheck does not see a new plan with the planned lift on that row
-    if (key && first.pl != null && was && is && keyJoin([was]) !== keyJoin([is]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== first.pl) { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(q => q === first || q.u?.r === first.u.r && q.k?.[id] === key && q.pl === first.pl)); } }
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
@@ -550,7 +555,7 @@ function flush() {
     if (performance.now() - blkAt > 300) blkSt = "";   // each send looks again; only the read just before it counts
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await swapPlace(first); if (queue[0] !== first) continue; await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data);
         // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
@@ -4850,7 +4855,7 @@ async function writeLog1(x, kind) {
   if (!data.length) return true;
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; if (!lost) cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
-  const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000 && x.plain === stripTags(x.name)) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
+  const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
   const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
   if (ok && !PRACTICE && !oldPlan(x)) {
     try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
@@ -4896,7 +4901,8 @@ function cacheLog(x, kind) {
    the other tab, still holding the old row, saved the next set, because a save writes the whole row. Each saved row is
    sent to the other tabs, which take it in before their next save. */
 const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_) { return null; } })();
-if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || m.pl !== D.pl || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
+if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
+  if (m.pl !== D.pl && keyJoin(v.slice(0, 3)) !== keyJoin((D.log[r - 5] || []).slice(0, 3))) return;   // the other window has another plan
   D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
   // first set saved today -> Daily "Session done" of today, also for a session planned on another day (Weekly Review counts these cells)
@@ -10868,7 +10874,7 @@ let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
     capTop,
-    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noDay: (i, d) => { if (dval(i, "G") === d && !markOther(-1, d, dateForIndex(i))) { D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]); } }, noWrite: () => CV() || PRACTICE });
+    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, queue: () => queue, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, parked, qKeep, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noDay: (i, d) => { if (dval(i, "G") === d && !markOther(-1, d, dateForIndex(i))) { D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]); } }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }

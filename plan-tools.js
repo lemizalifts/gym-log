@@ -427,11 +427,13 @@ window.GN_PT = G => {
   const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
   // changes made for the old plan, for a lift that is not in the new one: kept under Parked changes, the writes of one row together, so that they do not hold back the later ones. A day that has no set then loses its mark
   function goneQ(bad) {
-    const by = new Map(), days = []; for (const q of bad) { const k = q.u ? q.u.r + q.k?.["Log!" + q.u.r] : q; by.set(k, [...(by.get(k) || []), q]); }
-    for (const qs of by.values()) { const u = qs[0].u;   // the same id in each window of the app: a second window does not park it again
-      if (!G.parkAdd({ ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), id: "p" + qs[0].id, own: 1 })) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
+    G.qKeep(); const all = G.queue(), by = new Map(), days = []; for (const q of bad) { if (!all.includes(q)) continue;   // another window parked or sent it in the meantime
+      const k = q.u ? q.u.r + q.k?.["Log!" + q.u.r] : q; by.set(k, [...(by.get(k) || []), q]); }
+    for (const qs of by.values()) { const u = qs[0].u;   // the same id in each window of the app: a second window does not park it again, and does not replace a fuller one
+      const it = { ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), id: "p" + qs[0].id, own: 1 }, had = G.parked().find(p => p.id === it.id);
+      if (!(had && had.data.length >= it.data.length) && !G.parkAdd(it)) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
       if (u) days.push(u); qs.forEach(G.qDrop); }
-    blkSay(by.size, "", 1, () => days.forEach(u => G.noDay(u.i, u.d)));
+    if (by.size) blkSay(by.size, "", 1, () => days.forEach(u => G.noDay(u.i, u.d)));
   }
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
