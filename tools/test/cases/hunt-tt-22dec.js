@@ -13,6 +13,8 @@ const click = (h, sel) => h.page.evaluate(s => document.querySelector(s)?.click(
 const setv = (h, id, v) => h.page.evaluate(([id, v]) => { const e = document.getElementById(id) || document.querySelector(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
 const lastMsg = h => h.ev(`[...document.querySelectorAll(".qmsg,.toast,#qmsg,[role=status]")].map(e => e.textContent).join(" | ")`);
 const tx = (h, sel) => h.ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ""`);
+// a save: wait for its Cardio write, 8 s at most (a fixed wait looked too early on a slow machine); the check after it decides
+const saved = async (h, n) => { for (let i = 0; i < 160 && !/Cardio!A\d/.test(h.writes.slice(n).join(' ')); i++) await h.page.waitForTimeout(50); };
 const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "sq", n: "Air squat", a: "10", amt: 10 }] }, { warm: false, cool: false })`;
 (async () => {
   // ---------- Conditioning ----------
@@ -32,7 +34,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   check('B2 back from a 10-minute lock: at most one beep and buzz, not one for every part passed', v1 - v0 <= 1, v1 - v0);
   // segments: 10 s ready, then 4 sets of (40 work, 20 rest) x 5 - last rest + 60 s set rest; work seconds in the first 610.75 s
   const want = (() => { let t = 10, w = 0; const end = 610.75; for (let s = 0; s < 4; s++) for (let r = 0; r < 5; r++) { w += Math.max(0, Math.min(t + 40, end) - Math.max(t, 0)) * (t < end ? 1 : 0); t += 40; t += r < 4 ? 20 : s < 3 ? 60 : 0; } return w; })();
-  await click(h, '[data-tt=tend]'); let n0 = h.writes.length; await click(h, '[data-tt=gsave]'); await p.waitForTimeout(800);
+  await click(h, '[data-tt=tend]'); let n0 = h.writes.length; await click(h, '[data-tt=gsave]'); await saved(h, n0);
   const wm = +((h.writes.slice(n0).join(' ').match(/wm\\?":(\d+)/) || [])[1]);
   check('B3 the saved work minutes count only the work parts passed while locked', Math.abs(wm - Math.round(want / 60)) <= 1, { wm, want: Math.round(want / 60) });
   // B4: the clock goes back an hour during an AMRAP: the timer does not add an hour
@@ -47,7 +49,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
     await setv(h, 'tt-rr', rr); await setv(h, 'tt-rx', rx); n0 = h.writes.length; await click(h, '[data-tt=gsave]'); await p.waitForTimeout(500);
     check(`B7 AMRAP result ${rr} rounds + ${rx} reps is not saved, and the form stays`, h.writes.length === n0 && await h.ev('!!$("tt-rr")'), h.writes.slice(n0).join(' ').slice(0, 160));
   }
-  await setv(h, 'tt-rr', '3'); await setv(h, 'tt-rx', '12'); n0 = h.writes.length; await click(h, '[data-tt=gsave]'); await p.waitForTimeout(800);
+  await setv(h, 'tt-rr', '3'); await setv(h, 'tt-rx', '12'); n0 = h.writes.length; await click(h, '[data-tt=gsave]'); await saved(h, n0);
   const am = h.writes.slice(n0).join(' ');
   check('B7 3 rounds + 12 reps is saved as typed', /rounds\\?":3/.test(am) && /reps\\?":12/.test(am), am.slice(0, 300));
   const mins = +((am.match(/Conditioning\\?",(\d+)/) || [])[1]);
@@ -60,7 +62,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   // B9: Log a class: "1:30" is 90 minutes; "-3" rounds is refused
   await click(h, '[data-tt=gclass]'); await setv(h, 'tt-cm', '1:30'); await setv(h, 'tt-cr', '-3'); n0 = h.writes.length; await click(h, '[data-tt=csave]'); await p.waitForTimeout(600);
   check('B9 a class with -3 rounds is not saved', h.writes.length === n0, h.writes.slice(n0).join(' ').slice(0, 200));
-  await setv(h, 'tt-cr', ''); n0 = h.writes.length; await click(h, '[data-tt=csave]'); await p.waitForTimeout(800);
+  await setv(h, 'tt-cr', ''); n0 = h.writes.length; await click(h, '[data-tt=csave]'); await saved(h, n0);
   check('B9 a class of "1:30" is saved as 90 minutes, not 130', /Conditioning\\?",90,/.test(h.writes.slice(n0).join(' ')), h.writes.slice(n0).join(' ').slice(0, 200));
   check('Conditioning: no page errors', !h.errs.length, h.errs.slice(0, 2));
   await h.browser.close();
@@ -73,7 +75,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   const left = await tx(h, '#tttimer [data-big]');
   check('B5 after a reload the AMRAP timer is open again', back === 'amrap', back);
   check('B5 ... and its clock counts the time away (about 1:30 gone of 20:00)', /^18:[2-3]\d$/.test(left), left);
-  await h.page.clock.runFor(20 * 60000); await setv(h, 'tt-rr', '4'); const n1 = h.writes.length; await click(h, '[data-tt=gsave]'); await h.page.waitForTimeout(800);
+  await h.page.clock.runFor(20 * 60000); await setv(h, 'tt-rr', '4'); const n1 = h.writes.length; await click(h, '[data-tt=gsave]'); await saved(h, n1);
   check('B10 a session started at 23:51 and saved after midnight keeps the day it started', /"2026-12-21\\?",\\?"Conditioning/.test(h.writes.slice(n1).join(' ')), h.writes.slice(n1).join(' ').slice(0, 120));
   await h.page.reload(); await h.page.waitForTimeout(1200);
   check('B5 a saved session does not open again after a reload', !(await h.ev('!!$("tttimer") && !$("tttimer").hidden')));
