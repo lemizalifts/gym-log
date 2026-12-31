@@ -23,6 +23,12 @@ const run = async (who, vp) => {
   check(`${who}: the button is free, and the text box is whole, on each of the ${n} steps`, n === 4 && !bad.length, bad);
   check(`${who}: the rest of the page stays covered`, await at(h, vp[0] / 2, 5) === "guide");
   check(`${who}: before the tap the example plan is still there`, await h.ev("planIsTemplate()"));
+  if (who === "PC") {   // with the sessions closed the page is short, and the button is beside the part that step 2 lights
+    await h.page.click("#guide [data-g=skip]"); await h.page.$$eval("#view .pbs", l => l.forEach(d => { d.open = false; }));
+    await h.ev("scrollTo(0,0),1"); await h.page.click("[data-act=guide]"); await h.page.waitForSelector("#guide p"); await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(500);
+    const [lit, row] = await h.page.evaluate(() => [".gspot", "#view .pb1"].map(q => document.querySelector(q).getBoundingClientRect().height));
+    check("PC, sessions closed: step 2 lights the whole row", lit >= row, [lit, row]);
+  }
   await h.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await h.page.waitForTimeout(200);
   const b = await h.page.$eval("[data-act=pbuse]", e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + 4, b.bottom - 4]; });
   if (vp[1] > 400) check(`${who}: after a scroll to the end the whole button is still free`, await at(h, b[0], b[1]) === "use" && await at(h, b[0], b[2]) === "use", b);

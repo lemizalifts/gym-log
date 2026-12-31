@@ -47,7 +47,7 @@ function guideShow() {
   if (!vis(el)) { if (k < steps.length - 1) { G.on.k++; guideShow(); } else guideEnd(); return; }   // the compact header hid it: next step
   // the whole part with the tip under it, else the whole part with the tip over it, else (a tall part on a small phone with
   // a long tip) the top of the part lit and the tip under it, so the two never overlap
-  const u = document.querySelector("#view .pbuse1 .btn"), uT = u && u !== el ? u.getBoundingClientRect().top - 10 : 0, H = uT > th + 120 ? uT : innerHeight, pad = 6, roomB = H - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, H - 8 - top), up = false;
+  const u = document.querySelector("#view .pbuse1 .btn"), uT = u && u !== el ? u.getBoundingClientRect().top - 10 : 0, H = uT > th + 120 ? uT : innerHeight, pad = 6, roomB = H - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
   if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
   Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
   tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, H - th - 8)) + "px";
