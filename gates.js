@@ -53,7 +53,7 @@ function orderOf(app) {
     return !!v && i < rs.findIndex(q => q.plain === x.plain) && !(A.loggedSets(v) && !(A.atMs(v) > A.atMs(p))); };
   const hard = y => A.hardLocal({ ...y, s: y.s.map(z => z.reps !== "" && z.rir === "" ? { ...z, rir: String(A.rirT(y.rir)) } : z) });
   let front = null, lighter = false;   // the lift that is read as if it came first (late); lighter: no 2 reps under the range at the old load
-  function aheadN(x) {
+  function aheadN(x, asked) {   // asked: with the sets that the plan had for the lifts done before it, as the target of that day counted them
     if (x === front) return 0;
     const cx = A.libCred(x.plain) || [], t = A.loggedSets(x) ? A.atMs(x) : 0; if (!cx.some(c => c >= 1) || t == null) return null;
     const rs = A.dayRows(x.week, x.day), i = rs.indexOf(x), sum = cx.map(() => 0);
@@ -62,7 +62,7 @@ function orderOf(app) {
       const cy = A.libCred(y.plain) || [], on = cx.map((c, m) => c * (cy[m] || 0)); if (!on.some(c => c >= 0.5)) continue;
       const d = A.loggedSets(y), u = A.atMs(y); let n = 0;
       // a stamp is the start of a lift, in whole minutes: the same minute says nothing, and in a superset only the sets that fit in the time between count (1 in 90 s)
-      if (t) { if (d && (u == null || u === t)) return null; if (d && u < t && t - u < 432e5) n = Math.min(hard(y), Math.ceil((t - u) / 9e4)); }
+      if (t) { if (d && (u == null || u === t)) return null; if (d && u < t && t - u < 432e5) n = asked && A.rirT(y.rir) <= 3 ? Math.max(d, y.sets) : Math.min(hard(y), Math.ceil((t - u) / 9e4)); }
       else n = (d && hard(y)) + (k < i && A.rirT(y.rir) <= 3 && (d || !passed(x, y)) ? Math.max(0, y.sets - d) : 0);
       on.forEach((c, m) => { if (c >= 0.5) sum[m] += c * n; });
     }
@@ -74,16 +74,18 @@ function orderOf(app) {
   const set = (y, k) => { const z = y.s[k]; return z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null; };
   const first = y => { const z = y.s[0]; return z && !z.v && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, A.rirT(y.rir)) } : null; };
   /* placer(x)(y) = the past session y as it would be in the place that the lift x has today, so the coach judges a session by its place. A place that is
-     not known changes nothing. Whole reps (_r), as in a real log. z.reps never goes down: a load that went up then did not fail.
+     not known changes nothing. Whole reps (_r), as in a real log. A later set gets less back, as in drop. z.reps never goes down: a load that went up then did not fail.
      Push takes 1 rep in reserve less, which is 2.6% of strength. Where the plan has none left to take, a later place takes 2.5 points less off, never under 0.
      So Careful, Standard and Push stay 2 to 3% apart, and the difference never counts twice. */
   function placer(x) {
     const n = aheadN(x), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, LOSS * m);
     const max = y => A.holdOn() || /\bP\d/.test(y.flag) || A.techOf(y.flag).length > 0;
-    const P = y => { const m = n == null || y === x ? null : then(y); if (m == null) return y;
+    // a session with fewer sets before it than its plan had: its target was for the plan, so for the same plan today it takes nothing more off
+    const at = y => { const m = then(y); return m == null || m >= n ? m : Math.max(m, Math.min(n, aheadN(y, 1))); };
+    const P = y => { const m = n == null || y === x ? null : at(y); if (m == null) return y;
       let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, pain or bad form: never more than last time
-      return { ...y, s: y.s.map(z => { const r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * f - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
-    return Object.assign(P, { n, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
+      return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
+    return Object.assign(P, { n, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : at(y)) || 0) });
   }
   // the answer in its place: at most 2 reps over the reps really done last time (Kyle, 25 Dec), and the reason with the place in it
   function place(x, co) {
@@ -132,15 +134,15 @@ function orderOf(app) {
   }
   /* Kyle, 31 Dec: a lower target is for that place only. Load steps and whole reps round it down, so without this a lifter who only meets each target
      slides down when the lift changes place. The start is the strongest session (set 1, place taken into account) in today's place or an earlier one, if in each session after it the
-     lift came later and set 1 gave what that place asks: no more than 1 rep off, or the top of the range, at the same load or one that the place and
+     target was for a later place (planned sets count here, also when he skipped one) and set 1 gave what that place asks: no more than 1 rep off, or the top of the range, at the same load or one that the place and
      one step explain. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
     for (let k = 0; k < ss.length && k < 8 && N[k] != null && !odd(ss[k]); k++) {
-      const y = ss[k], z = first(y), B = c(y).B || 0; if (!z) break;
-      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y); S.push({ e, f, w: e * (30 + z.r), top: +y.s[0].reps >= A.range(y.reps)[1], step: A.stepFor(x, z.w) });
+      const y = ss[k], z = first(y), B = c(y).B || 0, m = aheadN(y, 1); if (!z) break;
+      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, w: e * (30 + z.r), a: 1 - Math.min(TOP, LOSS * m), m, lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || N[j] > N[k] && q.e <= o.e && q.e >= o.e * q.f / o.f - o.step && q.w - o.w * q.f / o.f <= q.e && (q.w - o.w * q.f / o.f > -q.e || q.top)) && o.w / o.f > S[best].w / S[best].f) best = k;
+      if (S.every((q, j) => j === k || q.m > N[k] && q.e <= o.e && q.e >= o.e * q.a / o.f - o.step && q.w - o.w * q.a / o.f <= q.e && (q.w - o.w * q.a / o.f > -q.e || q.top && q.e < o.e && o.w * q.a / o.f <= o.e * q.lo)) && o.w / o.f > S[best].w / S[best].f) best = k;
     }
     return best;
   }

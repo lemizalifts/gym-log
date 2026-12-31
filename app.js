@@ -3315,7 +3315,7 @@ function coach0(x, raw) {
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
-  if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
+  if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(bigStep ? 30 : hi, r1)), t, why: "Hold · last time looks like an off day" };
   if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); const n = Math.max(lo, Math.min(hi, repsAt(Lw))); if (h6) return { load: Lw, reps: step2(n), asks: n, t, why: "Hold the load · " + h6, r6: true }; }
   // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
   // growth is about the same from ~30 to 85% 1RM when sets end near failure, with up to ~30 reps. So reps go up to 30 at RIR 0-1;
