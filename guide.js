@@ -2,7 +2,7 @@
    The u18() line stays beside it: an older saved guides.json has no third value.
    The "?" page guides: the lit part and the text box, step by step. app.js (guideLoad) loads this file and guides.json when a
    guide opens, so app.js stays inside its size budget. app.js keeps guideKey, guideAuto and the list of seen guides. */
-window.GN_GUIDE_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_GUIDE_V = "1.394.12";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_GUIDE = G => {
 const { can, $, ls, u18, calmMode, tapWord, guideUp } = G;
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
@@ -34,7 +34,7 @@ function guideShow() {
   g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
   g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
   g.classList.toggle("nospot", !q); const th = tip.offsetHeight || 150;
-  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); return; }
+  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); guideHole(); return; }
   const el0 = steps[k][0], el = el0.matches("details") && el0.querySelector("summary") || el0, tb = $("top");
   // Kyle 21 Dec (Feedback row 2): a tall part (an exercise card) was centred, so its top went under the sticky header and
   // the light covered the whole screen. Now the part's top sits just under the header, the light stops where the tip starts.
@@ -47,17 +47,27 @@ function guideShow() {
   if (!vis(el)) { if (k < steps.length - 1) { G.on.k++; guideShow(); } else guideEnd(); return; }   // the compact header hid it: next step
   // the whole part with the tip under it, else the whole part with the tip over it, else (a tall part on a small phone with
   // a long tip) the top of the part lit and the tip under it, so the two never overlap
-  const pad = 6, roomB = innerHeight - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
+  const u = document.querySelector("#view .pbuse1 .btn"), uT = u && u !== el ? u.getBoundingClientRect().top - 10 : 0, H = uT > th + 120 ? uT : innerHeight, pad = 6, roomB = H - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
   if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
   Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
-  tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
-  g.querySelector("[data-g=next]").focus({ preventScroll: true });
+  tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, H - th - 8)) + "px";
+  g.querySelector("[data-g=next]").focus({ preventScroll: true }); guideHole();
 }
+// "Use this plan" stays bright and works while the guide is open: new people tap it first. Not where the text box needs the place.
+function guideHole() {
+  const { g, steps, k } = G.on, u = document.querySelector("#view .pbuse1 .btn"), tip = g.querySelector(".gtip"); if (!u) { g.style.clipPath = ""; return; }
+  const b = u.getBoundingClientRect(), r = parseFloat(getComputedStyle(u).borderRadius) || 0, a = (x, y) => `a${r} ${r} 0 0 1 ${x * r} ${y * r}`, up = b.top - tip.offsetHeight - 24;
+  if (steps[k][0] === u) g.querySelector(".gspot").style.top = b.top - 6 + "px";   // a scroll to the end moves the button up
+  if (tip.getBoundingClientRect().bottom > b.top - 18 && up >= 8) tip.style.top = up + "px";
+  g.style.clipPath = tip.getBoundingClientRect().bottom < b.top ? `path(evenodd,"M0 0H${innerWidth}V${innerHeight}H0ZM${b.left + r} ${b.top}H${b.right - r}${a(1, 1)}V${b.bottom - r}${a(-1, 1)}H${b.left + r}${a(-1, -1)}V${b.top + r}${a(1, -1)}Z")` : "";
+}
+addEventListener("click", ev => { if (G.on && ev.target.closest?.("#view .pbuse1 .btn")) guideEnd(); }, true);
 // closes a line the guide opened, also after a redraw; the event at once, because a page change drops the browser's own late one and the line would stay open
 function guideShut(d) { if (d && !d.isConnected) d = document.querySelector(`#view .stl[data-plo="${d.dataset.plo}"]`); if (d) { d.open = false; d.dispatchEvent(new Event("toggle")); } }
 function guideEnd() { if (!G.on) return; const { g, line, tools } = G.on; g.remove(); G.on = null;
   guideShut(line); if (tools) document.querySelector("#deck .tfoot [data-a=tools][aria-expanded=true]")?.click(); }   // what the guide opened closes again
 addEventListener("keydown", ev => { if (G.on && ev.key === "Escape") guideEnd(); });
 addEventListener("resize", () => { if (G.on) guideShow(); });
+addEventListener("scroll", () => { if (G.on) guideHole(); }, { passive: true });   // at the end of the page the button moves up
 return { start: guideStart, end: guideEnd };
 };
