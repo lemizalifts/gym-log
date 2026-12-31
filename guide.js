@@ -34,7 +34,7 @@ function guideShow() {
   g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
   g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
   g.classList.toggle("nospot", !q); const th = tip.offsetHeight || 150;
-  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); return; }
+  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); guideHole(); return; }
   const el0 = steps[k][0], el = el0.matches("details") && el0.querySelector("summary") || el0, tb = $("top");
   // Kyle 21 Dec (Feedback row 2): a tall part (an exercise card) was centred, so its top went under the sticky header and
   // the light covered the whole screen. Now the part's top sits just under the header, the light stops where the tip starts.
@@ -51,8 +51,14 @@ function guideShow() {
   if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
   Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
   tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
-  g.querySelector("[data-g=next]").focus({ preventScroll: true });
+  g.querySelector("[data-g=next]").focus({ preventScroll: true }); guideHole();
 }
+// "Use this plan" stays bright and works while the guide is open: new people tap it first. Not where the text box needs the place.
+function guideHole() {
+  const { g } = G.on, u = document.querySelector("#view .pbuse1 .btn"), b = u && u.getBoundingClientRect(), r = u && parseFloat(getComputedStyle(u).borderRadius) || 0, a = (x, y) => `a${r} ${r} 0 0 1 ${x * r} ${y * r}`;
+  g.style.clipPath = b && g.querySelector(".gtip").getBoundingClientRect().bottom < b.top ? `path(evenodd,"M0 0H${innerWidth}V${innerHeight}H0ZM${b.left + r} ${b.top}H${b.right - r}${a(1, 1)}V${b.bottom - r}${a(-1, 1)}H${b.left + r}${a(-1, -1)}V${b.top + r}${a(1, -1)}Z")` : "";
+}
+addEventListener("click", ev => { if (G.on && ev.target.closest?.("#view .pbuse1 .btn")) guideEnd(); }, true);
 // closes a line the guide opened, also after a redraw; the event at once, because a page change drops the browser's own late one and the line would stay open
 function guideShut(d) { if (d && !d.isConnected) d = document.querySelector(`#view .stl[data-plo="${d.dataset.plo}"]`); if (d) { d.open = false; d.dispatchEvent(new Event("toggle")); } }
 function guideEnd() { if (!G.on) return; const { g, line, tools } = G.on; g.remove(); G.on = null;
