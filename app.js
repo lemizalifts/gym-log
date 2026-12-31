@@ -349,7 +349,7 @@ const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; c
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
 // cp: a write to a copied row of a Return week (FR7): a row at the end of the Log that has a Prog idx, which a lift added by hand never has
 const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: start && isoOf(start), bn: lastBn(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -376,6 +376,7 @@ let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is a
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
 const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return q.add ? ptApi.addPlace(q, queue, () => { rowsMoved = true; qKeep(); }) : ptApi.awPlace(q, skip); };
+const stNow = () => parseDay(tgt("Week 1 start")) ? isoOf(start) : "";   // no mark when this phone cannot read the date: digest() then takes a fixed one
 const lastBn = () => Math.max((settings.lastBlock?.sid || settings.sheetId) === settings.sheetId && settings.lastBlock?.n || 0, ...((D && D.hist) || []).map(b => b.n));   // the last ended block that this phone knows
 const blkDone = n => settings.lastBlock?.n >= n && settings.lastBlock.sid === settings.sheetId;   // this phone knows that block n of this sheet ended
 // true = the "Block n Log" tab is a copy of the block that still runs (a new block that stopped halfway): most of its logged rows are in the Log (without G, a date that the sheet works out; with "Done at", because a plan can start again with the same sets)
@@ -4765,7 +4766,7 @@ async function mergeRemote(x) {
   if (!navigator.onLine || !token() || rowWaiting(x.r)) return false;
   const base = (D.log[x.r - 5] || []).slice(), tr = tgtRow("Week 1 start") || 1;
   let rv, lv, kv, xv, tv; try { [rv, lv, kv, xv, tv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`, `Log!A${x.r}:C${x.r}`, `Log!AI${x.r}:AU${x.r}`, `Targets!A${tr}:B${tr}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
-  { const [l, w] = (tv || [])[0] || [], d = String(l || "").startsWith("Week 1 start") && (parseDay(w) || parseDayText(w)); if (d && start && isoOf(d) === isoOf(start)) { blkSt = isoOf(start); blkAt = performance.now(); } }   // the same block: the send needs no read of its own for that
+  { const [l, w] = (tv || [])[0] || [], d = String(l || "").startsWith("Week 1 start") && parseDay(w); if (d) { blkSt = isoOf(d) === stNow() ? stNow() : ""; blkAt = performance.now(); } }   // the same block: the send needs no read of its own for that. Another start: the send looks again
   if (kv && keyJoin(kv[0]) !== keyJoin(base.slice(0, 3))) return false;   // SH1: the row holds another lift now (sorted tab); the queue finds this lift's row
   const R = (rv || [])[0] || [], L = (lv || [])[0] || [], X = (xv || [])[0] || [], xs = c => String(X[c] || "").split(",");   // AI:AU: split, partials, side reps, set variants (STR)
   const v = D.log[x.r - 5] || []; while (v.length < 48) v.push("");
@@ -4802,7 +4803,7 @@ function rowNow(x, o) {
 }
 async function writeLog(x, kind) {
   { const d = ls.get("gl.tdraft", null); if (d && d.h && !PRACTICE && !CV()) { d.h.forEach(e => { const z = stopHeld.get(e.id); if (x.s.includes(z)) e.z = z; }); ls.set("gl.tdraft", d); } }   // partials or RIR changed after the tick
-  const o = saving.get(x) || { n: 0, st: start ? isoOf(start) : "" }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
+  const o = saving.get(x) || { n: 0, st: stNow() }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
 async function writeLog1(x, kind) {
@@ -9354,9 +9355,9 @@ function saveTapeLocal() {
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
     const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), cm = t => tapeCm(String(t ?? "").replace(/\s*cm$/i, ""));
     while (v.length < 8) v.push(""); row.querySelector(".err")?.remove();
-    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]);   // #366: numbers only (cm); a typo keeps the saved reading
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]); if (i.value === i.defaultValue) return o != null ? String(o) : String(v[3 + k] ?? "").trim();   // #366: numbers only (cm); a typo keeps the saved reading
       if (t && n == null) { bad = true; flash(row, `"${t.slice(0, 20)}" is not a reading. Type cm from 1 to 300, like 35.5.${o != null ? " The saved " + fmtKg(o) + " is kept." : ""}`); i.value = o ?? ""; }   // Progress hunt U1/U2: it was dropped without a word
-      return n != null ? String(n) : t && o != null ? String(o) : ""; });
+      i.defaultValue = i.value; return n != null ? String(n) : t && o != null ? String(o) : ""; });   // a box that nobody changed is not saved: the sheet can hold a new block since it was drawn
     const put = vals.map((t, k) => { const raw = String(v[3 + k] ?? "").trim(), o = cm(raw); return t === (o != null ? String(o) : raw) ? null : t; }); if (put.every(t => t === null)) return;   // SH11: null = Google leaves the cell as it is, so a reading typed on another phone stays ("90,0" is still 90)
     if (!v[1] && vals.some(Boolean)) { v[1] = iso; data.push({ range: `Tape!B${r}`, values: [[iso]] }); }
     data.push({ range: `Tape!D${r}:F${r}`, values: [put] });   // #366: C holds the site name

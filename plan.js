@@ -872,7 +872,7 @@ function pbClick(ev) {
    Order, so that nothing is lost when a step fails:
    1. read and check the "Next block" tab, and make sure nothing waits in the write queue
    2. archive: copy Log, Program, Daily, Weekly Review and Tape to tabs "Block N ..." as plain values (one request, all or nothing)
-   3. compare the archived Log and Tape with the live ones; stop when they differ
+   3. compare each of the five copies with its live tab, just before the write; stop when they differ
    4. one write: empty the logged cells, put the new plan in, set the new week 1 start
    A second press after a failed step 4 finds the archive that matches the live Log and does not make it again.
    The best set of each lift is kept in settings.lastBlock, so the first card of the new block shows "Last block: ...". */
@@ -989,7 +989,7 @@ const nbSame = (a, b, skip = i => i >= 20 && i <= 22) => { const f = v => JSON.s
 // what a new block empties, and the columns of it that the sheet works out
 const NB_CMP = { Log: ["A5:AV700"], Program: ["A5:AM45", () => false], Daily: ["A6:BP177", i => i < 6 || i === 9 || i === 30 || i === 37 || i > 57 && i < 62], "Weekly Review": ["A7:BU31", i => ![54, 59, 64, 66, 67].includes(i)], Tape: ["A5:H200", i => i > 5] };
 async function nbDiff(n) {   // the tab whose copy in "Block n" is not the same as the live tab
-  const v = await getRanges(NB_ARCH.flatMap(t => [`'${t}'!${NB_CMP[t][0]}`, `'Block ${n} ${t}'!${NB_CMP[t][0]}`]));
+  const v = await getRanges(NB_ARCH.flatMap(t => [`'${t}'!${NB_CMP[t][0]}`, `'Block ${n} ${t}'!${NB_CMP[t][0]}`]), 20000);
   return NB_ARCH.find((t, k) => !nbSame(v[2 * k], v[2 * k + 1], NB_CMP[t][1]));
 }
 async function nbCheck() {
@@ -1055,8 +1055,8 @@ async function nbGo() {
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     const wdays = settings.wdaysNext || null, setDays = () => { if (wdays) { settings.wdays = wdays; settings.days = wdays.length; } };   // #305: days picked in an Intro replay mid-block
-    const as = () => { const D = G_.D, t = D.targets[tr - 1], k = [D.prog, t[1], settings.wdays, settings.days];
-      back = () => { [D.prog, t[1], settings.wdays, settings.days] = k; back = null; digest(); nb.as = 0; };
+    const as = () => { const D = G_.D, t = D.targets[tr - 1], k = [D.prog, t[1]], days = { wdays: settings.wdays, days: settings.days };
+      back = () => { [D.prog, t[1]] = k; for (const x in days) if (days[x] === undefined) delete settings[x]; else settings[x] = days[x]; back = null; digest(); nb.as = 0; };
       nb.as = 1; setDays(); t[1] = nb.date; D.prog = []; digest(); return back; };
     pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, bw: [bwNow(), num(tgt("Start bodyweight"))], pd: plan.weeks[0].sessions.length, wdays };
     ls.set("gl.nbPending", pend);

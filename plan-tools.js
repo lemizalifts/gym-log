@@ -424,11 +424,11 @@ window.GN_PT = G => {
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
      or one that began on st (its Daily tab begins 4 days before). A holiday pause is not parked: awPlace drops it with its settings (end = its block ended).
-     Dates are read as numbers: their shown form depends on the sheet's language.
+     The Daily dates are read as numbers: their shown form depends on the sheet's language. The start is read as digest() reads it, so that a shown form that the app misreads is not another start.
      true = parked, false = the sheet still has st, null = it has another start, but nothing here is for an ended block. */
   async function oldBlock(queue, st) {
     const day = v => G.parseDay(v) || G.parseDayText(v), raw = async r => ((await G.api("GET", `/values:batchGet?ranges=${encodeURIComponent(r)}&valueRenderOption=UNFORMATTED_VALUE`, null, 20000)).valueRanges || [])[0]?.values || [];
-    const tg = await raw("Targets!A1:B24"), w1 = tg.findIndex(v => String((v || [])[0] || "").startsWith("Week 1 start")), now = day((tg[w1] || [])[1]); if (!now || G.isoDay(now) === st) return false;
+    const [tg = []] = await G.getRanges(["Targets!A1:B24"], 20000).catch(e => { if (e?.status !== 400) throw e; return []; }), w1 = tg.findIndex(v => String((v || [])[0] || "").startsWith("Week 1 start")), now = G.parseDay((tg[w1] || [])[1]); if (!now || G.isoDay(now) === st) return false;
     const n0 = Math.max(0, ...((await G.api("GET", "?fields=sheets.properties(title)", null, 20000)).sheets || []).map(z => +(/^Block (\d+) Log$/.exec(z.properties.title) || [])[1] || 0)); if (!n0) return false;
     const from = async n => { const d = day(((await raw(`'Block ${n} Daily'!A6:A6`).catch(e => { if (e?.status !== 400) throw e; return []; }))[0] || [])[0]); return d && G.isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)); };
     let n1 = n0, at = await from(n0), runs = at === G.isoDay(now); if (!runs) { const [live, old] = await G.getRanges(["Log!A5:AV700", `'Block ${n0} Log'!A5:AV700`], 20000); runs = G.blkRuns(live, old, n0); }
