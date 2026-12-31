@@ -109,14 +109,14 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   await h.ev('settings.ttIron.set = 1; render()'); await h.page.waitForTimeout(200);
   ir = await ironSave(() => setv(h, 'tt-rd', '2027-03-14'));
   check('H1 a race date 12 weeks ahead is saved', /"d":"2027-03-14"/.test(ir) && /"set":1/.test(ir), ir);
-  const runTry = async (km, t, kind = 'Time trial') => { await click(h, '[data-tt=rlog]'); await h.page.waitForTimeout(150); await setv(h, 'tt-rk', km); await setv(h, 'tt-rt', t);
-    await h.page.evaluate(k => document.querySelector(`[data-tt-ch=rkind] [data-v="${k}"]`).click(), kind); const n = h.writes.length; await click(h, '[data-tt=rsave]'); await h.page.waitForTimeout(700); return h.writes.slice(n).join(' '); };
+  const runTry = async (km, t, kind = 'Time trial', saves) => { await click(h, '[data-tt=rlog]'); await h.page.waitForTimeout(150); await setv(h, 'tt-rk', km); await setv(h, 'tt-rt', t);
+    await h.page.evaluate(k => document.querySelector(`[data-tt-ch=rkind] [data-v="${k}"]`).click(), kind); const n = h.writes.length; await click(h, '[data-tt=rsave]'); await (saves ? saved(h, n) : h.page.waitForTimeout(700)); return h.writes.slice(n).join(' '); };
   check('H2 5 km in 0:01 is not saved (a pace of 0:00 per km)', !(await runTry('5', '0:01')), '');
   check('H2 a time of "1:2:3:4" is not saved', !(await runTry('5', '1:2:3:4')), '');
   check('H2 a time typed "25.30" is not saved as 25.3 minutes', !(await runTry('5', '25.30', 'Easy')), '');
   check('H2 a distance of "I ran about 5k, maybe 6" is not saved as 5.6 km', !(await runTry('I ran about 5k, maybe 6', '30:00', 'Easy')), '');
   check('H2 ... and the form says what to type', /distance in km/.test(await tx(h, '#tt-rmsg')), await tx(h, '#tt-rmsg'));
-  const ok = await runTry('5,5', '27:30', 'Easy');
+  const ok = await runTry('5,5', '27:30', 'Easy', true);
   check('H2 "5,5" km in 27:30 is saved as 5.5 km', /km\\?":5.5,/.test(ok), ok.slice(0, 260));
   check('H2 the prediction is not 0:02 after the refused runs', (await h.ev('Math.round((ttApi.predict() || {}).s)')) > 1500, await h.ev('Math.round((ttApi.predict() || {}).s)'));
   check('Hybrid: no page errors', !h.errs.length, h.errs.slice(0, 2));
