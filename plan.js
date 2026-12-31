@@ -261,7 +261,9 @@ async function savePlanEditor() {   // T22: a "+1 set" shortcut logs nothing whi
   G_.planSaving = true; try { await savePlan0(); } finally { G_.planSaving = false; if (G_.quickHeld) { G_.quickHeld = false; quickMsg("Your plan was saving, so the shortcut did not log a set. Use the shortcut again."); } }
 }
 // a new sheet's Library takes its credits from the plan rows by name (a formula): a lift that leaves the plan would lose them, so there they become numbers
-async function libFml() { try { return (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) { return []; } }
+async function libFml() {
+  await freshRows("Library", LIB0, LIBN, "AL");   // rows and credits that another phone changed since this copy was read
+  try { return (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) { return []; } }
 const libKept = (fml, stay) => (G_.D.lib || []).flatMap((v, i) => { const c = libCredOf(v); return v && v[0] && /^=/.test(String((fml[i] || [])[0])) && c.some(Boolean) && !stay.has(v[0].toLowerCase()) ? [libCredRanges(LIB0 + i, c)[0]] : []; });
 async function savePlan0() {
   const t0 = Date.now();
@@ -351,7 +353,6 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (G_.queue.length && (!(await flush()) || G_.queue.length)) throw { code: "plan", msg: `${G_.queue.length} change${G_.queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
-  await freshRows("Library", LIB0, LIBN, "AL");   // rows and credits that another phone changed since this copy was read
   const fml = await libFml();
   if (!opt.last) {   // a set logged since this copy was read, on another phone or here: its row would get another lift. There is no wait from here to the write
     const [live] = await getRanges(["Log!A5:R700"], 20000);
