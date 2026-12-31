@@ -411,10 +411,11 @@ window.GN_PT = G => {
       if (J(s) === J(b)) return awIn(q);   // it landed and its answer was lost, or another phone made the same change
       G.setStamp(); G.setMerge(sv); if (J(settings.away) !== J(b) || J(s) !== J(a)) { awBack(q, sv); return false; }   // another phone set or removed a pause after this one
     }
+    if (q.aw.end) { awBack(q, sv); return false; }   // the rows are of another block, also when they look the same
     const send = () => { if (sv) { const r = G.setRows(sv); q.data = q.data.filter(w => !/^'App settings'/.test(w.range)).concat(sv.length ? r.slice(1) : r); } return true; };
     const row = r => (v || [])[r - 5] || [], is = (r, k) => kStr(row(r)) === m[r][k];
     if (ids.every(r => is(r, 1))) return skip && !sv ? awIn(q) : send();
-    if (ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) { if (!skip && !q.aw.end) return send(); awBack(q, sv, true); return false; }
+    if (ids.every(r => is(r, 0) && ![8, 10, 12, 14, 16].some(c => String(row(r)[c] ?? "") !== ""))) { if (!skip) return send(); awBack(q, sv, true); return false; }
     // every row is in its new week: the write landed and its answer was lost, then a lift got another name. The settings are right, so only the wait ends
     if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
     awBack(q, sv); return false;
@@ -493,7 +494,7 @@ window.GN_PT = G => {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
     for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
     dlMarks(); save(); G.digest();
-    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
+    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = q.aw.end ? "block" : "aw"; n.innerHTML = q.aw.end ? `<div class="msg warn"><b>Your sheet has a new block.</b> The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is. <button type="button" data-act="quickok">OK</button></div>` : `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
   }
   // the Log's Sets cells as typed: a formula (template sheet) or a number
   const awFx = async () => (((await G.api("GET", "/values:batchGet?ranges=" + encodeURIComponent(`Log!D5:D${G.ADD0 - 1}`) + "&valueRenderOption=FORMULA")).valueRanges || [])[0] || {}).values || [];
