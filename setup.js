@@ -28,7 +28,7 @@ function showOnboarding() {
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.classList.remove("obpc");
   if (!obpOn() || G_.obpFail) delete G_.ob.pc;   // a draft from the PC setup, reopened on a phone or a narrow window: the phone setup owns the buttons
-  if (obpOn() && !G_.obpFail) { obpLoad().then(okPc => { if (!G_.ob) return; if (okPc) { G_.obpApi.obpStart(el); requestAnimationFrame(() => el.classList.add("on")); } else { G_.obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
+  if (obpOn() && !G_.obpFail) { obpLoad().then(okPc => { if (!G_.ob) return; if (okPc) { G_.obpApi.obpStart(el, obPicked); requestAnimationFrame(() => el.classList.add("on")); } else { G_.obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
   el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
     <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
@@ -145,6 +145,9 @@ function obStarts() {
   const out = [], t = today0(); for (let d = 0; d < 21 && out.length < 5; d++) { const x = addD(t, d); if (G_.ob.wdays.includes((x.getDay() + 6) % 7)) out.push(x); }
   return out;
 }
+// a tap on a number switches days on: say which, or people "pick" them again and switch them off. "" once a day is their own choice
+const obPicked = () => { const d = G_.ob.wdays.map(n => WDN3[n]); return G_.ob.picked ? `We picked ${d.length > 1 ? d.slice(0, -1).join(", ") + " and " : ""}${d[d.length - 1]}. ` : ""; };
+const obDaysTxt = () => obPicked() ? obPicked() + "Tap a day to change it." : "Then tap the days you can train.";
 const obSchedTxt = () => { const n = G_.ob.wdays.length; if (!n) return "Tap your days"; const h = n * (G_.ob.mins || 0) / 60; return `<b>${n}</b> day${n > 1 ? "s" : ""}${G_.ob.mins ? ` · <b>${h % 1 ? h.toFixed(1) : h}</b> h a week` : ""}`; };
 const obNameSize = i => { i.style.fontSize = Math.max(18, Math.min(32, Math.round(32 * 13 / Math.max(13, i.value.length)))) + "px"; };
 const obRankRows = () => G_.ob.prio.map((m, n) => `${n === 3 ? '<li class="obcut" aria-hidden="true"><span>The rest</span></li>' : ""}<li class="obrk ${n < 3 ? "top" : ""}" data-m="${m}"><em>${n + 1}</em><b>${m}</b><button type="button" class="rh" aria-label="Move ${m}. Use the arrow keys" data-rh="${m}"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button></li>`).join("");
@@ -229,7 +232,7 @@ function obPage() {
     ${st(2, `<div class="oblist obstairs" data-obexp="1"><b class="obhop" aria-hidden="true" style="--at:${Math.max(0, OB_EXP.findIndex(e => e[0] === G_.ob.exp))}" ${G_.ob.exp ? "" : "hidden"}></b>${OB_EXP.map(([v, l, , d], n) => `<button type="button" style="--n:${n}" class="obopt two ${G_.ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Count only the days you can train every week.</p>`)}
     ${st(2, `<div class="obnums n7" data-obn="days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="${G_.ob.wdays.length === d ? "on" : ""}" data-v="${d}"><b>${d}</b></button>`).join("")}</div>
-      <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${G_.ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${G_.ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
+      <p class="obnote left" id="obDays">${obDaysTxt()}</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${G_.ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${G_.ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
     ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${G_.ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
   if (k === "split") {
     const recs = splitRecs(G_.ob.age < AGE_ADULT ? "start" : G_.ob.exp, G_.ob.wdays.length, G_.ob.mins, G_.ob.prio);
@@ -498,10 +501,10 @@ function obClick(b) {
     b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); obHop(b.parentElement); setTimeout(() => G_.ob && G_.ob.step === at && obGo(1), key === "exp" && !G_.reduceMotion ? 520 : 280); return; }
   const syncDays = () => { const n = G_.ob.wdays.length; G_.ob.days = n; $("onboard").querySelectorAll("[data-obn=days] button").forEach(q => q.classList.toggle("on", +q.dataset.v === n));
     $("onboard").querySelectorAll("[data-obwd] button").forEach(q => { const on = G_.ob.wdays.includes(+q.dataset.v); q.classList.toggle("on", on); q.setAttribute("aria-pressed", String(on)); });
-    const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); G_.ob.start = ""; obFoot(); };
-  if (b.closest("[data-obwd]")) { const d = +b.dataset.v, k = G_.ob.wdays.indexOf(d); k >= 0 ? G_.ob.wdays.splice(k, 1) : G_.ob.wdays.push(d); G_.ob.wdays.sort((x, y) => x - y); haptic("tap"); return syncDays(); }
+    $("obDays").textContent = obDaysTxt(); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); G_.ob.start = ""; obFoot(); };
+  if (b.closest("[data-obwd]")) { const d = +b.dataset.v, k = G_.ob.wdays.indexOf(d); k >= 0 ? G_.ob.wdays.splice(k, 1) : G_.ob.wdays.push(d); G_.ob.wdays.sort((x, y) => x - y); G_.ob.picked = false; haptic("tap"); return syncDays(); }
   const nb = b.closest("[data-obn]"); if (nb) { haptic("tap");
-    if (nb.dataset.obn === "days") { G_.ob.wdays = (SPLIT_DAYS[+b.dataset.v] || []).slice(); pop(); return syncDays(); }
+    if (nb.dataset.obn === "days") { G_.ob.wdays = (SPLIT_DAYS[+b.dataset.v] || []).slice(); G_.ob.picked = true; pop(); return syncDays(); }
     G_.ob[nb.dataset.obn] = +b.dataset.v; nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); obFoot(); return; }
   if (b.closest("[data-obhurt]")) { G_.ob.hurt = b.dataset.v; if (b.dataset.v !== "yes") G_.ob.sore = []; haptic("tap"); return obShow(true); }
   if (b.closest("[data-obsore]")) { const v = b.dataset.v, on = !G_.ob.sore.includes(v); G_.ob.sore = on ? [...G_.ob.sore, v] : G_.ob.sore.filter(x => x !== v); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); haptic("tap"); return obFoot(); }
