@@ -372,7 +372,7 @@ window.GN_PT = G => {
   }
   const dlMarks = () => new Set(Object.values(settings.deloadAt || {})).forEach(t => G.marksWrite(dN(t) + 4));   // the day mark in the sheet names the week too
   // the settings that name a week go with it. Each one as { week: value }
-  const WKS = ["deloadW", "deloadAt", "deloadBase", "days"], wkDay = k => (/^days_w(\d+)$/.exec(k) || [])[1];
+  const WKS = ["deloadW", "deloadAt", "deloadBase", "days"], WKK = /^(deload(W|At|Base)|days_w\d+)$/, wkDay = k => (/^days_w(\d+)$/.exec(k) || [])[1];
   const wkGet = g => g === "days" ? Object.fromEntries(Object.keys(settings).filter(k => wkDay(k) && settings[k]).map(k => [wkDay(k), settings[k]])) : g === "deloadW" ? Object.fromEntries((settings[g] || []).map(w => [w, 1])) : settings[g] || {};
   const wkPut = (g, o) => { if (g === "deloadW") settings[g] = Object.keys(o).map(Number).sort((a, b) => a - b); else if (g !== "days") settings[g] = o; else { for (const k in wkGet(g)) if (!o[k]) settings["days_w" + k] = ""; for (const k in o) settings["days_w" + k] = o[k]; } };
   // the weeks of g in L move by sh. A week that is there already keeps its own value
@@ -402,10 +402,12 @@ window.GN_PT = G => {
   }
   // true = send it. Another phone can log a set in these rows, or change them, while the write waits for a signal: then its rows win, and the settings go back
   // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
-  async function awPlace(q, skip) {
-    const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300"; let v, sv;
-    try { [v, sv] = await G.getRanges(G.setOn() ? [LR, SR] : [LR], 20000); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v] = await G.getRanges([LR], 20000); sv = 0; }   // 400: no settings tab yet
+  async function awPlace(q, skip, queue) {
+    const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300", TR = "Targets!A1:B24"; let v, sv, tg;
+    try { [v, tg, sv] = await G.getRanges(G.setOn() ? [LR, TR, SR] : [LR, TR], 20000); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v, tg] = await G.getRanges([LR, TR], 20000); sv = 0; }   // 400: no settings tab yet
     if (!v || G.setOn() && sv === undefined) throw { code: "offline" };   // an answer with no ranges in it says nothing
+    // a new block can start between the look at the block and this read: the start that came with these rows tells it
+    const w1 = G.parseDay(((tg || []).find(v => String((v || [])[0] || "").startsWith("Week 1 start")) || [])[1]); if (q.st && !q.aw.end && w1 && G.isoDay(w1) !== q.st) await oldBlock(queue, q.st);
     if (sv) {   // the rows and the pause itself go in one write, so another phone never sees one without the other
       const J = x => JSON.stringify(x || []), [, a, b] = st.find(x => x[0] === "away"), s = shSet(sv, "away");
       if (J(s) === J(b)) return awIn(q);   // it landed and its answer was lost, or another phone made the same change
@@ -420,10 +422,13 @@ window.GN_PT = G => {
     if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
     awBack(q, sv); return false;
   }
+  // two changes of the last block can stop one after the other: the banner keeps what it said about the first
+  const blkSay = m => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"), was = b.dataset.kind === "block" && b.querySelector("span")?.innerHTML;
+    b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> <span>${was ? was + " " : ""}${m}</span> <button type="button" data-act="quickok">OK</button></div>`; }), 0);
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
-     or one that began on st (its Daily tab begins 4 days before). A holiday pause is not parked: awPlace drops it with its settings (end = its block ended).
+     or one that began on st (its Daily tab begins 4 days before). A holiday pause is not parked: awPlace drops it with its settings (end = the number of the last block that ended).
      The Daily dates are read as numbers: their shown form depends on the sheet's language. The start is read as digest() reads it, so that a shown form that the app misreads is not another start.
      true = parked, false = the sheet still has st, null = it has another start, but nothing here is for an ended block. */
   async function oldBlock(queue, st) {
@@ -433,10 +438,10 @@ window.GN_PT = G => {
     const from = async n => { const d = day(((await raw(`'Block ${n} Daily'!A6:A6`).catch(e => { if (e?.status !== 400) throw e; return []; }))[0] || [])[0]); return d && G.isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4)); };
     let n1 = n0, at = await from(n0), runs = at === G.isoDay(now); if (!runs) { const [live, old] = await G.getRanges(["Log!A5:AV700", `'Block ${n0} Log'!A5:AV700`], 20000); runs = G.blkRuns(live, old, n0); }
     if (runs) { if (!--n1) return null; at = await from(n1); }   // a copy of the block that still runs: the one before it is the last that ended
-    const its = queue.filter(q => q.st === st && (at === st || q.bn < n1)); its.forEach(q => { if (q.aw) q.aw.end = 1; });
+    const its = queue.filter(q => q.st === st && (at === st || q.bn < n1)); its.forEach(q => { if (q.aw) q.aw.end = n1; });
     const mv = its.filter(q => !q.aw && q.data.some(w => /^'?(Log|Daily|Program|Weekly Review|Tape)'?!/.test(w.range) || w.range === `Targets!B${w1 + 1}`)), n = mv.length; if (!n) return null;
     for (const q of mv) { if (!G.parkAdd({ ...G.parkOf([q], settings.sheetId, "It was made for your last block, and your sheet has a new block now."), st, own: 1 })) throw { code: "moved", own: "moved", q, msg: "This phone's storage is full, so the app cannot keep the changes for your last block. Free some storage, then try again." }; G.qDrop(q); }
-    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. <button type="button" data-act="quickok">OK</button></div>`; }), 0);
+    blkSay(`${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes.`);
     return true;
   }
   // takes what a waiting add writes to its row out of the queue (what it writes to a superset partner stays), and without q also the later writes of that row
@@ -492,9 +497,12 @@ window.GN_PT = G => {
   // sv: the settings as the sheet has them. What another phone wrote there wins over the value from before this change
   function awBack(q, sv, skip) {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
-    for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? a0; if (a === null) delete settings[k]; else settings[k] = a; }
+    for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? (q.aw.end && WKK.test(k) ? null : a0); if (a === null) delete settings[k]; else settings[k] = a; }
+    // the phone that starts a block clears these a moment after the rows, with lastBlock: until then the sheet has them from the block that ended
+    const lb = shSet(sv, "lastBlock"); if (q.aw.end && !(lb?.n >= q.aw.end && lb.sid === settings.sheetId)) for (const k of Object.keys(settings)) if (WKK.test(k)) delete settings[k];
     dlMarks(); save(); G.digest();
-    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = q.aw.end ? "block" : "aw"; n.innerHTML = q.aw.end ? `<div class="msg warn"><b>Your sheet has a new block.</b> The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is. <button type="button" data-act="quickok">OK</button></div>` : `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
+    if (q.aw.end) return blkSay(`The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is.`);
+    setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
   }
   // the Log's Sets cells as typed: a formula (template sheet) or a number
   const awFx = async () => (((await G.api("GET", "/values:batchGet?ranges=" + encodeURIComponent(`Log!D5:D${G.ADD0 - 1}`) + "&valueRenderOption=FORMULA")).valueRanges || [])[0] || {}).values || [];
