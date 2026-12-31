@@ -19,7 +19,7 @@
         1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
         loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
-window.GN_SESS_V = "1.390.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SESS_V = "1.394.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
   const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -222,12 +222,12 @@ window.GN_SESS = A => {
   // the box on a Train card that has the cursor. Not when the sheet was read again and the card's place now holds another lift: that card must go at once
   const typing = () => { const e = document.querySelector(".card[data-i] :is(input,select):focus"), c = e && e.closest(".card"), x = c && A.rows[c.dataset.i];
     return x && +c.dataset.r === x.r && c.querySelector(".h2btn").textContent === A.nice(x.plain) ? e : null; };
-  /* The motion of a saved set, from Save at t0 (the card is drawn again in between). Phone (FS18): the chosen number jumps up into the line and
+  /* The motion of a saved set, from Save at t0 (the card is drawn again in between). Phone (FS43): the chosen number jumps up into the line and
      stamps, the load is typed beside it, then the tick. An open row and a PC: the tick lands like a stamp. */
   function saved(i, k, t0) { try {
     const dt = Date.now() - t0, el = dt < 800 && document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (!el) return;
-    const box = el.querySelector(".fsl>span");
-    if (!box || !box.offsetWidth || getComputedStyle(el).float === "none") { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); return; }
+    const box = el.querySelector(".fsl>u>.on");
+    if (!box || !box.offsetWidth) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); return; }
     const go = (e, f, duration, delay, easing = "ease-out") => { e.animate(f, { duration, delay, easing, fill: "backwards" }).currentTime = dt; };
     const r = box.getBoundingClientRect(), z = r.width / box.offsetWidth, dx = from ? (from.x + from.width / 2 - r.x - r.width / 2) / z : 0, dy = from ? (from.y + from.height / 2 - r.y - r.height / 2) / z : 0;
     go(box, Array.from({ length: 11 }, (_, n) => { const q = n / 10; return { transform: `translate(${dx * (1 - q)}px,${dy * (1 - q) - 280 * q * (1 - q)}px) scale(${1.35 - .35 * q})` }; }), 300, 0, "linear");
@@ -238,8 +238,8 @@ window.GN_SESS = A => {
   /* a set that makes a new best gets a sticker beside the Save button of that set, now a tick (Kyle 27 Dec), clear of the next set. The sticker sits above the page,
    so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
   function pb(i, k, now) {
-    const fold = () => { const e = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); return e && getComputedStyle(e).float !== "none"; };
-    if (!now && fold()) return void setTimeout(pb, 800, i, k, 1);   // FS18: after the motion of the set
+    const fold = () => { const e = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); return !!e?.querySelector(".fsl>u")?.offsetWidth; };
+    if (!now && fold()) return void setTimeout(pb, 800, i, k, 1);   // FS43: after the motion of the set
     const el = document.createElement("div"); el.hidden = true;
     el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; A.haptic("pb");
     document.body.append(el); A.haptic("ok");
@@ -247,8 +247,8 @@ window.GN_SESS = A => {
       if (!el.isConnected) return; requestAnimationFrame(at);
       const b = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"] .save`); if (!b || !b.offsetWidth) return;
       const row = b.closest(".set"), r = b.getBoundingClientRect(), z = row.getBoundingClientRect().width / row.offsetWidth;   // z: larger text zooms the page
-      const first = el.hidden, side = fold(); el.hidden = false;   // side: a finished set on a phone has the tag right of its tick, so no number is covered
-      el.style.right = (document.documentElement.clientWidth - (side ? r.right : r.left + r.width / 2)) / z + (side ? -el.offsetWidth - 4 : b.offsetWidth / 2 + 6) + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - 14) + "px";
+      const first = el.hidden, side = fold(); el.hidden = false; el.style.cssText = side ? "width:min-content;padding:5px" : "";   // side: a finished set on a phone has the tag in two lines on its tick, so no number is covered
+      el.style.right = (document.documentElement.clientWidth - r.left - r.width / 2) / z + (side ? -el.offsetWidth / 2 : b.offsetWidth / 2 + 6) + "px"; el.style.top = Math.max(70, (r.top + r.height / 2) / z - (side ? el.offsetHeight / 2 : 14)) + "px";
       if (first) A.celebrate(el, 18);
     };
     requestAnimationFrame(at);

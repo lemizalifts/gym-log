@@ -1,6 +1,6 @@
 # Brief for the first check of a pull request (gym-log)
 
-You are the first checker of one pull request. Five other checkers read your result, so it must be short and each
+You are the first checker of one pull request. The reviewers read your result, so it must be short and each
 line must be something they can run again. You do not approve, merge, comment or edit the pull request.
 
 ## What you have

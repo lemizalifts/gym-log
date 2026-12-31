@@ -1395,8 +1395,8 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .sheet::after{content:"";position:absolute;left:0;right:0;top:100%;height:40px;background:var(--bg)}
 
 /* 1.73.0: odd entry ask (I6), station-board status (B4), letters in new empty screens (I1), hold to confirm (I5) */
-.set .oddask{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid var(--amb,#F5B800);background:color-mix(in srgb,var(--amb,#F5B800) 14%,var(--card));border-radius:6px;font-size:14px}
-.oddask .oddb{display:flex;flex-wrap:wrap;gap:6px}
+.set .oddask,.swapask{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid var(--amb,#F5B800);background:color-mix(in srgb,var(--amb,#F5B800) 14%,var(--card));border-radius:6px;font-size:14px}
+.swapask{margin:10px 0}.swapask .btn{height:auto;padding-block:6px}.oddask .oddb{display:flex;flex-wrap:wrap;gap:6px}
 .flap{display:inline-block;min-width:.6em;text-align:center;font-family:"Space Mono",ui-monospace,monospace;color:var(--mut)}
 .flap.in{color:var(--grn,#1E9E5A)}
 .droprow{display:flex;justify-content:center;gap:4px;margin-bottom:14px;pointer-events:none}
@@ -2839,7 +2839,7 @@ html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>:is(.repw,.rir){displa
 /* Kyle 24 Dec 15:48: finished sets are one joined block. Load, RIR and extras stand together, the tick is small with a 44 px tap area */
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave){padding:0 16px 0 10px;margin:0 -16px 0 -10px;background:color-mix(in srgb,var(--grn) 15%,var(--card))}html:not(.dsk) .tc .sh+.set.saved{margin-top:6px}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.fsl{all:unset;grid-column:2/4;box-sizing:border-box;display:grid;grid-template-columns:minmax(88px,auto) auto minmax(0,1fr);align-items:center;gap:10px;min-height:44px;cursor:pointer;font:700 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.fsl i{font-style:normal}.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.vtag{display:none}
+.fsl>u{display:none}.fsl i{font-style:normal}.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.vtag{display:none}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.save:not(.arm){justify-self:end;width:44px;border:0;box-shadow:none;background:radial-gradient(circle,var(--grn) 12.5px,transparent 13.5px);font-size:14px}
 html:not(.dsk) .tc .mo-setab{display:flex;flex-wrap:wrap;gap:0 8px;margin:2px 0 0;padding:8px 0}
 html:not(.dsk) .tc .mo-setab .ic{position:absolute;inset:0;margin:auto;visibility:hidden}

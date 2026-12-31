@@ -1217,6 +1217,7 @@ async function loadAll(maySkip) {
     return "same";
   }
   layoutP = null; await ensureGrid();
+  const own = ls.get(BIG_KEY, null) || (localStorage.getItem("gl.cacheIdb") ? await bigGet() : null);   // the phone's own copy, also in coach view
   await colAdders(); const s1 = set1Done();
   const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
@@ -1231,6 +1232,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
+  if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
@@ -4174,7 +4176,8 @@ function setLine(x, k) {
   const txt = w > 0 ? `${bwLift(x) ? "+" : ""}${fmtL(mk(x), w)} × ${reps}` : reps + (hold ? "" : " reps");
   const rir = s.v === "str" ? "Max" : s.rir === "" ? "" : "RIR " + (+s.rir >= 4 ? "4+" : esc(s.rir)), last = k === x.s.reduce((a, z, j) => z.reps !== "" ? j : a, 0), rp = last && modsOf(x.name).includes("RP") ? rpOf(x) : 0;
   const extra = [partTxt(s.part), rp && `+${rp} rest-pause`, s.v && s.v !== "str" && esc(varLabel(s.v))].filter(Boolean).join(", ");
-  return `<button type="button" class="fsl" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<small data-r="${rir}">${extra}</small></button>`;
+  const on = rir === "Max" ? "M" : rir.slice(4), keys = [...new Set(["0", "1", "2", "3", "4+", ...(strOK(x) && !old70() ? ["M"] : []), ...(on ? [on] : [])])].map(q => `<i${q === on ? ' class="on"' : ""}>${q}</i>`).join("");
+  return `<button type="button" class="fsl${txt.replace(/ (kg|lb)/, "").length > 8 ? " wd" : ""}" data-a="setopen" aria-label="Change set ${k + 1}: ${[esc(txt), rir, extra].filter(Boolean).join(", ")}">${`<b>${esc(txt)}</b><span>${rir}</span>`.replace(/RIR | (kg|lb)/g, "<i>$&</i>")}<u>${keys}</u><small>${extra}</small></button>`;
 }
 function card(x, i) {
   machSet(x);
@@ -4215,8 +4218,7 @@ function card(x, i) {
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${lbv(mk(x)) ? fmtL(mk(x), co.load) : fmtKg(co.load) + " kg"} total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   ${boxTop ? boxes : ""}${machOf(mk(x)).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
   <div class="sh"><span>Set</span><span style="text-align:center">${sessApi && sessApi.hold(x) ? "Seconds" : "Reps"}${uni ? " L · R" : ""}</span><span style="text-align:center">Reps in reserve</span>${moGst() ? `<span class="mo-gstc">${esc(moGst().name)}</span>` : ""}<span></span></div>`;
-  const adj = setAdj(x), up = ph && !moGst() && x.s[0].reps !== "" && failK(x) && trSetOpen !== x.r + "|0";   // Kyle 27 Dec (FS18): beside the finished sets, under them while set 1 is open
-  if (up) h += adj;
+  const adj = setAdj(x), low = ph && !moGst() && loggedSets(x) > 0;   // Kyle 28 Dec (FS43): beside "What stopped set 3?"
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     const nosv = saved && failK(x) === k;
@@ -4227,7 +4229,7 @@ function card(x, i) {
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
   if (moGst()) h += `<p class="mo-gstn">${esc(moGst().name)}'s sets are kept only on this phone for today and are never written to your sheet.</p>`;
-  if (!up) h += adj;
+  if (!low) h += adj;
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
   const bp = x._bump, w = bp && capTop(x, bp.w);   // x._bump stays as it is: the maximum can be typed or corrected after the set
@@ -4269,7 +4271,7 @@ function card(x, i) {
   ${notes}${state}${clear}${lastFin(x)}</section>`;
   else {   // the flags wait for a saved set (Pain is a link until then); what is not needed during a set is under More tools
     const flagged = !!loggedSets(x) || !!pv || !!fl.trim(), on = trTools.has(x.r), own = x.notes.replace(/^swap:[^·]*(· )?/, "").trim();
-    h += `${issueHint(x.plain)}${own ? `<div class="wu ownnote"><b>Note</b> ${esc(own)}</div>` : ""}${flagged ? chips + painBoxes : ""}${state}
+    h += `${issueHint(x.plain)}${own ? `<div class="wu ownnote"><b>Note</b> ${esc(own)}</div>` : ""}${low ? adj : ""}${flagged ? chips + painBoxes : ""}${state}
   <div class="tfoot">${loggedSets(x) ? `<div class="fb">${feedback(x)}</div>` : ""}${flagged ? "" : `<button type="button" class="linkbtn" data-a="fP">Pain</button>`}${why}<button type="button" class="linkbtn" data-a="tools" aria-expanded="${on}">${on ? "Fewer tools" : "More tools"}</button></div>${flagged ? "" : painBoxes}
   <div class="tfold"${on ? "" : " hidden"}>${flagged ? "" : chips}<div class="tl">${cue}${x._var ? "" : varPick(x)}${setupLine(x, p, "edit")}</div>${notes}${clear}</div>${lastFin(x)}</section>`;
   }
@@ -4310,7 +4312,7 @@ function travelSwap(x) {
 }
 function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button><button type="button" class="linkbtn" data-tavoid="${esc(c.name)}">Never suggest</button></div>` : ""; }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-tavoid]"); if (!b) return; settings.avoid = [...new Set([...(settings.avoid || []), b.dataset.tavoid])]; saveSettings(); render(); });
-document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await setPlain(x, b.dataset.tswap, "swap: " + b.dataset.tswap + " (away)"); });
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await swapTo(x, b.dataset.tswap); });
 function setLpd(k, on) {
   const all = ls.get("gl.mode", {}), m = all[k] || {}; m.lpd = on || null; all[k] = m; ls.set("gl.mode", all);
   const [w, d] = k.split("|"), p = planFor(today0());
@@ -4561,21 +4563,21 @@ const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d
 const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 const dlSets = (x, b, g) => { const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null; return Math.max(1, k ? Math.min(b, k) : Math.round(b * 0.6)); };
 function applyMode0() {
-  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
+  const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {}, kept = x => x.added && m.keep?.includes(x.plain);
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; x.upSkip = 0; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
   { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
     // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
     x.sets = dlSets(x, x.setsBase, g);
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
-  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
+  if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
-    const keep = up.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
+    const keep = up.filter(x => !kept(x) && exInfo(x).group === g0 && ok(x)).slice(0, 2);
     rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
         x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
-      else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
+      else if (!loggedSets(x) && !kept(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
@@ -6735,18 +6737,7 @@ function showOdd(setEl, ld, q) {
   const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
   inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" }); return d;
 }
-// I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
-function dropWords(root) {
-  if (reduceMotion) return;
-  (root || document).querySelectorAll(".empty[data-drop]").forEach(e => {
-    const w = e.dataset.drop, seen = ls.get("gl.dropSeen", {}) || {}; if ((seen[w] || 0) >= 2 || e.querySelector(".dropL")) return;
-    seen[w] = (seen[w] || 0) + 1; ls.set("gl.dropSeen", seen);
-    const row = document.createElement("div"); row.className = "droprow"; row.setAttribute("aria-hidden", "true"); e.prepend(row);
-    [...w].forEach((ch, i) => { const L = document.createElement("span"); L.className = "dropL"; L.textContent = ch; row.appendChild(L); const r = [-9, 7, -5, 10, -6][i % 5], y = i % 2 ? 3 : -2;
-      L.animate([{ transform: `translateY(-260px) rotate(${r - 80}deg)`, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r + 6}deg)`, offset: .52, easing: "ease-out" }, { transform: `translateY(${y - 16}px) rotate(${r - 3}deg)`, offset: .7, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r}deg)`, offset: .86 }, { transform: `translateY(${y}px) rotate(${r}deg)` }], { duration: 900, delay: 120 + i * 90, fill: "both" }); });
-  });
-}
-new MutationObserver(() => { if (document.querySelector(".empty[data-drop]:not(:has(.droprow))")) dropWords(document); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!reduceMotion && document.querySelector(".empty[data-drop]:not(:has(.droprow))")) window.GN_DROP?.(document, ls); }).observe(document.body, { childList: true, subtree: true });
 // I5: a button marked data-hold works only when held: it fills while you hold, drains back if you let go early.
 (() => {
   let cur = null;
@@ -7053,7 +7044,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "more" || a === "tools") { document.activeElement?.blur(); const t = a === "more" ? trMore : trTools; t[t.has(x.r) ? "delete" : "add"](x.r); keepTyped(cardEl, rerender, x); document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=${a}]`)?.focus({ preventScroll: true }); return; }
   if (a === "setopen") {
-    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen"); if (setEl.dataset.k === "0") { const b = setEl.previousElementSibling; if (b?.matches(".mo-setab")) { const l = [...cardEl.querySelectorAll(".set")].pop(); (l.closest(".mo-setw") || l).after(b); } }
+    trSetOpen = x.r + "|" + setEl.dataset.k; document.querySelectorAll("#deck .set.sopen").forEach(e => e.classList.remove("sopen")); setEl.classList.add("sopen");
     setEl.querySelector(".rir .on, .rir button")?.focus({ preventScroll: true }); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
@@ -7649,10 +7640,14 @@ async function setPlain(x, plain, note) {
 }
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
-async function swapTo(x, name, cred) {
+async function swapTo(x, name, cred, how) {
+  if (keepWait) return 1;
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
+  if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
   const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
+  { const m = ls.get("gl.mode", {}), l = m[x.week + "|" + x.day]?.keep, j = l ? l.indexOf(x.plain) : -1; if (x.added && j >= 0) { l[j] = name; ls.set("gl.mode", m); } }
   x._bump = null; x._fresh = null; x._fwd = name !== x.orig && laterSlots(x).length ? name : "";
   await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
 }
@@ -7773,10 +7768,16 @@ function plistHTML() {
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
 }
 // mods = modifier tags (DS, MR, LP, SH, BFR); ssRow = the Log row of today's exercise to superset with (it gets the same letter)
-async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
-  await freshRows("Log", ADD0, ADDN, "AV");
+let keepWait = false;   // "Keep it" waits for the sheet: a second swap in that time would add the lift twice
+async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
+  const wk = week, dy = day;   // the day can change while the sheet is read
+  if (from) keepWait = true; try { await freshRows("Log", ADD0, ADDN, "AV"); } finally { if (from) keepWait = false; }
   let r = ADD0; while (r <= ADDN && String(D.log[r - 5]?.[0] ?? "")) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
+  const k = wk + "|" + dy, o = ls.get("gl.order", {}); if (o[k]) { o[k] = o[k].filter(q => q !== r); ls.set("gl.order", o); }   // the number of a removed lift
+  if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
+    const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
+    const m = ls.get("gl.mode", {}); if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }   // a short or upper body day does not leave it out
   const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
   if (partner) {
     let l = ssOf(partner);
@@ -7786,10 +7787,10 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
     ssTag = " (SS-" + l + ")";
   }
   const full = name + ssTag + mods.map(k => " [" + k + "]").join("") + " (added)";
-  const v = [String(week), day, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
+  const v = [String(wk), dy, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
-  { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
+  if (week === wk && day === dy) { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[wk, dy, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
@@ -7931,8 +7932,8 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "mstepin") { const v = num(el.value); if (v > 0 && v < 100) { saveMach(mk(x), { 3: String(lbv(mk(x)) ? lbKg(v) : v) }); x._setup = false; el.blur(); setTimeout(() => { const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); }, 0); } return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
-    if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
-    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
+    if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await swapTo(x, x.orig); return; }
+    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm) || swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
@@ -10500,6 +10501,13 @@ async function loadBlocks(look) {
   if (!got.length || (D.sid || sid) !== sid) return;
   D.hist = [...(D.hist || []), ...got.filter(g => !(D.hist || []).some(b => b.n === g.n))].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
+function marksDrop() { for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.rvauto", "gl.rvsteps", ...Object.keys(localStorage).filter(k => k.startsWith("gl.skip."))]) ls.del(k); }
+/* These marks name a week and a day, or a row. A new block from another phone, or another sheet: the copy on this phone (a) has times of earlier days (Log AV), and not one time of the copy is in the sheet just read (b).
+   shortcut: needs two times of earlier days, because a second device can write over or clear the time of one lift; compare the plan too if a shorter block is seen */
+function blkOther(a, b) {
+  const [was, now] = [a, b].map(l => (l || []).map(v => String((v || [])[47] || "")).filter(Boolean)), day = isoDay(new Date());
+  return was.filter(t => t < day).length > 1 && !was.some(t => now.includes(t));
+}
 const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 
 /* Me › Week 1 start: a typing slip in the year (1926, 2062, 2100) moved the whole block decades away with no word */
@@ -10518,12 +10526,11 @@ function startDateErr(v) {
    a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
 function nbFinish(p) {
   settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
-  for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.nbPending"]) ls.del(k);
+  marksDrop(); ls.del("gl.nbPending");
   /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
      into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
   // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
   const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
-  for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
   delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n: p.n, at: p.at, tops: p.tops }; if (p.bw) settings.bwLast = p.bw; settings.blocks = Object.assign({}, settings.blocks, { [p.n]: { start: p.oldStart, lv: sheetLayoutV || LAYOUT_BASE, ...(Object.keys(old).length ? { old } : {}) } }); saveSettings();   // lv = the layout of the sheet when the tabs were copied
 }
 function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just read. true = the new block is in the sheet, false = it is not, null = nothing was pending
@@ -10699,7 +10706,7 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     ls, minsIn, plainText, runOff, holdOn, holds, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     cdForm, shownDay: () => tDay == null ? "" : isoDay(dateForIndex(tDay)), vrows, trueLoad, fmtL, mk, machOf, dIndexOf, loadTypo, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
-    sportWait, openLift: (w, c, up, until) => { week = w; day = c; curEx = 0; const all = ls.get("gl.mode", {}), m = all[w + "|" + c] || {}; m.up = up || null; m.upT = up ? until || +addD(today0(), 1) : 0; all[w + "|" + c] = m; ls.set("gl.mode", all); settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
+    sportWait, loadSettingsTab, gapT, CV, openLift: (w, c, up, until) => { week = w; day = c; curEx = 0; const all = ls.get("gl.mode", {}), m = all[w + "|" + c] || {}; m.up = up || null; m.upT = up ? until || +addD(today0(), 1) : 0; all[w + "|" + c] = m; ls.set("gl.mode", all); settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 /* ================= Train › Strength (Kyle 22 Dec, page SL2 = A) =================
    Muscle and Strength are two separate things. Muscle is the plan in the Log tab. Strength holds only the powerlifting and Olympic
