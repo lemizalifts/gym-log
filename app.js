@@ -10893,7 +10893,7 @@ const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
 const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, dateSay, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, CV, dateSay, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
     records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");

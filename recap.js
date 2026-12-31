@@ -10,7 +10,7 @@
 window.GN_RECAP_V = "1.394.17";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
-const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+const { can, CV, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
   records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
@@ -253,7 +253,7 @@ function gProg(g, Y, st) {
   return { done: have >= g.n, t: `${n0(have)} of ${n0(g.n)} so far in ${Y}.`, p: Math.min(1, have / g.n) };
 }
 // the year that ends keeps its goals in view, with their result, while the form is already for the next year
-function goalPast(Y = yrOf()) { const gs = goalsOf(Y); if (Y === goalYr() || !gs.length) return [];
+function goalPast(Y = yrOf()) { const gs = goalsOf(Y); if (Y === goalYr() || !gs.length || CV()) return [];
   const st = stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1), 1), R = gs.map(g => gProg(g, Y, st));
   return [{ id: "goals-past", c: "t", k: Y + " goals", big: "", l: `${R.filter(r => r.done).length} of ${gs.length} done.`, list: gs.map((g, i) => [gLabel(g), g.k === "text" ? R[i].t : (R[i].done ? "Done. " : "") + R[i].t]), own: Y }]; }
 const goalPages = () => [...goalPast(), { id: "goals", c: "t", k: goalYr() + " goals", big: "", l: `Set up to 3 goals for ${goalYr()}. The app checks them against your Log during the year.`, goals: true }];
@@ -379,7 +379,7 @@ async function share() {
 
 /* ===== entry on Progress: a card from 1 Dec to 15 Jan at the top, a thin strip at the bottom the rest of the year ===== */
 function entry(pos) {
-  const Y = yrOf(), sea = inSeason(), gs = goalsOf(Y);
+  const Y = yrOf(), sea = inSeason(), gs = CV() ? [] : goalsOf(Y);   // in coach view the Log is the lifter's and the goals are the coach's
   if (pos === 0 && !sea) return ""; if (pos === 1 && sea) return "";
   const t = today0(), mo = new Date(t.getFullYear(), t.getMonth() - (t.getDate() <= 7 ? 1 : 0), 1);
   const btns = `<button type="button" class="${sea ? "btn" : "rc-chip"}" data-recap="year">Year in Iron ${Y}</button><button type="button" class="${sea ? "btn alt" : "rc-chip"}" data-recap="five">Best five of ${MON[mo.getMonth()]}</button><button type="button" class="${sea ? "btn alt" : "rc-chip"}" data-recap="goals">${goalYr()} goals</button>`;

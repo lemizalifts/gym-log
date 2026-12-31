@@ -22,6 +22,10 @@ const story = (h, kind) => h.ev(`(() => { recApi.open("${kind}"); const o = recA
   check("the 2026 page has 2026 in its top line, not the year of the form", await h.ev(`document.querySelector("#rcap .rc-top b").textContent`) === "2026 goals", await h.ev(`document.querySelector("#rcap .rc-top b").textContent`));
   check("the share picture draws no text over other text", !over.length, over);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  h = await go("2026-12-29T09:00:00", { 2026: G26 });
+  const see = `(render(), recApi.open("goals"), [/2026 goals:/.test(document.querySelector(".rc-entry").textContent), recApi.cur.P.map(p => p.id).join()])`, mine = await h.ev(see);
+  await h.ev(`(recApi.close(), ls.set("gl.cview", { id: "lifter", name: "L", who: "Lifter", at: 1 }), 1)`); const theirs = await h.ev(see);
+  check("coach view: a lifter's Progress does not show the coach's own 2026 goals", mine[0] && mine[1] === "goals,goals-past" && !theirs[0] && theirs[1] === "goals", { mine, theirs }); await h.browser.close();
   h = await go("2027-01-10T09:00:00", { 2026: G26, 2027: [{ k: "weeks", n: 40 }] });
   check("10 January: the card gives the result of 2026", await h.ev(`document.querySelector(".rc-entry").textContent`).then(t => /2026 goals: 1 of 3 done/.test(t))); await h.browser.close();
   h = await go("2027-01-15T23:59:00", { 2026: G26 }); await h.ev(`(recApi.open("goals"), recApi.show(1), 1)`); await h.page.clock.setSystemTime(new Date("2027-01-16T00:01:00")); await h.ev(`document.querySelector("#rcap [data-rcdone]").click()`);
