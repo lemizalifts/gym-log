@@ -15,7 +15,9 @@ const run = async (who, vp) => {
   const n = +(await h.page.$eval("#guide .gnum", e => e.textContent)).split(" of ")[1], bad = [];
   for (let k = 1; k <= n; k++) {   // to the last step and no further: Done ends the guide
     const u = await at(h, ...await mid(h, "[data-act=pbuse]")), t = await at(h, ...await mid(h, "#guide [data-g=next]")), s = await at(h, ...await mid(h, "#guide [data-g=skip]"));
-    if (u !== "use" && u !== "text" || k === 1 && u !== "use" || t !== "text" || s !== "text") bad.push([k, u, t, s]);
+    await h.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await h.page.waitForTimeout(100);
+    const e = await at(h, ...await mid(h, "[data-act=pbuse]"));   // at the end of the page the button is higher
+    if (u !== "use" || e !== "use" || t !== "text" || s !== "text") bad.push([k, u, e, t, s]);
     if (k < n) { await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(60); }
   }
   check(`${who}: the button is free, and the text box is whole, on each of the ${n} steps`, n === 4 && !bad.length, bad);
@@ -30,4 +32,4 @@ const run = async (who, vp) => {
   check(`${who}: and the plan is in the sheet`, await h.ev("location.hash") === "#today" && !(await h.ev("planIsTemplate()")));
   check(`${who}: no errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 };
-(async () => { await Promise.all([run("phone", [390, 844]), run("small phone", [320, 568]), run("phone on its side", [844, 390]), run("PC", [1440, 900])]); })();
+(async () => { await Promise.all([run("phone", [390, 844]), run("small phone", [320, 568]), run("old iPhone", [375, 667]), run("phone on its side", [844, 390]), run("PC", [1440, 900])]); })();
