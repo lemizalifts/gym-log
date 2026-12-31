@@ -601,7 +601,7 @@ function syncCount() {
 }
 function syncBadge(err) {
   const n = PRACTICE ? 0 : waitN(), b = $("banner");   // a real change cannot go during practice, so its bar comes back after it
-  if (!n && !err) { if (b.dataset.kind === "sync") {
+  if (!n && !err) { if (b.dataset.kind === "sync" && b.blk) ptApi.blkShow(); else if (b.dataset.kind === "sync") {
       if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved <span class="mo-pend ok">✓</span></b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
         if (!reduceMotion && m.animate) m.animate([{ transform: "scale(.96)" }, { transform: "scale(1.03)", offset: .5 }, { transform: "none" }], { duration: 360 });
         setTimeout(() => { if (!waitN() && b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } }, 1600); }
@@ -9563,7 +9563,7 @@ function quickLog() {
   quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${fmtL(mk(x), num(load) || 0)} × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }
-document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quickok]")) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quickok]")) { if ($("banner").dataset.kind === "block") $("banner").blk = ""; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } });
 
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=meos] button,[data-act=meinstall]"); if (!b) return; ev.stopImmediatePropagation();

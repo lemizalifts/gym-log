@@ -404,7 +404,7 @@ window.GN_PT = G => {
   // skip = the person wants to drop it: it is dropped only when the sheet shows that it never landed
   async function awPlace(q, skip, queue) {
     const { m, st } = q.aw, ids = Object.keys(m), LR = `Log!A5:AV${G.ADDN}`, SR = "'App settings'!A2:C300", TR = "Targets!A1:B24"; let v, sv, tg;
-    try { [v, tg, sv] = await G.getRanges(G.setOn() ? [LR, TR, SR] : [LR, TR], 20000); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) throw e; [v, tg] = await G.getRanges([LR, TR], 20000); sv = 0; }   // 400: no settings tab yet
+    for (const L of G.setOn() ? [[LR, TR, SR], [LR, TR], [LR, SR], [LR]] : [[LR, TR], [LR]]) try { const a = await G.getRanges(L, 20000), at = r => a[L.indexOf(r)]; v = a[0]; tg = at(TR); sv = L.includes(SR) ? at(SR) : 0; break; } catch (e) { if (!(e && e.code === "http" && e.status === 400 && L[1])) throw e; }   // 400: no settings tab yet, or no tab with the name Targets (then the start is not known)
     if (!v || G.setOn() && sv === undefined) throw { code: "offline" };   // an answer with no ranges in it says nothing
     // a new block can start between the look at the block and this read: the start that came with these rows tells it
     const w1 = G.parseDay(((tg || []).find(v => String((v || [])[0] || "").startsWith("Week 1 start")) || [])[1]); if (q.st && !q.aw.end && w1 && G.isoDay(w1) !== q.st) await oldBlock(queue, q.st);
@@ -422,9 +422,9 @@ window.GN_PT = G => {
     if (ids.every(r => kStr(row(r)).split("|")[0] === m[r][1].split("|")[0])) return awIn(q);
     awBack(q, sv); return false;
   }
-  // two changes of the last block can stop one after the other: the banner keeps what it said about the first
-  const blkSay = m => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"), was = b.dataset.kind === "block" && b.querySelector("span")?.innerHTML;
-    b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> <span>${was ? was + " " : ""}${m}</span> <button type="button" data-act="quickok">OK</button></div>`; }), 0);
+  // two changes of the last block can stop one after the other: the banner keeps what it said about the first. blk = what it says until OK, also after an error of the sync took its place
+  const blkShow = () => { const b = $("banner"); b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${b.blk} <button type="button" data-act="quickok">OK</button></div>`; };
+  const blkSay = m => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.blk = (b.blk ? b.blk + " " : "") + m; blkShow(); }), 0);
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
@@ -499,7 +499,7 @@ window.GN_PT = G => {
     const { st } = q.aw, n = i => ((st.find(x => x[0] === "away") || [])[i] || []).length, on = n(2) > n(1); G.qDrop(q);
     for (const [k, a0, b] of st) if (JSON.stringify(settings[k] ?? null) === JSON.stringify(b)) { const a = shSet(sv, k) ?? (q.aw.end && WKK.test(k) ? null : a0); if (a === null) delete settings[k]; else settings[k] = a; }
     // the phone that starts a block clears these a moment after the rows, with lastBlock: until then the sheet has them from the block that ended
-    const lb = shSet(sv, "lastBlock"); if (q.aw.end && !(lb?.n >= q.aw.end && lb.sid === settings.sheetId)) for (const k of Object.keys(settings)) if (WKK.test(k)) delete settings[k];
+    const lb = shSet(sv, "lastBlock"); if (q.aw.end && !(lb?.n >= q.aw.end && (lb.sid || settings.sheetId) === settings.sheetId)) for (const k of Object.keys(settings)) if (WKK.test(k)) delete settings[k];
     dlMarks(); save(); G.digest();
     if (q.aw.end) return blkSay(`The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is.`);
     setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
@@ -704,5 +704,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, logSent, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };
