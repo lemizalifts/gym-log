@@ -1,0 +1,1 @@
+Cardio sessions from two phones both stay, and Delete removes only the session you picked.
