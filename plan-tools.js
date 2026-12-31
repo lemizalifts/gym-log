@@ -693,7 +693,7 @@ window.GN_PT = G => {
     const v = i => j?.responses?.[i]?.updatedData?.values?.[0] || [], name = l => G.keyJoin([0, 1, 2].map(c => (l || [])[c])), n = q.data.length, id = "Log!" + r, key = q.k?.[id], now = name(v(n));
     if (!j?.responses?.[n]?.updatedData || !key || now === key || now === q.nm || !queue.includes(q) || (q.hit = (q.hit || 0) + 1) > 5) return false;
     if (now === "||" && (noName || q.hit > 1)) { noName = 1; return false; }
-    const own = q.pl != null && String(v(n + 1)[0] ?? "") !== q.pl ? [q.u.v] : log.filter(l => name(l) === now), fix = [];   // fix: [column, what this write put there, what was there]
+    const own = q.pl != null && j.responses[n + 1] && String(v(n + 1)[0] ?? "") !== q.pl ? [q.u.v] : log.filter(l => name(l) === now), fix = [];   // fix: [column, what this write put there, what was there]
     if (own.length === 1) q.data.forEach((w, i) => { const c = G.colIdx(G.RANGE1.exec(w.range)[2]); w.values[0].forEach((x, k) => x != null && fix.push([c + k, txt(v(i)[k]), txt(own[0][c + k])])); });
     if (fix.some(f => f[1] !== f[2])) { const b = { fix, t: Date.now(), st: q.st, bn: q.bn, k: { [id]: now }, id: G.qid(), u: { ...q.u, r, v: own[0] } }; fixData(b, r, () => true); queue.unshift(b); }
     return true;

@@ -375,7 +375,9 @@ function rowKeys(data) {
   return k;
 }
 // writePlan and savePlan0 (plan.js) put a new text in this empty cell each time. A waiting change keeps the text of its plan (pl), so it is certain when the plan is another one
-const PLAN_AT = "Program!A3", planMark = v => String(v?.[0]?.[0] ?? ""), planNew = () => ({ range: PLAN_AT, values: [["Plan saved " + new Date().toISOString()]] });
+const PLAN_AT = "Program!A3", planMark = v => v === null ? v : String(v?.[0]?.[0] ?? ""), planNew = () => ({ range: PLAN_AT, values: [["Plan saved " + new Date().toISOString()]] });
+let planOff = false;   // Google refused the cell (the tab was deleted, renamed or protected). Sets do not need it, so they go without it until the next full read, and no plan counts as a new one (null)
+const planRead = async rs => { if (!planOff) try { return await getRanges([...rs, PLAN_AT], 20000); } catch (e) { if (![400, 403].includes(e?.status)) throw e; } const v = rs.length ? await getRanges(rs, 20000) : []; planOff = true; return [...v, null]; };
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
@@ -402,13 +404,13 @@ async function rowsCheck() {
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  const cols = await getRanges([...tabs.map(colOf), PLAN_AT], 20000), pl = planMark(cols[tabs.length]); tabs.forEach((tab, i) => all[tab] = (cols[i] || []).map(keyJoin));
+  const cols = await planRead(tabs.map(colOf)), pl = planMark(cols[tabs.length]); tabs.forEach((tab, i) => all[tab] = (cols[i] || []).map(keyJoin));
   const gone = new Set(), keys0 = todo.flatMap(q => keyed(q).map(([, key]) => key)), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
-    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none; not when changes for two rows with that lift wait), and to no other
+    if (b.q.pl != null && ![null, b.q.pl].includes(pl) && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none; not when changes for two rows with that lift wait), and to no other
       const own = all[tab].flatMap((key, i) => stripTags(key) === stripTags(b.key) ? [i] : []);
       if (own.length === 1 && !keys0.some(key => key !== b.key && stripTags(key) === stripTags(b.key))) { b.q.k[b.id] = all[tab][own[0]]; moves.set(b.q, { ...moves.get(b.q), [b.id]: t[0] + own[0] }); }
       else if (b.q.add) moves.set(b.q, { ...moves.get(b.q), [b.id]: 0 }); else gone.add(b.q);   // add: only the badge of its superset partner is dropped
@@ -488,7 +490,7 @@ const qLook = () => queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); 
 // rowsCheck compares the planned names, so it does not see a new plan with the planned lift on a row that was swapped: the change is not for that lift
 async function swapPlace(q, again) {
   if (q.pl != null) for (const [id, was] of Object.entries(q.aa || {})) { const n = id.slice(4), [v] = await getRanges([`Log!A${n}:AV${n}`], 20000).catch(e => { if (e?.status !== 400) throw e; return []; }), is = v?.[0]?.[26];   // 400: as in logPlace
-    if (is && keyJoin([is]) !== keyJoin([was]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== q.pl) {
+    if (is && keyJoin([is]) !== keyJoin([was]) && ![null, q.pl].includes(planMark((await planRead([]))[0]))) {
       if (q.add) { q.data = q.data.filter(w => RANGE1.exec(w.range)?.[3] !== n); for (const f of ["k", "kn", "aa"]) if (q[f]) delete q[f][id]; qKeep(); continue; }   // only the badge of its superset partner is dropped, as in rowsCheck
       await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(z => z === q || !z.add && z.pl === q.pl && z.aa?.[id] === was)); } }
   if (q.only) { await ptLoad(); if (!ptApi) throw { code: "offline" }; if (await ptApi.takenQ(q, again)) { await rowsCheck(); if (queue.includes(q)) return swapPlace(q, 1); } }
@@ -562,9 +564,10 @@ function flush() {
       const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data);
         // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
-        const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }, ...(q0.pl != null ? [{ range: PLAN_AT, values: [[null]] }] : [])] } : { data }) }, 20000), t = performance.now();
+        const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }, ...(q0.pl != null && !planOff ? [{ range: PLAN_AT, values: [[null]] }] : [])] } : { data }) }, 20000), t = performance.now();
         if (r && ptApi?.logHit(q0, r, j, log, queue)) { qLook(); rowsMoved = true; qKeep(); continue; } landed.push({ data: dataSafe(q0.data), t }); setSent(q0); if (r && !q0.fix) ptApi?.logSent(q0, r, t - t0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); if (q0.aw && ptApi) ptApi.awLate(q0); }
       catch (e) { qAgain();
+        if ([400, 403].includes(e?.status) && logRowOf(q0) && q0.pl != null && (planOff = !planOff)) continue;   // once more without the cell of the plan
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
         movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
@@ -1270,7 +1273,7 @@ async function loadAll(maySkip) {
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
   const was = D && D.sid === cvSid() ? D : {};
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl) };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl) }; planOff = false;
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
   if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
