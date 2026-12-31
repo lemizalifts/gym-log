@@ -4,7 +4,7 @@ const { open, check } = require("../lib.js");
 const colN = s => s.split("").reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 const ORG = { Log: ["log", 5], Program: ["prog", 5], Daily: ["daily", 6], Targets: ["targets", 1], "Weekly Review": ["review", 7], Machines: ["mach", 2], Library: ["lib", 5], Tape: ["tape", 5] };
 function sheet(h, o = {}) {   // o.tabs: extra tab titles, o.next: rows of the Next block tab, o.badCopy: the archive differs, o.failWrite
-  const S = { D: null, tabs: ["Log", "Program", "Daily", "Weekly Review", "Targets", ...(o.tabs || [])], copies: {}, posts: [] };
+  const S = { D: null, tabs: ["Log", "Program", "Daily", "Weekly Review", "Tape", "Targets", ...(o.tabs || [])], copies: {}, posts: [] };
   const cut = (v, r0, c0, c1) => (v || []).slice(r0).map(r => (r || []).slice(c0, c1 + 1));
   const read = rg => { const m = rg.match(/^'?([^'!]+)'?!([A-Z]+)(\d+):([A-Z]+)(\d+)$/); if (!m) return []; const [, tab, a, r0, b] = m;
     if (tab === "Next block") return o.next || [];
@@ -54,7 +54,7 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   await click(h, "nbcheck"); await wait(h, 600); c = await card(h);
   check("it reads the tab and shows the plan", c.go && /8 Weeks 6 Sessions \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
   check("the first day is the next Monday", c.date === "2027-02-22", c.date);
-  check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log and check-ins/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
+  check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log, check-ins and measurements/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
   check("nothing is written before the second press", S.posts.length === 0);
   check("three Mondays to pick from", await h.page.evaluate(() => [...document.querySelectorAll("#nbDays [data-nbd]")].map(b => b.dataset.nbd).join()) === "2027-02-22,2027-03-01,2027-03-08");
   await h.page.evaluate(() => document.querySelector('#nbDays [data-nbd="2027-03-01"]').click()); await wait(h, 200); c = await card(h); check("a tap picks another Monday", c.date === "2027-03-01" && !c.off, c.date);
@@ -65,7 +65,7 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   const a = S.posts.find(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)), w = S.posts.find(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45"));
   check("the copy is made before the write", S.posts.indexOf(a) >= 0 && S.posts.indexOf(a) < S.posts.indexOf(w));
   const dup = a && a.kind === "sheets" ? a.body.requests.filter(r => r.duplicateSheet).map(r => r.duplicateSheet.newSheetName) : [];
-  check("first request: four copy tabs, frozen as values", dup.join("|") === "Block 1 Log|Block 1 Program|Block 1 Daily|Block 1 Weekly Review" && a.body.requests.filter(r => r.copyPaste && r.copyPaste.pasteType === "PASTE_VALUES").length === 4, dup);
+  check("first request: five copy tabs, frozen as values", dup.join("|") === "Block 1 Log|Block 1 Program|Block 1 Daily|Block 1 Weekly Review|Block 1 Tape" && a.body.requests.filter(r => r.copyPaste && r.copyPaste.pasteType === "PASTE_VALUES").length === 5, dup);
   const rg = w && w.kind === "values" ? w.body.data.map(d => d.range) : [];
   check("second request: one write clears the block and puts the plan in", S.posts.filter(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)).length === 1 && S.posts.filter(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45")).length === 1 && ["Log!H5:T700", "Log!AD5:AV700", "Daily!G6:I177", "'Weekly Review'!BC7:BC31", "Program!A5:AM45", "Log!A5:F398", "Daily!F6:F177"].every(r => rg.includes(r)), rg);
   check("Day marks (BM), enjoyment (BN) and session end (BO:BP) are cleared with the other Daily inputs", rg.some(r => /^Daily!BK\d+:BP\d+$/.test(r)), rg.filter(r => /^Daily!B/.test(r)));
