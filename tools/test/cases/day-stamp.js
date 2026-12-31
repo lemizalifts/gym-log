@@ -26,6 +26,10 @@ const one = async (name, date, words, o) => { const h = await day(date, o), s = 
   const h = await day("2026-12-23"), box = () => h.page.evaluate(() => { const d = document.querySelector("#view .c-morning details"); d.open = !d.open; });
   await box(); await h.page.waitForTimeout(400); check("an open box takes the space: the stamp goes", !(await see(h)));
   await box(); await h.page.waitForTimeout(400); check("the box is closed again: the stamp is back", !!(await see(h)));
+  // Kyle 31 Dec: only with lots of space under the last box
+  const room = () => h.page.evaluate(() => document.getElementById("tabs").getBoundingClientRect().top - [...document.querySelectorAll("#view .tnode")].pop().getBoundingClientRect().bottom);
+  const to = async want => { const v = h.page.viewportSize(); await h.page.setViewportSize({ width: v.width, height: Math.round(v.height + want - await room()) }); await h.page.waitForTimeout(300); return [Math.round(await room()), !!(await see(h))]; };
+  const few = await to(160), lots = await to(174); check("160 px of space is too little, 174 px is enough", few[0] === 160 && !few[1] && lots[0] === 174 && lots[1], [few, lots]);
   await h.page.click("#top [data-act=dprev]"); await h.page.waitForTimeout(500); check("an older day has no stamp", !(await see(h)));
   await h.browser.close();
 })();

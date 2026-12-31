@@ -7,7 +7,7 @@ window.GN_DS = () => {
   // worn ink: fine grain and a few bare patches
   const INK = '<filter id="dsink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 5.3" result="m"/><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3" result="b"/><feColorMatrix in="b" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4.4 4.05" result="p"/><feComposite in="SourceGraphic" in2="m" operator="in" result="g"/><feComposite in="g" in2="p" operator="in"/></filter>';
   const PAW = '<ellipse cx="19" cy="60" rx="5.6" ry="17" transform="rotate(-27 19 60)"/><ellipse cx="38" cy="31" rx="5.8" ry="19" transform="rotate(-9 38 31)"/><ellipse cx="61" cy="30" rx="5.6" ry="18" transform="rotate(7 61 30)"/><ellipse cx="83" cy="55" rx="5.4" ry="16" transform="rotate(30 83 55)"/><path d="M50 62C67 59 83 76 77 93C73 103 60 98 52 101C42 105 28 110 23 97C18 81 33 65 50 62Z"/><circle cx="37" cy="121" r="7.2"/><ellipse cx="63" cy="118" rx="9.5" ry="7.2" transform="rotate(-8 63 118)"/>';
-  const W = 252, H = 114, ROOM = 148;   // ROOM: the turned stamp and its 22 px over the bar
+  const W = 252, H = 114, ROOM = 170;   // Kyle 31 Dec: only with lots of space (the turned stamp and its 22 px over the bar take 150)
   let line, el;
   const fit = () => {   // in the space between the last box and the bar, or not shown
     if (!line?.isConnected) return;
