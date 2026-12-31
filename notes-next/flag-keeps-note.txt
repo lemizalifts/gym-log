@@ -1,0 +1,1 @@
+Flagging a pain or changing a note on one phone no longer empties what another phone wrote on that exercise.
