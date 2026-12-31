@@ -3923,7 +3923,7 @@ async function setSync(force) {
    signal or a sign-in) put the newer values back. The tab is read just before the write goes, and the newer change wins per key. */
 const setSeenT = {}; let setSeen = false;   // setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
 function setSent(q) {   // a settings write is in the sheet: its stamps are what the sheet holds now
-  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) { setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; if (r[0] === "rvMiss" || r[0] === "yrGoals") missBase(r[0], String(r[1]).replace(/^'/, "")); } setSeen = true; }
+  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) { setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; if (r[0] === "rvMiss" || r[0] === "yrGoals") missBase(r[0], String(r[1]).replace(/^'/, "")); if (r[0] === "yrGoals") ls.set("gl.yrS", ""); } setSeen = true; }
 }
 async function setFresh(q) {
   if (!Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
