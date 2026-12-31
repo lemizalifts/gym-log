@@ -2172,12 +2172,16 @@ const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0
 // one value as the Daily field wants it, or null; a number outside the box's range is left out (recovery -50%, 30 h of sleep)
 function pasteVal(col, raw) { const v = pasteVal0(col, raw), t = pasteType(col); if (v == null || t === "time") return v;
   const l = DAY_RANGE[col] || (t === "hours" ? [0, 24] : null); return l && !(+v >= l[0] && +v <= l[1]) ? null : v; }
+// a body weight that is only a weight: "176 pounds", "12 st 8 lb (Mon)", "84.2". Every other text is read as before
+const BW_RX = /^(\d+(?:[.,]\d+)?)(?:\s*(?:(kg|kilo|lb|pound)[a-z]*|st(?:ones?)?(?:[\s,]*(?:and )?((?:\d|1[0-3])(?:[.,]\d+)?)\s*(?:lbs?|pounds?)?)?)(?:\s*\(.*\))?)?$/i;
 function pasteVal0(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
   if (t === "time") { const m = tMin(s.slice(Math.max(0, s.search(/\d{1,2}(?:[:.]\d{2}|\s*[ap]\.?\s?m)(?!\d)/i))).replace(/^(\d{1,2})[.](\d{2})/, "$1:$2").replace(/^(\d{1,2})\s*([ap]\.?\s?m)/i, "$1:00 $2").replace(/([ap])\.?\s?m\.?/i, "$1m")); return m == null ? null : hhmmOf(m); }   // T59: 10:45 p.m., 10.45pm, 10 pm
-  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
+  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(?:and\s*)?(\d+)\s*m(?:in(?:s|utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
   if (t === "hours") { if (hm) return String(Math.round((+hm[1] + (+hm[2] || 0) / 60) * 100) / 100); const n = num(s); return n == null ? null : String(/min/i.test(s) ? Math.round(n / 60 * 100) / 100 : n); }
   if (col === "AQ" && hm) return String(+hm[1] * 60 + (+hm[2] || 0));
+  const bw = col === "I" && BW_RX.exec(s);
+  if (bw) return String(bwFromIn(bw[2] ? bw[1] + (/^k/i.test(bw[2]) ? "kg" : "lb") : bw[1] + (/st/i.test(s) ? " st" + (bw[3] ? ` ${bw[3]} lb` : "") : "")));
   let n = num(s.replace(/,(?=\d{3}\b)/g, "")); if (n == null) return null;
   if (col === "I" && /\blb/i.test(s)) n = Math.round(n * 0.45359237 * 10) / 10;
   if (col === "P" && /\bml\b/i.test(s)) n = Math.round(n / 10) / 100;
@@ -2193,6 +2197,7 @@ function pasteParse(text) {
     if (cells && cells.length >= 2) { label = cells[0]; raw = cells.slice(1).join(" "); }
     else { const m = l.match(/^([^:]*[a-z][^:]*?)\s*:\s+(.+)$/i) || l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
     label = label.replace(/[*_`]/g, "").trim(); raw = raw.replace(/[*_`]/g, "").trim();
+    if (/weight/i.test(label) && /^\d+(?:[.,]\d+)?$/.test(raw)) { const u = [["kg", /\b(kg|kilo)/i], ["lb", /\b(lb|pound)/i], ["st", /\bst\b|stone/i]].filter(q => q[1].test(label)); if (u.length) raw += " " + (u.length > 1 || /weight.*\d/i.test(label) ? "kg" : u[0][0]); }   // "Weight (lb): 185". Not clear ("lb/kg", "goal 170 lb"): kg, as before
     if (!/\d/.test(raw) || /^(stat|metric|field|name)$/i.test(label)) continue;
     out.push({ label, raw, col: "" });
   }
