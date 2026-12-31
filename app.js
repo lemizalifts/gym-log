@@ -2136,6 +2136,9 @@ function viewToday() {
     h = lead + `<div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h; wkGoalPop();
+  const ln = isToday && document.querySelector("#view>.tline:has(.alldone)");
+  if (ln) dsLoad().then(() => { if (!dsApi || !ln.isConnected) return; const g = sdone && wkGoalOf(p.week);
+    dsApi(ln, noTrain ? "rest" : !g ? "day" : g.n === g.t ? "week" : dayRows(p.week, pcode).some(isPR) ? "best" : /\blegs?\b|\blower\b(?! back)|quad|hamstring|glute/i.test(pname) ? "leg" : "day", dt); });
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* Paste stats (Kyle's 18 Dec note): paste a block of numbers from another app (a markdown table, a list copied from a
@@ -6794,6 +6797,11 @@ function dayStamp() {
   const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
   d.animate([{ transform: "scale(2.3) rotate(-9deg)", opacity: 0 }, { transform: "scale(.94) rotate(-2deg)", opacity: 1, offset: .55 }, { transform: "scale(1.04) rotate(-1deg)", offset: .78 }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,.9,.4,1)" });
 }
+/* DD2: the ink stamp under a finished day (daystamp.js, app.js gzip budget) */
+let dsApi = null;
+const dsLoad = () => dsApi ? Promise.resolve() : dsLoad.p || (dsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "daystamp.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_DS_V)) { dsLoad.p = null; s.remove(); return res(); } dsApi = window.GN_DS({}); res(); };
+  s.onerror = () => { dsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 /* AP24: main buttons fill from the point you tap. */
 document.addEventListener("pointerdown", ev => {
   const b = ev.target.closest && ev.target.closest(".btn"); if (!b || b.disabled || reduceMotion) return;
