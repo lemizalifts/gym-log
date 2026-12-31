@@ -53,7 +53,7 @@ function orderOf(app) {
     return !!v && i < rs.findIndex(q => q.plain === x.plain) && !(A.loggedSets(v) && !(A.atMs(v) > A.atMs(p))); };
   const hard = y => A.hardLocal({ ...y, s: y.s.map(z => z.reps !== "" && z.rir === "" ? { ...z, rir: String(A.rirT(y.rir)) } : z) });
   let front = null, lighter = false;   // the lift that is read as if it came first (late); lighter: no 2 reps under the range at the old load
-  function aheadN(x, asked) {   // asked: with the sets that the plan had for the lifts done before it, as the target of that day counted them
+  function aheadN(x, asked) {   // asked: with the planned sets, also of a lift above it that was left out or done after it, as the target of that day counted them
     if (x === front) return 0;
     const cx = A.libCred(x.plain) || [], t = A.loggedSets(x) ? A.atMs(x) : 0; if (!cx.some(c => c >= 1) || t == null) return null;
     const rs = A.dayRows(x.week, x.day), i = rs.indexOf(x), sum = cx.map(() => 0);
@@ -62,7 +62,8 @@ function orderOf(app) {
       const cy = A.libCred(y.plain) || [], on = cx.map((c, m) => c * (cy[m] || 0)); if (!on.some(c => c >= 0.5)) continue;
       const d = A.loggedSets(y), u = A.atMs(y); let n = 0;
       // a stamp is the start of a lift, in whole minutes: the same minute says nothing, and in a superset only the sets that fit in the time between count (1 in 90 s)
-      if (t) { if (d && (u == null || u === t)) return null; if (d && u < t && t - u < 432e5) n = asked && A.rirT(y.rir) <= 3 ? Math.max(d, y.sets) : Math.min(hard(y), Math.ceil((t - u) / 9e4)); }
+      if (t) { if (d && (u == null || u === t)) return null; if (d && u < t && t - u < 432e5) n = asked && A.rirT(y.rir) <= 3 ? Math.max(d, y.sets) : Math.min(hard(y), Math.ceil((t - u) / 9e4));
+        else if (asked && k < i && A.rirT(y.rir) <= 3 && !passed(x, y)) n = y.sets; }
       else n = (d && hard(y)) + (k < i && A.rirT(y.rir) <= 3 && (d || !passed(x, y)) ? Math.max(0, y.sets - d) : 0);
       on.forEach((c, m) => { if (c >= 0.5) sum[m] += c * n; });
     }
@@ -85,7 +86,7 @@ function orderOf(app) {
     const P = y => { const m = n == null || y === x ? null : at(y); if (m == null) return y;
       let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, pain or bad form: never more than last time
       return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
-    return Object.assign(P, { n, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : at(y)) || 0) });
+    return Object.assign(P, { n, at, max, less, loss: y => loss(n == null ? 0 : (y === x ? n : at(y)) || 0) });
   }
   // the answer in its place: at most 2 reps over the reps really done last time (Kyle, 25 Dec), and the reason with the place in it
   function place(x, co) {
@@ -99,9 +100,11 @@ function orderOf(app) {
       const y = A.sessionsOf(x).find(v => !A.isDlRow(v) && !odd(v) && then(v) != null && then(v) <= P.n), z = y && first(y), own = z && z.w === load ? +y.s[0].reps : 0;
       if (top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2, own));
       else if (ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30), own)); }
+    // 2+ planned sets before it were not done last time: that place was easier than the target said, so today asks no more than set 1 really gave
+    const f1 = d <= 0 && P.at(past) - then(past) >= 2 && first(past); if (f1 && s[0] && +s[0].reps >= lo && ew(load) * (30 + reps + co.t) > ew(f1.w) * (30 + f1.r) + 1e-6) { load = f1.w; reps = Math.max(lo, f1.r - co.t); why = why && why.replace(/^↑[^·]*( · (same load|you had more in the tank))?/, "Hold · match last time"); }
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) reps = Math.min(lo, Math.round((30 + reps + co.t) * ew(load) / ew(v) - 30 - co.t));
-    const out = { ...co, load, reps, lost: (30 + reps + co.t) * all }; if (!moved || !why) return out;
+    const out = { ...co, load, reps, why, lost: (30 + reps + co.t) * all }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
     if (load === Lw) why = why.replace(/^(Hold · match last time|↑ \+\d+ reps?( · same load)?|↓ .* · last time was too (heavy|hard))/, "Same load"); else if (d > 0 && hit) why = why.replace(/ · last time was too (heavy|hard)/, "");
@@ -134,7 +137,7 @@ function orderOf(app) {
   }
   /* Kyle, 31 Dec: a lower target is for that place only. Load steps and whole reps round it down, so without this a lifter who only meets each target
      slides down when the lift changes place. The start is the strongest session (set 1, place taken into account) in today's place or an earlier one, if in each session after it the
-     target was for a later place (planned sets count here, also when he skipped one) and set 1 gave what that place asks: no more than 1 rep off, or the top of the range, at the same load or one that the place and
+     target was for a later place (planned sets count here, also skipped ones) and set 1 gave what that place asks: no more than 1 rep off, or the top of the range, at the same load or one that the place and
      one step explain. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
