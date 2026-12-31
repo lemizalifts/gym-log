@@ -1,1 +1,0 @@
-The recap now compares your lifts per machine and in kg, so a change of machine is no longer a jump.
