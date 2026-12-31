@@ -13,5 +13,11 @@ const { open, check, logSet } = require("../lib.js");
   check("3 sets of the lift above are saved: the next card shows fewer reps", +await seen() < +one, [one, await seen()]);
   check("... and reps already typed there stay", await h.page.inputValue(box) === "11", await h.page.inputValue(box));
   check("... and so do the plates typed there", await onPlates() === "5/7.5/10" && await h.page.inputValue(`.card[data-i="${b}"] [data-a="load"]`) === "22.5", await onPlates());
+  // only a note is typed: the weight box follows the new target, or the old weight is saved
+  const box2 = await h.ev(`(() => { const R = dayRows(week, day), a = rows[${a}], b = rows[${b}], p = rows.find(y => y.plain === b.plain && y.week === b.week - 1); D.lib.find(v => v && v[0] === b.plain)[20] = ""; ls.del("gl.loaddraft"); ls.del("gl.tdraft");
+    b.rir = "0"; [range(b.reps)[0], range(b.reps)[0], range(b.reps)[0]].forEach((r, k) => Object.assign(p.s[k], { reps: String(r), rir: "0", load: "20", split: "" })); const s = a.s; a.s = s.map(z => ({ ...z, reps: "", rir: "" })); render();
+    const c = document.querySelector('.card[data-i="${b}"]'), n = document.createElement("textarea"), was = c.querySelector("[data-a=load]").value; n.value = "seat 4"; c.append(n); a.s = s; orderCards(a);
+    const d = document.querySelector('.card[data-i="${b}"]'); return { was, box: d.querySelector("[data-a=load]").value, note: d.querySelector("textarea:last-child")?.value, coach: coach(b).load }; })()`);
+  check("a note is typed there: the weight box still follows the new target, and the note stays", +box2.box === box2.coach && +box2.box < +box2.was && box2.note === "seat 4", box2);
   check("no page errors", !h.errs.length, h.errs); await h.browser.close();
 })();

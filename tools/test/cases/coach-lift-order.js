@@ -140,6 +140,13 @@ const { open, check } = require("../lib.js");
       ["7 reps late in a plan of 8-12, as late today: the same target again, not 2.5 kg less", "20x7", late0("8-12", 2, at(20, [7, 6, 5], 2))],
       ["the same reps one set later is rounding, not a gain: the load does not go up", "40x6", late0("4-6", 5, at(40, [7, 6, 6], 3), at(40, [7, 6, 5], 4))],
       ["the later sets get less back than set 1: more reps first, not more load", "40x10", sim({ rg: "6-10", base: "1", rir: "1", hist: [{ sets: [8, 7, 7].map(v => [40, v, 1]), other: H, n: 6 }] })]]) { r = await got; check(name, r.load + "x" + r.reps === want, r); }
+    // the thirteenth review: what the place does not explain
+    const P8 = o => ({ ...o, f: { flag: "P8" } });
+    r = await late0("6-10", 0, at(40, [8, 7, 6]), P8(at(37.5, [9, 8, 7], 3))); check("a lighter load after pain does not go back up, and the pain has no wrong date", r.load === 37.5 && r.reps === 9 && /^Pain last time/.test(r.why), r);
+    r = await late0("8-12", 3, at(40, [9, 8, 7]), P8(at(40, [7, 6, 5], 4))); check("pain and reps under the range, late: less load", r.load < 40, r);
+    r = await late0("5-8", 0, at(5, [4, 3, 2]), at(4, [10, 9, 8], 3)); check("a set under the range, then a lighter load with more reps: the better session counts", r.load === 4 && r.reps > 10, r);
+    r = await h.ev(`(() => { SIM({ rg: "8-12", second: true, done: 4, hist: [${JSON.stringify(at(40, [6, 6, 5], 4))}] }); const x = rows.find(v => v.plain === "Machine curl" && !loggedSets(v)), k = settings.deloadW; settings.deloadW = [x.week]; const c = coach(x); settings.deloadW = k; return { load: c.load, reps: c.reps, why: c.why }; })()`); check("a deload week after 6 late reps in a plan of 8-12: less load", r.load < 40 && /^Deload/.test(r.why), r);
+    r = await late0("10-15", 1, at(1, [31, 30, 29])); check("a step up that is too big late: the reps of last time, not the lowest of the range, and no text about more load", r.load === 1 && r.reps > 28 && !/↑ \+[\d.]+ kg/.test(r.why), r);
     await h.ev(`settings.mtop = { "Machine curl": 100 }`); r = [await late0("6-10", 0, at(100, [15, 14, 13], 6)), await late0("6-10", 0, at(100, [15, 14, 13]))]; await h.ev(`delete settings.mtop`);
     check("at the heaviest setting, 15 late, first today: more than 1 rep more, as the place explains", r[1].reps === 16 && r[0].reps > 16 && r[0].reps <= 18, r); }
   // the third review

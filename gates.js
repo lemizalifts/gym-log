@@ -93,11 +93,11 @@ function orderOf(app) {
       const z = P(last).s.find(z => (z._r || kept && +z.reps > 0) && A.sLoad(last, z) === Lw), n = z ? Math.floor((z._r || +z.reps) + Math.min(0, A.rirOf(z, co.t) - co.t)) : 0; if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo - 1)) { load = Lw; reps = lo > 5 ? n : Math.max(lo, n); } }
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
-    let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low), Math.round(raw)); }
+    let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
     const out = { ...co, load, reps, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
-    if (load === Lw) why = why.replace(/^(Hold · match last time|↑ \+\d+ reps?( · same load)?|↓ .* · last time was too (heavy|hard))/, "Same load"); else if (d > 0 && hit) why = why.replace(/ · last time was too (heavy|hard)/, "");
+    if (load === Lw) why = why.replace(/^(Hold · match last time|↑ \+\d+ reps?( · same load)?|↑ \+[\d.]+ \S+ \([\d.]+%\)( · you had more in the tank)?|↓ .* · last time was too (heavy|hard))/, "Same load"); else if (d > 0 && hit) why = why.replace(/ · last time was too (heavy|hard)/, "");
     const say = d > 0 || kept ? `other hard sets for this muscle come first: about ${Math.round(all * 100)}% less than when it is first` : x._late ? "" : "last time you did " + (P.n ? "more" : "other") + " sets for this muscle first";
     return { ...out, why: say ? why + " · " + say : why, order: { n: P.n, was, all } };
   }
@@ -129,26 +129,27 @@ function orderOf(app) {
   /* Kyle, 31 Dec: a lower target is for that place only. Load steps and whole reps round it down, so without this a lifter who only meets each target
      slides down when the lift changes place. The start is the strongest session (set 1, place taken into account) in today's place or an earlier one, if in each session after it the
      lift came later and set 1 gave what that place asks: no more than 1 rep off (1.5 at a lighter load), or the top of the range, at the same load or one that the place and
-     one step explain. Up to half a rep more is rounding too. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
+     one step explain. Up to half a rep more is rounding too. A lighter load after pain, bad form or a set under the range was needed: it is never raised here. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
     for (let k = 0; k < ss.length && k < 8 && N[k] != null && !away(ss[k]); k++) {
       const y = ss[k], z = first(y), B = c(y).B || 0; if (!z) break;
-      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
+      const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || N[j] > N[k] && q.e <= o.e && q.e >= o.e * q.f / o.f - o.step && (q.w - o.w * q.f / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.f / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.f / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.f / o.f <= q.e / 2))) best = k;
+      if (S.every((q, j) => j === k || N[j] > N[k] && q.e <= o.e && q.e >= o.e * q.f / o.f - o.step && (q.ok || !q.hurt) && (q.e === o.e || o.ok && !q.hurt) && (q.w - o.w * q.f / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.f / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.f / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.f / o.f <= q.e / 2))) best = k;
     }
     return best;
   }
   function say(x, co) {   // the reason names the session that was used
     if (!x._late || !co.why) return;
-    const d = A.sessDate(x._late), y = co.why.replace("last time", d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
+    const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
   }
   /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
      A lifter loses reps from set to set: 10, 8, 7 at one load is normal
      (Hypertrophy 6.2), and with enough rest a set loses 1 to 2 reps at the same reserve (Hypertrophy 1.8).
      How many reps this lift loses by set 2, 3 ...: reps + reserve against set 1 at the same load, mean of the last 3 sessions.
-     The start value for every lifter, 1 rep a set, counts as 2 more sessions, so each lifter's own sets soon outweigh it. */
+     The start value for every lifter, 1 rep a set, counts as 2 more sessions, so each lifter's own sets soon outweigh it.
+     A late lift loses most on set 1 and nothing more by set 5 (PMID 30988856): sets of another place are changed to today's (lost = the reps off set 1). */
   function drops(x, lost = 0) {
     const P = placer(x), rg = String(A.range(x.reps)), ss = A.sessionsOf(x).filter(y => !A.isDlRow(y) && String(A.range(y.reps)) === rg).slice(0, 3), out = [0];   // a light day (12-15) says nothing about a heavy one (3-5)
     for (let k = 1; k < 5; k++) {
@@ -162,11 +163,9 @@ function orderOf(app) {
     }
     return out;
   }
-  // a late lift loses most on set 1 and nothing more by set 5 (PMID 30988856): sets of another place are changed to today's. The same place keeps its own numbers
-  const drop = (x, co) => drops(x, co.lost);
   // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail
-  const under = (x, y, lo) => lo > 5 ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
-  return { aheadN, under, shares, same, say, drops, drop, placer, settle };
+  const under = (x, y, lo) => lo > 5 && !flagged(y) && !A.isDlRow(x) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
+  return { aheadN, under, shares, same, say, drops, placer, settle };
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
 

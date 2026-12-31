@@ -3189,7 +3189,7 @@ function blockStart(x, lo, hi, t) {
    Hypertrophy 1.4). A plan for 1 to 5 reps keeps its range: heavy sets of 3 do not become singles. */
 function setReps(x, co, n = Math.max(1, x.sets)) {
   const [lo] = range(x.reps);
-  const d = n > 1 && !co.none && !isDlRow(x) ? ORD.drop(x, co) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
+  const d = n > 1 && !co.none && !isDlRow(x) ? ORD.drops(x, co.lost) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
   const out = Array.from({ length: n }, (_, k) => d ? Math.max(low, co.reps - d[Math.min(k, 4)]) : co.reps), z = x.sets - 1;
   if (d && z > 0 && z < n && /set F$/.test(x.rir)) out[z] = Math.min(out[z - 1], out[z] + Math.round(co.t));   // "last set F": the reps in reserve are done too
   if (holdOn() && !co.none && !isDlRow(x)) { const p = (x._late ? [x._late] : sessionsOf(x).filter(y => !isDlRow(y))).slice(0, 1).map(lbRow)[0];   // Hold progress: no later set asks for more than last time, and a set that was not there for more than the one before it
@@ -7164,7 +7164,8 @@ function orderCards(x) {
     const y = rows[+c.dataset.i], was = c.querySelector(".coach"); if (!y || y === x || !was || loggedSets(y) || !ORD.shares(y, x)) continue;
     const d = document.createElement("div"); d.innerHTML = card(y, rows.indexOf(y)); if (d.querySelector(".coach")?.textContent === was.textContent) continue;
     const t = typedSets(c, y), typed = [...c.querySelectorAll("input,textarea,select")].some(e => !e.closest(".set") && (e._hand || e.matches("input:not([type=checkbox],[type=radio]),textarea") && e.value !== e.defaultValue));
-    if (typed) { was.replaceWith(d.querySelector(".coach")); const n = d.querySelectorAll(".set"); c.querySelectorAll(".set").forEach((e, k) => { if (n[k]) e.replaceWith(n[k]); }); }   // plates, a machine name or a setup typed on this card stay
+    const own = [...c.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e._hand || e.value !== e.defaultValue), swap = q => { const n = d.querySelectorAll(q); c.querySelectorAll(q).forEach((e, k) => { if (n[k]) e.replaceWith(n[k]); }); };
+    if (typed) { swap(".coach,.set,.horns ~ .hint"); if (!own) swap("[data-plates],.load,.horns,.horns ~ [data-a=load]"); }   // plates, a note, a machine name or a setup typed on this card stay
     else c.replaceWith(...d.childNodes);
     putTyped(y, t);
   }
@@ -8759,7 +8760,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
