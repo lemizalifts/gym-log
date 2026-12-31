@@ -130,7 +130,7 @@ function orderOf(app) {
   /* Kyle, 31 Dec: a lower target is for that place only. Load steps and whole reps round it down, so without this a lifter who only meets each target
      slides down when the lift changes place. The start is the strongest session (set 1, place taken into account) in today's place or an earlier one, if in each session after it the
      lift came later and set 1 gave what that place asks: no more than 1 rep off (1.5 at a lighter load), or the top of the range, at the same load or one that the place and
-     one step explain. Up to half a rep more is rounding too. A lighter load after a set under the range is not raised here, and with pain or bad form in one of these sessions only a load that the coach itself had to lower for the place. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
+     one step explain. Up to half a rep more is rounding too. A lighter load after a set under the range is not raised here, and with pain or bad form in one of these sessions only a load that the coach itself lowered for the place (one step more gave too few reps). Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
     // 8 sessions, or more when one of them had pain or bad form: the next one only matched it, so the real start can be further back. With Hold progress a break changes nothing
@@ -139,7 +139,7 @@ function orderOf(app) {
       const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, g: f, n: N[k], hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       for (let j = k; j && S[j].hurt; j--) { S[j - 1].n = Math.max(S[j - 1].n, S[j].n); S[j - 1].g = Math.min(S[j - 1].g, S[j].g); }   // after pain or bad form the target was that session again
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || q.n > N[k] && q.e <= o.e && q.e >= o.e * q.g / o.f - o.step && (q.e === o.e || o.ok && (!S.some(p => p.hurt) || !S.some((p, i) => i > j && p.hurt && p.e > q.e) && q.e >= o.e * 0.9 && o.w * q.g / o.f < o.e * o.lo)) && (q.w - o.w * q.g / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.g / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.g / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.g / o.f <= q.e / 2))) best = k;
+      if (S.every((q, j) => j === k || q.n > N[k] && q.e <= o.e && q.e >= o.e * q.g / o.f - o.step && (q.e === o.e || o.ok && (!S.some(p => p.hurt) || !S.some((p, i) => i > j && p.hurt && p.e > q.e) && q.e >= o.e * 0.9 && o.w * q.g / o.f < (q.e + q.step) * (o.lo - 0.5))) && (q.w - o.w * q.g / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.g / o.f > (q.e < o.e ? -1.5 : -1) * q.e || q.top && q.e < o.e && o.w * q.g / o.f <= o.e * q.lo)) && (o.w / o.f > S[best].w / S[best].f || S.every((q, j) => j === k || q.w - o.w * q.g / o.f <= q.e / 2))) best = k;
     }
     return best;
   }
