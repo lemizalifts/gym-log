@@ -66,7 +66,7 @@
   ["#view #shpcard", "Liked your plan? Share it with a friend here. The app copies only the plan into a new sheet. Set that sheet to Anyone with the link, then send the link. Your sets and body data stay private."]
  ],
  "plan/first": [
-  [null, "This plan is made from your setup answers. Look through it before it goes into your sheet."],
+  [null, "This plan is made from your setup answers. Look through it, then tap Use this plan. Your training starts with it."],
   ["#view .pb1", "Training with other equipment, or does something hurt? Tap Change, and the exercises adapt to your new answer."],
   ["#view .pbs", "Here is each session with its lifts, sets and reps. The number of sets grows from week 1 to the top week, so you start easy."],
   ["#view [data-act=pbuse]", "Happy with it? Tap Use this plan. The Today page and Train then follow it."]
