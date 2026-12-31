@@ -7948,7 +7948,7 @@ document.addEventListener("change", async ev => {
     el.value = settings.sheetId || ""; meMsg(el, "Paste the link of your Google Sheet, or the long code after /d/ in that link."); return; }
     meMsg(el, ""); el.value = v; if (v === settings.sheetId) return;
     if (waitN()) { await flush().catch(() => false); await strSend(); }   // changes for the old sheet go to the old sheet, never into the new one
-    if (waitN()) { if (!confirm(`${waitN()} change${waitN() === 1 ? " is" : "s are"} not in your old sheet yet. Delete ${waitN() === 1 ? "it" : "them"} and use the new sheet?`)) { el.value = settings.sheetId || ""; return; } queue.length = 0; ls.set("gl.queue", queue); strPut(strAll().filter(p => p && p.sid !== cvSid())); }
+    if (waitN()) { if (!confirm(`${waitN()} change${waitN() === 1 ? " is" : "s are"} not in your old sheet yet. Delete ${waitN() === 1 ? "it" : "them"} and use the new sheet?`)) { el.value = settings.sheetId || ""; return; } qClear(); strPut(strAll().filter(p => p && p.sid !== cvSid())); }
     settings.sheetId = v; Object.assign($("banner"), { blk: "", innerHTML: "" }).dataset.kind = ""; saveSettings(); refresh(true); return; }   // a message about the old sheet goes
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim();
     if (el.dataset.set === "dob") ageGate();
