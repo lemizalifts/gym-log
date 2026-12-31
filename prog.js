@@ -255,17 +255,22 @@ const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.len
 const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
 const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps", 1], ["Lifting shoes", 1], ["Long socks for the deadlift", 1], ["T-shirt, plain", 1], ["Membership card and ID", 0], ["Food and drink for the day", 0], ["Chalk and a towel", 0]];
 const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
-/* settings.pl.calls: the calls of each meet, the last one is open (d = meet date, res = good or not, w = the weights lifted); a new meet date starts empty.
+/* settings.pl.calls: one entry for each meet, the last one used is last (d = meet date, res = good or not, w = the weights lifted).
    settings.pl.att is what an older app version saved for one meet: only read, never changed. */
-const plCalls = () => { const c = plCfg(), t = (c.calls || []).slice(-1)[0] || c.att; const now = isoDay(today0()); return t && !(c.date && t.d !== c.date && (c.date > now || t.d < now)) ? t : { res: [], take: 0 }; };   // a date corrected to today keeps the calls
+const plMeets = () => [].concat(plCfg().att || [], plCfg().calls || []).filter(t => t && Array.isArray(t.res));
+function plCalls() {
+  const L = plMeets().reverse(), D = plCfg().date, now = isoDay(today0()), off = t => Math.abs(new Date(t.d) - new Date(D)) / 864e5;
+  const near = L.filter(t => off(t) <= 2).sort((a, b) => off(a) - off(b))[0];   // two days: a date that was typed wrong and then corrected keeps its calls
+  return near || (L[0] && (!D || D <= now && !(L[0].d < now)) ? L[0] : { res: [], take: 0 });
+}
 function plCall(a, v, w) {
-  const c = plCfg(), L = c.calls || (c.calls = []); let t = plCalls(); const n = t.res.length;
-  if (t !== L[L.length - 1]) L.push(t = JSON.parse(JSON.stringify(t)));
+  const c = plCfg(), was = plCalls(), t = JSON.parse(JSON.stringify(was)), n = t.res.length;
   if (a === "att") { t.res.push(v === "1"); (t.w || (t.w = []))[n] = +w; }
   else if (a === "attundo") { t.res.pop(); if (n < 9) t.take = 0; }
   else if (a === "attreset") { t.res = []; t.take = 0; }
   else t.take = +v;
   t.d = c.date || isoDay(today0());
+  c.calls = plMeets().filter(x => x !== was && x !== c.att).concat(t);
 }
 function plMeetDay(D0, have, meet) {
   const cfg = plCfg(), sk = plStyleK(), full = have.length === 3, ord = PL_KEYS.filter(k => D0[k]);
@@ -330,7 +335,7 @@ function plPhone(V) {
   if (!V.querySelector(".pltri")) return;
   const T = (s, q) => { const e = s.querySelector(q); return e ? e.textContent.trim() : ""; }, big = s => `${T(s, ".plbig")} ${T(s, ".plunit")}`.trim();
   const A = { "From your Strength tab": s => T(s, ".pl3 b"), "Today's top set": big, "Forecast": s => T(s, ".pl3>div:nth-child(2) b") && T(s, ".pl3>div:nth-child(2) b") + " kg", "Next milestone": big, "Fatigue check": s => s.querySelector(".plwarn") ? "1 flag" : s.querySelector("table") ? "no flag" : "", "Workload": s => T(s, ".plmid"), "Overload": big,
-    "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => { const a = plCfg().att; return (a ? a.res.length : 0) + " of 9"; }, "Kit list": s => T(s, ".plmid") };
+    "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => plCalls().res.length + " of 9", "Kit list": s => T(s, ".plmid") };
   const f = V.querySelector(".plhome>.plfind"), x = document.createElement("section");
   if (f && !G.plEdit) { x.className = "card plx"; x.innerHTML = "<h2>Find a meet</h2>"; f.firstChild.remove(); x.append(f); V.querySelector(".plhome").after(x); A["Find a meet"] = () => "3 calendars"; }
   for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = !!plOpen.get(t); }

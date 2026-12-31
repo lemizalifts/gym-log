@@ -34,6 +34,18 @@ const att = h => h.ev(`JSON.stringify((settings.pl.calls || []).at(-1) || settin
   await tap(h, "attundo"); await tap(h, "attundo"); check("Undo last to the start empties the calls, not the older entry", !(await cells(h)).some(x => /[✓✗]/.test(x)) && await was(h, v0)); await end(h);
   h = await page({ att: old, calls: [{ ...old, d: "2027-01-12" }], date: "2027-03-07" }); await tap(h, "att", 1); check("a third meet keeps the calls of the first two", await was(h, old) && (await h.ev(`JSON.stringify(settings.pl.calls.map(t => t.d))`)) === '["2027-01-12","2027-03-07"]', await h.ev(`JSON.stringify(settings.pl.calls)`)); await end(h);
 
+  // the date of the meet goes away and comes back, or was some days wrong
+  const good = async h => (await cells(h)).filter(x => /[✓✗]/.test(x)).length, setDate = (h, d) => h.ev(`(settings.pl.date = "${d}", render(), 1)`);
+  h = await page(); for (const v of [1, 1, 0]) await tap(h, "att", v);
+  const line = await h.page.evaluate(() => (document.querySelector("[data-plo='On the platform'] summary") || {}).textContent); check("the closed line on a phone counts the new calls", /3 of 9/.test(line), line);
+  await setDate(h, "2027-01-21"); check("a meet a week later starts empty", await good(h) === 0, await cells(h)); await tap(h, "att", 1);
+  await setDate(h, "2027-01-14"); check("back to the first meet: its three calls show", await good(h) === 3, await cells(h));
+  await tap(h, "att", 1); check("the next call joins them, with one entry for each meet", await good(h) === 4 && await h.ev(`settings.pl.calls.map(t => t.d + ":" + t.res.length).sort().join()`) === "2027-01-14:4,2027-01-21:1", await h.ev(`JSON.stringify(settings.pl.calls)`)); await end(h);
+  for (const [why, d, date] of [["one day early", "2027-01-13", "2027-01-14"], ["two days early", "2027-01-12", "2027-01-14"], ["one day late, seen two days after the meet", "2027-01-13", "2027-01-12"], ["a week late, corrected to today", "2027-01-21", "2027-01-14"]]) {
+    h = await page({ calls: [{ ...old, d }], date }); check(`a meet date that was ${why}: the calls stay`, await good(h) === 2, await cells(h)); await end(h); }
+  for (const bad of [{ calls: {} }, { calls: [{}, null] }, { att: "x" }, { att: { s: "std" } }]) {
+    h = await page(bad); await tap(h, "att", 1); check(`a damaged entry does not stop the page: ${JSON.stringify(bad)}`, await good(h) === 1, await cells(h)); await end(h); }
+
   // the last deadlift: a small raise to the next level, after a miss too
   const res = [true, true, false, true, true, true, true, false];
   h = await page({ att: { s: "std", res, take: 0 } }); await h.ev(`(D.daily.forEach(r => { r[8] = "80"; }), render(), 1)`); const offer = await h.page.evaluate(() => (document.querySelector("[data-pl=take]") || { dataset: {} }).dataset.v);
