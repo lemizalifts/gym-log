@@ -1,4 +1,5 @@
 [
+  ["1.394.18", "2026-12-31", "Pasted stats now read \"7 hrs 45 mins\", pounds, and stones correctly."],
   ["1.394.17", "2026-12-31", "fix: on a slow phone the exercise list no longer opens again after you close it."],
   ["1.394.16", "2026-12-31", "On lifts with plate boxes, the plates you type stay in the boxes, and Use the suggested load corrects them too."],
   ["1.394.15", "2026-12-31", "Goals you mark as done on two devices now both stay."],
