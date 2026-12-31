@@ -487,8 +487,10 @@ let failAt = 0;   // when a write last could not go. After a wait, another value
 const qLook = () => queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }), qAgain = () => { failAt = performance.now(); blkSt = ""; qLook(); };
 // rowsCheck compares the planned names, so it does not see a new plan with the planned lift on a row that was swapped: the change is not for that lift
 async function swapPlace(q) {
-  if (q.pl != null) for (const [id, was] of Object.entries(q.aa || {})) { const n = id.slice(4), [v] = await getRanges([`Log!A${n}:AV${n}`], 20000), is = v?.[0]?.[26];
-    if (is && keyJoin([is]) !== keyJoin([was]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== q.pl) { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(z => z === q || z.pl === q.pl && z.aa?.[id] === was)); } }
+  if (q.pl != null) for (const [id, was] of Object.entries(q.aa || {})) { const n = id.slice(4), [v] = await getRanges([`Log!A${n}:AV${n}`], 20000).catch(e => { if (e?.status !== 400) throw e; return []; }), is = v?.[0]?.[26];   // 400: as in logPlace
+    if (is && keyJoin([is]) !== keyJoin([was]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== q.pl) {
+      if (q.add) { q.data = q.data.filter(w => RANGE1.exec(w.range)?.[3] !== n); for (const f of ["k", "kn", "aa"]) if (q[f]) delete q[f][id]; qKeep(); continue; }   // only the badge of its superset partner is dropped, as in rowsCheck
+      await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(z => z === q || !z.add && z.pl === q.pl && z.aa?.[id] === was)); } }
 }
 async function logPlace(first, seen) {
   const r = logRowOf(first); if (!r || qMerged.has(first)) return;
@@ -4902,7 +4904,7 @@ function cacheLog(x, kind) {
    sent to the other tabs, which take it in before their next save. */
 const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_) { return null; } })();
 if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
-  if (m.pl !== D.pl && keyJoin(v.slice(0, 3)) !== keyJoin((D.log[r - 5] || []).slice(0, 3))) return;   // the other window has another plan
+  const lift = l => keyJoin([0, 1, 2, 26].map(c => l?.[c])); if (m.pl !== D.pl && lift(v) !== lift(D.log[r - 5])) return;   // the other window has another plan
   D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
   // first set saved today -> Daily "Session done" of today, also for a session planned on another day (Weekly Review counts these cells)
