@@ -105,6 +105,12 @@ const { open, check } = require("../lib.js");
         if (A.c.load === B.c.load && B.s.some((v, k) => v > A.s[k])) bad.push(["harder", A.s, B.s, o]); if (B.c.load * (30 + B.c.reps + B.c.t) > A.c.load * (30 + A.c.reps + A.c.t) + 1e-6) bad.push(["stronger", A.c, B.c, o]);
         if (Math.min(...B.s) < Math.min(...A.s, lo > 5 ? Math.max(5, lo - 2) : lo)) bad.push(["under the lowest reps", A.s, B.s, B.c.load, o]); }
       settings.dob = ""; return bad; })())`)); check("300 random lifts: late is never harder on any set, and never under the lowest reps", !bad.length, { n: bad.length, first: bad.slice(0, 2) }); }
+  // the third review
+  { const o = { rg: "6-10", second: true, base: "0", rir: "0", hist: [{ sets: [10, 9, 8].map(v => [100, v, 2]), other: H }] }, a = await sim(o), b = await sim({ ...o, second: false, hist: [{ sets: o.hist[0].sets }] });
+    check("late last time and late today: the plain coach's answer, not a heavier load", a.load === b.load && a.reps === b.reps && !/first/.test(a.why), { a, b }); }
+  r = await sim({ rg: "8-12", second: true, hist: [{ sets: S([8, 7], 100), f: { flag: "P4" } }] }); check("pain last time, late today: a lighter load, not reps far under the range", r.load <= 100 && r.reps >= 6, r);
+  r = JSON.parse(await h.ev(`JSON.stringify((() => { const out = []; for (const how of ["left out", "after"]) { SIM({ rg: "6-10", second: true, hist: [${JSON.stringify({ ...at100, other: "DB hammer curl", after: true })}] }); const p = rows[0], y = rows[1], x = rows[rows.length - 1]; rows.splice(0, 2, y, p); if (how === "left out") { y.s.forEach(z => { z.reps = ""; }); y.at = ""; } out.push(coach(x).reps); } return out; })())`));
+  check("the lift above was left out, or done after this one, last time: the full target", r.join() === "8,8", r);
   check("an old gates.js, or a new one with an old app.js, does not stop the page", await h.ev(`(() => { const o = window.GN_ORDER({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf }), x = rows[rows.length - 1]; o.same(x, sessionsOf(x), y => capOf(y, 0, 0)); return o.drops(x).length === 5; })()`));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

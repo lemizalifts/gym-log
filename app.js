@@ -8748,7 +8748,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min }) };
+const ORD = { same: (x, ss) => ss, say() {}, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
