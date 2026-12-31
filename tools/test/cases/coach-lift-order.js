@@ -53,34 +53,35 @@ const { open, check } = require("../lib.js");
     "over 21 days since the lift was first": { hist: [first, late([10, 8, 7]), late([10, 8, 7]), late([10, 8, 7])] },
   })) { const a = await sim(o), b = await old(o); check(`${name}: nothing changes`, JSON.stringify(a) === JSON.stringify(b), { a, b }); }
   /* Kyle, 31 Dec: "I do 100kg for 8 reps when it is the first exercise ... if that same exercise was done as the 3rd exercise then it would be less".
-     The size is from the studies (gates.js): 1.4% of strength for each hard set before it, half for a helper muscle, 9% at most. */
+     The size is from the studies (gates.js): 1% of strength for each hard set before it, half for a helper muscle, 6% at most. */
   await h.ev(`settings.exp = "3plus"; settings.dob = ""; settings.age = 30; for (const [n, c] of [["Leg day lift", { 2: 1 }], ["Row test", { 11: 1, 2: 0.5 }]]) { const v = [n]; libCredSet(v, MUSC.map((_, k) => n === "Row test" && k === 2 ? 0 : c[k] || 0)); D.lib.push(v); }
     { const v = ["Pulldown test"]; libCredSet(v, MUSC.map((_, k) => k === 11 ? 1 : k === 14 ? 0.5 : 0)); D.lib.push(v); }
     window.BI = MUSC.indexOf("Biceps"); for (const n of ["Machine curl", "DB hammer curl"]) { const v = D.lib.find(r => r && r[0] === n); libCredSet(v, MUSC.map((_, k) => k === BI ? 1 : 0)); }`);
   const at100 = { sets: S([8, 7, 6], 100) }, now = o => sim({ rg: "6-10", hist: [at100], ...o });
   const free = await now({}); check("first last time and first today: the full target, 8 reps", free.load === 100 && free.reps === 8, free);
-  r = await now({ second: true }); check("3 hard sets for this muscle come first today: the same load, 6 reps", r.load === 100 && r.reps === 6, r);
-  check("... the reason names the cause and the size", /other hard sets for this muscle come first/.test(r.why) && /4%/.test(r.why), r.why);
+  r = await now({ second: true }); check("3 hard sets for this muscle come first today: the same load, 7 reps", r.load === 100 && r.reps === 7, r);
+  check("... the reason names the cause and the size", /other hard sets for this muscle come first/.test(r.why) && /3%/.test(r.why), r.why);
   const done = await now({ second: true, done: true }); check("the same answer when those sets are done", done.load === r.load && done.reps === r.reps, done);
   r = await now({ second: true, done: true, ez: true }); check("easy sets (4 left) before it take nothing off", r.load === 100 && r.reps === 8, r);
-  r = await now({ second: true, done: true, blank: true }); check("sets with no reps in reserve logged count as the plan says", r.load === 100 && r.reps === 6, r);
+  r = await now({ second: true, done: true, blank: true }); check("sets with no reps in reserve logged count as the plan says", r.load === 100 && r.reps === 7, r);
   r = await now({ second: true, by: "Leg extension" }); check("leg work before it: the full target", r.load === 100 && r.reps === 8, r);
   r = await now({ second: true, by: "Pulldown test" }); check("a helper muscle counts half: 7 reps", r.load === 100 && r.reps === 7, r);
   r = await sim({ rg: "8-12", second: true, hist: [at100] }); check("reps under the range: less load instead", r.load < 100 && r.load >= 92.5 && r.reps >= 8, r);
   r = await sim({ rg: "6-10", second: true, hist: [{ ...late([6, 6, 5], { w: 100 }) }] }); check("late last time and late today: nothing comes off twice", r.load === 100 && r.reps === 6, r);
   r = await sim({ rg: "6-10", hist: [late([6, 6, 5], { w: 100 })] }); check("6 reps late last time, first today: 7 or 8, not 6", r.load === 100 && r.reps >= 7 && r.reps <= 8, r);
   r = await sim({ rg: "6-10", hist: [late([5, 5, 4], { w: 100 })] }); check("5 reps late is not a failed load when the lift comes first", r.load === 100, r);
-  r = await now({ second: true, strict: "push", base: "0", rir: "0" }); check("Push, plan at 0 in reserve: a smaller loss, never more than when it is first", r.load === 100 && r.reps === 7, r);
+  r = await now({ second: true, strict: "push", base: "0", rir: "0" }); check("Push, plan at 0 in reserve: a smaller loss, never more than when it is first", r.load === 100 && r.reps === 8, r);
   { const std = await now({ second: true, strict: "std", base: "1", rir: "1" }), push = await now({ second: true, strict: "push", base: "1", rir: "0" }), first = await now({ strict: "push", base: "1", rir: "0" });
     check("Push that already has 1 fewer in reserve gets no second bonus", push.reps <= first.reps && push.reps - std.reps <= 1, { std, push, first }); }
-  r = await sim({ rg: "6-10", second: true, hist: [1, 2, 3, 4].flatMap(k => k % 2 ? [at100] : [late([8, 7, 6], { w: 100 })]).concat([at100]) }); check("a lifter who loses nothing late: the drop gets smaller", r.load === 100 && r.reps >= 7, r);
+  r = await sim({ rg: "6-10", second: true, hist: [1, 2, 3, 4].flatMap(k => k % 2 ? [at100] : [late([8, 7, 6], { w: 100 })]).concat([at100]) }); check("a lifter who lost nothing late before: the same number", r.load === 100 && r.reps === 7, r);
+  r = await sim({ rg: "6-10", second: true, hist: [1, 2, 3, 4].flatMap(k => k % 2 ? [at100] : [late([6, 5, 5], { w: 100 })]).concat([at100]) }); check("... and a lifter who lost a lot: own misses do not change the number", r.load === 100 && r.reps === 7, r);
   r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ rg: "6-10", second: true, done: true, hist: [${JSON.stringify(at100)}, ${JSON.stringify(at100)}, ${JSON.stringify(at100)}] }); const x = rows[rows.length - 1]; x.at = x.at || rows[rows.length - 2].at.replace("17:10", "17:40"); Object.assign(x.s[0], { reps: "6", rir: "0", load: "100" }); r3Memo = null; return r3Of(x); })())`));
   check("6 late today after 8 first: the first-set rule does not call it a bad day", r === null, r);
   const tg = second => h.ev(`(() => { SIM({ rg: "6-10", second: ${second}, hist: [${JSON.stringify(at100)}] }); const x = rows.find(v => v.plain === "Machine curl" && !loggedSets(v)); return setReps(x, coach(x)).join(); })()`);
-  r = [await tg(false), await tg(true)]; check("late, the later sets fall less than when it is first, and never rise", r[0] === "8,7,6" && r[1] === "6,5,5", r);
+  r = [await tg(false), await tg(true)]; check("late, the later sets fall less than when it is first, and never rise", r[0] === "8,7,6" && r[1] === "7,6,5", r);
   r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ rg: "6-10", second: true, hist: [${JSON.stringify(at100)}] }); const x = rows[rows.length - 1], a = coach(x).reps; const k = x.week + "|D2", o = ls.get("gl.order", {}); ls.set("gl.order", { ...o, [k]: [x.r, rows[rows.length - 2].r] }); const b = coach(x).reps; ls.set("gl.order", o); return [a, b, dayRows(x.week, "D2").length]; })())`));
-  check("the lift is moved to the front today: the full target comes back", r[0] === 6 && r[1] === 8, r);
-  r = await now({ second: true, hold: true }); check("Hold progress, late today: fewer reps, not a failed session", r.load === 100 && r.reps === 6, r);
+  check("the lift is moved to the front today: the full target comes back", r[0] === 7 && r[1] === 8, r);
+  r = await now({ second: true, hold: true }); check("Hold progress, late today: fewer reps, not a failed session", r.load === 100 && r.reps === 7, r);
   r = await sim({ rg: "6-10", hold: true, hist: [late([6, 6, 5], { w: 100 })] }); check("Hold progress, first today: not more than last time", r.load === 100 && r.reps === 6, r);
   r = await now({ second: true, done: true, by: "Pulldown test" }); check("... and a helper muscle counts the same when it is done", r.reps === 7, r);
   // faults that the reviewers found, 31 Dec
@@ -94,7 +95,7 @@ const { open, check } = require("../lib.js");
   check("a machine in pounds with a load saved in kg: whole reps, at most 2 more", r.lb && r.reps <= 8 && !/\.\d{3}/.test(r.why), r);
   r = await sim({ rg: "12-15", second: true, hist: [{ sets: S([13, 12, 11], 7.5) }] }); check("the next lighter weight is a third lighter: the same load, up to 2 reps under the range", r.load === 7.5 && r.reps >= 10 && r.reps <= 12, r);
   r = JSON.parse(await h.ev(`JSON.stringify((() => { SIM({ rg: "6-10", second: true, done: true, hist: [${JSON.stringify(at100)}] }); const x = rows[rows.length - 1], a = coach(x).reps; rows[rows.length - 2].at = "2027-01-08T08:40"; Object.assign(x.s[0], { reps: "6", rir: "0", load: "100" }); liveCalibrate(x, 0); return [a, coach(x).reps, !!x.at]; })())`));
-  check("the target stays after set 1 is saved, before the sheet answers", r.join() === "6,6,true", r);
+  check("the target stays after set 1 is saved, before the sheet answers", r.join() === "7,7,true", r);
   r = await h.ev(`(() => { SIM({ rg: "6-10", second: true, done: true, hist: [${JSON.stringify(at100)}] }); const x = rows[rows.length - 1], y = rows[rows.length - 2]; Object.assign(x.s[0], { reps: "6", rir: "0", load: "100" }); x.at = y.at; const a = ORD.aheadN(x); x.at = y.at.replace(":10", ":11"); return [a, ORD.aheadN(x)].join(); })()`); check("the same minute: place not known. One minute later: 1 set", r === ",1", r);
   // the second review: a late lift is never harder than the same lift done first, on no set, and never under the plan's lowest reps
   { const bad = JSON.parse(await h.ev(`JSON.stringify((() => { const bad = []; let s = 11; const R = n => (s = s * 16807 % 2147483647) % n, pick = a => a[R(a.length)];
@@ -119,7 +120,7 @@ const { open, check } = require("../lib.js");
   { const o = { rg: "8-12", base: "1", rir: "1", hist: [{ sets: S([8, 7, 6], 20) }] }, a = await sim(o); for (const n of [2, 3, 4]) { await sim({ ...o, second: true }); r = JSON.parse(await h.ev(`(() => { const x = rows[rows.length - 1]; rows[rows.length - 2].sets = ${n}; const c = coach(x); return JSON.stringify({ load: c.load, reps: c.reps, why: c.why }); })()`));
     check(`a lighter load is due, ${n} sets before: not a heavier one than for the first place`, a.load < 20 && r.load <= a.load && r.reps <= a.reps, { a, r }); } }
   { const bad = JSON.parse(await h.ev(`JSON.stringify((() => { const out = [], R = (a, b) => a + (z = z * 16807 % 2147483647) % (b - a + 1); let z = 7; for (let i = 0; i < 300; i++) { const w = [20, 50, 100][R(0, 2)], a = R(4, 14), one = R(0, 1), o0 = R(0, 5) ? {} : { flag: "P4" }, o = { rg: ["4-6", "6-10", "8-12"][R(0, 2)], second: true, hold: R(0, 5) === 0, strict: ["careful", "std", "push"][R(0, 2)], base: "1", rir: "1", hist: [{ sets: [0, 1, 2].map(k => [w, Math.max(1, a - k), R(0, 2)]), f: o0, ...(one ? { other: "DB hammer curl", n: R(1, 2) } : {}) }] }, c = SIM(o), up = +(/^↑ \\+(\\d+) rep/.exec(c.why) || [])[1];
-      if (up && c.reps <= a || /same load and reps/.test(c.why) && c.reps !== a || /last time you did/.test(c.why) || /· hold/.test(c.why) && c.load < w) out.push([o, c]); } return out; })())`)); check("300 random lifts that come later than last time: the reason agrees with the reps and the place", !bad.length, { n: bad.length, first: bad.slice(0, 2) }); }
+      if (up && c.reps <= a || /same load and reps/.test(c.why) && c.reps !== a && SIM({ ...o, second: false }).why !== c.why || /last time you did/.test(c.why) || /· hold/.test(c.why) && c.load < w) out.push([o, c]); } return out; })())`)); check("300 random lifts that come later than last time: the reason agrees with the reps and the place", !bad.length, { n: bad.length, first: bad.slice(0, 2) }); }
   check("an old gates.js, or a new one with an old app.js, does not stop the page", await h.ev(`(() => { const o = window.GN_ORDER({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf }), x = rows[rows.length - 1]; o.same(x, sessionsOf(x), y => capOf(y, 0, 0)); return o.drops(x).length === 5; })()`));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

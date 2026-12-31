@@ -37,13 +37,15 @@ return { can, sweep };
 window.GN_GATES = gatesOf;   // a start file like comp.js, not a lazy one: no version line. settings-list.js runs each need
 
 /* The coach's exercise order rule sits here, in a start file, because app.js is at its size limit.
-   Exercise order (Kyle, 27 and 31 Dec). A lift is weaker after other hard sets for the same muscle. LOSS = 1.4% of strength for each hard
-   set: the median of 22 comparisons, most with 2 min rest (Simao 2005, PMID 15705026; 2007, PMID 17313265; Senna 2009, PMID 24149526;
-   PMID 30988856; review Simao 2012, PMID 22292516), with a set where the muscle only helps counted as half. TOP = the largest loss measured.
+   Exercise order (Kyle, 27 and 31 Dec). A lift is weaker after other hard sets for the same muscle. LOSS = 1% of strength for each hard set.
+   No study states a number for each set. This is the middle of 11 studies, 1.1% (48 comparisons, half of the studies between 0.6 and 2.6%), worked out
+   from the reps of set 1 with Epley's formula and rounded down: with 3 min rest it was 0.8%. Simao 2005 (PMID 15705026), 2007 (17313265), 2012 (22742079),
+   Monteiro 2005, Senna 2009 (24149526), 2019 (30988856), Miranda 2009 (jssm.org 8:388), Silva 2013 (22648138), Guedes 2013, Vilaca-Alves 2014 (25414749), da Silva 2015.
+   A set where the muscle only helps counts as half, as in growth research (PMID 41343037). TOP = 6 sets: no study had many more before a lift.
    Another muscle takes nothing off: tested against real sets, a part for general tiredness made the targets worse.
    aheadN = hard sets done before it that day, for its most used muscle: by the "Done at" stamps, and for a lift not started yet the sets logged
    so far plus the planned ones above it. A set with no reps in reserve logged counts as the plan says. null = not known. */
-const LOSS = 0.014, TOP = 0.09;
+const LOSS = 0.01, TOP = 0.06;
 function orderOf(app) {
   const A = { hardLocal: app.loggedSets, rirT: () => 0, strictOf: () => "std", assistK: () => null, lbRow: y => y, e1Min: () => 1, snapFrom: v => v, stepFor: () => 0, ...app };   // an older app.js with this file: its own names are missing
   // a planned lift above x that was above it last time too, but was left out or done after it: this lifter does x first, so it does not count before it is done
@@ -66,27 +68,16 @@ function orderOf(app) {
     }
     return Math.max(...sum);
   }
-  // one answer per past session (then) and per lift (rate) in one task, as gapMemo in app.js: a card asks several times. Today's lift is never kept
-  let memo = null; const once = (k, y, f) => { if (!memo) { memo = { then: new Map(), rate: new Map() }; queueMicrotask(() => { memo = null; }); } const m = memo[k]; if (!m.has(y)) m.set(y, f(y)); return m.get(y); };
-  const then = y => once("then", y, aheadN);
+  // one answer per past session in one task, as gapMemo in app.js: a card asks several times. Today's lift is never kept
+  let memo = null; const then = y => { if (!memo) { memo = new Map(); queueMicrotask(() => { memo = null; }); } if (!memo.has(y)) memo.set(y, aheadN(y)); return memo.get(y); };
   const odd = y => /\bP\d/.test(y.flag) || A.techOf(y.flag).length || A.illSess(y) || A.gapOf(y) || y.s.some(z => z.reps !== "" && +z.reps === 0);
   const set = (y, k) => { const z = y.s[k]; return z && !z.v && z.rir !== "" && +z.rir < 4 && A.repsOf(z) > 0 ? { w: A.sLoad(y, z), r: A.repsOf(z) + A.rirOf(z, 0) } : null; };
-  /* How much this lifter loses on this lift for each hard set before it: the first sets of two sessions in a row at the same load, one with 2+ more
-     sets before it. The studies' value counts as 2 such pairs, so the lifter's own sets move it step by step. Never under 0. */
-  function rate(x) {
-    const ss = A.sessionsOf(x).filter(y => !A.isDlRow(y) && !odd(y)).slice(0, 8), N = ss.map(then); let sum = 2 * LOSS, n = 2;
-    for (let k = 1; k < ss.length; k++) {
-      const a = set(ss[k - 1], 0), b = set(ss[k], 0), d = N[k - 1] - N[k]; if (!a || !b || a.w !== b.w || N[k - 1] == null || N[k] == null || Math.abs(d) < 2 || A.dnum(ss[k - 1]) - A.dnum(ss[k]) > 21) continue;
-      sum += Math.max(0, Math.min(3 * LOSS, (1 - (30 + (d > 0 ? a : b).r) / (30 + (d > 0 ? b : a).r)) / Math.abs(d))); n++;
-    }
-    return sum / n;
-  }
   /* placer(x)(y) = the past session y as it would be in the place that the lift x has today, so the coach judges a session by its place. A place that is
      not known changes nothing. Whole reps (_r), as in a real log. z.reps never goes down: a load that went up then did not fail.
      Push takes 1 rep in reserve less, which is 2.6% of strength. Where the plan has none left to take, a later place takes 2.5 points less off, never under 0.
      So Careful, Standard and Push stay 2 to 3% apart, and the difference never counts twice. */
   function placer(x) {
-    const n = aheadN(x), k = n == null ? 0 : once("rate", x, rate), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, k * m);
+    const n = aheadN(x), less = A.strictOf() === "push" && A.rirT(x.rir) === A.rirT(x.rirBase) ? 0.025 : 0, loss = m => Math.min(TOP, LOSS * m);
     const max = y => A.holdOn() || /\bP\d/.test(y.flag) || A.techOf(y.flag).length > 0;
     const P = y => { const m = n == null || y === x ? null : then(y); if (m == null) return y;
       let f = (1 - loss(n)) / (1 - loss(m)); if (f < 1) f = Math.min(1, f + less); if (max(y)) f = Math.min(1, f); if (f === 1) return y;   // Hold progress, pain or bad form: never more than last time
@@ -98,7 +89,7 @@ function orderOf(app) {
     const past = co.none || co.start || A.isDlRow(x) ? null : x._late || A.sessionsOf(x).find(y => !A.isDlRow(y)), P = past && placer(x); if (!past || P.n == null || then(past) == null) return co;
     const last = A.lbRow(past), was = P.loss(past), full = P.loss(x), all = full > was ? Math.max(was, full - P.less) : full, d = all - was, K = A.assistK(x), [lo] = A.range(x.reps), s = last.s.filter(z => +z.reps > 0 && !z.v); if (!s.length) return co;
     const ew = w => K ? K - w : w + (co.body || 0), top = w => { const v = s.filter(z => A.sLoad(last, z) === w).map(z => +z.reps); return v.length ? Math.max(v[0], v.slice().sort((a, b) => a - b)[(v.length - 1) >> 1]) : 0; };
-    const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, moved = Math.abs(d) >= 0.007 && !(d < 0 && P.max(past)); let { load, reps, why } = co;
+    const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, moved = Math.abs(d) >= LOSS * 0.49 && !(d < 0 && P.max(past)); let { load, reps, why } = co;
     if (d > 0 && hit && !lighter && ew(load) < ew(Lw) * 0.9) {   // the next lighter setting is far too light: the same load with the reps that setReps allows under the range
       const z = P(last).s.find(z => z._r && A.sLoad(last, z) === Lw), n = z ? Math.floor(z._r + Math.min(0, A.rirOf(z, co.t) - co.t)) : 0; if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo)) { load = Lw; reps = n; } }
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2));
