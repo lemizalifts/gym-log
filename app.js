@@ -2136,9 +2136,9 @@ function viewToday() {
     h = lead + `<div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h; wkGoalPop();
-  const ln = isToday && document.querySelector("#view>.tline:has(.alldone)");
+  const ln = isToday && !skp && document.querySelector("#view>.tline:has(.alldone)");
   if (ln) dsLoad().then(() => { if (!dsApi || !ln.isConnected) return; const g = sdone && wkGoalOf(p.week);
-    dsApi(ln, noTrain ? "rest" : !g ? "day" : g.n === g.t ? "week" : dayRows(p.week, pcode).some(isPR) ? "best" : /\blegs?\b|\blower\b(?! back)|quad|hamstring|glute/i.test(pname) ? "leg" : "day", dt); });
+    dsApi(ln, noTrain ? "rest" : !g ? "day" : g.n === g.t && !weekCodes().some(c => skipped(p.week, c)) ? "week" : dayRows(p.week, pcode).some(isPR) ? "best" : /\blegs?\b|\blower\b(?! back)|quad|hamstring|glute/i.test(pname) ? "leg" : "day", dt); });
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* Paste stats (Kyle's 18 Dec note): paste a block of numbers from another app (a markdown table, a list copied from a
@@ -6800,7 +6800,7 @@ function dayStamp() {
 /* DD2: the ink stamp under a finished day (daystamp.js, app.js gzip budget) */
 let dsApi = null;
 const dsLoad = () => dsApi ? Promise.resolve() : dsLoad.p || (dsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "daystamp.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_DS_V)) { dsLoad.p = null; s.remove(); return res(); } dsApi = window.GN_DS({}); res(); };
+  s.onload = () => { if (lazyStale(window.GN_DS_V)) { dsLoad.p = null; s.remove(); return res(); } dsApi = window.GN_DS(); res(); };
   s.onerror = () => { dsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 /* AP24: main buttons fill from the point you tap. */
 document.addEventListener("pointerdown", ev => {
