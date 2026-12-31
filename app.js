@@ -7746,7 +7746,7 @@ let pick = null;
 function openPicker(mode, x) {
   pick = { mode, x, q: "", custom: null };
   let el = $("picker"); if (!el) { el = document.createElement("div"); el.id = "picker"; el.className = "sheet"; document.body.append(el); }
-  drawPicker(); requestAnimationFrame(() => el.classList.add("on"));
+  drawPicker(); requestAnimationFrame(() => pick && el.classList.add("on"));
 }
 function closePicker() { const el = $("picker"); if (el) el.classList.remove("on"); pick = null; }
 function drawPicker() {

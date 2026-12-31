@@ -1,0 +1,1 @@
+fix: on a slow phone the exercise list no longer opens again after you close it.
