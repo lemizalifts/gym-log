@@ -400,13 +400,17 @@ async function rowsCheck() {
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  const cols = await getRanges([...tabs.map(colOf), PLAN_AT], 20000), pl = planMark(cols.pop()); cols.forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  const cols = await getRanges([...tabs.map(colOf), PLAN_AT], 20000), pl = planMark(cols[tabs.length]); tabs.forEach((tab, i) => all[tab] = (cols[i] || []).map(keyJoin));
   const gone = new Set(), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
-    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) { gone.add(b.q); continue; }   // a new plan was saved since this change was made, and its lift is not there: the change goes to no other lift
+    if (b.q.pl != null && b.q.pl !== pl && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none), and to no other
+      const own = all[tab].flatMap((key, i) => stripTags(key) === stripTags(b.key) ? [i] : []);
+      if (own.length === 1) { b.q.k[b.id] = all[tab][own[0]]; moves.set(b.q, { ...moves.get(b.q), [b.id]: t[0] + own[0] }); }
+      else if (b.q.add) moves.set(b.q, { ...moves.get(b.q), [b.id]: 0 }); else gone.add(b.q);   // add: only the badge of its superset partner is dropped
+      continue; }
     if (b.q.cp && tab === "Log" && !(hits.length === 1 && hits[0] >= ADD0))   // the Return week was removed on another device: its name can be a real session in a later week now, so the change never follows it, and never goes to the emptied or reused row
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer in week ${b.key.split("|")[0]} of your sheet: another device removed it, or removed a pause. Your change is kept on this phone and was not written anywhere else.` };
     if (b.q.fix && hits.length !== 1) { moves.set(b.q, { [b.id]: 0 }); continue; }   // the lift that gets its sets back is not in the sheet now
@@ -486,6 +490,8 @@ async function logPlace(first, seen) {
   // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
   const id = "Log!" + r, key = first.k?.[id], now = keyJoin([0, 1, 2].map(c => got?.[0]?.[c])); if (key && now !== key && seen !== id + now) { await rowsCheck(); return logPlace(first, id + now); }
   if (first.fix) return ptApi ? ptApi.logFix(first, got?.[0] || []) : Promise.reject({ code: "offline" });
+  { const was = first.u.v?.[26], is = got?.[0]?.[26];   // a swap changes only the plain name (AA), so rowsCheck does not see a new plan with the planned lift on that row
+    if (key && first.pl != null && was && is && keyJoin([was]) !== keyJoin([is]) && planMark((await getRanges([PLAN_AT], 20000))[0]) !== first.pl) { await ptLoad(); if (!ptApi) throw { code: "offline" }; return ptApi.goneQ(queue.filter(q => q === first || q.u?.r === first.u.r && q.k?.[id] === key && q.pl === first.pl)); } }
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
@@ -4844,7 +4850,7 @@ async function writeLog1(x, kind) {
   if (!data.length) return true;
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; if (!lost) cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
-  const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
+  const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000 && x.plain === stripTags(x.name)) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
   const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
   if (ok && !PRACTICE && !oldPlan(x)) {
     try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = rowSig() === sig ? r[2] || "" : loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
@@ -4884,13 +4890,13 @@ function cacheLog(x, kind) {
   if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
   else { [loadOut(x), ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
   while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || ""; }
-  ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
+  ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v], pl: D.pl }); } catch (_) {}
 }
 /* two tabs of the app (a phone browser tab and the home-screen app, or two PC tabs): a set saved in one tab was wiped when
    the other tab, still holding the old row, saved the next set, because a save writes the whole row. Each saved row is
    sent to the other tabs, which take it in before their next save. */
 const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_) { return null; } })();
-if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
+if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || m.pl !== D.pl || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
   D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
   // first set saved today -> Daily "Session done" of today, also for a session planned on another day (Weekly Review counts these cells)
@@ -4950,7 +4956,7 @@ async function skipChange() {
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
       const at = [week, day]; [week, day] = [w, d]; unmarkSessionDone(); [week, day] = at;   // the session clock and Finish of that session
-      ls.set("gl.cache", D); if (tabBC) try { tabBC.postMessage({ sid: settings.sheetId, log: [r, l] }); } catch (_) {}
+      ls.set("gl.cache", D); if (tabBC) try { tabBC.postMessage({ sid: settings.sheetId, log: [r, l], pl: D.pl }); } catch (_) {}
     }
   }
   if (!parked().some(x => x.id === it.id) && !parkAdd(it)) return noRoom();
@@ -7814,19 +7820,19 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0, from) {
   if (from) { const ys = rows.filter(y => y.week === wk && y.day === dy && y.plain === from.plain), x = ys.find(y => y.r === from.r) || ys.length < 2 && ys[0]; if (!x || !loggedSets(x)) return;   // the rest of the sets of this lift goes to the new one
     const n = loggedSets(x), t = $("tX"); sets = Math.max(1, (x.setsBase ?? x.sets) - n); setPlan(x, n); if (tEnd && t.textContent.includes(shortName(x))) t.textContent = "Next · " + shortName({ ...x, plain: name }), tKept = 0;
     const m = ls.get("gl.mode", {}); if (m[k]) { m[k].keep = [...m[k].keep || [], name]; ls.set("gl.mode", m); } }   // a short or upper body day does not leave it out
-  const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "";
+  const w = [], partner = ssRow ? rows.find(y => y.r === ssRow) : null; let ssTag = "", id, old, now;
   if (partner) {
     let l = ssOf(partner);
-    if (!l) { const have = new Set(dayRows(week, day).map(ssOf).filter(Boolean)); l = "ABCDEFGHIJ".split("").find(c => !have.has(c)); const pv = D.log[partner.r - 5];
+    if (!l) { const have = new Set(dayRows(week, day).map(ssOf).filter(Boolean)); l = "ABCDEFGHIJ".split("").find(c => !have.has(c)); const pv = D.log[partner.r - 5]; id = "Log!" + partner.r; old = keyJoin(pv.slice(0, 3));
       // the partner's name gets the letter before its other tags: "Leg curl [LP]" -> "Leg curl (SS-B) [LP]"
-      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; w.push({ range: `Log!C${partner.r}`, values: [[textSafe(nn)]] }); }
+      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; now = keyJoin(pv.slice(0, 3)); w.push({ range: `Log!C${partner.r}`, values: [[textSafe(nn)]] }); }
     ssTag = " (SS-" + l + ")";
   }
   const full = name + ssTag + mods.map(k => " [" + k + "]").join("") + " (added)";
   const v = [String(wk), dy, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
   if (week === wk && day === dy) { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[wk, dy, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { q: { add: r } });
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[wk, dy, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }], 0, { ...(id ? { k: { [id]: old } } : {}), q: { add: r, ...(id ? { kn: { [id]: now } } : {}) } });
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;

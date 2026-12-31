@@ -286,8 +286,8 @@ async function savePlan0() {
         for (const S of G_.ped.sessions) if (swHas(cw, S.code)) { const i = own.indexOf(S.code[1]), j = a.indexOf(S.code[1]); a[j] = a[i]; a[i] = S.code[1]; }   // so do this week's sessions with logged sets: the two days swap
         settings[wkKey(cw)] = isoDay(G_.start) + "|" + a.join(""); }
       saveSettings(); }
-    for (const S of order) for (const x of S.ex) { const v = G_.D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
-      if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
+    let lifts = 0; for (const S of order) for (const x of S.ex) { const v = G_.D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
+      if (x.was) { if (!lifts++) data.push(planNew()); const from = stripTags(v[3]), to = stripTags(x.name);
         v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
         for (const y of G_.rows) if (y.day === S.code && y.orig === from && y.week >= cw && !loggedSets(y)) { const L = G_.D.log[y.r - 5]; if (L) { L[2] = x.name; L[26] = to; } data.push({ range: `Log!C${y.r}`, values: [[textSafe(x.name)]] }, { range: `Log!AA${y.r}`, values: [[textSafe(to)]] }); } } }
   } else {

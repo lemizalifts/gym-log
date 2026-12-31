@@ -427,9 +427,9 @@ window.GN_PT = G => {
   const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
   // changes made for the old plan, for a lift that is not in the new one: kept under Parked changes, the writes of one row together, so that they do not hold back the later ones. A day that has no set then loses its mark
   function goneQ(bad) {
-    const by = new Map(), days = []; for (const q of bad) { const k = q.u ? q.u.r : q; by.set(k, [...(by.get(k) || []), q]); }
-    for (const qs of by.values()) { const u = qs[0].u;
-      if (!G.parkAdd({ ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), own: 1 })) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
+    const by = new Map(), days = []; for (const q of bad) { const k = q.u ? q.u.r + q.k?.["Log!" + q.u.r] : q; by.set(k, [...(by.get(k) || []), q]); }
+    for (const qs of by.values()) { const u = qs[0].u;   // the same id in each window of the app: a second window does not park it again
+      if (!G.parkAdd({ ...G.parkOf(qs, settings.sheetId, "It was made for your old plan. Another device saved a new plan."), id: "p" + qs[0].id, own: 1 })) throw { code: "moved", own: "moved", q: qs[0], msg: "This phone's storage is full, so the app cannot keep the changes for your old plan. Free some storage, then try again." };
       if (u) days.push(u); qs.forEach(G.qDrop); }
     blkSay(by.size, "", 1, () => days.forEach(u => G.noDay(u.i, u.d)));
   }
