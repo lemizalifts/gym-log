@@ -423,8 +423,8 @@ window.GN_PT = G => {
     awBack(q, sv); return false;
   }
   // two changes of the last block can stop one after the other: the banner keeps what it said about the first. blk = what it says until OK, also after an error of the sync took its place
-  const blkShow = () => { const b = $("banner"); b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${b.blk} <button type="button" data-act="quickok">OK</button></div>`; };
-  const blkSay = m => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.blk = (b.blk ? b.blk + " " : "") + m; blkShow(); }), 0);
+  const blkShow = () => { const b = $("banner"), { n, m } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>Your sheet has a new block.</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
+  const blkSay = (n, ...m) => setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const b = $("banner"); b.blk = { n: n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...m])] }; blkShow(); }), 0);
   /* Another phone can start a new block while a change waits here, or while this phone still shows the old plan. Rows and days then belong to
      other lifts and dates, so the changes made for the old block (st = its Week 1 start) are parked. A Week 1 start that was only moved is
      the same block: the last "Block n" tabs must hold an ended block (blkRuns) that this phone did not know when the change was made (bn),
@@ -441,7 +441,7 @@ window.GN_PT = G => {
     const its = queue.filter(q => q.st === st && (at === st || q.bn < n1)); its.forEach(q => { if (q.aw) q.aw.end = n1; });
     const mv = its.filter(q => !q.aw && q.data.some(w => /^'?(Log|Daily|Program|Weekly Review|Tape)'?!/.test(w.range) || w.range === `Targets!B${w1 + 1}`)), n = mv.length; if (!n) return null;
     for (const q of mv) { if (!G.parkAdd({ ...G.parkOf([q], settings.sheetId, "It was made for your last block, and your sheet has a new block now."), st, own: 1 })) throw { code: "moved", own: "moved", q, msg: "This phone's storage is full, so the app cannot keep the changes for your last block. Free some storage, then try again." }; G.qDrop(q); }
-    blkSay(`${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your last block, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes.`);
+    blkSay(n);
     return true;
   }
   // takes what a waiting add writes to its row out of the queue (what it writes to a superset partner stays), and without q also the later writes of that row
@@ -501,7 +501,7 @@ window.GN_PT = G => {
     // the phone that starts a block clears these a moment after the rows, with lastBlock: until then the sheet has them from the block that ended
     const lb = shSet(sv, "lastBlock"); if (q.aw.end && !(lb?.n >= q.aw.end && (lb.sid || settings.sheetId) === settings.sheetId)) for (const k of Object.keys(settings)) if (WKK.test(k)) delete settings[k];
     dlMarks(); save(); G.digest();
-    if (q.aw.end) return blkSay(`The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is.`);
+    if (q.aw.end) return blkSay(0, `The holiday pause that you ${on ? "set" : "removed"} on this phone was in your last block, so the new block stays as it is.`);
     setTimeout(() => G.loadAll().then(G.render).catch(() => {}).then(() => { const n = $("banner"); n.dataset.kind = "aw"; n.innerHTML = `<div class="msg warn"><b>${on ? "The pause was not set." : "The pause was not removed."}</b> ${skip ? "You skipped this change. Your plan stays as it is in your sheet." : `Another phone changed these sessions first. Its sets are kept. ${on ? "Check your week, then set the pause again." : "The plan stays as that phone shows it."}`}</div>`; }), 0);
   }
   // the Log's Sets cells as typed: a formula (template sheet) or a number
