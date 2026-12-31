@@ -31,6 +31,7 @@ const run = async (name, steps, want, { now = "2026-06-16T09:00:00", now2 = "202
   ]);
   await Promise.all([
     run("the goals of another year, saved on the other device, stay", async (a, b) => { await b.ev(`settings.yrGoals = Object.assign({}, settings.yrGoals, { 2027: [{ k: "sess", n: 150 }] }); saveSettings(); 1`); await idle(b); await mark(a, "alpha"); }, "2026=alpha*,beta 2027=sess150"),
+    run("a mark whose answer got lost, then taken off with no signal: it stays off", async (a, b, S) => { await b.page.waitForTimeout(100); S.mode = "elevator"; await tap(a, "alpha"); await a.page.waitForTimeout(2600); const there = /alpha\*/.test(cell(S)); await off(a, true); await tap(a, "alpha"); await a.page.waitForTimeout(1800); S.mode = "ok"; await off(a, false); await a.ev("flush(); 1"); check("  (the write was in the sheet)", there, cell(S)); }, "2026=alpha,beta"),
     run("a hand edit of the cell to an empty text does not delete the goals", async (a, b, S) => { S.tabs["App settings"].rows.find(x => x && x[0] === "yrGoals")[1] = '""'; await read(a); await mark(b, "beta"); }, "2026=alpha,beta*"),
   ]);
 })();

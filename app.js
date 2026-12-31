@@ -3891,7 +3891,7 @@ function setMerge(v) {
       if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings[k] || null)) { settings[k] = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     if ((k === "rvMiss" || k === "yrGoals") && !(at < was)) { let o; try { o = JSON.parse(r[1]) ?? {}; } catch (_) {}   // joined session by session, or year by year (missBase); a read older than this phone's last write goes the normal way
-      const b = missBase(k) || (k === "yrGoals" ? {} : null), my = settings[k] || {}, late = at <= (t[k] || 0), js = JSON.stringify; missBase(k, r[1]);
+      const b = k !== "yrGoals" ? missBase(k) : ls.get("gl.yrS", "") === "'" + r[1] + "'" + at ? o : missBase(k) || {}, my = settings[k] || {}, late = at <= (t[k] || 0), js = JSON.stringify; missBase(k, r[1]);
       if (b && o && setKindOk(k, o)) { const m = settings[k] === null && late ? {} : Object.assign({}, o);   // null: a new block started here
         for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (js(my[c]) !== js(b[c])) { const v = js(o[c]) === js(b[c]) ? my[c] : k === "yrGoals" ? (late ? goalJoin(b[c], my[c], o[c]) : goalJoin(b[c], o[c], my[c])) : late ? my[c] : o[c]; if (v) m[c] = v; else delete m[c]; }
         if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings[k] = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; }
@@ -3945,6 +3945,7 @@ function setRows(v) {
   if (v && v.length) { const cells = k => [k, "'" + setVal(k), "'" + t[k]], left = new Set(keys), out = [];
     v.forEach((r, i) => { const k = r && r[0]; if (!k || !(k in t)) return; left.delete(k); if (r[1] !== setVal(k) || +r[2] !== t[k]) out.push({ range: `'App settings'!A${i + 2}:C${i + 2}`, values: [cells(k)] }); });
     if (left.size) out.push({ range: `'App settings'!A${v.length + 2}:C${v.length + 1 + left.size}`, values: [...left].map(cells) });
+    const y = out.flatMap(w => w.values).find(c => c[0] === "yrGoals"); if (y) ls.set("gl.yrS", y[1] + y[2]);   // its answer can get lost: found in the sheet later, it is this phone's own write, not a change of the other device
     return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, ...out]; }
   return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }];   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
