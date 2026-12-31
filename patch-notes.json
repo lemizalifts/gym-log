@@ -1,4 +1,5 @@
 [
+  ["1.394.11", "2026-12-31", "A swap for later weeks keeps the notes you wrote on those weeks."],
   ["1.394.9", "2026-12-31", "Flagging a pain or changing a note on one phone no longer empties what another phone wrote on that exercise."],
   ["1.394.8", "2026-12-31", "The recap now compares your lifts per machine and in kg, so a change of machine is no longer a jump."],
   ["1.394.7", "2026-12-31", "A new plan no longer goes over a set that you logged on another phone a moment before."],
