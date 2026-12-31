@@ -3226,7 +3226,7 @@ function coach0(x, raw) {
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
   let sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
   const few = old70() && !sets.some(z => z.r >= 3); if (old70() && !few) sets = sets.filter(z => !z.r || z.r >= 3);   // OL10
-  const bw0 = B > 0 && !(L > 0), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
+  const bw0 = B > 0 && !(L > 0), ew = w => K ? K - w : w + B, miss = missOf(p, Math.min(lo, range(p.reps)[0] || lo) - ORD.under(x, p, lo), t, ew);
   if (!sets.length) return { none: true, reps: lo, hi, t, miss: !!miss };
   if (isDlRow(x)) {   // the hardest load that went up; with none, about 10% under the failed one
     const up = sets.filter(z => z.r > 0 && !(miss && ew(z.w) >= miss.e)).map(z => z.w), hard = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w));
@@ -6997,7 +6997,7 @@ document.addEventListener("click", async ev => {
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
   cardEl.querySelector("[data-mtop]:focus")?.blur();   // an iPhone leaves the cursor in the box when a button is tapped
-  const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
+  const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); orderCards(x); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; x.load = loadOut(x); x._ld = null; render(); return;
@@ -7158,6 +7158,14 @@ function painAct(x, v, w) {
 }
 /* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
    that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
+// a set of x was saved or cleared: the lifts for the same muscle that are not started yet get their new target at once. Typed sets stay; a typed load is in the draft
+function orderCards(x) {
+  for (const c of document.querySelectorAll("#view .card[data-i]")) {
+    const y = rows[+c.dataset.i], was = c.querySelector(".coach"); if (!y || y === x || !was || loggedSets(y) || !ORD.shares(y, x)) continue;
+    const d = document.createElement("div"); d.innerHTML = card(y, rows.indexOf(y)); if (d.querySelector(".coach")?.textContent === was.textContent) continue;
+    const t = typedSets(c, y); c.replaceWith(...d.childNodes); putTyped(y, t);
+  }
+}
 function keepTyped(cardEl, redraw, x) {
   const keep = typedSets(cardEl, x), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
   redraw();
@@ -8748,7 +8756,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drop: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
