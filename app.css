@@ -1068,7 +1068,7 @@ table.t .editbtn{padding:0 7px}
 .obnums.n7{grid-template-columns:repeat(7,1fr);gap:6px}
 .obnums.n7 button{height:54px;border-radius:13px}.obnums.n7 button b{font-size:28px}
 .obnote.left{text-align:left;margin:14px 0 8px}
-#obDays{max-width:none;min-height:2lh;margin:8px 0 6px}   /* room for two lines: the days must not move under the finger when the text changes */
+#obDays{min-height:2lh;margin:8px 0 6px}   /* room for two lines: the days must not move under the finger when the text changes */
 .obweek.tap{margin-top:0}
 .obweek.tap button{font:700 12px "Space Mono",ui-monospace,monospace;text-align:center;padding:14px 0;border-radius:10px;border:2px solid var(--o-l2,#2A2926);background:var(--o-c2,#1A1918);color:var(--mut);transition:background .2s,color .2s,border-color .2s,transform .15s}
 .obweek.tap button.on{background:color-mix(in srgb,var(--red) 22%,var(--card));border-color:var(--red);color:var(--red)}
