@@ -7654,7 +7654,7 @@ async function setPlain(x, plain, note) {
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
 async function swapTo(x, name, cred, how) {
   if (keepWait) return 1;
-  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), still: ((n, rest) => r => rows.some(y => y.r === r && y.week === x.week && y.day === x.day && y.plain === x.plain && loggedSets(y) === n && y.sets > n === rest))(loggedSets(x), x.sets > loggedSets(x)), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
@@ -9074,7 +9074,7 @@ function plThisWk(o, n) {
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
    a lifter count (RX2), attempts where only the referees' call moves the plan (RW3), kit list (XT4).
    The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
-   Saved: settings.pl.style, settings.pl.att {d, res, w, take}, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
+   Saved: settings.pl.style, settings.pl.calls [{d, res, w, take}] (att: older versions, only read), settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
 const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
 let plGoalTot = 0, plWuLift = "";
 const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";
@@ -9086,7 +9086,7 @@ document.addEventListener("click", ev => {
   else if (a === "style") { plCfg().style = v; saveSettings(); }
   else if (a === "wul") plWuLift = v;
   else if (a === "wu") ls.set("gl.plwu", v === "reset" ? 24 : Math.max(0, Math.min(30, ls.get("gl.plwu", 24) + +v)));
-  else if (a === "att" || a === "attundo" || a === "attreset" || a === "take") { const t = plCfg().att; if (!t) return; if (a === "att") t.res.push(v === "1"); else if (a === "attundo") { t.res.pop(); if (t.res.length < 8) t.take = 0; } else if (a === "attreset") { t.res = []; t.take = 0; } else t.take = +v; saveSettings(); }
+  else if (a === "att" || a === "attundo" || a === "attreset" || a === "take") { progApi.plCall(a, v, b.dataset.w); saveSettings(); }
   else if (a === "kit") { const c = plCfg(), j = +v; c.kit = (c.kit || []).includes(j) ? c.kit.filter(x => x !== j) : (c.kit || []).concat(j); saveSettings(); }
   else if (a === "ease") { const o = plData()[plLift], f = o && plFatigue(o); if (!f || f.wk == null) return; const cfg = plCfg(); (cfg.ease || (cfg.ease = {}))[plLift] = { d: wkDay(f.wk), pick: v }; saveSettings(); }
   else return;

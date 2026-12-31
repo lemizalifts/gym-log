@@ -84,9 +84,9 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
   const pl = JSON.parse(await h.ev('JSON.stringify(PL_KEYS.map(k => plAtt(plData()[k])))'));
   for (const v of ['1', '0']) { await Q.evaluate(v => document.querySelector(`[data-pl=att][data-v="${v}"]`).click(), v); await Q.waitForTimeout(100); }
   const cells = await Q.evaluate(() => [...document.querySelectorAll('.platt9 tr')][1].innerText);
-  check('good lift then no lift: the 3rd repeats the 2nd weight', await h.ev('JSON.stringify(settings.pl.att.res) === "[true,false]"') && cells.includes('✓') && cells.includes('✗') && await Q.evaluate(w => document.querySelector('.platt9 td.cur').textContent.trim().startsWith(w), String(pl[0][1])), cells);
+  check('good lift then no lift: the 3rd repeats the 2nd weight', await h.ev('JSON.stringify(settings.pl.calls[0].res) === "[true,false]"') && cells.includes('✓') && cells.includes('✗') && await Q.evaluate(w => document.querySelector('.platt9 td.cur').textContent.trim().startsWith(w), String(pl[0][1])), cells);
   await Q.evaluate(() => document.querySelector('[data-pl=attundo]').click()); await Q.waitForTimeout(100);
-  check('undo takes back the last call', await h.ev('settings.pl.att.res.length === 1'));
+  check('undo takes back the last call', await h.ev('settings.pl.calls[0].res.length === 1'));
   // kit list
   await Q.evaluate(() => document.querySelectorAll('[data-pl=kit]')[0].click()); await Q.waitForTimeout(100);
   check('kit item ticks and is saved', await h.ev('settings.pl.kit.includes(0)') && await Q.evaluate(() => /1 of 10/.test(document.querySelector('.plkit').closest('.plx').innerText)));
