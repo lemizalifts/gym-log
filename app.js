@@ -3882,9 +3882,12 @@ async function loadSettingsTab() {
   await Promise.race([rsLoad(), new Promise(r => setTimeout(r, 3000))]);   // rvAuto saves decisions that must count
   rvSets(); rvAuto();
 }
-// rvMiss as the sheet last had it, kept on the phone: what differs from it is this phone's own change, so two devices that each skip a session both keep theirs
+// rvMiss and yrGoals as the sheet last had them, kept on the phone: what differs from it is this phone's own change, so two devices that each skip a session, or each change a year's goals, both keep theirs
 // shortcut: a skip whose write got no answer, or made offline before another device starts a new block, can come back once; keep a time per session if that is seen
-const missBase = v => { const a = ls.get("gl.missB", null); if (v === undefined) return a && a[0] === settings.sheetId ? a[1] : null; try { ls.set("gl.missB", [settings.sheetId, JSON.parse(v) || {}]); } catch (_) {} };
+const missBase = (k, v) => { const at = k === "rvMiss" ? "gl.missB" : "gl.yrB", a = ls.get(at, null); if (v === undefined) return a && a[0] === settings.sheetId ? a[1] : null; try { ls.set(at, [settings.sheetId, JSON.parse(v) || {}]); } catch (_) {} };
+// two devices changed the goals of one year: the later list stays, with each mark that only the other device changed
+const goalJoin = (b, late, old) => { const f = (l, g) => Array.isArray(l) && g && g.k === "text" ? l.find(x => x && x.k === "text" && x.t === g.t) : null;
+  return Array.isArray(late) ? late.map(g => { const w = f(b, g), x = f(old, g); return w && x && !!g.done === !!w.done ? Object.assign({}, g, { done: !!x.done }) : g; }) : late; };
 const key1 = o => JSON.stringify(Object.entries(o).sort((a, b) => a[0] < b[0] ? -1 : 1));
 // the newer change wins per key; true = this phone has something the sheet does not
 function setMerge(v) {
@@ -3894,19 +3897,19 @@ function setMerge(v) {
     if (k === "att" || k === "felt" || k === "gymDel") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} if (k === "gymDel") { m = [...new Set([...(Array.isArray(o) ? o : []), ...gymGone()])]; if (settings.gyms) settings.gyms = settings.gyms.filter(g => !m.includes(g.id)); } else if (k === "felt") m = feltMerge(settings.felt, o); else try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
       if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings[k] || null)) { settings[k] = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
-    if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
-      const b = missBase(), my = settings.rvMiss || {}; missBase(r[1]);
-      if (b && o && setKindOk(k, o)) { const m = settings.rvMiss === null && at <= (t[k] || 0) ? {} : Object.assign({}, o);   // null: a new block started here
-        for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (my[c] !== b[c] && (o[c] === b[c] || at <= (t[k] || 0))) { if (my[c]) m[c] = my[c]; else delete m[c]; }
-        if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings.rvMiss = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; }
-        else if (snap[k] !== r[1] || t[k] !== at) { settings.rvMiss = JSON.parse(r[1]); if (settings.rvMiss === null) delete settings.rvMiss; snap[k] = r[1]; t[k] = at; ch = true; } continue; } }
+    if ((k === "rvMiss" || k === "yrGoals") && !(at < was)) { let o; try { o = JSON.parse(r[1]) ?? {}; } catch (_) {}   // joined session by session, or year by year (missBase); a read older than this phone's last write goes the normal way
+      const b = k !== "yrGoals" ? missBase(k) : ls.get("gl.yrS", "") === "'" + r[1] + "'" + at ? o : missBase(k) || {}, my = settings[k] || {}, late = at <= (t[k] || 0), js = JSON.stringify; missBase(k, r[1]);
+      if (b && o && setKindOk(k, o)) { const m = settings[k] === null && late ? {} : Object.assign({}, o);   // null: a new block started here
+        for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (js(my[c]) !== js(b[c])) { const v = js(o[c]) === js(b[c]) ? my[c] : k === "yrGoals" ? (late ? goalJoin(b[c], my[c], o[c]) : goalJoin(b[c], o[c], my[c])) : late ? my[c] : o[c]; if (v) m[c] = v; else delete m[c]; }
+        if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings[k] = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; }
+        else if (snap[k] !== r[1] || t[k] !== at) { settings[k] = JSON.parse(r[1]); if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; } continue; } }
     // SH12 + T56: this phone changed the setting after its last read of the sheet, and the sheet's stamp is in the future (the other phone's clock is ahead): this change is the newer one
     if (at > Date.now() + 60000 && was !== undefined && (t[k] || 0) > was && at !== was && r[1] !== snap[k]) { t[k] = at + 1; ls.set("gl.setT", t); up = true; continue; }
     if (at > (t[k] || 0) || (at > 1 && at === t[k] && r[1] !== snap[k])) { let nv;   // same stamp on two phones: the sheet's value counts, so both end the same
       try { nv = JSON.parse(r[1]); } catch (_) { up = true; continue; } if (!setKindOk(k, nv)) { up = true; continue; }   // SH5: a hand edit of the wrong kind ("Monday" for the training days) stopped every page; the phone's value goes back
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
-  if (!seen.has("rvMiss")) missBase("{}");
+  for (const k of ["rvMiss", "yrGoals"]) if (!seen.has(k)) missBase(k, "{}");
   if (gyms().length && (!settings.gymMain || gymGone().includes(settings.gymMain))) {   // the other phone deleted the main gym
     settings.gymMain = gyms()[0].id; ch = up = true; }
   gymPassOut();
@@ -3927,7 +3930,7 @@ async function setSync(force) {
    signal or a sign-in) put the newer values back. The tab is read just before the write goes, and the newer change wins per key. */
 const setSeenT = {}; let setSeen = false;   // setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
 function setSent(q) {   // a settings write is in the sheet: its stamps are what the sheet holds now
-  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) { setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; if (r[0] === "rvMiss") missBase(String(r[1]).replace(/^'/, "")); } setSeen = true; }
+  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) { setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; if (r[0] === "rvMiss" || r[0] === "yrGoals") missBase(r[0], String(r[1]).replace(/^'/, "")); if (r[0] === "yrGoals") ls.set("gl.yrS", ""); } setSeen = true; }
 }
 async function setFresh(q) {
   if (!Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
@@ -3949,6 +3952,7 @@ function setRows(v) {
   if (v && v.length) { const cells = k => [k, "'" + setVal(k), "'" + t[k]], left = new Set(keys), out = [];
     v.forEach((r, i) => { const k = r && r[0]; if (!k || !(k in t)) return; left.delete(k); if (r[1] !== setVal(k) || +r[2] !== t[k]) out.push({ range: `'App settings'!A${i + 2}:C${i + 2}`, values: [cells(k)] }); });
     if (left.size) out.push({ range: `'App settings'!A${v.length + 2}:C${v.length + 1 + left.size}`, values: [...left].map(cells) });
+    const y = out.flatMap(w => w.values).find(c => c[0] === "yrGoals"); if (y) ls.set("gl.yrS", y[1] + y[2]);   // its answer can get lost: found in the sheet later, it is this phone's own write, not a change of the other device
     return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, ...out]; }
   return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }];   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
