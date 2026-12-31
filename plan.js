@@ -393,6 +393,9 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
   if (opt.last) await opt.last();
+  else {   // another phone can have logged a set since this copy was read; its row would get another lift
+    const [live] = await getRanges(["Log!A5:R700"], 20000);
+    if ((live || []).some(v => num(v[0]) > 0 && [8, 10, 12, 14, 16].some(c => String(v[c] ?? "") !== ""))) { await loadAll().catch(() => {}); throw { code: "plan", msg: "Another device has logged a set in this block, so nothing was changed. Finish this block first; a new plan starts a new block." }; } }
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
