@@ -474,10 +474,13 @@ const qMerged = new WeakSet(), rowReadOk = new Map();   // writes whose row was 
 const logRowOf = q => +((q.u && (q.data || []).map(w => /^Log!H(\d+):/.exec(w?.range || "")).find(Boolean)) || [])[1] || 0;
 let failAt = 0;   // when a write last could not go. After a wait, another value in the sheet is a correction by the person, so logLost puts nothing back
 const qAgain = () => { failAt = performance.now(); blkSt = ""; queue.forEach(q => { qChecked.delete(q); qMerged.delete(q); }); };
-async function logPlace(first) {
-  const r = logRowOf(first); if (!r || qMerged.has(first)) return;
+async function logPlace(first, seen) {
+  const r = logRowOf(first); if (!r) return;
   let got; try { [got] = await getRanges([`Log!A${r}:AV${r}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return; }   // no answer: the write waits. 400 (a sheet with fewer columns): it is sent as before
   if (PRACTICE || CV()) return;
+  // the row can move after rowsCheck read its name: then its place is looked up again. seen: rowsCheck looked again and let this name pass (an empty row)
+  const id = "Log!" + r, key = first.k?.[id], now = keyJoin(((got || [])[0] || []).slice(0, 3)); if (key && now !== key && now !== first.kn?.[id] && seen !== id + now) { qChecked.delete(first); await rowsCheck(); return logPlace(first, id + now); }
+  if (qMerged.has(first)) return;
   const all = queue.filter(q => q.u && q.data.some(w => new RegExp(`^Log![HS]${r}(:|$)`).test(w?.range || ""))), T = (got || [])[0] || [], B = first.u.v || [], O = B.slice(), txt = v => String(v ?? "").replace(/^'/, "");
   const cells = (q, f) => q.data.forEach(w => { const g = RANGE1.exec(w?.range || ""); if (g && g[1] === "Log" && +g[3] === r) w.values[0].forEach((v, j) => f(colIdx(g[2]) + j, v, w.values[0], j)); });
   const at = (v, k) => { const g = c => txt(v[c]), p = c => (g(c).split(",")[k] || "").trim(); return { reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(8 + 2 * k) && (g(29 + k) || g(7)), split: g(34 + k), part: g(39 + k), side: p(44), v: p(46) }; };
