@@ -9349,15 +9349,15 @@ document.addEventListener("click", ev => {
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
   if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) { tapeBadAt = performance.now(); return; } $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
 });
-document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; tapeBadAt = -600; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
+document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; ev.target.dataset.ed = 1; tapeBadAt = -600; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
   let bad = false; const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
     const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), cm = t => tapeCm(String(t ?? "").replace(/\s*cm$/i, ""));
     while (v.length < 8) v.push(""); row.querySelector(".err")?.remove();
-    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]); if (i.value === i.defaultValue) return o != null ? String(o) : String(v[3 + k] ?? "").trim();   // #366: numbers only (cm); a typo keeps the saved reading
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]); if (!i.dataset.ed) return o != null ? String(o) : String(v[3 + k] ?? "").trim();   // #366: numbers only (cm); a typo keeps the saved reading
       if (t && n == null) { bad = true; flash(row, `"${t.slice(0, 20)}" is not a reading. Type cm from 1 to 300, like 35.5.${o != null ? " The saved " + fmtKg(o) + " is kept." : ""}`); i.value = o ?? ""; }   // Progress hunt U1/U2: it was dropped without a word
-      i.defaultValue = i.value; return n != null ? String(n) : t && o != null ? String(o) : ""; });   // a box that nobody changed is not saved: the sheet can hold a new block since it was drawn
+      delete i.dataset.ed; return n != null ? String(n) : t && o != null ? String(o) : ""; });   // a box that nobody typed in is not saved: the sheet can hold a new block since it was drawn
     const put = vals.map((t, k) => { const raw = String(v[3 + k] ?? "").trim(), o = cm(raw); return t === (o != null ? String(o) : raw) ? null : t; }); if (put.every(t => t === null)) return;   // SH11: null = Google leaves the cell as it is, so a reading typed on another phone stays ("90,0" is still 90)
     if (!v[1] && vals.some(Boolean)) { v[1] = iso; data.push({ range: `Tape!B${r}`, values: [[iso]] }); }
     data.push({ range: `Tape!D${r}:F${r}`, values: [put] });   // #366: C holds the site name
