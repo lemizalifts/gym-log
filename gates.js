@@ -119,7 +119,7 @@ function orderOf(app) {
      after illness or a break, on either side: the normal rules decide, and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
   function same(x, ss, c) {
     x._late = null; if (ss.length < 2) return ss;
-    const n = today(x), N = n == null ? [] : ss.map(then), top = n == null ? 0 : met(x, ss, N, n, c); if (top) { x._late = { ...ss[top], flag: ss[0].flag }; return [x._late, ...ss.slice(top + 1)]; }
+    const n = today(x), N = n == null ? [] : ss.map(then), top = n == null ? 0 : met(x, ss, N, n, c); if (top) { x._late = { ...ss[top], flag: ss[0].flag, matched: N[0] <= N[top] }; return [x._late, ...ss.slice(top + 1)]; }
     if (A.holdOn()) return ss;
     const late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
     if (!ok || odd(ok) || A.dnum(x) - A.dnum(ok) > 21) return ss;
@@ -133,8 +133,8 @@ function orderOf(app) {
      one step explain. Up to half a rep more is rounding too. A lighter load after pain, bad form or a set under the range was needed: it is not raised here. Fewer reps = a real loss, more = a real gain: then the newest session counts, as always. */
   function met(x, ss, N, n, c) {
     const P = placer(x), K = A.assistK(x), S = []; let best = 0;
-    // 8 sessions at most. One with pain or bad form, and the one that matched it, do not count: the start would go out of reach. With Hold progress a break changes nothing
-    for (let k = 0, own = 0; k < ss.length && own < 8 && N[k] != null && (A.holdOn() || !away(ss[k])); own += !flagged(ss[k]) && !(ss[k + 1] && flagged(ss[k + 1])), k++) {
+    // 8 sessions, or more when one of them had pain or bad form: the next one only matched it, so the real start can be further back. With Hold progress a break changes nothing
+    for (let k = 0; k < ss.length && (k < 8 || S.some(q => q.hurt)) && N[k] != null && (A.holdOn() || !away(ss[k])); k++) {
       const y = ss[k], z = first(y), B = c(y).B || 0; if (!z) break;
       const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, g: f, n: N[k], hurt: flagged(y), ok: +y.s[0].reps >= lo, w: e * (30 + z.r), lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       for (let j = k; j && S[j].hurt; j--) { S[j - 1].n = Math.max(S[j - 1].n, S[j].n); S[j - 1].g = Math.min(S[j - 1].g, S[j].g); }   // after pain or bad form the target was that session again
@@ -145,7 +145,7 @@ function orderOf(app) {
   }
   function say(x, co) {   // the reason names the session that was used
     if (!x._late || !co.why) return;
-    const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
+    const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + (x._late.matched ? " · last time only matched the session before it" : " · last time you did other sets for this muscle first");
   }
   /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
      A lifter loses reps from set to set: 10, 8, 7 at one load is normal
