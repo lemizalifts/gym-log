@@ -687,3 +687,4 @@ date,job,model,usd,run
 2026-12-31,review,claude-sonnet-5-5,0.0908,52984034687
 2026-12-31,ci-summary,claude-haiku-5-5,0.0079,52986944899
 2026-12-31,ci-summary,claude-haiku-5-5,0.0062,52991421267
+2026-12-31,review,claude-sonnet-5-5,0.1540,52999728698
