@@ -100,8 +100,9 @@ function orderOf(app) {
       const y = A.sessionsOf(x).find(v => !A.isDlRow(v) && !odd(v) && then(v) != null && then(v) <= P.n), z = y && first(y), own = z && z.w === load ? +y.s[0].reps : 0;
       if (top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2, own));
       else if (ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30), own)); }
-    // 2+ planned sets before it were not done last time: that place was easier than the target said, so today asks no more than set 1 really gave
-    const f1 = d <= 0 && P.at(past) - then(past) >= 2 && first(past); if (f1 && s[0] && +s[0].reps >= lo && ew(load) * (30 + reps + co.t) > ew(f1.w) * (30 + f1.r) + 1e-6) { load = f1.w; reps = Math.max(lo, f1.r - co.t); why = why && why.replace(/^↑[^·]*( · (same load|you had more in the tank))?/, "Hold · match last time"); }
+    // 2+ planned sets before it were not done last time, and the card, read again, then asked more on a later set: today asks no more than the best set really gave
+    const work = z => ew(A.sLoad(last, z)) * (30 + +z.reps + A.rirOf(z, co.t)), b = d <= 0 && P.at(past) - then(past) >= 2 && s.slice(1).some(z => ew(A.sLoad(last, z)) > ew(A.sLoad(last, s[0])) || +z.reps > +s[0].reps) && s.reduce((a, z) => work(z) > work(a) ? z : a);
+    if (b && +b.reps >= lo && ew(load) * (30 + reps + co.t) > work(b) + 1e-6) { load = A.sLoad(last, b); reps = Math.max(lo, +b.reps + A.rirOf(b, co.t) - co.t); why = why && why.replace(/^↑[^·]*(· (same load|you had more in the tank))?/, "Hold · match last time").replace(/time·/, "time ·"); }
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) reps = Math.min(lo, Math.round((30 + reps + co.t) * ew(load) / ew(v) - 30 - co.t));
     const out = { ...co, load, reps, why, lost: (30 + reps + co.t) * all }; if (!moved || !why) return out;
@@ -145,7 +146,7 @@ function orderOf(app) {
       const y = ss[k], z = first(y), B = c(y).B || 0, m = aheadN(y, 1); if (!z) break;
       const e = K ? K - z.w : z.w + B, f = 1 - P.loss(y), [lo, hi] = A.range(y.reps); S.push({ e, f, w: e * (30 + z.r), a: 1 - Math.min(TOP, LOSS * m), m, lo: 30 + lo + z.r - y.s[0].reps, top: +y.s[0].reps >= hi, step: A.stepFor(x, z.w) });
       const o = S[k]; if (!k || N[k] > n + 1) continue;
-      if (S.every((q, j) => j === k || q.m > N[k] && q.e <= o.e && q.e >= o.e * q.a / o.f - o.step && q.w - o.w * q.a / o.f <= q.e && (q.w - o.w * q.a / o.f > -q.e || q.top && q.e < o.e && o.w * q.a / o.f <= o.e * q.lo)) && o.w / o.f > S[best].w / S[best].f) best = k;
+      if (S.every((q, j) => j === k || q.m > N[k] && q.e <= o.e && q.e >= o.e * q.a / o.f - o.step && (q.w - o.w * q.a / o.f <= q.e || q.w <= o.w) && (q.w - o.w * q.a / o.f > -q.e || q.top && q.e < o.e && o.w * q.a / o.f <= o.e * q.lo)) && o.w / o.f > S[best].w / S[best].f) best = k;
     }
     return best;
   }
