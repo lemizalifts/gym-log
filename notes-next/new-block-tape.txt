@@ -1,1 +1,0 @@
-Each block now has its own body measurements: a new block starts with empty ones, and the old ones are in the "Block n Tape" tab of your sheet.

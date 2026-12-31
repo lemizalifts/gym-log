@@ -1,1 +1,0 @@
-A set that waits on one phone while another phone starts a new block no longer goes to a lift of the new block; the app keeps it and tells you where.

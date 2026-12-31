@@ -1,4 +1,6 @@
 [
+  ["1.394.6", "2026-12-31", "Each block now has its own body measurements: a new block starts with empty ones, and the old ones are in the \"Block n Tape\" tab of your sheet."],
+  ["1.394.6", "2026-12-31", "A set that waits on one phone while another phone starts a new block no longer goes to a lift of the new block; the app keeps it and tells you where."],
   ["1.394.1", "2026-12-31", "A meet keeps your calls and lifted weights when you change the attempt style, and the next meet starts empty."],
   ["1.394.0", "2026-12-31", "The app has a new icon: the orange squirrel with a dumbbell, above the letters GN."],
   ["1.393.0", "2026-12-28", "Finished sets on Train each have their own straight line, like a gym ticket, and Clear has more room."],
