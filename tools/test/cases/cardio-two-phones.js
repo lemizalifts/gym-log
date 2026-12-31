@@ -26,5 +26,10 @@ const S = (d, t, m) => [d, t, String(m), "easy", "", "", "08:00", "", "", "", ""
   check("alike sessions of two phones both stay", all() === "Walk20@08:00,Walk20@18:00", all());
   put([W, T2, E]); await load(a); await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A2:J2", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await drain(a); await a.page.waitForTimeout(700);
   check("a session that the other window has already saved on a new row is not saved twice", all() === "Swim15@08:00,Walk20@18:00", all());
+  put([B, R]); await load(a); cut.n = 1; await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A4:J4", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await until(a, "queue.length && !flushing", 9000); put([T2, B, R]); await a.ev("flush().then(() => 1)"); await drain(a); await a.page.waitForTimeout(700);
+  check("a save whose answer is lost is not saved twice after the sheet was sorted", all() === "Bike45@08:00,Row30@08:00,Walk20@18:00", all());
+  put([A, B, R]); await load(a); a.state.mode = "offline"; await a.ev('(enqueue([{ range: "Cardio!A2:K2", values: [Array(11).fill("")] }], 0, { q: { cdWas: D.cardio[0] } }), ls.set = (o => (k, v) => k === "gl.queue" ? undefined : o(k, v))(ls.set), enqueue([{ range: "Daily!C100", values: [[77]] }]), 1)'); await until(a, "queue.length === 2 && !flushing", 9000); let go; const held = new Promise(k => { go = k; }), hold = async r => { await held; return r.fallback(); };
+  await a.page.route(/Cardio!A2|Cardio%21A2/, hold); a.state.mode = "ok"; const sent = a.ev("flush().then(() => 1)"); await a.page.waitForTimeout(400); await a.ev("(qSent([queue[0].id]), qMerge(), 1)"); put([E, B, R]); go(); await sent; await drain(a);
+  check("a delete that the other window sent meanwhile takes no other change with it", String(a.sheet.read("Daily!C100")) === "77", a.sheet.read("Daily!C100"));
   check("no page errors", !a.errs.length && !b.errs.length, [...a.errs, ...b.errs]); process.exit();
 })();
