@@ -5489,7 +5489,7 @@ function rvMissionNow(f, wk) {
   }
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk && !skipped(wk, x.day)), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
   if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 4)}`; }   // the saved name stays the old text, so old picks and phones on older code still match; 4 of 7 = Kyle MR50 (Attendance 4.4, Fuel 25.15)
-  if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
+  if (/^Protein/.test(f)) { const pt = num((/^Protein: (\d+) g a day$/.exec(f) || [0, tgt("Protein target")])[1]), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
   const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : intN(dval(i, "AX"))).filter(x => x != null);
   if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;
   return "";
@@ -7028,7 +7028,7 @@ document.addEventListener("input", ev => { const k = ev.target.dataset && ev.tar
   const v = ev.target.value.replace(/\D/g, "").slice(0, 3); if (v !== ev.target.value) ev.target.value = v; g.r = Object.assign({}, g.r, { [k]: v }); ls.set("gl.guest", g); });
 /* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
    after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
-const hhmmAt = t => { const m = tMin(t); if (m == null) return null; const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); };
+const hhmmAt = t => { const m = tMin(t); if (m == null) return null; const d = new Date(); const late = m < 300 && d.getHours() >= 5; d.setHours(late ? 24 : 0, m, 0, 0); return d.getTime(); };   // 00:30, read in the evening, is the next day
 function paceHistory(skip) {
   const all = ls.get("gl.sess", {}) || {}, out = [];
   for (const [k, m] of Object.entries(all)) {
@@ -8504,7 +8504,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, metRir, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, cLoad, repsOf, rirOf, metRir, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);

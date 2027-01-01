@@ -1,6 +1,6 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
-window.GN_OBPC_V = "1.401.13";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_OBPC_V = "1.402.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
 const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, obKeep, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY, ISSUES, KITS } = G;
@@ -301,7 +301,7 @@ function obpClick(b) {
 document.addEventListener("keydown", e => {
   if (!G.ob || G.ob.pc == null || !$("onboard")?.classList.contains("obpc") || document.querySelector("#onboard .obthsheet")) return;
   if (e.target.tagName === "INPUT" && e.key !== "Enter" && e.key !== "Escape") return;
-  if (e.key === "Enter" && !(e.target.tagName === "BUTTON")) { e.preventDefault(); obpGo(1); }
+  if (e.key === "Enter" && (e.target.tagName !== "BUTTON" || e.target.matches(".op-tile.on"))) { e.preventDefault(); obpGo(1); }
   else if (e.key === "Escape") obpGo(-1);
   else if (obpK() === "goals" && /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const t = document.querySelectorAll("#onboard .op-page:not(.leaving) .op-tile")[+e.key - 1]; if (t) t.click(); }
 });

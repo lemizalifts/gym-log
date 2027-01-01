@@ -47,9 +47,9 @@ window.GN_GATES = gatesOf;   // a start file like comp.js, not a lazy one: no ve
    so far. Planned sets do not count: a target for sets that were then left out was too low, and the next one started from it. A set with no reps in reserve logged counts as the plan says. null = not known. */
 const LOSS = 0.01, TOP = 0.06;
 function orderOf(app) {
-  const A = { hardLocal: app.loggedSets, rirT: () => 0, metRir: (y, z, q) => q, strictOf: () => "std", assistK: () => null, lbRow: y => y, e1Min: () => 1, snapFrom: v => v, stepFor: () => 0, ...app };   // an older app.js with this file: its own names are missing
+  const A = { hardLocal: app.loggedSets, rirT: () => 0, metRir: (y, z, q) => q, cLoad: app.sLoad, strictOf: () => "std", assistK: () => null, lbRow: y => y, e1Min: () => 1, snapFrom: v => v, stepFor: () => 0, ...app };   // an older app.js with this file: its own names are missing
   const hard = y => A.hardLocal({ ...y, s: y.s.map(z => z.reps !== "" && z.rir === "" ? { ...z, rir: String(A.rirT(y.rir)) } : z) });
-  let front = null, lighter = false, off = false;   // the lift that is read as if it came first (late); lighter: no 2 reps under the range at the old load; off: the answer without the order
+  let front = null, lighter = false, off = false, from = null;   // the lift that is read as if it came first (late); lighter: no 2 reps under the range at the old load; off: the answer without the order; from: the only sessions that it reads
   const shares = (x, y) => { const a = A.libCred(x.plain) || [], b = A.libCred(y.plain) || []; return a.some((c, m) => c * (b[m] || 0) >= 0.5); };
   function aheadN(x) {
     if (x === front) return 0;
@@ -84,32 +84,53 @@ function orderOf(app) {
       return { ...y, s: y.s.map((z, k) => { const g = f > 1 ? 1 + (f - 1) * (1 - k / 4) : f, r = +z.reps, q = A.rirOf(z, A.rirT(y.rir)), _r = Math.max(Math.min(r, A.e1Min()), Math.round((30 + r + q) * g - 30 - q)); return r > 0 ? { ...z, reps: String(Math.max(r, _r)), _r } : z; }) }; };
     return Object.assign(P, { n, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
   }
+  /* After pain or bad form the place alone never brings that load back: only reps do. Gives the lightest such load of this block, until a session without them reaches it. Pain 1 or 2 changes nothing (Rulebook D12). */
+  const hurt = y => /\bP([3-9]|10)\b/.test(y.flag) || A.techOf(y.flag).length > 0;
+  function soreOf(x, ew) {
+    let sore = Infinity, good = -Infinity;
+    for (const y of A.sessionsOf(x).map(A.lbRow)) {
+      const bad = hurt(y), done = y.s.filter(z => A.repsOf(z) > 0 || bad && z.reps !== ""), own = done.filter(z => !z.v), top = Math.max(...(own.length || !bad ? own : done).map(z => A.cLoad(y, z)).filter(w => w != null).map(ew));
+      if (!bad) good = Math.max(good, top); else if (top > good) sore = Math.min(sore, top);
+    }
+    return sore - 1e-6;   // steps of 1.1 kg give 14.299999999999999
+  }
+  // the answer without the place, and the one from each session before the last, back to the pain or bad form (12 at most, as in again), with nothing older: the heaviest load that the reps of one of them give
+  function earned(x, get, ew) {
+    const late = x._late, ss = A.sessionsOf(x), ok = ss.slice(0, ss.findIndex(hurt)).filter(y => !A.isDlRow(y)).slice(0, 12); let own, best; off = true;
+    try { for (const y of ok) { from = own ? ok.slice(ok.indexOf(y)) : null; const co = get(); own = own || co; if (!best || ew(co.load) > ew(best.load)) best = { load: co.load, y }; } } finally { off = false; from = null; x._late = late; }
+    return own && { own, ...best };
+  }
   /* Kyle, 31 Dec: a lower target is for that place only. Whole reps and load steps round it down, so a lifter who meets each target would go down a step each round. So today asks no less than the best session
      in the same or a later place, with the same rep range, when another place, rep range or reserve came after it and no session after it was worse: 2.5 reps, place taken into account (light
      dumbbells: one load step lighter in a later place, with the top reps of the range, is not worse when the old load gave too few reps there), or in the same or an earlier place any set 1 below it. A day with more reps in reserve (effort cap) also rounds the target down: there set 1 is worse only when 1 rep or more is lost. The same reps with 1 or more fewer in reserve are a loss; when the place changed, fewer than the plan itself took off. */
-  function again(x, P, ew) {
+  function again(x, P, ew, sore) {
     const newer = [], rg = y => A.range(y.reps).join(), work = v => v.e * (30 + v.r + v.rir); let best = null;
     for (const y of A.sessionsOf(x).filter(y => !A.isDlRow(y)).slice(0, 12)) {
       const f = first(y), n = then(y); if (!(f?.r > 0) || n == null || away(y)) break;
       const r = A.repsOf(y.s[0]), q = { y, n, w: f.w, e: ew(f.w), r, rir: f.r - r, rg: rg(y), step: A.stepFor(x, f.w), t: A.rirT(y.rir), bad: flagged(y), top: !flagged(y) && r >= A.range(y.reps)[1] && f.r - r >= A.rirT(y.rir), low: 30 + A.range(y.reps)[0] + f.r - r, f: 1 - P.loss(y) };
       const moved = newer.some(v => v.n !== n), calm = ![q, ...newer].some(v => v.bad);   // after pain or bad form the load of before does not come back
-      if (n >= P.n && q.rg === rg(x) && (moved || calm && newer.some(v => v.rg !== q.rg || v.rir !== q.rir)) && newer.every(v => v.e >= q.e && v.r >= r && (v.n !== n || v.rg !== q.rg || v.rir - q.rir > (moved ? v.t - q.t : 0) - 1) || (v.n <= n && v.rg === q.rg ? v.rir > q.rir && calm && v.e >= q.e - q.step && work(v) / v.f >= work(q) / q.f * (1 - 0.99 / (30 + f.r)) : work(v) / v.f >= work(q) / q.f * (1 - 2.5 / (30 + f.r)) || v.top && v.e >= q.e - q.step && work(q) * v.f / q.f < q.e * v.low)) && !(best && work(best) >= work(q))) best = q;
+      if (n >= P.n && q.rg === rg(x) && ew(A.sLoad(A.lbRow(y), A.lbRow(y).s[0])) < sore && (moved || calm && newer.some(v => v.rg !== q.rg || v.rir !== q.rir)) && newer.every(v => v.e >= q.e && v.r >= r && (v.n !== n || v.rg !== q.rg || v.rir - q.rir > (moved ? v.t - q.t : 0) - 1) || (v.n <= n && v.rg === q.rg ? v.rir > q.rir && calm && v.e >= q.e - q.step && work(v) / v.f >= work(q) / q.f * (1 - 0.99 / (30 + f.r)) : work(v) / v.f >= work(q) / q.f * (1 - 2.5 / (30 + f.r)) || v.top && v.e >= q.e - q.step && work(q) * v.f / q.f < q.e * v.low)) && !(best && work(best) >= work(q))) best = q;
       newer.push(q);
     }
     return best;
   }
   // the answer in its place: at most 2 reps over the reps really done last time (Kyle, 25 Dec), and the reason with the place in it
-  function place(x, co) {
-    const past = co.none || co.start || A.isDlRow(x) ? null : x._late || A.sessionsOf(x).find(y => !A.isDlRow(y)), P = past && placer(x); if (!past || P.n == null || then(past) == null) return co;
-    const last = A.lbRow(past), was = P.loss(past), full = P.loss(x), all = full > was ? Math.max(was, full - P.less) : full, d = all - was, K = A.assistK(x), [lo] = A.range(x.reps), s = last.s.filter(z => +z.reps > 0 && !z.v); if (!s.length) return co;
+  function place(x, co, get) {
+    const past = co.none || co.start || A.isDlRow(x) ? null : x._late || A.sessionsOf(x).find(y => !A.isDlRow(y)), P = past && placer(x); if (!past || P.n == null) return co;
+    const last = A.lbRow(past), was = P.loss(past), full = P.loss(x), all = full > was ? Math.max(was, full - P.less) : full, d = all - was, K = A.assistK(x), [lo, hi] = A.range(x.reps), s = last.s.filter(z => +z.reps > 0 && !z.v); if (!s.length) return co;
     const ew = w => K ? K - w : w + (co.body || 0), top = w => { const v = s.filter(z => A.sLoad(last, z) === w).map(z => +z.reps); return v.length ? Math.max(v[0], v.slice().sort((a, b) => a - b)[(v.length - 1) >> 1]) : 0; };
-    const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49; let { load, reps, why } = co;
+    const sore = soreOf(x, ew), Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49; let { load, reps, why } = co;
+    const e = ew(load) >= sore && earned(x, get, ew);
+    if (e && ew(e.load) < ew(load)) {   // the heaviest load that the reps gave, or the load of last time. What the place gives back becomes reps
+      const w = ew(Lw) < sore && ew(Lw) >= ew(e.load) ? Lw : e.load; reps = Math.min(Math.max(hi, e.own.reps), w === Lw ? Math.max(lo, did + 2) : Infinity, Math.floor((30 + reps + co.t) * ew(load) / ew(w) - 30 - co.t + 1e-9));
+      why = w === Lw ? "Same load" : w === e.own.load ? e.own.why : `The reps of ${A.sessDate(e.y)} give this load`; load = w; co = { ...e.own, why }; }
+    if (then(past) == null) return { ...co, load, reps };
     if ((d > 0 && hit || kept) && !lighter && ew(load) < ew(Lw) * 0.9) {   // the next lighter setting is far too light: the same load with the reps that setReps allows under the range
       const z = P(last).s.find(z => (z._r || kept && +z.reps > 0) && A.sLoad(last, z) === Lw), n = z ? Math.floor((z._r || +z.reps) + Math.min(0, A.metRir(past, z, A.rirOf(z, co.t)) - co.t)) : 0; if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo - 1)) { load = Lw; reps = lo > 5 ? n : Math.max(lo, n); } }
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
-    let same = null; const floor = again(x, P, ew), least = floor && Math.floor(floor.r + Math.min(0, floor.rir - co.t));
+    let same = null; const floor = again(x, P, ew, sore), least = floor && Math.floor(floor.r + Math.min(0, floor.rir - co.t));
     if (floor && least >= lo && ew(load) <= floor.e && ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t)) { load = floor.w; reps = least; same = floor.y; }
     const out = { ...co, load, reps, same, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
@@ -121,11 +142,11 @@ function orderOf(app) {
   /* A late lift is never harder than the same lift done first, on no set: the answer for the first place is worked out too. lost = the reps that really
      came off set 1, for the later sets (drop). Nothing came off: the first place's own answer and reason. The same place as last time keeps its answer. */
   function settle(x, get) {
-    let co = place(x, get()); if (!(co.lost > 0) || !co.order) return co;
-    const late = x._late; let one; front = x; try { one = place(x, get()); } finally { front = null; }
+    let co = place(x, get(), get); if (!(co.lost > 0) || !co.order) return co;
+    const late = x._late; let one; front = x; try { one = place(x, get(), get); } finally { front = null; }
     const K = A.assistK(x), e = c => (K ? K - c.load : c.load + (c.body || 0)) * (30 + c.reps + c.t);
     const w = c => K ? -c.load : c.load;
-    if (!one.none && w(one) < w(co)) { x._late = late; lighter = true; try { co = place(x, get()); } finally { lighter = false; } }   // a lighter load is due in the first place too
+    if (!one.none && w(one) < w(co)) { x._late = late; lighter = true; try { co = place(x, get(), get); } finally { lighter = false; } }   // a lighter load is due in the first place too
     const v = c => K ? K - c.load : c.load + (c.body || 0), [lo] = A.range(x.reps);
     if (co.order && !one.none && co.order.had.includes(one.load) && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light. A load of last time stays when it stays in the first place and also without the order (or an earlier session asks for it, one.same): the reps of this place, at most 2 under the range
       const l = x._late; off = true; let raw; try { raw = get(); } finally { off = false; x._late = l; }
@@ -139,7 +160,7 @@ function orderOf(app) {
      newest session that did not (21 days at most). Another load, pain, a form or range flag, 0 reps, or a session back
      after illness or a break, on either side: the normal rules decide, and so does Hold progress. x._late = the session the coach starts from when last time was left out. */
   function same(x, ss, c) {
-    x._late = null; if (ss.length < 2 || A.holdOn()) return ss;
+    x._late = null; if (from) return ss.filter(y => !hurt(y) && from.some(v => v.week === y.week && v.day === y.day)); if (ss.length < 2 || A.holdOn()) return ss;
     const n = today(x), N = n == null ? [] : ss.map(then), late = ss.filter((_, k) => N[k] >= n + 2), ok = late.length && ss.find((_, k) => N[k] != null && N[k] < n + 2);
     if (!ok || odd(ok) || A.dnum(x) - A.dnum(ok) > 21) return ss;
     const o = c(ok), kept = ss.filter(y => { const l = late.includes(y) && !odd(y) && c(y); return !l || l.cap >= o.cap || l.Lw !== o.Lw; });

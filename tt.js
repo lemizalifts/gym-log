@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.401.13";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.402.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -679,7 +679,7 @@ window.GN_TT = A => {
       noHard: br.some(b => daysBetween(b.to, t) < (b.g >= 84 ? foundWeeks() * 7 : b.g >= 28 ? 7 : 1)), walk: br.some(b => b.g > 30 && !log.some(r => r.d >= b.to && r.min >= 20)) };
   }
   function ironPlace(days, P) {
-    const ir = I(), cd = countdown(), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
+    const ir = I(), cd = countdown(days[0].dt > today0() ? days[0].dt : today0()), t = iso(today0()), lifts = days.filter(d => d.lift).length, n = Math.max(2, Math.min(4, (ir.days || 4) - lifts));
     const on = !!A.holdOn && A.holdOn(), c0 = on ? countdown(day0(S().hold)) : cd, pctOf = c => c && c.row ? num(String(c.row[3]).split("-").pop()) / 100 : 0.75;   // Rulebook G8: with Hold progress on, no run gets longer, no hard run is added and no time trial is booked; a taper still cuts
     const pct = on ? Math.min(pctOf(cd), pctOf(c0)) : pctOf(cd), base = !cd || cd.phase === "Base" || on && (!c0 || c0.phase === "Base");
     const bikes = cRows().filter(r => r[1] === "Bike" && more(r).k === "Bike").map(r => ({ d: r[0], min: num(r[2]) || 0, eff: r[3], kind: "Bike" }));   // logged in place of a planned run
