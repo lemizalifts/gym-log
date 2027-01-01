@@ -108,8 +108,9 @@ function orderOf(app) {
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
+    // with Hold progress the same work counts too: setReps then holds the sets to that session, not to a later place
     let same = null; const floor = again(x, P, ew), least = floor && Math.floor(floor.r + Math.min(0, floor.rir - co.t));
-    if (floor && least >= lo && ew(load) <= floor.e && ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t)) { load = floor.w; reps = least; same = floor.y; }
+    if (floor && least >= lo && ew(load) <= floor.e && ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t) + (A.holdOn() ? 1e-6 : 0)) { load = floor.w; reps = least; same = floor.y; }
     const out = { ...co, load, reps, same, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
@@ -125,11 +126,11 @@ function orderOf(app) {
     const K = A.assistK(x), e = c => (K ? K - c.load : c.load + (c.body || 0)) * (30 + c.reps + c.t);
     const w = c => K ? -c.load : c.load;
     if (!one.none && w(one) < w(co)) { x._late = late; lighter = true; try { co = place(x, get()); } finally { lighter = false; } }   // a lighter load is due in the first place too
-    if (co.order && !one.none && w(one) <= w(co) && e(one) <= e(co)) return { ...one, lost: 0, order: null, why: co.order.all >= co.order.was ? (one.why || "").replace(/ · last time you did (more|other) sets for this muscle first$/, "") : one.why };
     const v = c => K ? K - c.load : c.load + (c.body || 0), [lo] = A.range(x.reps);
     if (co.order && !one.none && one.load === co.order.own && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light, and the first place keeps the load: it stays here too, with the reps of this place, at most 2 under the range
       const reps = Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo, Math.round((30 + one.reps + co.t) * (1 - co.order.all) - 30 - co.t));
       co = { ...co, load: one.load, reps, lost: (30 + reps + co.t) * co.order.all / (1 - co.order.all), why: co.why.replace(/^.*(?= · other hard sets)/, "Same load") }; }
+    if (co.order && !one.none && w(one) <= w(co) && e(one) <= e(co)) return { ...one, lost: 0, order: null, why: co.order.all >= co.order.was ? (one.why || "").replace(/ · last time you did (more|other) sets for this muscle first$/, "") : one.why };
     x._late = late; let reps = co.reps; if (!one.none) while (reps > 1 && e({ ...co, reps }) > e(one) + 1e-6) reps--;   // a heavier load for the first place: this one stays, with no more work than there
     return { ...co, reps, lost: one.load === co.load ? Math.max(0, Math.min(co.lost, one.reps - reps)) : co.lost };
   }
