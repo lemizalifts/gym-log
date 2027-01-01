@@ -10,7 +10,7 @@ const day = async (date, o = {}) => {
     for (const x of rows) if (x.week === p.week && x.day === off) continue; else if (x.week < p.week || (x.week === p.week && (!p.code || x.day <= p.code))) { x.load = ${!!o.best} && x.week === p.week && x.day === p.code ? "70" : "60"; x.s.forEach(s => { s.reps = "8"; s.w = x.load; }); }
     ls.set(skipKey(i), SECS.filter(([k]) => (p.code && p.code !== off || k !== "training") && (!${!!o.half} || k !== "day")).flatMap(([k]) => fieldsOf(k, i)).filter(f => f.length > 1).map(f => f[0]));
     const w = reviewWeekDefault(), a = lsBlk("gl.rvsteps"); a[w] = { read: 1, sets: 1, plan: 1, goals: 1, tape: 1, gyms: 1 }; localStorage.setItem("gl.rvsteps", JSON.stringify(a)); render(); return 1; })()`);
-  await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelector("[data-pt=loff]")?.click()); await h.page.waitForTimeout(600); await settle(h.page);
+  await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelector("[data-pt=loff]")?.click()); await h.page.waitForTimeout(600); await h.ev("Promise.resolve(dsLoad.p).then(() => 1)"); await settle(h.page);   // daystamp.js loads at first use
   return h;
 };
 const one = async (name, date, words, o) => { const h = await day(date, o), s = await see(h);
