@@ -7028,7 +7028,7 @@ document.addEventListener("input", ev => { const k = ev.target.dataset && ev.tar
   const v = ev.target.value.replace(/\D/g, "").slice(0, 3); if (v !== ev.target.value) ev.target.value = v; g.r = Object.assign({}, g.r, { [k]: v }); ls.set("gl.guest", g); });
 /* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
    after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
-const hhmmAt = t => { const m = tMin(t); if (m == null) return null; const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); };
+const hhmmAt = t => { const m = tMin(t); if (m == null) return null; const d = new Date(); const late = m < 300 && d.getHours() >= 5; d.setHours(late ? 24 : 0, m, 0, 0); return d.getTime(); };   // 00:30, read in the evening, is the next day
 function paceHistory(skip) {
   const all = ls.get("gl.sess", {}) || {}, out = [];
   for (const [k, m] of Object.entries(all)) {
