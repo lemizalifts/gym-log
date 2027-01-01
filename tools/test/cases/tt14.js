@@ -2,7 +2,7 @@
 // prediction, Conditioning round timer and Work part. Rules: ladder pass / demote / min weeks / gates; countdown phase per
 // weeks left for each distance; Riegel range and marathon +5%; 110% cap; timer total time for each format; Foundations and
 // the progression order; gains-only text; no health words in new strings; wearable gate; 320 px and PC layouts.
-const { open, check } = require('../lib.js'); const fs = require('fs'), path = require('path');
+const { open, check, until } = require('../lib.js'); const fs = require('fs'), path = require('path');
 const NOW = '2026-12-21T09:00:00';
 const ST = {
   body: { ttBody: { set: 1, skills: ['pull', 'hs'], eq: ['bar'], st: { pull: { i: 4, since: '2026-12-01', start: '2026-12-01', own: 3, tnext: '2027-01-30' }, hs: { i: 1, since: '2026-12-10', start: '2026-12-10', own: 0 } }, lg: {} } },
@@ -57,7 +57,7 @@ const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.sli
   await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await sent(h, /Class/);
   check('Log a class saves minutes and effort', /Class/.test(h.writes.slice(-2).join(' ')));
   // Work part: no rounds across different workouts, no kg x reps
-  await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => location.hash = '#progress/tt'); await until(h, '/Sessions this week/.test($("view").innerText)'); await h.page.waitForTimeout(500);
   const work = await h.ev(`$("view").innerText`);
   check('Progress › Work shows sessions, the week run (from 2) or lifetime sessions, and work minutes', /Sessions this week/.test(work) && /Weeks in a row|Sessions\n/.test(work) && /Work minutes a week/i.test(work), work.slice(0, 200));
   check('Work part has no kg × reps, strain, calories or heart rate', !/tonnage|kg ×|volume load|strain|calorie|heart rate|VO2/i.test(work));
@@ -115,7 +115,7 @@ const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.sli
   const tl = await h.ev(`(() => { const b = settings.ttBody; b.ts = { pull: [{ d: "2026-10-01", i: 4, v: 10, bw: 80 }, { d: "2026-10-20", i: 4, v: 11, bw: 80 }, { d: "2026-11-20", i: 4, v: 9, bw: 83 }] }; const a = ttApi.testLine("pull"); b.ts.pull.push({ d: "2026-12-18", i: 4, v: 19, bw: 80 }); return [a, ttApi.testLine("pull")]; })()`);
   check('a lower test shows as the same, never as a loss; a real gain shows', /Same as your baseline/.test(tl[0]) && !/lower than your baseline|less than/.test(tl[0]) && /more than your baseline/.test(tl[1]), tl);
   check('body-mass note when body weight changed 3% or more', /body weight is \d+% higher/.test(tl[0]), tl[0]);
-  await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => location.hash = '#progress/tt'); await until(h, 'document.querySelector(".tt-lad [aria-current=step]")'); await h.page.waitForTimeout(500);
   const sk = await h.ev(`({ t: $("view").innerText, cur: document.querySelectorAll('.tt-lad [aria-current=step]').length, gate: !!document.querySelector('.tt-lad .gate') })`);
   check('Progress › Skills: one ladder per skill with the current step marked', sk.cur >= 1 && /PL1/.test(sk.t), sk.t.slice(0, 120));
   check('no single calisthenics level or score', !/calisthenics level:|your level is|score/i.test(sk.t));
@@ -154,7 +154,7 @@ const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.sli
   await h.page.evaluate(() => { document.querySelector('#tt-rk').value = '5'; document.querySelector('#tt-rt').value = '24:00'; document.querySelector('[data-tt-ch=rkind] [data-v="Time trial"]').click(); document.querySelector('[data-tt=rsave]').click(); }); await sent(h, /Time trial/);
   const rw = h.writes.join(' ');
   check('Log a run writes distance, time and run kind (Cardio column K)', /Time trial/.test(rw) && /\\"km\\":5/.test(rw) && /\\"s\\":1440/.test(rw), rw.slice(-300));
-  await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => location.hash = '#progress/tt'); await until(h, '/Races and time trials/.test($("view").innerText)'); await h.page.waitForTimeout(500);
   const hp = await h.ev(`$("view").innerText`);
   check('Progress › Hybrid: run km a week, longest run, prediction range, races and time trials', /Run km a week/i.test(hp) && /Longest run/.test(hp) && / to /.test(hp) && /Races and time trials/.test(hp), hp.slice(0, 200));
   check('no percentiles, VO2max, readiness or risk on Hybrid', !/percentile|VO2|readiness|risk|HRV/i.test(hp));
@@ -232,7 +232,7 @@ const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.sli
   await h.ev(`(() => { D.cardio = [["2026-12-19", "Run", "30", "easy", "", "", "07:00", "", "", "", ""]]; const sheet = [...D.cardio, ["2026-12-21", "Bike", "40", "moderate", "PC", "", "08:00", "", "", "", ""]];
     const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([sheet.map(x => x.slice())]), 500)) : gr(r); loadCardio(); })()`);   // a slow read is already running
   await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
-  const w0 = h.writes.length; await h.page.evaluate(() => { const b = document.querySelector('[data-tt=csave]'); b.click(); b.click(); }); await h.page.waitForTimeout(1500);
+  const w0 = h.writes.length; await h.page.evaluate(() => { const b = document.querySelector('[data-tt=csave]'); b.click(); b.click(); }); await sent(h, /Cardio!/); await h.page.waitForTimeout(1500);
   const rr = h.writes.slice(w0).join(' ').match(/Cardio!A\d+:K\d+/g) || [];
   check('#358: a Conditioning class saved on the phone (while a slow Cardio read runs, Save tapped twice) goes once to row 4, below the PC session in row 3', rr.length === 1 && rr[0] === 'Cardio!A4:K4', rr);
   await h.ev(`(() => { const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([D.cardio.map(x => x.slice())]), 6000)) : gr(r); })()`);   // a read slower than 4 s

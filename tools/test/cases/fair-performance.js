@@ -78,7 +78,7 @@ const sugAll = (h, w) => h.ev(`reviewGroups().map((_, k) => sugOf(${w}, k))`);
   await h.page.evaluate(() => document.querySelector('[data-act=acceptall]').click()); await h.page.waitForTimeout(500);
   const wr = () => h.writes.join(' ').match(/Weekly Review'!(BC|BH|BM|BO)\d+/g) || [];
   check('no file: no suggestion shown and no decision saved', !wr().length && await h.page.evaluate(() => /Suggested: –/.test(document.querySelector('.sunrv').textContent) && /did not load/.test(document.querySelector('.sunrv').textContent)), wr());
-  off = false; await h.ev('render(); 1'); await h.page.waitForTimeout(900);
+  off = false; await h.ev('render(); 1'); for (let k = 0; k < 60 && wr().length < 4; k++) await h.page.waitForTimeout(250); await h.page.waitForTimeout(900);
   check('the file is there again: the 04:00 decisions are saved once', wr().length === 4, wr()); await h.browser.close();
 
   // Accept all while the file still loads: two taps save once; another week on the screen = nothing is saved there

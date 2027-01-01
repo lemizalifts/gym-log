@@ -1,7 +1,7 @@
 // QA round 2 (19 Dec): exercise names from an imported plan must count for their muscles in Progress and Train.
 // writePlan used to leave the Library tab alone, and regionPlan / regionDone only count names found in the Library,
 // so a friend's own names (Bench press, Barbell row, Back squat ...) counted for nothing.
-const { open, check } = require('../lib.js'), { PROFILES, onboard, importPlan } = require('../friends.js');
+const { open, check, until } = require('../lib.js'), { PROFILES, onboard, importPlan } = require('../friends.js');
 (async () => {
   const p = PROFILES.find(p => p.name === 'friend-excel');
   let h = await open(Object.assign({}, p.opt)); await onboard(h); await importPlan(h, 2);
@@ -17,7 +17,7 @@ const { open, check } = require('../lib.js'), { PROFILES, onboard, importPlan } 
   const t = JSON.parse(await h.ev(`JSON.stringify((() => { const pl = regionPlan(1), dn = regionDone(1); return { chest: pl["Chest - upper"] + pl["Chest - mid/lower"], back: pl["Lats"] + pl["Upper back"], done: Object.values(dn).reduce((a, b) => a + b, 0) }; })())`));
   check('the week-1 plan has chest and back sets', t.chest > 0 && t.back > 0, t);
   check('logged sets count as hard sets done', t.done > 0, t);
-  await h.page.clock.setSystemTime(new Date('2026-12-20T10:00:00')); await h.page.evaluate(() => { location.hash = '#progress'; }); await h.page.waitForTimeout(400);
+  await h.page.clock.setSystemTime(new Date('2026-12-20T10:00:00')); await h.page.evaluate(() => { location.hash = '#progress'; }); await until(h, 'document.querySelector(".stwin,.ovc")'); await h.page.waitForTimeout(400);
   const strip = await h.page.evaluate(() => (document.querySelector('.stwin,.ovc') || {}).innerText || '');
   check('Progress shows Chest and Back groups', /Chest/.test(strip) && /Back/.test(strip), strip.replace(/\s+/g, ' ').slice(0, 200));
   check('no page errors (friend)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
