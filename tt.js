@@ -117,12 +117,12 @@ window.GN_TT = A => {
       return `<div role="listitem" class="tt-d${now ? " now" : ""}${d.dt < today0() ? " past" : ""}"><b>${d.n}</b>${parts.join("") || `<span class="o">Rest</span>`}</div>`; }).join("")}</div>`;
 
   /* ================= TT14A Calisthenics: skill ladders (Part 1.3, 1.W) =================
-     Step: [id, name, sets, standard, unit ("r" reps, "s" seconds), flags, catalogue name]. Flags: x = straight-arm or
+     Step: [id, name, sets, standard, unit ("r" reps, "s" seconds), flags, names in the exercise list, split by "|"]. Flags: x = straight-arm or
      wrist-loaded (3 weeks on the step), u = each side, k = added kg, b = band. Standard = the top of the book's range.
      Only the push-up, pull-up, row and Nordic ladders rest on outcome data (evidence C); the rest is convention (D). */
   const SK = [
     ["push", "Push-up", "wrist", "C", "Hands under the shoulders, body in one straight line, chest to a fist's height from the floor.", [
-      ["PU1", "Wall push-up", 3, 15, "r", "", "Wall push-up"], ["PU2", "Incline push-up, hands about 60 cm up", 3, 12, "r", "", "Incline push-up"], ["PU3", "Incline push-up, hands about 30 cm up", 3, 12, "r", "", "Incline push-up"],
+      ["PU1", "Wall push-up", 3, 15, "r", "", "Wall push-up"], ["PU2", "Incline push-up, hands about 60 cm up", 3, 12, "r", "", "Incline push-up|Incline push-up (hands elevated)"], ["PU3", "Incline push-up, hands about 30 cm up", 3, 12, "r", "", "Incline push-up|Incline push-up (hands elevated)"],
       ["PU4", "Knee push-up", 3, 12, "r", "", "Knee push-up"], ["PU5", "Push-up", 3, 12, "r", "", "Push-up"], ["PU6", "Feet-elevated push-up", 3, 12, "r", "", "Feet-elevated push-up"],
       ["PU7", "Archer or ring push-up", 3, 8, "r", "u", "Archer push-up"], ["PU8", "Weighted push-up", 3, 8, "r", "k", "Weighted push-up"], ["PU9", "One-arm push-up", 3, 5, "r", "u", "One-arm push-up"]]],
     ["pull", "Pull-up", "elbow", "C", "Start from straight arms, chin over the bar, no kick. Any grip that is pain free counts the same.", [
@@ -131,39 +131,39 @@ window.GN_TT = A => {
       ["PL7", "Pull-up, 10 reps", 3, 10, "r", "", "Pull-up"], ["PL8", "Weighted pull-up", 3, 6, "r", "k", "Weighted pull-up"], ["PL9", "Archer pull-up", 3, 5, "r", "u", "Archer pull-up"]]],
     ["dip", "Dip", "shoulder", "D", "Lower until the upper arm is level with the bar, then press to straight arms.", [
       ["DP1", "Straight-arm support hold", 3, 30, "s", "", "Straight-arm support hold"], ["DP2", "Lowering dip", 3, 5, "r", "", "Negative dip"], ["DP3", "Band-assisted dip", 3, 8, "r", "b", "Band-assisted dip"],
-      ["DP4", "Parallel-bar dip", 3, 8, "r", "", "Dip"], ["DP5", "Dip, 12 reps", 3, 12, "r", "", "Dip"], ["DP6", "Weighted dip", 3, 8, "r", "k", "Weighted dip"], ["DP7", "Ring dip", 3, 8, "r", "", "Ring dip"]]],
+      ["DP4", "Parallel-bar dip", 3, 8, "r", "", "Dip|Chest dip (parallel bars, forward lean)|Triceps dip (parallel bars, upright)"], ["DP5", "Dip, 12 reps", 3, 12, "r", "", "Dip|Chest dip (parallel bars, forward lean)|Triceps dip (parallel bars, upright)"], ["DP6", "Weighted dip", 3, 8, "r", "k", "Weighted dip|Weighted chest dip"], ["DP7", "Ring dip", 3, 8, "r", "", "Ring dip"]]],
     ["row", "Inverted row", "elbow", "C", "Body in one straight line, pull the chest to the bar, pause for a moment.", [
       ["RW1", "High-bar row, body about 45°", 3, 12, "r", "", "Inverted row"], ["RW2", "Waist-height bar row", 3, 10, "r", "", "Inverted row"], ["RW3", "Inverted row, body flat, feet on the floor", 3, 12, "r", "", "Inverted row"],
-      ["RW4", "Feet-elevated inverted row", 3, 12, "r", "", "Feet-elevated inverted row"], ["RW5", "Weighted or archer row", 3, 8, "r", "k", "Archer row"], ["RW6", "One-arm row", 3, 5, "r", "u", "One-arm inverted row"]]],
+      ["RW4", "Feet-elevated inverted row", 3, 12, "r", "", "Feet-elevated inverted row|Inverted row (feet elevated)"], ["RW5", "Weighted or archer row", 3, 8, "r", "k", "Archer row"], ["RW6", "One-arm row", 3, 5, "r", "u", "One-arm inverted row"]]],
     ["squat", "Pistol squat", "knee", "D", "Heel down, knee over the toes, hips to knee height or lower, stand up without a bounce.", [
       ["SQ1", "Box squat to knee height", 3, 15, "r", "", "Box squat"], ["SQ2", "Bodyweight squat", 3, 20, "r", "", "Bodyweight squat"], ["SQ3", "Split squat", 3, 10, "r", "u", "Split squat"],
-      ["SQ4", "Rear-foot-elevated split squat", 3, 12, "r", "u", "Bulgarian split squat"], ["SQ5", "Assisted pistol, hand support", 3, 5, "r", "u", "Assisted pistol squat"], ["SQ6", "Box pistol to knee height", 3, 5, "r", "u", "Box pistol squat"],
-      ["SQ7", "Pistol squat", 3, 5, "r", "u", "Pistol squat"], ["SQ8", "Weighted pistol", 3, 5, "r", "uk", "Weighted pistol squat"]]],
+      ["SQ4", "Rear-foot-elevated split squat", 3, 12, "r", "u", "Bulgarian split squat"], ["SQ5", "Assisted pistol, hand support", 3, 5, "r", "u", "Assisted pistol squat|Pistol squat (assisted)"], ["SQ6", "Box pistol to knee height", 3, 5, "r", "u", "Box pistol squat|Pistol squat (assisted)"],
+      ["SQ7", "Pistol squat", 3, 5, "r", "u", "Pistol squat"], ["SQ8", "Weighted pistol", 3, 5, "r", "uk", "Weighted pistol squat|Pistol squat"]]],
     ["nordic", "Nordic curl", "hamstring", "C", "Knees held, hips straight, lower as slowly as you can.", [
       ["NC1", "Assisted Nordic, top third of the range", 2, 5, "r", "b", "Assisted Nordic curl"], ["NC2", "Nordic lowering to the hands, 3 s or more", 2, 5, "r", "", "Nordic curl"], ["NC3", "Full Nordic lowering, control past 45°", 3, 5, "r", "", "Nordic curl"],
       ["NC4", "Nordic lowering with a push-back", 3, 5, "r", "", "Nordic curl"], ["NC5", "Weighted Nordic lowering", 3, 5, "r", "k", "Weighted Nordic curl"]]],
     ["lsit", "L-sit and leg raise", "hip", "D", "Arms straight, shoulders pushed down, legs as straight as you can hold.", [
-      ["LS1", "Tuck support", 3, 15, "s", "", "Tuck support"], ["LS2", "One-leg L-sit", 3, 10, "s", "u", "One-leg L-sit"], ["LS3", "L-sit, 15 s", 3, 15, "s", "", "L-sit"], ["LS4", "L-sit, 30 s", 3, 30, "s", "", "L-sit"],
+      ["LS1", "Tuck support", 3, 15, "s", "", "Tuck support|Tuck L-sit"], ["LS2", "One-leg L-sit", 3, 10, "s", "u", "One-leg L-sit|Tuck L-sit"], ["LS3", "L-sit, 15 s", 3, 15, "s", "", "L-sit"], ["LS4", "L-sit, 30 s", 3, 30, "s", "", "L-sit"],
       ["HL1", "Hanging knee raise", 3, 10, "r", "", "Hanging knee raise"], ["HL2", "Hanging straight-leg raise to 90°", 3, 10, "r", "", "Hanging leg raise"], ["HL3", "Toes-to-bar", 3, 8, "r", "", "Toes-to-bar"]]],
     ["hs", "Handstand", "wrist", "D", "Fingers spread, arms locked, ribs in, look between the hands.", [
       ["HS1", "Wall plank, feet on the wall", 3, 30, "s", "x", "Wall plank"], ["HS2", "Chest-to-wall handstand", 3, 60, "s", "x", "Handstand hold (wall-supported)"], ["HS3", "Back-to-wall handstand", 3, 60, "s", "x", "Handstand hold (wall-supported)"],
       ["HS4", "Kick-up with a wall touch, attempts", 1, 10, "r", "x", "Handstand kick-up"], ["HS5", "Freestanding handstand, 5 s", 5, 5, "s", "x", "Freestanding handstand"], ["HS6", "Freestanding handstand, 15 s", 3, 15, "s", "x", "Freestanding handstand"],
       ["HS7", "Freestanding handstand, 60 s", 3, 60, "s", "x", "Freestanding handstand"]]],
     ["hspu", "Handstand push-up", "wrist", "D", "Head and hands make a triangle, elbows over the wrists, press back to locked arms.", [
-      ["HP1", "Pike push-up, feet on the floor", 3, 10, "r", "", "Pike push-up"], ["HP2", "Pike push-up, feet on a box", 3, 8, "r", "", "Feet-elevated pike push-up"], ["HP3", "Wall handstand push-up to a pad", 3, 5, "r", "", "Wall handstand push-up"],
-      ["HP4", "Wall handstand push-up, full range", 3, 5, "r", "", "Wall handstand push-up"], ["HP5", "Wall handstand push-up, 8 reps", 3, 8, "r", "", "Wall handstand push-up"], ["HP6", "Freestanding handstand push-up", 3, 3, "r", "", "Freestanding handstand push-up"]]],
+      ["HP1", "Pike push-up, feet on the floor", 3, 10, "r", "", "Pike push-up"], ["HP2", "Pike push-up, feet on a box", 3, 8, "r", "", "Feet-elevated pike push-up"], ["HP3", "Wall handstand push-up to a pad", 3, 5, "r", "", "Wall handstand push-up|Handstand push-up (wall, strict)"],
+      ["HP4", "Wall handstand push-up, full range", 3, 5, "r", "", "Wall handstand push-up|Handstand push-up (wall, strict)"], ["HP5", "Wall handstand push-up, 8 reps", 3, 8, "r", "", "Wall handstand push-up|Handstand push-up (wall, strict)"], ["HP6", "Freestanding handstand push-up", 3, 3, "r", "", "Freestanding handstand push-up"]]],
     ["mu", "Muscle-up", "elbow", "D", "Pull high and fast, lean over the bar, press out to straight arms.", [
-      ["MU1", "High pull-up, bar to the lower chest", 3, 5, "r", "", "High pull-up"], ["MU2", "Straight-bar dip", 3, 8, "r", "", "Straight-bar dip"], ["MU3", "Band-assisted muscle-up", 3, 3, "r", "b", "Band-assisted muscle-up"],
-      ["MU4", "Muscle-up", 3, 3, "r", "", "Muscle-up"], ["MU5", "Muscle-up, 5 reps", 3, 5, "r", "", "Muscle-up"]]],
+      ["MU1", "High pull-up, bar to the lower chest", 3, 5, "r", "", "High pull-up|Explosive pull-up (high pull to chest or waist)"], ["MU2", "Straight-bar dip", 3, 8, "r", "", "Straight-bar dip|Straight bar dip"], ["MU3", "Band-assisted muscle-up", 3, 3, "r", "b", "Band-assisted muscle-up|Muscle-up transition drill (low bar or band-assisted)"],
+      ["MU4", "Muscle-up", 3, 3, "r", "", "Muscle-up|Bar muscle-up (strict)"], ["MU5", "Muscle-up, 5 reps", 3, 5, "r", "", "Muscle-up|Bar muscle-up (strict)"]]],
     ["fl", "Front lever", "straight", "D", "Arms straight, shoulder blades pulled down, hips level with the shoulders.", [
       ["FL1", "Active hang", 3, 20, "s", "x", "Active hang"], ["FL2", "Tuck front lever", 3, 15, "s", "x", "Tuck front lever"], ["FL3", "Advanced tuck front lever", 3, 15, "s", "x", "Advanced tuck front lever"],
-      ["FL4", "One-leg front lever", 3, 10, "s", "xu", "One-leg front lever"], ["FL5", "Straddle front lever", 3, 10, "s", "x", "Straddle front lever"], ["FL6", "Front lever", 3, 10, "s", "x", "Front lever"]]],
+      ["FL4", "One-leg front lever", 3, 10, "s", "xu", "One-leg front lever"], ["FL5", "Straddle front lever", 3, 10, "s", "x", "Straddle front lever"], ["FL6", "Front lever", 3, 10, "s", "x", "Front lever|Front lever (full)"]]],
     ["bl", "Back lever", "straight", "D", "Arms straight, body in one line, build the German hang slowly.", [
       ["BL1", "German hang", 3, 20, "s", "x", "German hang"], ["BL2", "Tuck back lever", 3, 15, "s", "x", "Tuck back lever"], ["BL3", "Advanced tuck back lever", 3, 15, "s", "x", "Advanced tuck back lever"],
-      ["BL4", "Straddle back lever", 3, 10, "s", "x", "Straddle back lever"], ["BL5", "Back lever", 3, 10, "s", "x", "Back lever"]]],
+      ["BL4", "Straddle back lever", 3, 10, "s", "x", "Straddle back lever"], ["BL5", "Back lever", 3, 10, "s", "x", "Back lever|Back lever (full)"]]],
     ["pl", "Planche", "straight wrist", "D", "Arms locked, shoulders in front of the hands, back rounded a little.", [
       ["PN1", "Planche lean, hands at the hips", 3, 20, "s", "x", "Planche lean"], ["PN2", "Planche lean, shoulders past the hands", 3, 20, "s", "x", "Planche lean"], ["PN3", "Frog or crow stand", 3, 20, "s", "x", "Crow stand"],
-      ["PN4", "Tuck planche", 3, 15, "s", "x", "Tuck planche"], ["PN5", "Advanced tuck planche", 3, 15, "s", "x", "Advanced tuck planche"], ["PN6", "Straddle planche", 3, 10, "s", "x", "Straddle planche"], ["PN7", "Planche", 3, 5, "s", "x", "Planche"]]],
+      ["PN4", "Tuck planche", 3, 15, "s", "x", "Tuck planche"], ["PN5", "Advanced tuck planche", 3, 15, "s", "x", "Advanced tuck planche"], ["PN6", "Straddle planche", 3, 10, "s", "x", "Straddle planche"], ["PN7", "Planche", 3, 5, "s", "x", "Planche|Planche (full)"]]],
     ["hf", "Human flag", "straight", "D", "Top arm pulls, bottom arm pushes, body sideways and straight.", [
       ["HF1", "Vertical flag, body upright", 3, 10, "s", "x", "Vertical flag"], ["HF2", "Tuck flag", 3, 10, "s", "x", "Tuck flag"], ["HF3", "Straddle flag", 3, 5, "s", "x", "Straddle flag"], ["HF4", "Human flag", 3, 5, "s", "x", "Human flag"]]]
   ];
@@ -249,7 +249,7 @@ window.GN_TT = A => {
   // the ladder step for an exercise row on Train (shown inside every row for all Calisthenics users, 4.2)
   function stepFor(name) {
     const n = String(name || "").toLowerCase(); let hit = null;
-    for (const s of SK) { const own = stOf(s[0]); const ix = s[5].map((t, i) => t[6].toLowerCase() === n ? i : -1).filter(i => i >= 0); if (!ix.length) continue;
+    for (const s of SK) { const own = stOf(s[0]); const ix = s[5].map((t, i) => t[6].toLowerCase().split("|").includes(n) ? i : -1).filter(i => i >= 0); if (!ix.length) continue;
       const i = own && ix.includes(own.i) ? own.i : ix[0]; if (!hit || own) hit = [s, i]; if (own) break; }
     return hit;
   }
