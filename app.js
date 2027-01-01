@@ -1554,7 +1554,7 @@ function go() {
   // BS83: shortcut and voice links. #start opens today's session; #log/80x10@2 logs the next set as 80 kg × 10 at 2 in reserve
   // sec 22 Dec: any web page or message can open a link, so a #log/ link logs at once only with this account's key (the links
   // in Me hold it); a link without it asks first
-  if (location.hash.startsWith("#log/")) { let t = decodeURIComponent(location.hash.slice(5)); const km = t.match(/^(\w{8,})\/(.*)$/); if (km) t = km[2];
+  if (location.hash.startsWith("#log/")) { let t = location.hash.slice(5); try { t = decodeURIComponent(t); } catch (_) {} const km = t.match(/^(\w{8,})\/(.*)$/); if (km) t = km[2];
     const v = parseQuick(t); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quickask", !(km && settings.qkey && km[1] === settings.qkey)); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
   if (location.hash === "#start") { history.replaceState(null, "", location.pathname + "#train"); const p = D && planFor(today0()); if (p && p.code) { week = p.week; day = p.code; const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); curEx = x ? slideIx(rs, x) : 0; ls.set("gl.ui", { week, day, ex: curEx }); } else if (D) quickMsg("No session planned today."); }
   if ($("tabs").hidden) return;
