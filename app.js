@@ -6979,6 +6979,7 @@ function stampSession(newSet = true) {
   try { stampGym(); } catch (_) {} if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
   m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
+  if (newSet && n - e.start > 3e5) e.late = (e.late || 0) + 1;
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m); ls.set("gl.cardFin", Object.assign({}, ls.get("gl.cardFin", {}), { [k]: 1 }));   // cardsRun makes its card once it is finished
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;

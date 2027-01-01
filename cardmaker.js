@@ -10,7 +10,7 @@
    Rarity, misprint and art come only from the secret seed in the sheet and the card number.
    One row per card, added once, never rewritten. The tab is made hidden. */
 "use strict";
-window.GN_CM_V = "1.402.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CM_V = "1.402.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CM = G => {
   const RULES_V = 3, PIECES_V = 1, DAY = 864e5;
   const HEAD = ["Card", "Locked at", "Session date", "Plan day", "Type", "Art", "Rarity", "Modifiers", "Wear", "Misprint", "Signed", "Grade", "Edition", "Serial", "Card text (JSON)", "Flags", "Rules version", "Pieces version"];
@@ -174,7 +174,7 @@ window.GN_CM = G => {
     const f = { at: new Date(m.end).toISOString(), date: today, day: (week ? "W" + week : "Intro") + " " + day, days: Math.max(1, Math.min(7, codes)), block: text.block, teen: G.u18(), text };
     // typed in after the session (no real time on the clock) or a lift that cannot be true: a base card with only what the app timed
     // under 20 minutes can also be a Finish tapped too soon, so it waits until the day is over
-    const ats = rs.map(x => Date.parse(x.at)).filter(Boolean), typed = rs.length > 1 && ats.length === rs.length && Math.max(...ats) - Math.min(...ats) < 3e5;
+    const ats = rs.map(x => Date.parse(x.at)).filter(Boolean), typed = rs.length > 1 && ats.length === rs.length && Math.max(...ats) - Math.min(...ats) < 3e5 && !(m.late * 2 >= sets);   // late: sets saved over 5 minutes after the first (a circuit starts each lift at once)
     if (min < 20 || typed) return over(today) ? Object.assign(f, { base: "late" }) : null;
     text.min = min; if (lifts.some(l => l.h === "far")) return Object.assign(f, { base: "check" });
 
