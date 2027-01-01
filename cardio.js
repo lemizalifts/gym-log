@@ -167,7 +167,7 @@ async function cdClick(ev) {
     cdSay(); cdPan(""); return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { const k = +del.dataset.cddel, r = G_.D.cardio[k]; if (!r || Date.now() - (render.cdDel || 0) < 600) return; render.cdDel = Date.now();   // T21: the next row moves under the finger, so a double tap deleted two sessions
-    G_.D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", G_.D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [G_.D.cardio[k]] }]); render(); return; }
+    G_.D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", G_.D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [G_.D.cardio[k]] }], 0, { q: { cdWas: r } }); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
     const gT = $("cdGoal").value.trim(), g = stepsIn(gT), sT = $("cdSteps").value.trim(), sv = sT === "" ? "" : stepsIn(sT);
