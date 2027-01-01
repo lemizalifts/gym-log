@@ -99,7 +99,8 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const swipe = async (x0, y0, x1, y1) => { const n = 6; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
     for (let i = 1; i <= n; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
-  const logSig = async () => { const l = await ev(() => { try { return window.__ev("D").log; } catch (_) { return null; } }); return l ? sets(l) : null; };
+  let realSig = null;   // practice saves nothing (seed 16), so while it is open the logged sets are those of the last step before it. saving: a save still reads the sheet, and its set is not in D.log yet
+  const logSig = async () => { const l = await ev(() => { try { return window.__ev("PRACTICE ? 'practice' : D.log.map((v, i) => { const x = [...saving.keys()].find(y => y.r === i + 5); if (!x) return v; v = v.slice(); rowVals(x).forEach((c, k) => v[7 + k] = c); setLoads(x).forEach((c, k) => v[29 + k] = c); return v; })"); } catch (_) { return null; } }); return l === "practice" ? realSig : l ? realSig = sets(l) : null; };
   const queueLen = () => ev(() => (JSON.parse(localStorage.getItem("gl.queue") || "[]") || []).length);
   const clockOn = !!opt.now; let now = opt.now ? new Date(opt.now).getTime() : Date.now();
 
@@ -263,7 +264,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   for (step = 0; !MODE && step < N; step++) {
     const a = plan ? Object.assign({}, plan[step]) : { k: pickW(WEIGHTS) }; L = rng(seed * 10007 + step + 1);
     if (a.k === "font" && /rtl/.test(a.z || "")) dirSet = true;
-    const t0 = Date.now(), slow = await Promise.race([act(a).then(() => 0, e => { if (!/Target closed|has been closed/.test(e.message)) a.err = e.message.slice(0, 120); return 0; }), new Promise(r => setTimeout(() => r(1), 30000))]);
+    const t0 = Date.now(), slow = await Promise.race([logSig().then(() => act(a)).then(() => 0, e => { if (!/Target closed|has been closed/.test(e.message)) a.err = e.message.slice(0, 120); return 0; }), new Promise(r => setTimeout(() => r(1), 30000))]);
     if (slow || Date.now() - t0 > 15000) { rec.steps.push(a); find("freeze", `the page did not answer for ${Math.round((Date.now() - t0) / 1000)} s after: ${JSON.stringify(a).slice(0, 200)}`, "freeze|" + a.k);
       if (slow) { save(); await h.browser.close().catch(() => {}); return { file: saved, findings: rec.findings }; } }
     if (a.k === "font" && a.z === "rtl") dirSet = true; if (a.k === "font" && a.z === "ltr") dirSet = false;
