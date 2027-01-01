@@ -44,6 +44,7 @@ const back = async h => { await h.ev("cvExit().then(() => 1)"); await until(h, `
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // practice starts while the file that the send needs still loads
   const p = await phone(); await p.ev(`(ptApi = null, ptLoad.p = null, 1)`); s = p.stop(/plan-tools\.js/); await set(p, 44); await s.hit; await p.ev("(startPractice(), 1)"); s.go(); await until(p, "!flushing", 9000);
-  await p.ev("(endPractice(), 1)").catch(() => {}); await p.page.waitForTimeout(500); await until(p, "typeof D === 'object' && !!D && !queue.length", 15000).catch(() => {});
+  // the end of the practice loads the page again, and only the new page sends the change
+  await p.ev("(endPractice(), 1)").catch(() => {}); for (const end = Date.now() + 20000; H(p) !== "44" && Date.now() < end;) await p.page.waitForTimeout(100);
   check("practice starts in the middle of a send: the change is in the sheet after it", H(p) === "44", H(p)); await p.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
