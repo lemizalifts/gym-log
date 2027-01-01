@@ -29,7 +29,7 @@ const run = async (waiting, ranOut) => {
     return h.browser.close(); }
   if (waiting) await tap(h, 'flush'); else await h.page.evaluate(() => dispatchEvent(new Event('online')));
   check(t + ': the app reads the sheet when the signal returns', await until(h, '!!D && !queue.length'));   // one look: the app saves its settings right after
-  for (const r of ['today', 'progress', 'me']) { await h.ev(`location.hash = '#${r}'`); await h.page.waitForTimeout(400);
+  for (const r of ['today', 'progress', 'me']) { await h.ev(`location.hash = '#${r}'`); await h.page.waitForTimeout(400); await until(h, "document.querySelector('#view').innerText.trim().length > 60");   // Progress loads its own file first
     const n = await h.page.evaluate(() => document.querySelector('#view').innerText.trim().length); check(`${t}: ${r} shows its page`, n > 60, n); }
   await h.browser.close();
 };

@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.398.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
 const { $, CFG, CV, D0, DAYI, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loadStr, loggedSets, ls, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, strRead, stripTags, syncBadge, tabOk, textSafe, today0 } = G_;
@@ -322,7 +322,7 @@ async function importHistory(file) {
     if (!cl.rows.length) return say("No sets found in that file." + left);
     G_.histLast = { rows: cl.rows, source: res.source };
     let saved; try { saved = await saveHistory(cl.rows, res.source, say); }
-    catch (e) { return say(errSay(e && e.code ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
+    catch (e) { return say(errSay(e && (e.code || e.own) ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
     say(saved + left);
   } catch (e) { say(e && e.code === "toobig" ? TOOBIG : e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (G_.histLast && G_.route === "me") render(); }
@@ -559,20 +559,21 @@ async function parkTap(act, id) {
   if (parkBusy || !it || it.sid !== settings.sheetId) return;
   if (act === "parkdel" && !confirm(`Delete this change? It was for ${parkCells(it)} and it is not in your sheet.`)) return;
   if (CV() || G_.PRACTICE) return;
+  const only = {}; let ask = "";
   if (act === "parksend") {
-    parkBusy = true; let ask = "";
-    try { ask = await parkAsk(it); } finally { parkBusy = false; }
+    parkBusy = true;
+    try { ask = await parkAsk(it, only); } finally { parkBusy = false; }
     if (ask === GONE) return alert("The Return week that this change belongs to is not on this row of your sheet now. Nothing was sent. The change stays here.");
     if (ask && !confirm(ask)) return;
   }
   const { p, i } = find(); if (i < 0) return;   // another window has sent or deleted it
-  if (act === "parksend") { const q = { ...(it.q || {}), data: it.data, t: Date.now(), id: qid() }; G_.queue.push(q); qKeep(); if (G_.qFull) { G_.queue.splice(G_.queue.indexOf(q), 1); qKeep(); return; } }
+  if (act === "parksend") { const q = { ...(it.q || {}), ...only, data: it.data, t: Date.now(), id: qid() }; G_.queue.push(q); qKeep(); if (G_.qFull) { G_.queue.splice(G_.queue.indexOf(q), 1); qKeep(); return; } }
   p.splice(i, 1); ls.set("gl.parked", p);
   if (act === "parksend") { syncBadge(); flush().then(ok => { if (ok) refresh(false); }); }
   render(); }
 // the question before "Send again": "" = the cells are empty or already hold these values, in the same block
 const GONE = {};   // a change to a Return week that was removed: its row, or its name in a later week, belongs to another session
-async function parkAsk(it) {
+async function parkAsk(it, only) {
   const other = it.st && G_.start && it.st !== isoOf(G_.start), d = it.data.filter(w => w && w.range && Array.isArray(w.values)), say = v => v.map(c => String(c ?? "")).join(", ").replace(/(, )+$/, "") || "nothing";
   const ids = Object.entries((it.q || {}).k || {}).filter(([id]) => id !== "_n"), nameAt = id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; };
   let now = null, gone = false; if (!G_.queue.length) try {   // a waiting change can be for the same cells
@@ -580,9 +581,11 @@ async function parkAsk(it) {
     if (ids.every(([, key], n) => keyJoin((got[d.length + n] || [])[0] || []) === key)) now = got; else gone = !!(it.q && it.q.cp);   // else the exercise moved: these cells are another one's
   } catch (_) {}
   if (gone) return GONE;
+  // a set of an old plan, or of a row that the app cannot compare now: it goes only to empty cells of its own exercise (takenQ in plan-tools.js), so there is nothing to replace
+  if (ids.some(([id]) => id.startsWith("Log!")) && !it.q.rm && (!now || it.q.pl != null && it.q.pl !== G_.D?.pl)) only.only = 1;
   const hit = []; if (now) d.forEach((w, k) => w.values.forEach((row, r) => { const has = ((now[k] || [])[r] || []); if ((row || []).some((c, n) => c != null && String(has[n] ?? "") !== "" && String(has[n]) !== String(c))) hit.push(`${w.range} holds ${say(has)}. The change writes ${say(row || [])}.`); }));
-  if (now && !hit.length && !other) return "";
-  return (other ? `This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. ` : "") + (now ? hit.slice(0, 3).join(" ") + (hit.length > 3 ? ` ${hit.length - 3} more rows change too.` : "") : `The app cannot check now what ${parkCells(it)} holds.`) + " Send the change and replace what these cells hold?";
+  if ((only.only || now && !hit.length) && !other) return "";
+  return (other ? `This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. ` : "") + (only.only ? "Send the change?" : (now ? hit.slice(0, 3).join(" ") + (hit.length > 3 ? ` ${hit.length - 3} more rows change too.` : "") : `The app cannot check now what ${parkCells(it)} holds.`) + " Send the change and replace what these cells hold?");
 }
 // the steps of UPGRADES above layout number at; app.js runUpgrades() has sent the waiting changes and holds the new ones
 async function upSteps(at, stamp) {
@@ -638,7 +641,7 @@ async function bakUse(id, day) {
     settings.sheetId = nid; if (rs) settings.revSets = rs; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
     for (const k of Object.keys(settings.blocks || {})) if (+k > last) delete settings.blocks[k];
     const keep = G_.queue.filter(it => !mv.includes(it)); G_.queue.length = 0; G_.queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
-    saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = ""; bn.dataset.kind = "";
+    saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = bn.blk = ""; bn.dataset.kind = "";
     await refresh(true); await flush();
     if (n) alert(`${n} change${n > 1 ? "s were" : " was"} not sent. The backup copy holds another block than the one ${n > 1 ? "they were" : "it was"} made for. ${n > 1 ? "They are" : "It is"} kept in Me › App.`);   // not in the banner: the "saving" messages of the new sheet cover it at once
   } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not make a sheet from that copy. Check your connection and try again."); }

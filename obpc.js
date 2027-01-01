@@ -1,6 +1,6 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
-window.GN_OBPC_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_OBPC_V = "1.398.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
 const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, obKeep, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY, ISSUES, KITS } = G;
@@ -120,7 +120,7 @@ function obpPage() {
   if (k === "week") parts.push(kick(5), `<h1>Your training week</h1>`,
     `<div class="op-fld"><label>How long have you been lifting? <span class="op-nudge">Count the time you trained regularly</span></label>${obpOpts("exp", OB_EXP.map(e => [e[0], e[1], e[3]]), G.ob.exp)}</div>`,
     `<div class="op-fld"><label>How often can you train? <span class="op-nudge">Count only the days you can train every week</span></label><div class="op-nums">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="op-nb ${G.ob.wdays.length === d ? "on" : ""}" data-nd="${d}" aria-pressed="${G.ob.wdays.length === d}">${d}</button>`).join("")}</div></div>`,
-    `<div class="op-fld"><label>Then pick the days you can train</label><div class="op-days">${WDN3.map((l, n) => `<button type="button" class="op-day ${G.ob.wdays.includes(n) ? "on" : ""}" data-day="${n}" aria-pressed="${G.ob.wdays.includes(n)}">${l}</button>`).join("")}</div></div>`,
+    `<div class="op-fld"><label id="obpDays">${obpDays()}</label><div class="op-days">${WDN3.map((l, n) => `<button type="button" class="op-day ${G.ob.wdays.includes(n) ? "on" : ""}" data-day="${n}" aria-pressed="${G.ob.wdays.includes(n)}">${l}</button>`).join("")}</div></div>`,
     `<div class="op-fld"><label>Time per session <span class="op-nudge" id="obpSched">${obpSched()}</span></label>${obpOpts("mins", OBP_MINS, G.ob.mins)}</div>`,
     "@" + obpWhy("Why we ask", "Plan only the days you can keep each week. Experience sets how many hard sets you start with and how fast the loads go up."));
   if (k === "plan") { const r = obpRecs(); if (!G.ob.split || (G.ob.split !== "own" && !r.some(x => x[0] === G.ob.split))) G.ob.split = r[0][0];
@@ -249,7 +249,10 @@ function obpGo(d) {
   if (G.ob.age < AGE_ADULT) { G.ob.goals = G.ob.goals.filter(g => g !== "fatloss"); G.ob.styles = (G.ob.styles || []).filter(s => !STYLE_CARDIO[s]); G.ob.cardio = null; }   // under 18: no fat-loss goal, also when the age changes after the goals page
   G.ob.pc = n; G.ob.dir = d; obKeep(); obpShow();   // keep the answers on every page turn: a browser crash fires no pagehide
 }
-function obpStart(el) {
+let picked;   // setup.js: the days that a click on a number switched on
+const obpDays = () => picked() ? picked() + "Click a day to change it." : "Then pick the days you can train";
+function obpStart(el, obPicked) {
+  picked = obPicked;
   G.ob.pc = G.ob.pc || 0; G.ob.gym = G.ob.gym || "";
   el.classList.add("obpc");
   el.innerHTML = `<div class="op-mx open"><div class="op-bg" aria-hidden="true">${[["#FF5A1F", -4, 44, 150, 240], ["#19D3DA", 15, 46, 60, 60], ["#FF2E7E", 88, 72, 80, 80], ["#FF5A1F", 92, 6, 100, 320], ["#262626", 66, 80, 300, 160], ["#19D3DA", 48, 90, 44, 44]].map(([c, x, y, w, h], n) => `<i style="left:${x}%;top:${y}%;width:${w}px;height:${h}px;background:${c};transform:rotate(${(n % 2 ? -1 : 1) * 8}deg)"></i>`).join("")}</div>
@@ -284,6 +287,7 @@ function obpClick(b) {
   if (b.dataset.nd) { G.ob.wdays = (SPLIT_DAYS[+b.dataset.nd] || []).slice(); G.ob.split = ""; G.ob.start = ""; mark("[data-nd]"); pg.querySelectorAll("[data-day]").forEach(q => { const on = G.ob.wdays.includes(+q.dataset.day); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }
   if (b.dataset.day) { const n = +b.dataset.day; G.ob.wdays = G.ob.wdays.includes(n) ? G.ob.wdays.filter(x => x !== n) : [...G.ob.wdays, n].sort((x, y) => x - y); b.classList.toggle("on", G.ob.wdays.includes(n)); b.setAttribute("aria-pressed", G.ob.wdays.includes(n)); G.ob.split = ""; G.ob.start = "";
     pg.querySelectorAll("[data-nd]").forEach(q => { const on = +q.dataset.nd === G.ob.wdays.length; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }
+  if (b.dataset.nd || b.dataset.day) { G.ob.picked = !!b.dataset.nd; $("obpDays").textContent = obpDays(); }
   if (b.dataset.split) { G.ob.split = b.dataset.split; mark("[data-split]"); $("obpKit").innerHTML = obpKit(); }
   if (b.dataset.pk === "hurt") { if (G.ob.hurt !== "yes") G.ob.sore = []; $("obpKit").innerHTML = obpKit(); }
   if (b.dataset.psore) { const v = b.dataset.psore; G.ob.sore = (G.ob.sore || []).includes(v) ? G.ob.sore.filter(x => x !== v) : [...(G.ob.sore || []), v]; $("obpKit").innerHTML = obpKit(); }

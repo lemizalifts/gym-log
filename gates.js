@@ -245,10 +245,10 @@ window.GN_LOADASK = ({ setEl, k, cur, tv, hs, same, num, f, p, haptic, still }) 
   const card = setEl.closest(".card"), watch = c => ["input", "click"].forEach(t => c.addEventListener(t, e => d.contains(e.target) || d.remove(), true));
   watch(card); setEl.append(d); haptic("warn"); d.scrollIntoView({ block: "center" });
   window.GN_KEEPSET(d, setEl, k, still, (s, c) => { setEl = s; watch(c); }); return true; };
-window.GN_SWAPASK = ({ open, i, n, left, a, b, haptic, go, still }) => {
+window.GN_SWAPASK = ({ open, i, n, left, a, b, was, haptic, go, still }) => {
   const f = () => document.querySelector(`#view .card[data-i="${i}"]`), one = n === 1; let c = f(); if (!c?.offsetParent) { open(); c = f(); } if (!c) return true;
   c.querySelector(".swapask")?.remove();
-  const d = window.GN_ASK(`You saved ${one ? "1 set" : n + " sets"} of ${a}. What do you want to do?`, [...(left ? [[`Keep ${one ? "it" : "them"}, do the rest as ${b}`, () => { const w = window.GN_ASK(`Adding ${b}…`, []); w.classList.add("swapask"); c.querySelector(".ch").after(w); go(+c.dataset.i, "rest").finally(() => w.remove()); }]] : []), [`${one ? "It was" : "They were"} ${b} already`, () => go(+c.dataset.i, "all")], ["Cancel", () => {}]]);
+  const d = window.GN_ASK(`You saved ${one ? "1 set" : n + " sets"} of ${a}. What do you want to do?${was && ` On ${b}, the saved load counts as ${was}. If that is wrong, correct it on the set after the swap.`}`, [...(left ? [[`Keep ${one ? "it" : "them"}, do the rest as ${b}`, () => { const w = window.GN_ASK(`Adding ${b}…`, []); w.classList.add("swapask"); c.querySelector(".ch").after(w); go(+c.dataset.i, "rest").finally(() => w.remove()); }]] : []), [`${one ? "It was" : "They were"} ${b} already${was && ", with " + was}`, () => go(+c.dataset.i, "all")], ["Cancel", () => {}]]);
   d.classList.add("swapask"); c.querySelector(".ch").after(d); haptic("warn"); d.scrollIntoView({ block: "center" });
   window.GN_KEEP(d, c, (card, r) => { if (!still(r)) return false; c = card; c.querySelector(".ch").after(d); return true; }); return true; };
 // B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.

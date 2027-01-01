@@ -25,7 +25,7 @@ const { open, check } = require('../lib.js');
   check('reads go to the lifter\'s sheet', seen.some(u => /spreadsheets\/LIFTER123/.test(u)) && !seen.some(u => new RegExp('spreadsheets/' + 'TEST').test(u) && false), seen.filter(u => /sheets/.test(u)).slice(0, 3));
   // try to write in coach view
   await h.ev('enqueue([{ range: "Log!J10", values: [["99"]] }])');
-  await h.ev('api("POST", "/values:batchUpdate", { data: [] })'); await h.ev('flush()'); await h.page.waitForTimeout(400);
+  await h.ev('api("POST", "/values:batchUpdate", { data: [] }).catch(() => 0)'); await h.ev('flush()'); await h.page.waitForTimeout(400);
   check('nothing is written to any sheet in coach view', h.writes.length === w0, h.writes.slice(w0));
   check('the lifter write did not join the queue', await h.ev('queue.length') === 1);
   check('the coach\'s own waiting write is kept', await h.ev('queue[0] === window.h_mine'));
