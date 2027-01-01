@@ -350,10 +350,11 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   await freshRows("Library", LIB0, LIBN, "AL");   // rows and credits that another phone changed since this copy was read
   // a new sheet's Library takes its credits from the plan rows by name (a formula): a lift that leaves the plan would lose them, so there they become numbers
   let fml = []; try { fml = (await api("GET", `/values:batchGet?ranges=${encodeURIComponent(`Library!B${LIB0}:B${LIBN}`)}&valueRenderOption=FORMULA`, null, 6000)).valueRanges[0].values || []; } catch (_) {}
-  if (!opt.last) {   // a set logged since this copy was read, on another phone or here: its row would get another lift. There is no wait from here to the write
+  const free = async () => {   // a set logged since this copy was read, on another phone or here: its row would get another lift. There is no wait from here to the write
     const [live] = await getRanges(["Log!A5:R700"], 20000);
     if ((live || []).some(v => num(v[0]) > 0 && [8, 10, 12, 14, 16].some(c => String(v[c] ?? "") !== "")) || impLogged()) { refresh(true); throw { code: "plan", stay: 1, msg: "This block already has a logged set, so nothing was changed. Finish this block first; a new plan starts a new block." }; }
-    if (saving.size || G_.queue.some(q => !setOnly(q))) throw { code: "plan", msg: "A change from this phone is still saving to your sheet, so nothing was changed. Try again." }; }
+    if (saving.size || G_.queue.some(q => !setOnly(q))) throw { code: "plan", msg: "A change from this phone is still saving to your sheet, so nothing was changed. Try again." }; };
+  if (!opt.last) await free();
   const back = opt.as && opt.as();   // no await until back(): a set saved in between would belong to the new block
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset(undefined, !opt.force);   // a new block keeps them for its archive (rvMiss in opt.done)
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
@@ -400,7 +401,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   const send = mark => api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []), ...mark,
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
-  await send([planNew()]).catch(e => { if (![400, 403].includes(e?.status)) throw e; return send([]); });   // a sheet that protects this cell still gets the plan
+  await send([planNew()]).catch(async e => { if (!/protected/i.test(e?.msg)) throw e; await (opt.last || free)(); return send([]); });   // a sheet that protects this cell still gets the plan, after the same checks
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (G_.D.lib = G_.D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift

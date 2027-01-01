@@ -2,7 +2,7 @@
    protected), or is slow, the sets must still go to the sheet, as before the mark. */
 const { open, check, until, rested, logSet } = require("../lib.js");
 const O = { now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true, mut: D => D.log.forEach(v => { for (let c = 7; c < v.length; c++) if (c < 20 || c >= 29) v[c] = ""; }) }, errs = [];
-const refuse = (status, only) => h => h.page.route(/sheets\.googleapis/, (rt, q) => { const t = decodeURIComponent(q.url()) + (q.postData() || ""); return (only === "write" ? q.method() !== "GET" : true) && t.includes("Program!A3") ? rt.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { message: "The caller does not have permission" } }) }) : rt.fallback(); });
+const refuse = (status, only) => h => h.page.route(/sheets\.googleapis/, (rt, q) => { const t = decodeURIComponent(q.url()) + (q.postData() || ""); return (only === "write" ? q.method() !== "GET" : true) && t.includes("Program!A3") ? rt.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { message: "You are trying to edit a protected cell or object. Please contact the spreadsheet owner to remove protection if you need to edit." } }) }) : rt.fallback(); });
 const gone = h => { h.sheet.tabs.delete("Program"); }, named = h => { const g = h.sheet.tabs.get("Program"); h.sheet.tabs.delete("Program"); g.title = "My plan"; h.sheet.tabs.set(g.title, g); };
 async function run(name, { bad, off, move, swap, mark = true }) {
   const h = await open(swap ? { ...O, mut: D => { O.mut(D); D.log.forEach(v => { if (v[2] === "Pendulum squat") v[26] = "Belt squat"; }); } } : O); await rested(h);
