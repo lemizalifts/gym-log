@@ -612,7 +612,7 @@ function boPhone(V, w) {
   }
   if (food) {
     const r = [...food.querySelectorAll("tr")].slice(1).map(x => [...x.cells].map(c => c.textContent)); food.classList.add("bosec");
-    food.innerHTML = band("Food and recovery", `<span>${wkHead(w)}</span>`) + `<div class="bogrid">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>${wkHead(w) === "This week" ? "last wk" : "wk before"} ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
+    food.innerHTML = band("Food and recovery", `<span>${wkHead(w)}</span>`) + `<div class="bogrid" style="grid-template-columns:repeat(${Math.min(4, r.length)},1fr)">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>${wkHead(w) === "This week" ? "last wk" : "wk before"} ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
   }
   const A = { "Weigh-in calendar": s => s.querySelectorAll("rect > title").length - (s.textContent.match(/no weigh-in/g) || []).length + 1 + " weigh-ins", "Sleep and HRV": s => (/About (\S+) ms/.exec(s.textContent) || [])[1] ? "+" + /About (\S+) ms/.exec(s.textContent)[1] + " ms an hour" : "no clear link",
     "Food against target": s => (/(\d+ of \d+) logged/.exec(s.textContent) || ["", "14 days"])[1] + (/logged/.test(s.textContent) ? " days" : ""), "Training load and recovery": s => s.querySelectorAll("rect").length + " weeks", "Tape: change per site": s => sites(s.querySelectorAll("rect").length),
