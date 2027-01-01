@@ -8582,9 +8582,9 @@ function compPlace(key, kg, bw) {
   return { key, kg, bw, cls: c[0], open: c[1] == null, cut: c[2], est: c[3], k, next: nk < 0 ? null : nk };
 }
 // best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (setE1: RIR-credited, lift curve, soft ceiling at the record; a true single = the load)
-function compBest() {
+function compBest(after) {
   const out = {};
-  for (const y of vrows().concat(strRows()).filter(y => loggedSets(y) && num(y.load) != null)) {
+  for (const y of vrows().concat(strRows()).filter(y => loggedSets(y) && num(y.load) != null && (!after || (atMs(y) ?? dateForIndex(dIndexOf(y))) > after))) {
     const vm = vMeta[keyOf(y)], c = compOf(vm ? vm.parent : y.plain); if (!c) continue;
     const paused = (vm && vm.code === "paused") || /competition|\bcomp\b/i.test(y.plain); if (vm && !(paused && c[0] === "bench")) continue;   // other variants never count
     if (c[0] === "bench" && !paused) continue;   // competition bench is paused: touch-and-go sets never count (Kyle 16 Dec 23:56)
@@ -10267,7 +10267,7 @@ boot();
 let cdApi = null;
 const cdApiLoad = () => cdApi ? Promise.resolve(true) : cdApiLoad.p || (cdApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "cardio.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_CARDIO_V)) { cdApiLoad.p = null; s.remove(); return res(false); } try { cdApi = window.GN_CARDIO({ get PRACTICE() { return PRACTICE; }, get D() { return D; }, get reduceMotion() { return reduceMotion; }, get ctApi() { return ctApi; }, get cdPick() { return cdPick; }, $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 }); res(true); } catch (e) { cdApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_CARDIO_V)) { cdApiLoad.p = null; s.remove(); return res(false); } try { cdApi = window.GN_CARDIO({ get PRACTICE() { return PRACTICE; }, get D() { return D; }, get reduceMotion() { return reduceMotion; }, get ctApi() { return ctApi; }, get cdPick() { return cdPick; }, $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, cvSid, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, keepTypedPage, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 }); res(true); } catch (e) { cdApiLoad.p = null; res(false); } };
   s.onerror = () => { cdApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 const cdForm = { t: "Incline walk", e: "easy" };
@@ -10378,7 +10378,7 @@ function sportWait() {
   if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
   // Rulebook C8: 84 days or more between two logged sessions is a new start, 28 or more hold Hard work for a week
   const at = d => new Date(d + "T00:00:00"), days = (a, b) => Math.round((at(b) - at(a)) / dayMs), now = isoDay(t), log = (D && D.cardio || []).filter(r => r && r[0] && r[0] <= now); let from = s.start, back = D && D.cardio !== null && !D.cdAt && !log.length ? 1 : 0, last = "";   // a log that is not read yet can hide a break
-  for (const d of [...log.map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
+  for (const d of [...log.filter(r => !/"old":1/.test(r[10])).map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
   const b = isoDay(addD(at(from), -28));
   if (log.some(r => r[0] >= b && r[3] === "hard")) return back;   // used to Hard work, or a Hard session logged since
   const slow = ageNow() >= 60 || bmi30() || settings.exp === "start";
