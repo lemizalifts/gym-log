@@ -1,4 +1,6 @@
 [
+  ["1.401.6", "2027-01-01", "If you meet your target with the lowest reps in reserve in the plan, the next target no longer goes down."],
+  ["1.401.5", "2027-01-01", "Under-18s get no badges for heavier loads."],
   ["1.401.3", "2027-01-01", "When a tab of your sheet is missing, the message now lets you use another sheet."],
   ["1.401.2", "2027-01-01", "The exercise list shows a pin number as a pin number, not as kg."],
   ["1.401.1", "2027-01-01", "A set that waits on your phone is saved when you corrected the name of its exercise in Google Sheets in the meantime."],

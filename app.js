@@ -3185,6 +3185,12 @@ const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s
   const was = sessionsOf(p).slice(0, 3);
   if (!was.length) return w >= mid * 8 && w <= mid * 12.5 ? mid : w;
   return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
+/* Kyle, 31 Dec: meeting a target never lowers the next one. The coach plans with the middle of the plan's range (0-1 = 0.5), so a set logged at the low
+   end looked harder than planned each time and the load slid. With its reps in the range, that set met the plan: it counts as the middle. At today's strictness: the log keeps the plan without it.
+   Only for today's rep range: from another range the coach works out a load from the real effort. */
+const metRir = (y, z, q) => { const d = STRICT[strictOf()][1], p = String(y.rirBase ?? y.rir), m = String(teenRir(shiftRir(p, d, d < 0 && heavySBD(y.plain) ? 1 : 0))).match(/(\d+)\s*[-–]\s*(\d+)/), mid = m && (+m[1] + +m[2]) / 2;
+  return m && q >= +m[1] && q < mid && mid < 4 && repsOf(z) >= range(y.reps)[0] && !(/set F$/.test(p) && z === y.s.filter(v => v.reps !== "").at(-1)) ? mid : q; };   // 4 and more = still finding the weight; "last set F": 0 is the plan of that set
+const metPlan = (y, x) => String(range(y.reps)) !== String(range(x.reps)) ? y : ({ ...y, s: y.s.map(z => { const q = num(z.rir), n = q == null ? q : metRir(y, z, q); return n === q ? z : { ...z, rir: String(n), met: true }; }) });
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
   const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._code != null || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
@@ -3244,7 +3250,7 @@ function blockStart(x, lo, hi, t) {
   const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
   const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
   if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
-  const H = ses.map(y => ({ ...capOf(y, t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
+  const H = ses.map(y => ({ ...capOf(metPlan(y, x), t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
   if (!H.length || H.some(h => h.Lw > 2000)) return null;   // a pasted 2147483648 kg is no base for a load
   // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
   const eased = H[1] && H[0].y === ses[0] && ew(H[0].Lw) < ew(H[1].Lw) * 0.9 && range(H[0].y.reps)[0] <= range(H[1].y.reps)[0];
@@ -3292,7 +3298,7 @@ function coach1(x) {
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x, raw) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, at0 = ORD.placer(x), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => ({ ...capOf(at0(y), t, B), B })).map((y, k) => k < 6 ? at0(lbRow(y)) : lbRow(y));
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, P = ORD.placer(x), at0 = y => metPlan(P(y), x), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => ({ ...capOf(at0(y), t, B), B })).map((y, k) => k < 6 ? at0(lbRow(y)) : lbRow(y));
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
@@ -8498,7 +8504,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, metRir, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);

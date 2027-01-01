@@ -15,7 +15,7 @@
    AF99  Plate check for 12 weeks: home plates against every barbell load from now to 12 weeks ahead.
    AF103 Entry pass: the gym's entry QR image kept on this phone only (IndexedDB "gymnut", deleted with the rest at sign-out),
          never sent anywhere. One tap shows it full screen on white. */
-window.GN_CG_V = "1.401.4";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_CG_V = "1.401.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CG = A => {
   const { esc, num, settings, ls } = A;
   const S = () => settings, save = () => A.saveSettings();
@@ -86,7 +86,7 @@ window.GN_CG = A => {
     // co.tr: the coach's own numbers. It is there only when the answer came from this path; every other answer carries its whole reason in co.why
     const tr = co.tr; if (tr) {
       const { hist, cap, grow, off } = tr, K = A.assistK(x), b = A.rirBias();
-      steps.push(["Your strength from each session", `<p>For every set the coach works out one strength number: weight × (1 + (reps + reps left) ÷ 30). Later sets count about 2.5% more each, because you were already tired. The best set is that session's number. It is close to the most you could lift once.${K ? " On an assisted machine more help means less work, so the coach uses your bodyweight minus the help." : ""}</p><div class="cg-sets">${hist.map(h => `<span>${esc(wk(h.y))}: ${K ? A.fmtKg(h.cap) : A.lbv(u) ? L(h.cap) : A.fmtKg(h.cap) + " kg"}</span>`).join("")}</div>${b.n && Math.abs(b.bias) >= 0.1 ? `<p>Your sets to failure show you tend to have about ${A.fmtKg(Math.abs(b.bias))} ${b.bias > 0 ? "more" : "fewer"} reps left than you log when you log 3 or more, so the coach corrects for that.</p>` : ""}`]);
+      steps.push(["Your strength from each session", `<p>For every set the coach works out one strength number: weight × (1 + (reps + reps left) ÷ 30). Later sets count about 2.5% more each, because you were already tired.${hist.some(h => h.y.s.some(z => z.met)) ? " A set at the low end of the planned reps left met the plan, so it counts as the middle of that range." : ""} The best set is that session's number. It is close to the most you could lift once.${K ? " On an assisted machine more help means less work, so the coach uses your bodyweight minus the help." : ""}</p><div class="cg-sets">${hist.map(h => `<span>${esc(wk(h.y))}: ${K ? A.fmtKg(h.cap) : A.lbv(u) ? L(h.cap) : A.fmtKg(h.cap) + " kg"}</span>`).join("")}</div>${b.n && Math.abs(b.bias) >= 0.1 ? `<p>Your sets to failure show you tend to have about ${A.fmtKg(Math.abs(b.bias))} ${b.bias > 0 ? "more" : "fewer"} reps left than you log when you log 3 or more, so the coach corrects for that.</p>` : ""}`]);
       const twoLow = hist[2] && hist[0].cap < hist[1].cap * 0.97 && hist[1].cap < hist[2].cap * 0.97;
       steps.push(["Comparing your last sessions", co.same ? `On ${esc(A.sessDate(co.same))} you did at least the work of today. No session after that was clearly worse for its place, so today asks no less than you did then.` : x._late ? `Last time you did more sets for this muscle first than on ${esc(A.sessDate(x._late))}. That makes this lift harder, so the coach starts from ${esc(A.sessDate(x._late))}.` : off ? `Your last session was more than 3% under the one before. One low session is usually an off day, so the coach uses the session before it, minus 1.5%.`
         : twoLow ? `Your last two sessions were each more than 3% under the one before, so the coach takes the lower number as your level now.`
