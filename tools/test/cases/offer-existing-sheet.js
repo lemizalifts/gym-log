@@ -43,7 +43,7 @@ const NEW = '[data-act=newsheet]', HAS = '[data-act=hassheet]';
   check('a friend on a second phone is not taken for the owner', st.sheetMode === 'own', st.sheetMode);
   check('no errors (1)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. the owner's sheet keeps the owner's mode
-  h = await start([]); const own = await h.ev('CFG.sheetId'); h.G.files.push(gym(own)); await h.tap(NEW); if (await h.page.$(HAS)) await h.tap(HAS, 2500);
+  h = await start([]); const own = await h.ev('CFG.sheetId'); h.G.files.push(gym(own)); await h.tap(NEW, 0); await h.page.waitForSelector(HAS, { timeout: 15000 }); await pass(h, 1200); await h.tap(HAS, 2500);
   for (let i = 0; i < 60 && !(st = await h.set()).sheetMode; i++) await pass(h, 250);   // slow machine: the sheet opens after more than 2.5 s
   check("the owner's own sheet opens as the owner's", st.sheetId === own && st.sheetMode === 'linked', { mode: st.sheetMode }); await h.browser.close();
   h = await start([gym('SHEETA')]); await h.ev('setupSheet("SHEETA")'); await h.page.reload(); await pass(h, 800);
