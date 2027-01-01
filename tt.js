@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.397.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.397.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -47,7 +47,7 @@ window.GN_TT = A => {
     if (D().cardio === undefined) { A.quickMsg("Your Cardio tab is still loading. Try again in a moment."); return false; }
     if (navigator.onLine) { let ok = false; try { await Promise.race([Promise.resolve(A.loadCardio()).then(() => { ok = true; }), new Promise(r => setTimeout(r, 4000))]); } catch (e) { ok = true; }
       if (!ok) { A.quickMsg("Your Cardio tab is slow to load, so nothing was saved yet. Try again in a moment."); return false; } }   // a guessed row number could write over a session another device saved   // #358: the row number comes from the sheet, so a session another device saved is not written over
-    try { await A.cardioTab(); } catch (e) { A.quickMsg("Could not make the Cardio tab. Try again when you are online."); return false; }
+    try { await A.cardioTab(); } catch (e) { A.quickMsg(e?.own ? e.msg : "Could not make the Cardio tab. Try again when you are online."); return false; }
     const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1; A.ls.set("gl.cache", D());   // kept on the phone at once, so the next row number is right after a reload
     A.enqueue([{ range: "Cardio!G1:K1", values: [A.CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${n}:K${n}`, values: [row] }]);
     return true;

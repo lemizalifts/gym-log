@@ -220,7 +220,7 @@ const ruleOn = v => blockRulesV() >= v;
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
-  if (CV() && method !== "GET") return {};   // SC19 coach view: read-only
+  const own = () => { if (CV() && (method !== "GET" || ms)) throw { own: "cv", msg: "You are in coach view, which changes no sheet. Tap Back to my sheet, then try again." }; }; own();   // SC19: read-only. ms: a read that a send needs. A send that began before coach view stops here, so its change waits and finds no row in the lifter's sheet
   if (method !== "GET") lastWrite = Date.now();   // SC15: a fresh write may not show in Drive's "modified" time yet
   const t = token(20);
   if (!t) throw { code: "auth" };
@@ -239,7 +239,7 @@ async function api(method, path, body, ms) {
   // SH2: a Wi-Fi login page (a hotel or gym network) or a proxy answers 200 with a web page or nothing. That is no signal,
   // not Google refusing the change: the write waits and is sent again (writes go to fixed cells, so a repeat is harmless).
   if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
-  try { return await r.json(); } catch (_) { throw { code: "offline" }; }
+  let j; try { j = await r.json(); } catch (_) { throw { code: "offline" }; } if (method === "GET") own(); return j;
 }
 /* App text audit 22 Dec: one plain reason and a next step for a failed Google call. A user never reads a bare "offline", "auth" or
    "HTTP 500". A message the app wrote itself (code "plan", own, or a msg with no code) is shown as it is. */
@@ -291,14 +291,14 @@ async function cvOpen() {
 async function cvExit() { ls.del("gl.cview"); await cvReload(); }
 let cvKeep = null;   // the coach's own sheet copy, kept in memory while a lifter's sheet is open
 async function cvReload() {
-  if (CV() && !cvKeep) cvKeep = D;
+  if (CV() && !cvKeep) cvKeep = D; if (!CV()) qMerge();   // before the own sheet is read: a change that another window sent is no newer than the sheet
   try { await loadAll(false); }
   catch (e) {
     if (signedOut()) { cvKeep = null; return; }
     if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
     if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
   }
-  if (!CV()) { cvKeep = null; if (waitN()) flush(); }
+  if (!CV()) { cvKeep = null; if (waitN()) flush(); else syncBadge(); }
   document.documentElement.classList.toggle("cview", !!CV());
   location.hash = "#today"; render(); scrollTo(0, 0);
 }
@@ -561,6 +561,7 @@ function flush() {
   if (upDue() && !upHold) return runUpgrades().then(r => r === "done" ? flush() : false, () => false).then(ok => { if (!ok && upDue() && queue.length) syncBadge({ code: "step" }); return ok; });   // never a new-layout write into a sheet that has not had its steps
   strSend();
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
+  qMerge();   // another window can have sent a change that waited here
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     if (performance.now() - blkAt > 300) blkSt = "";   // each send looks again; only the read just before it counts
@@ -635,6 +636,7 @@ function syncCount() {
 }
 function syncBadge(err) {
   const n = PRACTICE ? 0 : waitN(), b = $("banner");   // a real change cannot go during practice, so its bar comes back after it
+  if (CV()) { if (b.dataset.kind === "sync") b.blk ? ptApi.blkShow() : b.innerHTML = b.dataset.kind = ""; return; }   // what waits goes out after "Back to my sheet"
   if (!n && !err) { if (b.dataset.kind === "sync" && b.blk) ptApi.blkShow(); else if (b.dataset.kind === "sync") {
       if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved <span class="mo-pend ok">✓</span></b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
         if (!reduceMotion && m.animate) m.animate([{ transform: "scale(.96)" }, { transform: "scale(1.03)", offset: .5 }, { transform: "none" }], { duration: 360 });
@@ -1266,9 +1268,9 @@ async function loadAll(maySkip) {
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0); setTimeout(() => cardsRun("sync"), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
-  layoutP = null; await ensureGrid();
+  layoutP = null; if (!CV()) await ensureGrid();
   const own = ls.get(BIG_KEY, null) || (localStorage.getItem("gl.cacheIdb") ? await bigGet() : null);   // the phone's own copy, also in coach view
-  await colAdders(); const s1 = set1Done();
+  if (!CV()) await colAdders(); const s1 = set1Done();
   const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh, pl] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4", PLAN_AT]);
@@ -3975,7 +3977,7 @@ function setSent(q) {   // a settings write is in the sheet: its stamps are what
 async function setFresh(q) {
   if (!Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
   const rest = q.data.filter(w => !(w && /^'App settings'!A/.test(w.range)));
-  let v; try { [v] = await Promise.race([getRanges(["'App settings'!A2:C300"]), new Promise((_, no) => setTimeout(no, 8000))]); setStamp(); setMerge(v); }
+  let v; try { [v] = await getRanges(["'App settings'!A2:C300"], 8000); setStamp(); setMerge(v); }
   catch (e) { if (e && e.code === "http" && e.status === 400) return;   // the tab is not there yet: nothing to merge
     if (rest.length) return;
     const settingsOnly = x => Array.isArray(x.data) && x.data.length > 0 && x.data.every(w => w && /^'App settings'!A/.test(w.range));
@@ -9622,6 +9624,7 @@ async function refresh(full, maySkip) {
     if (!first && document.activeElement && document.activeElement.matches("input,select,textarea")) { if (rowsFar && route === "train") offTop().then(() => rowsFar && keepTypedPage(render)); return; }  // do not re-render under the thumb
     render();
   } catch (e) {
+    if (e.own === "cv") return;   // coach view opened during this read and reads its own sheet
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
