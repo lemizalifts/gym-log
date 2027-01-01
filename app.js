@@ -414,6 +414,9 @@ function nameFixed(was) {
     if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.pc = { ...q.pc, [id]: [q.pc?.[id]?.[0] ?? key, keyJoin(b)] }; q.k[id] = keyJoin(b); fixed = true; } }
   if (fixed) qKeep();
 }
+const rowHas = async (q, id) => {   // the row has each value of this change
+  const [tab, r] = id.split("!"), ws = q.data.filter(w => new RegExp(`^${tab}![A-Z]+${r}(:|$)`).test(w.range)), got = await getRanges(ws.map(w => w.range), 20000);
+  return ws.every((w, i) => w.values[0].every((v, k) => String(v ?? "").replace(/^'/, "") === "" || String(got[i]?.[0]?.[k] ?? "") !== "")); };
 async function rowsCheck() {
   const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -431,8 +434,8 @@ async function rowsCheck() {
   const gone = new Set(), keys0 = todo.flatMap(q => keyed(q).map(([, key]) => key)), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = [], pc = b.q.pc?.[b.id];
-    if (pc?.[1] === b.key) {   // a full read took the new name. The old lift can be back in the sheet, or there is a new plan: then the change is for the old one
-      if (b.q.pl != null && ![null, b.q.pl].includes(pl) || inWeek(all[tab], pc[0])) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
+    if (pc?.[1] === b.key) {   // a full read took the new name. The old lift can be back in the sheet, or there is a new plan: then the change is for the old one, if it did not reach the sheet already (a lost answer)
+      if ((b.q.pl != null && ![null, b.q.pl].includes(pl) || inWeek(all[tab], pc[0])) && !await rowHas(b.q, b.id)) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
     all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
@@ -462,7 +465,7 @@ async function rowsCheck() {
   if (gone.size) { await ptLoad(); if (!ptApi) throw { code: "offline" }; ptApi.goneQ([...gone]); gone.forEach(q => moves.delete(q)); }
   for (const [q, mv] of moves) { rowsMoved = true;
     q.data = q.data.filter(w => { const g = RANGE1.exec(w?.range || ""), to = g && mv[g[1] + "!" + g[3]]; if (to) w.range = `${g[1]}!${g[2]}${to}` + (g[4] ? `:${g[4]}${to}` : ""); return to !== 0; });
-    for (const f of ["k", "kn", "aa"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
+    for (const f of ["k", "kn", "aa", "pc"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
     if (q.k._n) q.k._n = [...new Set(q.k._n.flatMap(id => mv[id] ? [id, id.split("!")[0] + "!" + mv[id]] : [id]))];   // a later write of the new row waits for this one too
     if (q.u && mv["Log!" + q.u.r]) q.u.r = mv["Log!" + q.u.r];   // Skip takes the writes of this row
     if (!q.data.length && queue.includes(q)) queue.splice(queue.indexOf(q), 1), qSent([q.id]);

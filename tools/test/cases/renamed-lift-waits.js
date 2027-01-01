@@ -2,7 +2,7 @@
 const { open, check, until } = require("../lib.js");
 const NEW = "Corrected name";
 const run = async (n, edit, test, again, added) => {
-  const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await until(h, "!queue.length && !!D", 15000); await h.page.waitForTimeout(1200);
+  const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await until(h, "!queue.length && !!D", 15000); await h.ev("settings.sessColFix = 1"); await h.page.waitForTimeout(1200);
   const pick = added ? "rows.find(x => x.r === 399)" : "dayRows(week, day)[0]";
   if (added) { h.sheet.write("Log!A399:C399", [["2", "D1", "Added lift"]], "RAW"); h.sheet.write("Log!AA399", [["Added lift"]], "RAW"); await h.ev("loadAll().then(() => 1)"); }
   const [r, old] = await h.ev(`(x => [x.r, x.plain])(${pick})`), S = h.sheet, read = a => S.read(a), put = (a, v) => S.write(a, [[v]], "RAW"), row = k => read(`Log!A${k}:AV${k}`)[0];
@@ -17,7 +17,7 @@ const run = async (n, edit, test, again, added) => {
 };
 // a full read is on its way while a badge lands: the old name in its answer is no correction
 const badge = async () => {
-  const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await until(h, "!queue.length && !!D", 15000); await h.page.waitForTimeout(1200);
+  const h = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await until(h, "!queue.length && !!D", 15000); await h.ev("settings.sessColFix = 1"); await h.page.waitForTimeout(1200);
   const r = await h.ev("dayRows(week, day)[0].r"); let free, held = false, stop = false; const go = new Promise(f => free = f);
   await h.page.route(/values:batchGet/, async x => { const u = decodeURIComponent(x.request().url()); if (held || !u.includes("Library!A5")) return x.fallback(); held = true; const body = JSON.stringify(h.sheet.handle("GET", x.request().url(), null).body); await go; return x.fulfill({ status: 200, contentType: "application/json", body }); });
   await h.page.route(/values:batchUpdate/, x => stop && x.request().method() === "POST" ? x.abort() : x.fallback());
@@ -25,7 +25,7 @@ const badge = async () => {
   await h.ev(`setMods(rows.find(x => x.r === ${r}), ["LP"]).then(() => 1, () => 1)`); await until(h, "!queue.length", 8000); stop = true;
   await h.ev(`(x => { x.load = "44"; x.s[0] = { reps: "9", rir: "2", load: "44", split: "", part: "", side: "", v: "" }; return writeLog(x, "sets").then(() => 1, () => 1); })(rows.find(x => x.r === ${r}))`); await until(h, "queue.length > 0", 8000);
   free(); await load; stop = false; await h.ev("(qAgain(), flush().catch(() => 1).then(() => 1))"); await until(h, "!queue.length", 4000).catch(() => {}); const v = h.sheet.read(`Log!A${r}:AV${r}`)[0];
-  check("CONTROL a badge that lands during a read: the set is saved on its lift", held && await h.ev("queue.length") === 0 && /\[LP\]/.test(v[2]) && String(v[8]) === "9", [held, v.slice(0, 10), await h.ev('document.querySelector("#banner").innerText')]); await h.browser.close();
+  check("CONTROL a badge that lands during a read: the set is saved on its lift", held && await h.ev("queue.filter(q => !setOnly(q)).length") === 0 && /\[LP\]/.test(v[2]) && String(v[8]) === "9", [held, v.slice(0, 10), await h.ev('document.querySelector("#banner").innerText')]); await h.browser.close();
 };
 // the name was corrected, the check of the send passed, the send failed, and then the sheet changes again
 const SEND = "(qAgain(), flush().catch(() => 1).then(() => 1))", LOAD = "loadAll().then(() => 1)", saved = (n, d, name) => ({ row, r, q }) => check(n, q === 0 && row(r + d)[2] === name && String(row(r + d)[8]) === "9" && String(row(r + 1 - d)[8] || "") === "", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)]);
@@ -37,7 +37,8 @@ const AFTER = [
   () => run("places", async c => { c.all(NEW); await c.h.ev(SEND); const b = c.row(c.r + 1)[2]; name(c, c.r, b); name(c, c.r + 1, NEW); }, saved("a send fails, then the lift trades places with the next one: the set goes with it", 1, NEW)),
   () => run("a new plan", async c => { c.all(NEW); await c.h.ev(SEND); c.put("Program!A3", "gnp-other"); await c.h.ev(LOAD); }, saved("a send fails, then a new plan with the corrected name: the set is saved", 0, NEW)),
   () => run("a second set", async c => { c.all(NEW); await c.h.ev(SEND); await c.h.ev(`(x => { x.s[1] = { reps: "8", rir: "1", load: "44", split: "", part: "", side: "", v: "" }; return writeLog(x, "sets").then(() => 1, () => 1); })(rows.find(x => x.r === ${c.r}))`); await c.h.ev(LOAD); }, ({ row, r, q }) => check("a send fails, a second set waits under the old name, then a read: both are saved", q === 0 && String(row(r)[8]) === "9" && String(row(r)[10]) === "8", [q, row(r).slice(0, 12)])),
-  () => run("the old name", async c => { const old = c.row(c.r)[2]; name(c, c.r, NEW); await c.h.page.unroute(/values:batchUpdate/); await c.h.page.route(/values:batchUpdate/, x => { if (x.request().method() !== "POST" || c.open) return x.fallback(); c.h.sheet.handle("POST", x.request().url(), x.request().postData()); return x.abort(); }); await c.h.ev(SEND); c.open = 1; name(c, c.r + 1, old); }, ({ row, r, q }) => check("the answer is lost, then the next lift gets the old name: the set is there once", q === 0 && String(row(r)[8]) === "9" && String(row(r + 1)[8] || "") === "", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)])),
+  ...[0, 1].map(read => () => run("the old name", async c => { const old = c.row(c.r)[2]; name(c, c.r, NEW); if (read) await c.h.ev(LOAD); await c.h.page.unroute(/values:batchUpdate/); await c.h.page.route(/values:batchUpdate/, x => { if (x.request().method() !== "POST" || c.open) return x.fallback(); c.h.sheet.handle("POST", x.request().url(), x.request().postData()); return x.abort(); }); await c.h.ev(SEND); c.open = 1; name(c, c.r + 1, old); }, ({ row, r, q }) => check("the answer is lost, then the next lift gets the old name: the set is there once" + (read ? ", also after a read" : ""), q === 0 && String(row(r)[8]) === "9" && String(row(r + 1)[8] || "") === "", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)]))),
+  () => run("trades, then undone", async c => { const old = c.row(c.r)[2], b = c.row(c.r + 1)[2]; name(c, c.r, NEW); await c.h.ev(LOAD); name(c, c.r, b); name(c, c.r + 1, NEW); await c.h.ev(SEND); name(c, c.r + 1, old); await c.h.ev(LOAD); }, ({ row, r, q }) => check("the lift moved one row, a send failed, then it got its old name back: the set goes with it", q === 0 && String(row(r + 1)[8]) === "9" && String(row(r)[8] || "") === "", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)])),
   () => run("CONTROL two waiting lifts", async c => { const b = c.row(c.r + 1)[2], a = c.row(c.r)[2]; await c.h.ev(`(x => { x.load = "33"; x.s[0] = { reps: "7", rir: "2", load: "33", split: "", part: "", side: "", v: "" }; return writeLog(x, "sets").then(() => 1, () => 1); })(rows.find(x => x.r === ${c.r + 1}))`); for (const [k, v] of [[c.r, "First new lift"], [c.r + 1, a]]) { name(c, k, v); await c.h.ev(LOAD); } }, ({ row, r, q }) => check("CONTROL one lift gets a new name, then the next one gets its old name: no set is lost", q > 0 || [row(r)[8], row(r + 1)[8]].map(String).sort().join() === "7,9", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)])),
 ];
 (async () => {
