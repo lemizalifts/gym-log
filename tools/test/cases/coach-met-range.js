@@ -12,11 +12,14 @@ const { open, check } = require("../lib.js");
     // 11 sessions, each target done exactly, with the low end of the plan's reps in reserve
     window.MEET = o => { const low = Math.max(0, +[].concat(o.plan)[0].match(/\\d+/)[0] + STRICT[o.strict || "std"][1]), hist = [[0, 1, 2].map(k => [o.w, o.r - k, low])], out = []; for (let k = 0; k < 11; k++) { const a = ASK(o, hist); out.push(a.load + "x" + a.reps); hist.push(a.s.slice(0, 3).map(r => [a.load, r, a.low])); } return out; };`);
   const meet = o => h.ev(`JSON.stringify(MEET(${JSON.stringify(o)}))`).then(JSON.parse), ask = (o, hist) => h.ev(`JSON.stringify(ASK(${JSON.stringify(o)}, ${JSON.stringify(hist)}))`).then(JSON.parse);
-  for (const o of [{ plan: "0-1" }, { plan: "1-2" }, { plan: "2-4" }, { plan: "0-1", strict: "careful" }, { plan: "1-2", strict: "push" }, { plan: ["1-2", "0-1"] }, { plan: "0-1", r: 8 }, { plan: "0-1", rg: "12-20", w: 40, r: 13 }]) {
+  for (const o of [{ plan: "0-1" }, { plan: "1-2" }, { plan: "2-4" }, { plan: "0-1", strict: "careful" }, { plan: "1-2", strict: "push" }, { plan: ["1-2", "0-1"] }, { plan: ["1-2", "0-1"], strict: "push" }, { plan: "0-1", r: 8 }, { plan: "0-1", rg: "12-20", w: 40, r: 13 }]) {
     const p = { rg: "8-12", w: 80, r: 10, ...o }, r = await meet(p); check(`${JSON.stringify(o)}, the low end logged, each target met 11 times: never under the first session`, r.every(v => { const [w, n] = v.split("x").map(Number); return w > p.w || (w === p.w && n >= p.r); }), r); }
 
   const S = (r, q, w = 80) => [0, 1, 2].map(k => [w, r - k, q]), o = { rg: "8-12", plan: "0-1" };
   let r = await ask(o, [S(10, 0)]); check("10 reps with 0 left on a plan of 0-1: 10 reps again, no more", r.load === 80 && r.reps === 10, r);
+  for (const [plan, q, last] of [["0-1", 0, 8], ["1-2", 1, 9]]) { r = await ask({ rg: "8-12", plan }, [S(10, q), S(10, q), S(last, 2)]); check(`${plan}: a day that asked 2 in reserve, target met, takes no rep off the next target`, r.load === 80 && r.reps === 10, r); }
+  r = await ask(o, [S(10, 0), S(10, 0), S(7, 2)]); check("... but a day that was a rep or more worse does", r.load < 80 || r.reps < 10, r);
+  r = await ask(o, [S(10, 1)]); check("the high end logged: the same target as before, 10 reps", r.load === 80 && r.reps === 10, r);
   // a real miss still lowers the target
   r = await ask(o, [S(7, 0)]); check("7 reps with 0 left where the plan asks 8: less load", r.load < 80, r);
   r = await ask(o, [S(10, 0), S(8, 0), S(6, 0)]); check("two worse sessions in a row, the last under the range: less load", r.load < 80, r);
