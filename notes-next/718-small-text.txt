@@ -1,1 +1,0 @@
-Setup says where to add a training type later.
