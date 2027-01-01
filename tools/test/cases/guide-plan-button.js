@@ -15,7 +15,7 @@ const run = async (who, vp) => {
   const n = +(await h.page.$eval("#guide .gnum", e => e.textContent)).split(" of ")[1], bad = [];
   for (let k = 1; k <= n; k++) {   // to the last step and no further: Done ends the guide
     const u = await at(h, ...await mid(h, "[data-act=pbuse]")), t = await at(h, ...await mid(h, "#guide [data-g=next]")), s = await at(h, ...await mid(h, "#guide [data-g=skip]"));
-    await h.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await h.page.waitForTimeout(100);
+    await h.page.evaluate(() => new Promise(done => { scrollTo(0, document.body.scrollHeight); requestAnimationFrame(() => requestAnimationFrame(done)); })); await h.page.waitForTimeout(100);   // two frames: the guide moves with the scroll event, and a slow machine draws later than 100 ms
     const e = await at(h, ...await mid(h, "[data-act=pbuse]"));   // at the end of the page the button is higher
     if (u !== "use" || e !== "use" || t !== "text" || s !== "text") bad.push([k, u, e, t, s]);
     if (k < n) { await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(60); }
