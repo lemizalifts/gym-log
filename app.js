@@ -9682,7 +9682,7 @@ async function refresh(full, maySkip) {
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
         : tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.`
-        : esc(errSay(e, "Could not read your sheet."))}<br><button type="button" data-act="reload">Try again</button>${tab || ["empty", "layout"].includes(e.code) ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
+        : esc(errSay(e, "Could not read your sheet."))}<br><button type="button" data-act="reload">Try again</button>${!CV() && (tab || ["empty", "layout"].includes(e.code)) ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
   }
 }
