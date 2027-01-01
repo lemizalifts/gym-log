@@ -2558,7 +2558,7 @@ function reviewDayCard(rw) {
     .filter(([k]) => !(k === "tape" && (calmMode() || u18())) && !(k === "sets" && !sets))   // #266 calm mode: no measuring; #268 nothing to pick yet
     .map(([k, t, href]) => ({ k, t, href, done: k === "sets" ? setsDone : !!seen[k] }));
   const n = st.filter(x => x.done).length, nx = st.find(x => !x.done); if (!nx) return "";
-  return `<section class="card rvday" data-rvw="${rw}"><div class="nutlabel">Sunday review · week ${rw}</div><b class="rvdh">${n} of ${st.length} done</b>
+  return `<section class="card rvday" data-rvw="${rw}"><div class="nutlabel">${start.getDay() === 1 ? "Sunday" : "Weekly"} review · week ${rw}</div><b class="rvdh">${n} of ${st.length} done</b>
     <div class="rvdbar"><i style="width:${Math.round(n / st.length * 100)}%"></i></div>
     <div class="rvdchips">${st.map((x, i) => `<a href="${x.href}" data-rvstep="${x.k}" class="${x.done ? "done" : x === nx ? "now" : ""}">${x.done ? "✓" : i + 1}. ${esc(x.t)}</a>`).join("")}</div>
     <p class="sub">Next: ${esc(nx.k === "sets" ? "pick ADD, HOLD or CUT for each group. Accept all takes one tap." : nx.t + ".")}</p>
