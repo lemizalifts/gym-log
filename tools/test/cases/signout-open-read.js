@@ -29,7 +29,8 @@ const later = async (name, tab, go) => {
 const VIEW = `ls.set('gl.cview', { id: 'lifter', name: 'L', who: 'Alex', at: 1 })`;
 Promise.all([run('lost'), run('late')]).then(() => Promise.all([
   later('coach view opens', 'Tape', async (h, hold) => { hold(); await h.ev(`(${VIEW}, cvReload(), 0)`); }),
-  later('coach view closes', 'Tape', async (h, hold) => { await h.ev(`(${VIEW}, cvReload().then(() => 1))`); await h.ev(`(location.hash = '#me', 0)`); await wait(500); hold(); await h.ev('(cvExit(), 0)'); }),
+  later('coach view closes', 'Tape', async (h, hold) => { await h.ev(`(${VIEW}, cvReload().then(() => 1))`); await h.ev(`(location.hash = '#me', 0)`); await wait(500); hold(); await h.ev(`(cvExit(), location.hash = '#me', 0)`); await wait(500); }   // Today shows at once, Sign out is on Me
+  ),
 ])).then(() => Promise.all([later('gyms', 'Gyms'), later('cardio', 'Cardio!A2')])).then(() => Promise.all([(async () => {
   const h = await open({ now: '2026-12-14T09:00:00', token: true, sheet: true, hash: '#train', ls: { 'gl.email': 'a@b.c' } }); h.page.on('dialog', d => d.accept()); await wait(2500);
   await h.ev('startPractice()'); await h.ev(`(location.hash = '#me', 0)`); await wait(600); await h.ev(`(settings.gyms = [{ id: 'g1', name: 'Practice gym' }], gymTab = true, saveSettings(), gymSyncSoon(), 0)`); await h.page.evaluate(() => document.querySelector('[data-act=signout]').click()); await wait(600);
