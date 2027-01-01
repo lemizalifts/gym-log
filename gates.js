@@ -104,13 +104,13 @@ function orderOf(app) {
     const ew = w => K ? K - w : w + (co.body || 0), top = w => { const v = s.filter(z => A.sLoad(last, z) === w).map(z => +z.reps); return v.length ? Math.max(v[0], v.slice().sort((a, b) => a - b)[(v.length - 1) >> 1]) : 0; };
     const Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49 && !(d < 0 && A.holdOn()); let { load, reps, why } = co;
     if ((d > 0 && hit || kept) && !lighter && ew(load) < ew(Lw) * 0.9) {   // the next lighter setting is far too light: the same load with the reps that setReps allows under the range
-      const z = P(last).s.find(z => (z._r || kept && +z.reps > 0) && A.sLoad(last, z) === Lw), n = z ? Math.floor((z._r || +z.reps) + Math.min(0, A.rirOf(z, co.t) - co.t)) : 0; if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo - 1)) { load = Lw; reps = lo > 5 ? n : Math.max(lo, n); } }
+      const z = P(last).s.find(z => (z._r || kept && +z.reps > 0) && A.sLoad(last, z) === Lw); let n = z ? Math.floor((z._r || +z.reps) + Math.min(0, A.rirOf(z, co.t) - co.t)) : 0; if (n && A.holdOn() && lo > 5) n = Math.max(n, 5, lo - co.t); if (n >= Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo - 1)) { load = Lw; reps = lo > 5 ? n : Math.max(lo, n); } }
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
     // with Hold progress that session counts at its load in each case: setReps then holds the sets to it, not to a session in a later place
     let same = null; const floor = again(x, P, ew), least = floor && Math.floor(floor.r + Math.min(0, floor.rir - co.t));
-    if (floor && (least >= lo || A.holdOn() && lo > 5 && ranged(floor.y, floor.w)) && ew(load) <= floor.e && (ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t) || A.holdOn() && !front && load === floor.w)) { load = floor.w; reps = least; same = floor.y; }
+    if (floor && (least >= lo || A.holdOn() && lo > 5 && least + co.t >= lo) && ew(load) <= floor.e && (ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t) || A.holdOn() && !front && load === floor.w)) { load = floor.w; reps = least; same = floor.y; }
     const out = { ...co, load, reps, same, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
@@ -127,9 +127,9 @@ function orderOf(app) {
     const w = c => K ? -c.load : c.load;
     if (!one.none && w(one) < w(co)) { x._late = late; lighter = true; try { co = place(x, get()); } finally { lighter = false; } }   // a lighter load is due in the first place too
     const v = c => K ? K - c.load : c.load + (c.body || 0), [lo] = A.range(x.reps);
-    if (co.order && !one.none && co.order.had.includes(one.load) && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light. A load of last time stays when it stays in the first place and also without the order (or an earlier session asks for it, one.same): the reps of this place, at most 2 under the range
+    if (co.order && !one.none && co.order.had.includes(one.load) && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light. A load of last time stays when it stays in the first place and also without the order (or an earlier session asks for it, one.same): the reps of this place, at most 2 under the range. Hold progress gives no reps back for the place next time, so there no target that would count as a failed set
       const l = x._late; off = true; let raw; try { raw = get(); } finally { off = false; x._late = l; }
-      if (one.same || raw.load === one.load) { const reps = Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo, Math.round((30 + one.reps + co.t) * (1 - co.order.all) - 30 - co.t));
+      if (one.same || raw.load === one.load) { const reps = Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - (A.holdOn() ? co.t : 2)) : lo, Math.round((30 + one.reps + co.t) * (1 - co.order.all) - 30 - co.t));
         co = { ...co, load: one.load, reps, lost: (30 + reps + co.t) * co.order.all / (1 - co.order.all), why: co.why.replace(/^.*(?= · other hard sets)/, "Same load") }; } }
     if (co.order && !one.none && w(one) <= w(co) && e(one) <= e(co)) return { ...one, lost: 0, order: null, why: co.order.all >= co.order.was ? (one.why || "").replace(/ · last time you did (more|other) sets for this muscle first$/, "") : one.why };
     x._late = late; let reps = co.reps; if (!one.none) while (reps > 1 && e({ ...co, reps }) > e(one) + 1e-6) reps--;   // a heavier load for the first place: this one stays, with no more work than there
