@@ -180,7 +180,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   const oddRows = () => { const by = new Map(); for (const y of done()) { const k = keyOf(y) + "|" + (y.vr || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(y); }
     const keep = new Set(X().oddok || []), out = [];
     for (const [k, L] of by) { const Z = L.map(sets), ws = Z.flatMap(l => l.map(o => o.w || 0)).filter(w => w > 0).sort((a, b) => a - b); const u = ws[ws.length >> 1];
-      L.forEach((y, n) => { for (const o of Z[n]) if (o.r > A.longSet(y.plain) || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) {
+      L.forEach((y, n) => { for (const o of Z[n]) if (o.r > 50 || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) {
         const id = `${k}|${y.arch || 0}|${y.week}|${y.day}|${o.k}`; if (!keep.has(id)) out.push({ id, k: keyOf(y), y, o, u }); } }); }
     return out.slice(0, 12); };
 
@@ -222,19 +222,18 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       return `${nm}: ${pl(new Set(L.map(y => (y.arch || 0) + "|" + y.week + "|" + y.day)).size, "session")}${pIn || " in your log"}, ${pl(L.reduce((a, y) => a + sets(y).length, 0), "set")}.`; }
     if (!lift) return `I could not find a lift in that. Try a name from your log, like “${nice(done()[0] ? keyOf(done()[0]) : "Bench press")}”.\nExamples: “when did I last bench 100”, “best squat”, “how many sessions this month”.`;
     if (!L.length) return `No logged ${nm} sets${pIn || " yet"}.`;
-    if (W != null && !Wu && lbv(mk(L[0]))) Wu = "lb";
     const Wt = w => Wu ? fmtKg(w) + " " + Wu : fmtL(mk(L[0]), w);
     const conv2 = (y, w) => { const u = unitOf(mk(y)); return Wu && (u === "kg" || u === "lb") && Wu !== u ? (Wu === "lb" ? w * KG_LB : w / KG_LB) : w; };
     const bestQ = /\b(best|heaviest|max|most|biggest|pr|pb|top|record)\b/.test(q);
     if ((bestQ || W != null || R != null) && !L.some(y => good(y).length)) return `No ${nm} set with a full rep${pIn || " yet"}.`;
     if (bestQ) {
-      if (/most reps|max reps|reps/.test(q) && !/heaviest|best weight/.test(q)) { let b = null; for (const y of L) for (const o of good(y)) if ((W == null || (o.w || 0) >= conv2(y, W) - 0.01) && (!b || o.r > b.o.r)) b = { y, o };
+      if (/most reps|max reps|reps/.test(q) && !/heaviest|best weight/.test(q)) { let b = null; for (const y of L) for (const o of good(y)) if ((W == null || (o.w || 0) >= conv2(y, W) - 1e-9) && (!b || o.r > b.o.r)) b = { y, o };
         return b ? `Most reps on ${nm}${W != null ? ` at ${Wt(W)} or more` : ""}${pIn}: ${setT(b.y, b.o)} on ${when(b.y)}.` : `No ${nm} set${W != null ? " that heavy" : ""}${pIn}.`; }
       let b = null; for (const y of L) for (const o of good(y)) if ((R == null || o.r >= R) && (!b || (o.w || 0) > (b.o.w || 0) || ((o.w || 0) === (b.o.w || 0) && o.r > b.o.r))) b = { y, o };
       let e = null; for (const y of L) for (const o of good(y)) if (o.e > 0 && (!e || o.e > e.o.e)) e = { y, o };
       return b ? `Heaviest ${nm} set${R != null ? ` of ${R} reps or more` : ""}${pIn}: ${setT(b.y, b.o)} on ${when(b.y)}.` + (e && (e.y !== b.y || e.o.k !== b.o.k) && R == null ? `\nBest by estimated max: ${setT(e.y, e.o)} on ${when(e.y)}.` : "") : `No ${nm} set of ${R} reps or more${pIn}.`; }
     if (W != null || R != null) {
-      for (const y of L) for (const o of good(y).slice().reverse()) if ((W == null || (o.w || 0) >= conv2(y, W) - 0.01) && (R == null || o.r >= R)) return `You last did ${nm} at ${W != null ? Wt(W) + " or more" : ""}${R != null ? (W != null ? " for " : "") + pl(R, "rep") + " or more" : ""} on ${when(y)}: ${setT(y, o)}.`;
+      for (const y of L) for (const o of good(y).slice().reverse()) if ((W == null || (o.w || 0) >= conv2(y, W) - 1e-9) && (R == null || o.r >= R)) return `You last did ${nm} at ${W != null ? Wt(W) + " or more" : ""}${R != null ? (W != null ? " for " : "") + pl(R, "rep") + " or more" : ""} on ${when(y)}: ${setT(y, o)}.`;
       let b = null; for (const y of L) for (const o of good(y)) if (!b || (o.w || 0) > (b.o.w || 0)) b = { y, o };
       return `No logged ${nm} set at ${W != null ? Wt(W) : ""}${R != null ? (W != null ? " × " : "") + R + " reps" : ""} or more${pIn}. Your heaviest is ${setT(b.y, b.o)} on ${when(b.y)}.`; }
     const y = L[0]; return `Last ${nm}${pIn}: ${when(y)}, ${sets(y).map(o => setT(y, o)).join(", ")}.`;
