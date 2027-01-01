@@ -90,8 +90,8 @@ function orderOf(app) {
   function again(x, P, ew) {
     const newer = [], rg = y => A.range(y.reps).join(), work = v => v.e * (30 + v.r + v.rir); let best = null;
     for (const y of A.sessionsOf(x).filter(y => !A.isDlRow(y)).slice(0, 8)) {
-      const f = first(y), n = then(y); if (!f || n == null || away(y)) break;
-      const r = A.repsOf(y.s[0]), q = { y, n, w: f.w, e: ew(f.w), r, rir: f.r - r, rg: rg(y), step: A.stepFor(x, f.w), top: !flagged(y) && r >= A.range(y.reps)[1], low: 30 + A.range(y.reps)[0] + f.r - r, f: 1 - P.loss(y) };
+      const f = first(y), n = then(y); if (!(f?.r > 0) || n == null || away(y)) break;
+      const r = A.repsOf(y.s[0]), q = { y, n, w: f.w, e: ew(f.w), r, rir: f.r - r, rg: rg(y), step: A.stepFor(x, f.w), top: !flagged(y) && r >= A.range(y.reps)[1] && f.r - r >= A.rirT(y.rir), low: 30 + A.range(y.reps)[0] + f.r - r, f: 1 - P.loss(y) };
       if (n >= P.n && q.rg === rg(x) && newer.some(v => v.n !== n) && newer.every(v => v.e >= q.e && v.r >= r || !(v.n <= n && v.rg === q.rg) && (work(v) / v.f >= work(q) / q.f * (1 - 1.5 / (30 + f.r)) || v.top && v.e >= q.e - q.step && work(q) * v.f / q.f < q.e * v.low)) && !(best && work(best) >= work(q))) best = q;
       newer.push(q);
     }
