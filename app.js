@@ -6690,7 +6690,10 @@ document.addEventListener("click", async ev => {
   if (act === "addex") { openPicker("add"); return; }
   if (act === "fkcoach") { await fkCoach(); return; }
   if (act === "tools") { openTools(); return; }
-  if (act === "pracgo") { startPractice(); return; }
+  if (act === "pracgo") {
+    // practice drops each write, so a set that was cleared just before it came back: first let the saves that read their row get into the queue (4 s at most)
+    if (!PRACTICE && saving.size) { b.textContent = "…"; for (let p; p !== mrP;) { p = mrP; await p; await new Promise(go => setTimeout(go)); } if (!b.isConnected) return; }   // the button went: "No thanks", another page or a sign-out in that time
+    dayLeave(); startPractice(); return; }
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }

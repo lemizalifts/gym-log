@@ -1,0 +1,1 @@
+A set that you clear just before you start a practice session now stays cleared.
