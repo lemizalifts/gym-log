@@ -1,7 +1,7 @@
 /* TT13 A-C (Kyle 19 Dec 22:00, no new tab): the training type changes Train, Progress and Plan. A chip at the top of Train
    shows the type and opens the type menu; Strength puts the SBD numbers on Train and opens Progress on SBD; Cardio is Train,
    leaves Plan and gets its own part in Progress. Phone 320 and PC 1400. */
-const { open, check } = require("../lib.js");
+const { open, check, until } = require("../lib.js");
 const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01" };
 const segs = p => p.evaluate(() => [...document.querySelectorAll("#top .seg a")].map(a => a.textContent.trim() + (a.classList.contains("on") ? "*" : "")).join());
 const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^='#progress/'], #side a[href^='#plan/']")].map(a => a.getAttribute("href")).join());
@@ -43,7 +43,7 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   check("Cardio: the Cardio part leaves Plan", !/Cardio/.test(await segs(k.page)), await segs(k.page));
   await k.ev('(location.hash = "#plan/cardio", 1)'); await k.page.waitForTimeout(500);
   check("Cardio: an old Plan › Cardio link opens Train", await k.page.evaluate(() => location.hash) === "#train");
-  await k.ev('(location.hash = "#progress", 1)'); await k.page.waitForTimeout(1200);
+  await k.ev('(location.hash = "#progress", 1)'); await until(k, 'document.querySelector(".cdwk")'); await k.page.waitForTimeout(1200);
   const kp = await k.page.evaluate(() => ({ bars: document.querySelectorAll(".cdwk span").length, txt: document.getElementById("view").innerText.replace(/\s+/g, " ") }));
   check("Cardio: Progress opens on a Cardio part with 8 weeks of minutes and the steps", /^Cardio\*/.test(await segs(k.page)) && kp.bars === 8 && /Cardio minutes/.test(kp.txt) && /Steps/.test(kp.txt), kp.txt.slice(0, 160));
   await k.page.click('#view a[href="#train"]'); await k.page.waitForTimeout(600);
