@@ -7,10 +7,10 @@
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
    A page that depends on a setting says so: needs: "wearable" (gates.js); yearPages leaves it out. Motion follows the app's reduced-motion setting. */
-window.GN_RECAP_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_RECAP_V = "1.397.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
-const { can, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+const { can, CV, dateSay, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
   records, rowGym, gyms, u18, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord } = G;
 const DAY = 864e5, MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const n0 = v => Math.round(v).toLocaleString("en-GB");
@@ -27,6 +27,9 @@ const reduce = () => !!G.reduceMotion;
 // a row's day: the "Done at" stamp (Log AV) when there is one, else its planned day
 const dOf = y => { const t = atMs(y); return t != null ? new Date(t) : dateForIndex(dIndexOf(y)); };
 const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const inKg = (y, w) => { const u = unitOf(mk(y)); return u === "lb" ? w * 0.4536 : u === "kg" ? w : trueLoad(y, w) || 0; };   // the number on the machine, in kg; a stack number that was never measured is 0
+const rankKg = p => p.kg || p.w / 1e6;   // never measured: below each measured set, the higher number first
+const heavier = (p, q) => !q || (rankKg(p) - rankKg(q) || p.r - q.r) > 0;
 const e1 = (w, r) => w * (1 + Math.min(r, 12) / 30);   // ranking only (Epley); the app's full estimate lives in app.js
 const FREE = ["bar", "free", "bw"], MACH = ["pin", "cable", "plate", "smith"];
 const LEGS = ["Quads", "Hamstrings", "Legs", "Glutes", "Calves"];
@@ -53,8 +56,8 @@ function stats(a, b, lite) {   // lite: totals only (the Progress card), no reco
       if (r <= 3) single++; if (r <= 8) low++; else if (r <= 12) mid++; else high++;
       if (grp) groups[grp] = (groups[grp] || 0) + 1; exSets[k] = (exSets[k] || 0) + 1;
       if (pm.as) continue;
-      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), li = lifts.get(k) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0, all: [] };
-      ps.all.push({ w: L, r, y }); if (e > ps.e) Object.assign(ps, { e, w: L, r, y }); li.ss.set(sk, ps); lifts.set(k, li); }
+      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), kg = inKg(y, L), li = lifts.get(mk(y)) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0, all: [] };
+      ps.all.push({ w: L, kg, r, y }); if (e > ps.e) Object.assign(ps, { e, w: L, kg, r, y }); li.ss.set(sk, ps); lifts.set(mk(y), li); }
   }
   const S = [...sess.values()].sort((x, y) => x.d - y.d);
   for (const s of S) {   // minutes: the session timer when it ran (this block), else first to last "Done at" stamp + one exercise
@@ -69,7 +72,7 @@ function stats(a, b, lite) {   // lite: totals only (the Progress card), no reco
     if (gap === 1) run++; else { run = 1; cur = d; }
     if (run > best.n) best = { n: run, from: cur, to: d }; prev = d; }
   const months = MON.map(() => ({ n: 0, ton: 0 })); S.forEach(s => { const m = months[s.d.getMonth()]; m.n++; m.ton += s.ton; });
-  const L = [...lifts.values()].map(li => { const ss = [...li.ss.values()].sort((x, y) => x.d - y.d), top = ss.reduce((p, q) => q.e > p.e ? q : p, ss[0]); return Object.assign(li, { ss, top, n: ss.length }); });
+  const L = [...lifts.values()].map(li => { const ss = [...li.ss.values()].sort((x, y) => x.d - y.d), top = ss.reduce((p, q) => q.e > p.e ? q : p, ss[0]); return Object.assign(li, { ss, top, e: e1(rankKg(top), top.r), n: ss.length }); });
   const hrs = S.filter(s => s.h != null).map(s => s.h), dow = [0, 0, 0, 0, 0, 0, 0]; S.forEach(s => dow[(s.d.getDay() + 6) % 7]++);
   const gymN = {}; S.forEach(s => { if (s.gym) gymN[s.gym] = (gymN[s.gym] || 0) + 1; });
   const recs = lite ? [] : records().filter(r => r.kind === "best" && r.top && (d => d >= a && d < b)(dOf(r.y)));
@@ -85,13 +88,13 @@ const gymName = id => (gyms().find(g => g.id === id) || {}).name || "";
 const liftName = li => nice(li.k);
 const topTxt = p => fmtL(mk(p.y), p.w) + " × " + p.r;
 function bestLifts(st) {   // the strongest lift of each muscle group (so five leg machines do not fill the list), then by sessions
-  const by = {}; st.L.filter(li => li.n >= 1).forEach(li => { const g = li.grp || li.k; if (!by[g] || li.top.e > by[g].top.e) by[g] = li; });
-  return Object.values(by).sort((x, y) => y.n - x.n || y.top.e - x.top.e).slice(0, 5);
+  const by = {}; st.L.filter(li => li.n >= 1).forEach(li => { const g = li.grp || li.k; if (!by[g] || li.e > by[g].e) by[g] = li; });
+  return Object.values(by).sort((x, y) => y.n - x.n || y.e - x.e).slice(0, 5);
 }
-function jumps(st) {   // first two sessions of a lift against its best later in the year; 3+ sessions over 3+ weeks
+function jumps(st) {   // first two sessions of a lift on one machine against its best later in the year; 3+ sessions over 3+ weeks
   return st.L.filter(li => li.n >= 3 && li.ss[li.n - 1].d - li.ss[0].d >= 21 * DAY).map(li => {
     const first = li.ss.slice(0, 2).reduce((p, q) => q.e > p.e ? q : p), later = li.ss.slice(2).reduce((p, q) => q.e > p.e ? q : p);
-    return { li, first, later, p: (later.e / first.e - 1) * 100 }; }).filter(j => j.p >= 1).sort((x, y) => y.p - x.p);
+    return { li, first, later, p: (later.e / first.e - 1) * 100 }; }).filter(j => j.p >= 1).sort((x, y) => y.p - x.p).filter((j, i, J) => J.findIndex(x => x.li.k === j.li.k) === i);
 }
 const TOD = [["Before 9:00", 0, 9], ["9:00 to 12:00", 9, 12], ["12:00 to 17:00", 12, 17], ["17:00 to 20:00", 17, 20], ["After 20:00", 20, 24]];
 const todOf = h => TOD.findIndex(t => h >= t[1] && h < t[2]);
@@ -221,11 +224,11 @@ function bestFive(mo) {
   ng.slice(0, 1).forEach(g => C5.push({ s: 96, d: st.gymFirst[g], k: "New gym", big: gymName(g), u: "", l: `Your first session at ${gymName(g)}, on ${ddw(st.gymFirst[g])}.` }));
   const big = st.S.reduce((p, s) => !p || s.ton > p.ton ? s : p, null);
   if (big && big.ton > 0) C5.push({ s: 95, d: big.d, k: "Biggest session", big: n0(big.ton), u: "kg", l: `Your biggest session of the month: ${plural(big.sets, "set")} on ${ddw(big.d)}.` });
-  const heavy = st.L.map(li => li.top).reduce((p, q) => !p || q.w > p.w || (q.w === p.w && q.r > p.r) ? q : p, null);
+  const heavy = st.L.map(li => li.top).reduce((p, q) => heavier(q, p) ? q : p, null);
   if (heavy && !st.recs.some(r => keyOf(r.y) === keyOf(heavy.y))) C5.push({ s: 70, d: heavy.d, k: "Heaviest set", big: topTxt(heavy), u: nice(keyOf(heavy.y)), l: `Your heaviest set of the month, on ${ddw(heavy.d)}.` });
   const wk = {}; st.S.forEach(s => { const k = isoDay(monday(s.d)); wk[k] = (wk[k] || 0) + 1; }); const bw = Object.entries(wk).sort((x, y) => y[1] - x[1])[0];
   if (bw && bw[1] >= 3) C5.push({ s: 65, d: new Date(bw[0] + "T12:00:00"), k: "Busiest week", big: String(bw[1]), u: "sessions", l: `${bw[1]} sessions in the week of ${dd(new Date(bw[0] + "T12:00:00"))}.` });
-  const fresh = st.L.filter(li => st.exFirst[li.k] >= a && st.exFirst[li.k] < b).sort((x, y) => y.top.e - x.top.e)[0];
+  const fresh = st.L.filter(li => st.exFirst[li.k] >= a && st.exFirst[li.k] < b).sort((x, y) => y.e - x.e)[0];
   if (fresh) C5.push({ s: 60, d: st.exFirst[fresh.k], k: "First time", big: nice(fresh.k), u: "", l: `You tried ${nice(fresh.k)} for the first time on ${ddw(st.exFirst[fresh.k])}. Best set: ${topTxt(fresh.top)}.` });
   if (st.reps) C5.push({ s: 50, d: b, k: "The month in reps", big: n0(st.reps), u: "reps", l: `${plural(st.n, "session")} and ${n0(st.ton)} kg in ${MON[a.getMonth()]}.` });
   const five = C5.sort((x, y) => y.s - x.s).slice(0, 5).sort((x, y) => x.d - y.d);
@@ -242,14 +245,18 @@ const gLabel = g => g.k === "lift" ? `${nice(g.ex)} ${fmtKg(g.kg)} kg × ${g.r |
 function gProg(g, Y, st) {
   st = st || stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
   if (g.k === "lift") { const li = st.L.filter(l => l.k.toLowerCase() === String(g.ex || "").toLowerCase() || nice(l.k).toLowerCase() === String(g.ex || "").toLowerCase());
-    let best = null; li.forEach(l => l.ss.forEach(s => s.all.forEach(p => { if (!best || p.w > best.w || (p.w === best.w && p.r > best.r)) best = p; })));   // every set, not only the top set of a session
-    const done = li.some(l => l.ss.some(s => s.all.some(p => p.w >= g.kg && p.r >= (g.r || 1))));
-    return { done, t: best ? `Best so far in ${Y}: ${topTxt(best)}.` : `Not logged in ${Y} yet.`, p: best ? Math.min(1, best.w / g.kg) : 0 }; }
+    let best = null; li.forEach(l => l.ss.forEach(s => s.all.forEach(p => { if (heavier(p, best)) best = p; })));   // every set, not only the top set of a session
+    const done = li.some(l => l.ss.some(s => s.all.some(p => p.kg >= g.kg && p.r >= (g.r || 1))));
+    return { done, t: best ? `Best so far in ${Y}: ${topTxt(best)}.` : `Not logged in ${Y} yet.`, p: best ? Math.min(1, best.kg / g.kg) : 0 }; }
   const have = g.k === "weeks" ? st.wks.length : g.k === "sess" ? st.n : g.k === "ton" ? st.ton / 1000 : 0;
   if (g.k === "text") return { done: !!g.done, t: g.done ? "Marked as done." : "", p: g.done ? 1 : 0 };
   return { done: have >= g.n, t: `${n0(have)} of ${n0(g.n)} so far in ${Y}.`, p: Math.min(1, have / g.n) };
 }
-const goalPages = () => [{ id: "goals", c: "t", k: goalYr() + " goals", big: "", l: `Set up to 3 goals for ${goalYr()}. The app checks them against your Log during the year.`, goals: true }];
+// the year that ends keeps its goals in view, with their result, while the form is already for the next year
+function goalPast(Y = yrOf()) { const gs = goalsOf(Y); if (Y === goalYr() || !gs.length || CV()) return [];
+  const st = stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1), 1), R = gs.map(g => gProg(g, Y, st));
+  return [{ id: "goals-past", c: "t", k: Y + " goals", big: "", l: `${R.filter(r => r.done).length} of ${gs.length} done.`, list: gs.map((g, i) => [gLabel(g), g.k === "text" ? R[i].t : (R[i].done ? "Done. " : "") + R[i].t]), own: Y }]; }
+const goalPages = () => [...goalPast(), { id: "goals", c: "t", k: goalYr() + " goals", big: "", l: `Set up to 3 goals for ${goalYr()}. The app checks them against your Log during the year.`, goals: true }];
 let gDraft = null;
 function goalsHTML() {
   const Y = goalYr(), saved = goalsOf(Y); if (!gDraft) gDraft = [0, 1, 2].map(i => Object.assign({ k: "" }, saved[i] || {}));
@@ -260,7 +267,7 @@ function goalsHTML() {
     const pr = saved[i] && saved[i].k && st ? gProg(saved[i], Y, st) : null;
     return `<fieldset class="rc-g"><legend>Goal ${i + 1}</legend><select data-g="${i}" data-f="k" aria-label="Goal ${i + 1} type"><option value="">No goal</option>${GK.map(([v, l]) => `<option value="${v}"${g.k === v ? " selected" : ""}>${l}</option>`).join("")}</select>
       ${g.k === "lift" ? f("ex", "Exercise", g.ex ? nice(g.ex) : "", "text", ' list="rc-exl" autocomplete="off"') + `<div class="rc-2">${f("kg", "kg", g.kg)}${f("r", "Reps", g.r || 1)}</div>` : g.k === "weeks" ? f("n", "Weeks", g.n) : g.k === "sess" ? f("n", "Sessions", g.n) : g.k === "ton" ? f("n", "Tonnes", g.n) : g.k === "text" ? f("t", "Your goal", g.t, "text", ' maxlength="80"') : ""}
-      ${pr ? `<p class="rc-gp${pr.done ? " ok" : ""}"><i style="--p:${pr.p.toFixed(2)}"></i>${pr.done ? "Done. " : ""}${esc(pr.t)}${saved[i].k === "text" ? ` <button type="button" class="rc-lnk" data-rcdone="${i}">${saved[i].done ? "Mark as not done" : "Mark as done"}</button>` : ""}</p>` : ""}</fieldset>`; }).join("")}
+      ${pr ? `<p class="rc-gp${pr.done ? " ok" : ""}"><i style="--p:${pr.p.toFixed(2)}"></i>${pr.done ? "Done. " : ""}${esc(pr.t)}${saved[i].k === "text" ? ` <button type="button" class="rc-lnk" data-rcdone="${i}" data-t="${esc(saved[i].t)}" data-v="${saved[i].done ? "" : 1}">${saved[i].done ? "Mark as not done" : "Mark as done"}</button>` : ""}</p>` : ""}</fieldset>`; }).join("")}
     <p class="rc-err" role="alert"></p><div class="rc-row"><button type="submit" class="btn">Save goals</button>${saved.length ? `<button type="button" class="btn alt" data-rcshare>Share card</button>` : ""}</div></form>`;
 }
 function goalsSave(form) {
@@ -275,10 +282,11 @@ function goalsSave(form) {
 
 /* ===== the story: full screen on a phone, a 9:16 frame in the middle of a PC screen ===== */
 let cur = null;   // { kind, P, i, title, opener }
+const titleOf = p => p.own && cur.kind === "goals" ? p.k : cur.title;   // the goals button opens two years
 function open(kind, opener) {
   gDraft = null; css();
   const t = today0(); if (kind === "five") bfMonth = new Date(t.getFullYear(), t.getMonth() - (t.getDate() <= 7 ? 1 : 0), 1);
-  const r = kind === "year" ? yearPages() : kind === "five" ? bestFive(bfMonth) : { P: goalPages(), Y: goalYr() };
+  const r = kind === "year" ? yearPages() : kind === "five" ? bestFive(bfMonth) : { P: goalPages().reverse(), Y: goalYr() };
   cur = { kind, P: r.P, i: 0, title: kind === "year" ? "Year in Iron " + r.Y : kind === "five" ? "Best five of " + r.M : goalYr() + " goals", opener: opener || document.activeElement, ans: {} };
   let el = $("rcap"); if (!el) { el = document.createElement("div"); el.id = "rcap"; document.body.append(el); }
   el.className = "rc" + (reduce() ? " rc-rm" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", cur.title);
@@ -294,6 +302,7 @@ function pageHTML(p) {
     <p class="rc-ans" aria-live="polite">${an ? (an === q.ok ? "Right. " : an === "-" ? "" : "Not this time. ") + esc(q.a) : `<button type="button" class="rc-lnk" data-rcq="-">Show the answer</button>`}</p>`;
   if (p.bars) { const m = Math.max(1, ...p.bars); x += `<div class="rc-bars" role="img" aria-label="${esc(p.bars.map((v, i) => MON[i] + " " + v).join(", "))}">${p.bars.map((v, i) => `<span><i style="--h:${(v / m).toFixed(3)};--d:${i * 45}ms"></i><b>${v || ""}</b><em>${p.bl[i]}</em></span>`).join("")}</div>`; }
   if (p.ax) x += `<div class="rc-ax">${p.ax.map(a => `<div><p>${a.l.map((l, k) => `<b class="${"HFLS"[a.i] === a.c === !k ? "on" : ""}">${l}</b>`).join("")}</p><i style="--p:${(1 - a.m / 100).toFixed(2)}"></i><small>${esc(a.why)}</small></div>`).join("")}</div>`;
+  if (p.own) x += goalsOf(p.own).map((g, i) => g.k === "text" ? `<button type="button" class="rc-chip" data-rcdone="${i}" data-t="${esc(g.t)}" data-v="${g.done ? "" : 1}" data-y="${p.own}">Mark as ${g.done ? "not " : ""}done: ${esc(gLabel(g))}</button>` : "").join("");
   if (p.goals) x += goalsHTML();
   const list = p.list ? `<ol class="rc-list">${p.list.map((r, i) => `<li${p.rc ? ` style="--rc:${p.rc[i]}"` : ""}><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join("")}</ol>` : "";
   const bigN = p.id !== "cover" && /^[\d,]+$/.test(p.big || "") ? ` data-n="${p.big.replace(/,/g, "")}"` : "";
@@ -304,7 +313,7 @@ function pageHTML(p) {
 function draw(dir) {
   const el = $("rcap"); if (!el || !cur) return; const p = cur.P[cur.i], n = cur.P.length;
   el.innerHTML = `<div class="rc-frame"><div class="rc-seg" aria-hidden="true">${cur.P.map((_, i) => `<i class="${i < cur.i ? "done" : i === cur.i ? "on" : ""}"></i>`).join("")}</div>
-    <div class="rc-top"><b>${esc(cur.title)}</b><span class="rc-pos">${cur.i + 1} of ${n}</span>${p.goals ? "" : `<button type="button" class="rc-ib" data-rcshare aria-label="Share this page as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>`}<button type="button" class="rc-ib" data-rcx aria-label="Close">✕</button></div>
+    <div class="rc-top"><b>${esc(titleOf(p))}</b><span class="rc-pos">${cur.i + 1} of ${n}</span>${p.goals ? "" : `<button type="button" class="rc-ib" data-rcshare aria-label="Share this page as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>`}<button type="button" class="rc-ib" data-rcx aria-label="Close">✕</button></div>
     <div class="rc-stage${dir ? (dir > 0 ? " in-r" : " in-l") : ""}" data-rcstage>${pageHTML(p)}</div>
     <div class="rc-nav"><button type="button" class="rc-chip" data-rcgo="-1"${cur.i ? "" : " disabled"}>‹ Back</button>${cur.i < n - 1 ? `<button type="button" class="rc-chip" data-rcgo="1">Next ›</button>` : `<button type="button" class="rc-chip" data-rcx>Done</button>`}</div></div>`;
   const b = el.querySelector(".rc-big[data-n]");
@@ -318,7 +327,10 @@ document.addEventListener("click", ev => {
   if (g) return go(+g.dataset.rcgo);
   if (q) { const p = cur.P[cur.i]; if (!cur.ans[p.id]) { cur.ans[p.id] = q.dataset.rcq; draw(); const a = $("rcap").querySelector(".rc-ans"); if (a) { a.tabIndex = -1; a.focus(); } } return; }
   if (mo) { bfMonth = new Date(bfMonth.getFullYear(), bfMonth.getMonth() + +mo.dataset.rcmo, 1); const r = bestFive(bfMonth); Object.assign(cur, { P: r.P, i: 0, title: "Best five of " + r.M }); $("rcap").setAttribute("aria-label", cur.title); draw(); return; }
-  if (dn) { const Y = goalYr(), gs = goalsOf(Y), i = +dn.dataset.rcdone; if (gs[i]) { gs[i].done = !gs[i].done; settings.yrGoals = Object.assign({}, settings.yrGoals, { [Y]: gs }); saveSettings(); if (gDraft && gDraft[i] && gDraft[i].k === "text") gDraft[i].done = gs[i].done; draw(); } return; }   // keep unsaved edits to the other goals
+  if (dn) { const past = dn.dataset.y, Y = past || goalYr(), gs = goalsOf(Y), own = g => g && g.k === "text" && String(g.t || "") === dn.dataset.t, at = gs[+dn.dataset.rcdone], x = own(at) ? at : gs.find(own), v = !!dn.dataset.v;   // the page can be older than the goals: the button's words count, not its place
+    if (x) { settings.yrGoals = Object.assign({}, settings.yrGoals, { [Y]: gs.map(g => g === x ? Object.assign({}, g, { done: v }) : g) }); saveSettings(); }
+    if (past) { cur.P[cur.i] = goalPast(+past)[0] || cur.P[cur.i]; render(); } else if (gDraft && (gDraft[+dn.dataset.rcdone] || {}).k === "text") gDraft[+dn.dataset.rcdone].done = v;   // keep unsaved edits to the other goals
+    draw(); return; }
   // a tap on the page itself: left third goes back, the rest goes on (as in other story viewers)
   if (t.closest("button, a, input, select, label, textarea, form, .rc-top, .rc-nav")) return;
   const st = t.closest("[data-rcstage]"); if (!st) return; const r = st.getBoundingClientRect(); go(ev.clientX - r.left < r.width / 3 ? -1 : 1);
@@ -344,9 +356,9 @@ async function share() {
   const [bg, ink] = p.goals ? C.d : (C[p.c] || C.t)[0] ? C[p.c] : dark ? C.d : ["#F7F4ED", "#121212"];
   g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = ink; g.textBaseline = "alphabetic";
   const T = (s, x, y, f, col, al) => { g.font = f; g.fillStyle = col || ink; g.textAlign = al || "left"; g.fillText(s, x, y); };
-  const wrap = (s, x, y, mw, lh, f, col) => { g.font = f; let line = ""; for (const w of String(s).split(" ")) { const t = line ? line + " " + w : w; if (g.measureText(t).width > mw && line) { T(line, x, y, f, col); y += lh; line = w; } else line = t; } if (line) { T(line, x, y, f, col); y += lh; } return y; };
+  let end = 0; const wrap = (s, x, y, mw, lh, f, col) => { g.font = f; let line = ""; for (const w of String(s).split(" ")) { const t = line ? line + " " + w : w; if (g.measureText(t).width > mw && line) { T(line, x, y, f, col); y += lh; line = w; } else line = t; } if (line) { T(line, x, y, f, col); y += lh; } end = g.measureText(line).width; return y; };
   const fit = (s, mw, max) => { let z = max; do { g.font = `400 ${z}px 'Dela Gothic One', sans-serif`; } while (g.measureText(s).width > mw && (z -= 6) > 40); return z; };
-  T("GYM NUT · " + cur.title.toUpperCase(), 80, 140, "700 30px 'Space Mono', monospace"); g.fillRect(80, 168, 120, 8);
+  T("GYM NUT · " + titleOf(p).toUpperCase(), 80, 140, "700 30px 'Space Mono', monospace"); g.fillRect(80, 168, 120, 8);
   let y = 330; T(String(p.k).toUpperCase(), 80, y, "700 40px 'Space Mono', monospace"); y += 40;
   const goals = p.goals ? goalsOf(goalYr()) : null;
   if (p.big) { const z = fit(p.big, W - 160, 230); y += z; T(p.big, 80, y, `400 ${z}px 'Dela Gothic One', sans-serif`); y += 30; }
@@ -355,7 +367,7 @@ async function share() {
   if (p.q) { y = wrap(p.l, 80, y, W - 160, 62, "600 46px Inter, sans-serif") + 20; const an = cur.ans[p.id]; y = wrap(an ? p.q.a : "Answer in the Gym Nut app.", 80, y, W - 160, 58, "500 42px Inter, sans-serif"); }
   const rowsL = goals ? goals.map((x, i) => [`${i + 1}. ${gLabel(x)}`, ""]) : p.list || [];
   y += 40; for (const [a, b] of rowsL.slice(0, 6)) { if (y > H - 260) break; g.globalAlpha = .25; g.fillRect(80, y - 8, W - 160, 3); g.globalAlpha = 1; y += 64;
-    const long = b && b.length > 24; T(a, 80, y, "700 44px Inter, sans-serif"); if (b && !long) T(b, W - 80, y, "500 44px Inter, sans-serif", ink, "right"); if (long) { y = wrap(b, 80, y + 58, W - 160, 52, "500 38px Inter, sans-serif") - 40; } y += 24; }
+    y = wrap(a, 80, y, W - 160, 52, "700 44px Inter, sans-serif") - 52; const long = b && (b.length > 24 || end + g.measureText(b).width > W - 200); if (b && !long) T(b, W - 80, y, "500 44px Inter, sans-serif", ink, "right"); if (long) { y = wrap(b, 80, y + 58, W - 160, 52, "500 38px Inter, sans-serif") - 40; } y += 24; }
   if (p.bars) { const m = Math.max(1, ...p.bars), bw = (W - 160) / 12, base = Math.min(H - 300, y + 560); p.bars.forEach((v, i) => { const h = v / m * 460; g.fillRect(80 + i * bw + 8, base - h, bw - 16, h); T(p.bl[i], 80 + i * bw + bw / 2, base + 50, "700 32px 'Space Mono', monospace", ink, "center"); if (v) T(String(v), 80 + i * bw + bw / 2, base - h - 16, "700 30px 'Space Mono', monospace", ink, "center"); }); }
   T("Made with Gym Nut from my training log.", 80, H - 110, "500 34px Inter, sans-serif");
   const blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "gym-nut-" + p.id + ".png", { type: "image/png" });
@@ -367,14 +379,14 @@ async function share() {
 
 /* ===== entry on Progress: a card from 1 Dec to 15 Jan at the top, a thin strip at the bottom the rest of the year ===== */
 function entry(pos) {
-  const Y = yrOf(), sea = inSeason(), gy = today0().getFullYear(), gs = goalsOf(gy);
+  const Y = yrOf(), sea = inSeason(), gs = CV() ? [] : goalsOf(Y);   // in coach view the Log is the lifter's and the goals are the coach's
   if (pos === 0 && !sea) return ""; if (pos === 1 && sea) return "";
   const t = today0(), mo = new Date(t.getFullYear(), t.getMonth() - (t.getDate() <= 7 ? 1 : 0), 1);
   const btns = `<button type="button" class="${sea ? "btn" : "rc-chip"}" data-recap="year">Year in Iron ${Y}</button><button type="button" class="${sea ? "btn alt" : "rc-chip"}" data-recap="five">Best five of ${MON[mo.getMonth()]}</button><button type="button" class="${sea ? "btn alt" : "rc-chip"}" data-recap="goals">${goalYr()} goals</button>`;
-  let gl = ""; if (gs.length && !sea) { const st = stats(new Date(gy, 0, 1), new Date(gy + 1, 0, 1), 1), d = gs.filter(g => gProg(g, gy, st).done).length; gl = `<p class="sub">${gy} goals: ${d} of ${gs.length} done.</p>`; }
+  const st = sea || gs.length ? stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1), 1) : null;
+  let gl = ""; if (gs.length) { const d = gs.filter(g => gProg(g, Y, st).done).length; gl = `<p class="sub">${Y} goals: ${d} of ${gs.length} done.</p>`; }
   css();
-  if (sea) { const st = stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1), 1);
-    return `<section class="card rc-entry"><h2>Your ${Y} in iron</h2><p class="sub">${st.n ? `${plural(st.n, "session")} and ${n0(st.ton)} kg logged in ${Y}. The story has your totals, best lifts, training type and a short quiz.` : `Log a session and your ${Y} recap starts to fill in.`}</p><div class="rc-row">${btns}</div></section>`; }
+  if (sea) return `<section class="card rc-entry"><h2>Your ${Y} in iron</h2><p class="sub">${st.n ? `${plural(st.n, "session")} and ${n0(st.ton)} kg logged in ${Y}. The story has your totals, best lifts, training type and a short quiz.` : `Log a session and your ${Y} recap starts to fill in.`}</p>${gl}<div class="rc-row">${btns}</div></section>`;
   return `<section class="card rc-entry slim"><h2>Recaps</h2>${gl}<div class="rc-row">${btns}</div></section>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-recap]"); if (b) open(b.dataset.recap, b); });

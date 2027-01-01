@@ -31,7 +31,7 @@ exports.sheet = (seed) => {
     while (out.length && !out[out.length - 1].length) out.pop(); return out; };
   S.put = (range, values, user) => {   // user = USER_ENTERED: a leading ' only marks text, as in Google
     if (user) values = (values || []).map(vs => (vs || []).map(v => typeof v === "string" && v[0] === "'" ? v.slice(1) : v)); const g = a1(range); if (!g) return; const rows = S.tabs[g.tab] || (S.tabs[g.tab] = {});
-    (values || []).forEach((vs, k) => { const row = rows[g.r0 + k] || (rows[g.r0 + k] = []); (vs || []).forEach((v, j) => { while (row.length <= g.c0 + j) row.push(""); row[g.c0 + j] = v == null ? "" : String(v); }); }); S.ver++; };
+    (values || []).forEach((vs, k) => { const row = rows[g.r0 + k] || (rows[g.r0 + k] = []); (vs || []).forEach((v, j) => { while (row.length <= g.c0 + j) row.push(""); if (v != null) row[g.c0 + j] = String(v); }); }); S.ver++; };
   S.append = (range, values) => { const g = a1(range), rows = S.tabs[g.tab] || (S.tabs[g.tab] = {}); let r = Math.max(0, ...Object.keys(rows).map(Number)) + 1;
     S.put(`'${g.tab}'!${String.fromCharCode(65 + g.c0)}${r}`, values); };
   return S;

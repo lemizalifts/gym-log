@@ -50,7 +50,7 @@ exports.make = (D) => {
       if (m === "GET") return json(route, 200, { sheets: Object.keys(tabs).map((title, i) => ({ properties: { sheetId: i + 1, title, gridProperties: { rowCount: 1000, columnCount: S.cols[title] || 80 } } })) });
       const b = JSON.parse(route.request().postData() || "{}");
       if (/values:batchUpdate/.test(u.pathname) && S.onWrite && (S.onWrite(), S.mode === "offline")) return route.abort();
-      if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
+      if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, b.includeValuesInResponse && !S.noValues ? { responses: b.data.map(d => ({ updatedRange: d.range, updatedData: S.noNames && /^Log!A\d/.test(d.range) ? { range: d.range } : read(d.range) })) } : {}); }
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
       if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0].replace(/^'|'$/g, ""), t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); if (S.onAppend) S.onAppend(); S.writes.push([{ range: tab + "!append", values: b.values }]);
         const at = tableAt(t, decodeURIComponent(ap[1]).split("!")[1] || ""), vs = b.values || []; while (t.rows.length < at.r) t.rows.push([]);

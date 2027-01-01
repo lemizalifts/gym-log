@@ -66,10 +66,11 @@ const cases = {
     S.fail = r => r.method === "GET" && /Machines!A2:N/.test(decodeURIComponent(r.url)) && !/Log!/.test(decodeURIComponent(r.url)) && n++ === 0 ? "abort" : undefined;
     await h.ev(`saveMach("Mach 002", { 3: "2.5" })`); await h.page.waitForTimeout(2500); await h.ev("flush()"); await settle();
     check("N2 when the tab cannot be read, the save waits and does not go to the old row", n > 1 && names() === was && row("Mach 002")[0][3] === "2.5" && row("Mach 009")[0]?.[5] === "note 9", [n, names()]); return h; },
-  async N3() { const { h, S, settle } = await start(10);
+  async N3() { const { h, S, row, settle } = await start(10);
     S.fail = () => "abort"; h.ev(`enqueue([{ range: "Log!T5", values: [["a note"]] }])`).catch(() => {}); h.ev(`saveMach("Mach 002", { 3: "2.5" })`).catch(() => {}); await h.page.waitForTimeout(1500);
     S.fail = r => /Machines!/.test(decodeURIComponent(r.url) + JSON.stringify(r.body || "")) ? 400 : undefined; await h.ev("flush()"); await h.page.waitForTimeout(600);
-    check("N3 a machine save that Google refuses does not hold back the note before it", (S.get("Log!T5:T5")[0] || [])[0] === "a note" && await h.ev("queue.length") === 1, [S.get("Log!T5:T5"), await h.ev("queue.length")]);
-    await h.ev("skipChange()"); await settle(); check("N3 Skip drops the machine save, not another change", await h.ev("queue.length") === 0 && S.get("Log!T5:T5")[0][0] === "a note"); return h; },
+    const waits = () => h.ev(`queue.map(q => q.data.map(d => d.range).join())`), note = () => (S.get("Log!T5:T5")[0] || [])[0], on = (w, tab) => w.filter(x => x.includes(tab + "!")).length; let w = await waits();   // the app can save its own settings in this time, so the check names the writes and does not count them
+    check("N3 a machine save that Google refuses does not hold back the note before it", note() === "a note" && !on(w, "Log") && on(w, "Machines") === 1, [note(), w]);
+    await h.ev("skipChange()"); await settle(); w = await waits(); check("N3 Skip drops the machine save, not another change", note() === "a note" && !on(w, "Log") && !on(w, "Machines") && row("Mach 002")[0][3] === "5", [note(), w, row("Mach 002")]); return h; },
 };
 (async () => { await Promise.all(Object.values(cases).map(async f => { const h = await f(); await h.browser.close(); })); })();

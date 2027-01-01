@@ -5,8 +5,8 @@
    top set replaces reps in reserve: a fixed % drifts towards failure (Cowley 2025, PMID 39787033) but builds about the same
    strength (Hickmott 2022, PMID 35038063). Olympic lifts have no plan: the books have no rule for them.
    settings.str: today { d, l: [lifts] }, every { weekday 0-6: [lifts] }, off { d, l } (a weekly lift taken off one day),
-   max { lift: kg } (typed bests for lifts that are not squat, bench or deadlift), tng (bench reps are not paused). */
-window.GN_STR_V = "1.394.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+   max { lift: kg } (typed bests for lifts that are not squat, bench or deadlift), maxAt { lift: [day it was typed, best set of that day before it, time] }: older sets do not raise it, tng (bench reps are not paused). */
+window.GN_STR_V = "1.397.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_STR = A => {
   const { $, esc, num, plKg, plN25, settings, today0, isoDay, parseDay, fmtDate, STR_KEY, LB, lbv, lbNum, lbKg, boxTxt } = A;
   const POWER = ["Squat", "Bench press", "Deadlift", "Paused bench", "Paused squat", "Sumo deadlift"], OLY = ["Snatch", "Clean and jerk", "Power clean", "Hang snatch", "Overhead squat"], ALL = [...POWER, ...OLY];
@@ -24,12 +24,13 @@ window.GN_STR = A => {
   const lifts = () => A.CV() ? A.strLive().filter(r => isoOf(r[0]) === iso()).map(r => r[1]) : [...new Set([...weekly().filter(l => !onDay(cfg().off).includes(l)), ...onDay(cfg().today), ...ALL.filter(nSaved)])];
 
   /* ---- maxes and today's sets ---- */
+  const e1In = (l, on) => live(l).filter(y => on(isoOf(y[0]))).reduce((m, y) => A.strSets(y).reduce((m, z) => { const w = num(z.load), n = +z.reps; return w > 0 && n >= 1 && n <= 10 ? Math.max(m, A.setE1(w, n, null, "bb").e) : m; }, m), 0);   // best estimate in this section, on the days that on() takes
   function maxOf(l) {   // the max the day is planned from: SBD's own number for squat, bench and deadlift
     const r = rowOf(l), k = STR_KEY[l]; if (r && num(r[3]) > 0) return num(r[3]);
     if (k) { const w = A.strOfWeek(k)[0], o = A.sbdNow()[k]; return w && num(w[3]) > 0 ? num(w[3]) : o ? o.e1 : 0; }
-    let m = num((cfg().max || {})[l]) || 0; const c = { Snatch: "snatch", "Clean and jerk": "cleanjerk" }[l], b = c && A.compBest()[c]; if (b) m = Math.max(m, b.e1);
-    live(l).forEach(y => A.strSets(y).forEach(z => { const w = num(z.load), n = +z.reps; if (w > 0 && n >= 1 && n <= 10) m = Math.max(m, A.setE1(w, n, null, "bb").e); }));
-    return m;
+    const m = num((cfg().max || {})[l]) || 0, [d0, was, t] = [].concat(m && (cfg().maxAt || {})[l] || []), at = t > 0 && t < Date.now() + 864e5 ? t - t % 6e4 - 1 : 0, d = at ? d0 : "", day = e1In(l, x => x >= d);   // "Done at" has no seconds. More than a day in the future = the clock was wrong
+    const c = { Snatch: "snatch", "Clean and jerk": "cleanjerk" }[l], b = c && A.compBest(at)[c];
+    return Math.max(m, b ? b.e1 : 0, e1In(l, x => x > d), day > was ? day : 0);
   }
   const lowDay = () => { try { return !!A.recRules(A.dailyIndexFor(today0())).lpd; } catch (e) { return false; } };
   function planOf(l) {   // { w: this week's step, sets: [[label, kg, reps]], why, dl: deload, rest: meet in 2 days or less }
@@ -102,7 +103,7 @@ window.GN_STR = A => {
     const m = A.plMeet(); return `<p class="st-wk"><span><b>${m && m.days ? `${m.weeks} week${m.weeks === 1 ? "" : "s"} to your meet` : "Meet day"}</b> · ${P.rest ? (m.days ? "rest" : "lift well") : { vol: "volume", str: "strength", peak: "peaking", tap: "taper" }[w.b]}</span></p>`;
   }
   function maxForm(l, P) {
-    if (A.noMax() || P.max && !OLY.includes(l)) return ""; if (P.max && !(armed === "max")) return "";
+    if (A.noMax() || P.max && STR_KEY[l]) return ""; if (P.max && !(armed === "max")) return "";
     return `<div class="st-max"><label>Your best ${esc(lc(l))} for 1 rep, ${un(l)}. An estimate is fine.<input id="stMax" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="btn" data-st="max">Save best</button></div><p class="hint">${STR_KEY[l] ? "It also goes to Progress › SBD." : "The app needs it to show % of max."}</p>`;
   }
   function setRow(l, P, k) {
@@ -181,7 +182,7 @@ window.GN_STR = A => {
     else if (a === "paused") { const on = b.getAttribute("aria-pressed") === "true"; edit(c => { if (on) c.tng = true; else delete c.tng; }); if (rowOf(cur)) save(cur, { 2: on ? "no" : "yes" }); }
     else if (a === "more") extra[cur] = nSets(cur, planOf(cur)) + 1;
     else if (a === "maxopen") armed = armed === "max" ? "" : "max";
-    else if (a === "max") { const w = toKg(cur, $("stMax").value.trim()), l = cur, k = STR_KEY[l]; if (!(w >= 20 && w <= 600)) return say(lbv(cur) ? "Type a weight from 45 to 1,300 lb." : "Type a weight from 20 to 600 kg."); if (k) { const p = A.plCfg(); p.start = Object.assign({}, p.start, { [k]: w }); A.saveSettings(); } else { edit(c => { c.max = Object.assign({}, c.max, { [l]: w }); }); if (rowOf(l)) save(l, { 3: w }); } armed = ""; msg = ""; }
+    else if (a === "max") { const w = toKg(cur, $("stMax").value.trim()), l = cur, k = STR_KEY[l]; if (!(w >= 20 && w <= 600)) return say(lbv(cur) ? "Type a weight from 45 to 1,300 lb." : "Type a weight from 20 to 600 kg."); if (k) { const p = A.plCfg(); p.start = Object.assign({}, p.start, { [k]: w }); A.saveSettings(); } else { edit(c => { c.max = Object.assign({}, c.max, { [l]: w }); c.maxAt = Object.assign({}, c.maxAt, { [l]: [iso(), e1In(l, d => d === iso()), Date.now()] }); }); if (rowOf(l)) save(l, { 3: w }); } armed = ""; msg = ""; }
     else if (a === "off") { const n = nSaved(cur); if (n && armed !== "off") armed = "off"; else { armed = ""; const l = cur; if (rowOf(l)) save(l, {}, true); delete extra[l]; Object.keys(draft).forEach(k => { if (k.startsWith(dk(l, ""))) delete draft[k]; }); edit(c => { const d = iso(); c.today = { d, l: onDay(c.today).filter(x => x !== l) }; c.off = { d, l: [...new Set([...onDay(c.off), l])] }; }); msg = ""; } }
     else if (a === "never") edit(c => { const e = Object.assign({}, c.every), d = iso(); e[dow()] = list(e[dow()]).filter(x => x !== cur); if (!e[dow()].length) delete e[dow()]; c.every = e; c.today = { d, l: [...new Set([...onDay(c.today), cur])] }; });
     else return;

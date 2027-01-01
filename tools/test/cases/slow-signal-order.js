@@ -12,7 +12,7 @@ const run = async (name, gap, delay, change) => {
   for (let k = 0; k < 3; k++) { if (k === 1 && change === 'move') { const a = r - t.r0; [t.rows[a], t.rows[a + 1]] = [t.rows[a + 1], t.rows[a]]; } if (k === 1 && change === 'rename') S.set('Log', r, 2, lift + ' (fixed)');
     await logSet(h, await at(), k, 12 - k, 2, 40); await wait(gap); }
   await wait(1500 + 3 * delay); await until(() => h.ev('!queue.length && !flushing'), 8000); await wait(1200 + 2 * delay);
-  const row = t.rows.find(x => x && x[0] === '2' && x[1] === 'D1' && String(x[2]).startsWith(lift)) || [], sheet = [row[8], row[10], row[12]].join(), phone = await h.ev(`rows[${await at()}].s.map(s => s.reps).slice(0, 3).join()`);
+  const row = t.rows.find(x => x && x[0] === '2' && x[1] === 'D1' && String(x[2]).startsWith(lift)) || [], sheet = [row[8], row[10], row[12]].join(), phone = await h.ev(`rows.find(x => x.week === 2 && x.day === "D1" && x.name.startsWith(${JSON.stringify(lift)})).s.map(s => s.reps).slice(0, 3).join()`);   // one read: the phone can read the moved sheet again between two
   check('SH16: ' + name, sheet === '12,11,10' && phone === '12,11,10', { sheet, phone }); errs.push(...h.errs); await h.browser.close(); };
 (async () => {
   await Promise.all([run('3 sets 0.5 s apart on a slow signal all reach the sheet', 500, 700), run('the same at 0.3 s apart on a slower signal', 300, 1500), run('the same with a fast signal', 500, 0)]);
