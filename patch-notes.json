@@ -1,4 +1,5 @@
 [
+  ["1.402.1", "2027-01-01", "The protein mission counts your days against the grams in its own text."],
   ["1.402.0", "2027-01-01", "Facts after a session no longer say \"more than the weight of 0 giant pandas\"."],
   ["1.401.16", "2027-01-01", "fix: Plan shows next week as race week when your race is in it."],
   ["1.401.15", "2027-01-01", "Train no longer warns that your sets do not fit when your gym closes at midnight."],
