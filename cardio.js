@@ -4,7 +4,7 @@
 window.GN_CARDIO_V = "1.395.4";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CARDIO = G_ => {
 "use strict";
-const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 } = G_;
+const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, cvSid, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, keepTypedPage, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 } = G_;
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
    per session: Date, Type, Minutes, Effort, Details, Avg HR, Time, Workload, Conditions, Legs (1.109.0: workload = number + unit, for the fitness trend that
@@ -183,14 +183,17 @@ async function cdClick(ev) {
   if (hr === null) return bad("Average heart rate: type the beats a minute, from 30 to 230, or leave it blank.");   // "-5" was saved and shown as "-5 bpm"
   const wT = $("cdWork").value.trim().slice(0, 20), wm = wT.match(/^(\d+(?:[.,]\d+)?) *([a-z/]*)$/i), wu = wm && wm[2] ? CARDIO_WU.find(u => u.toLowerCase() === wm[2].toLowerCase()) : null, wv = wm && (!wm[2] || wu) ? num(wm[1]) : null;
   if (wu) $("cdWorkU").value = wu; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, and pick W, km/h or level, or leave it blank.");   // "180 kcal" was saved as 180 W
-  b.disabled = true; b.textContent = "Saving…";
-  try { await cardioTab(); } catch (e) { $("cdmsg").textContent = errSay(e, "The session was not saved, because the Cardio tab could not be made."); b.disabled = false; b.textContent = "Save session"; return; }
-  if (navigator.onLine && token() && !G_.PRACTICE && !CV() && G_.D.cardio) try { const v = await Promise.race([getRanges(["Cardio!A2:K1000"]).then(([v]) => readPast(v, "Cardio", "K", 1000)), new Promise((_, no) => setTimeout(no, 4000))]); G_.D.cardio = v || []; queueOnto(G_.D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const work = wv > 0 ? wv + " " + $("cdWorkU").value : "";
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; G_.D.cardio.push(row); ls.set("gl.cache", G_.D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""];   // read before the wait: the person can open another page while it saves
+  const sid = cvSid(), prac = G_.PRACTICE, fail = t => { b.isConnected ? bad(t) : quickMsg(t); b.disabled = false; b.textContent = "Save session"; }; let v; b.disabled = true; b.textContent = "Saving…";
+  try { await cardioTab(); } catch (e) { return fail(errSay(e, "The session was not saved, because the Cardio tab could not be made.")); }
+  if (navigator.onLine && token() && !G_.PRACTICE && !CV() && G_.D.cardio) try { v = await Promise.race([getRanges(["Cardio!A2:K1000"]).then(async ([v]) => await readPast(v, "Cardio", "K", 1000) || []), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
+  if (!G_.D || cvSid() !== sid || (G_.D.sid || sid) !== sid || G_.PRACTICE !== prac) return fail("The session was not saved, because you opened another sheet or practice while it saved. Type it in again.");   // never into the sheet of another person
+  if (v) { G_.D.cardio = v; queueOnto(G_.D); }
+  G_.D.cardio.push(row); ls.set("gl.cache", G_.D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
   enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${G_.D.cardio.length + 1}:J${G_.D.cardio.length + 1}`, values: [row] }]);   // G1:K1: older sheets have no header there
-  haptic && haptic("ok"); render();
+  haptic && haptic("ok"); b.isConnected ? render() : $("cdMin") && keepTypedPage(render);   // another page is not drawn again: the person can type there
 }
 return { cdClick, progCardioView, viewCardio };
 };
