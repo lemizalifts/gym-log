@@ -11,6 +11,8 @@ const ST = {
 };
 const opt = (m, x = {}) => Object.assign({ now: NOW, hash: '#train', token: true, settings: Object.assign({ styles: ['pump', m], trMode: m }, ST[m]) }, x);
 const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.test(document.querySelector('#view')?.innerText || ''), null, { timeout: 8000 }).catch(() => {});
+// a save reaches the sheet some time after the tap, on a slow machine later than a fixed wait
+const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.slice(-2).join(' ')); k++) await h.page.waitForTimeout(50); };
 (async () => {
   // ---------- rules, checked inside the app ----------
   let h = await open(opt('grind')); await wait(h);
@@ -46,13 +48,13 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   check('the main part shows the station and Round x of y', await h.ev(`/Round \\d+ of \\d+|Minute|Every/.test($("tttimer").innerText)`), await h.ev(`$("tttimer").innerText.slice(0, 120)`));
   await h.page.evaluate(() => document.querySelector('[data-tt=tend]').click());
   check('End shows the result form with Effort and Legs worked hard', await h.ev(`!!$("tt-legs") && !!document.querySelector('[data-tt-ch=geff]')`));
-  const n0 = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-tt=gsave]').click()); await h.page.waitForTimeout(500);
+  const n0 = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-tt=gsave]').click()); await sent(h, /Conditioning/); await h.page.waitForSelector('[data-tt=gclass]', { timeout: 20000 });
   const wr = h.writes.slice(n0).join(' ');
   check('Save writes a Conditioning row to Cardio A:K with the session record', /Cardio!A\d+:K\d+/.test(wr) && /Conditioning/.test(wr) && /\\"fmt\\"/.test(wr), wr.slice(0, 300));
   check('the work minutes count half in a cardio plan', await h.ev(`ttWm(["2026-12-21", "Conditioning", 30, "mod", "", "", "", "", "", "", '{"wm":20}']) === 20`));
   // Log a class
   await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
-  await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await h.page.waitForTimeout(400);
+  await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await sent(h, /Class/);
   check('Log a class saves minutes and effort', /Class/.test(h.writes.slice(-2).join(' ')));
   // Work part: no rounds across different workouts, no kg x reps
   await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
@@ -149,7 +151,7 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   const lw = await h.ev(`(() => { const d = ttApi.weekPlan(); return { runs: d.reduce((a, x) => a + x.runs.length, 0), legs: d.filter(x => x.lift && x.lift.legs).length, noLong: !!d.noLong, note: /no day 2 days clear of heavy legs/.test($("view").innerText) }; })()`);
   check('heavy legs on 3 days leave no long-run day: the run is kept as an easy run and the card says why', lw.legs < 3 || (lw.runs >= 2 && lw.noLong && lw.note), lw);
   await h.page.evaluate(() => document.querySelector('[data-tt=rlog]').click());
-  await h.page.evaluate(() => { document.querySelector('#tt-rk').value = '5'; document.querySelector('#tt-rt').value = '24:00'; document.querySelector('[data-tt-ch=rkind] [data-v="Time trial"]').click(); document.querySelector('[data-tt=rsave]').click(); }); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => { document.querySelector('#tt-rk').value = '5'; document.querySelector('#tt-rt').value = '24:00'; document.querySelector('[data-tt-ch=rkind] [data-v="Time trial"]').click(); document.querySelector('[data-tt=rsave]').click(); }); await sent(h, /Time trial/);
   const rw = h.writes.join(' ');
   check('Log a run writes distance, time and run kind (Cardio column K)', /Time trial/.test(rw) && /\\"km\\":5/.test(rw) && /\\"s\\":1440/.test(rw), rw.slice(-300));
   await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
