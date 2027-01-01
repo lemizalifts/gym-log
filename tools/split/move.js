@@ -100,10 +100,7 @@ return { ${apiKeys.join(', ')} };
 const gObj = [...outLet.map(n => `get ${n}() { return ${n}; }${out.get(n).write ? `, set ${n}(v) { ${n} = v; }` : ''}`), ...outFix].join(', ');
 const load = `/* ${file} (app split plan): loaded on first use. ${api} is null until then. */
 let ${api} = null;
-const ${api}Load = () => ${api} ? Promise.resolve(true) : ${api}Load.p || (${api}Load.p = new Promise(res => {
-  const s = document.createElement("script"); s.src = "${file}?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.${glob}_V)) { ${api}Load.p = null; s.remove(); return res(false); } try { ${api} = window.${glob}({ ${gObj} }); res(true); } catch (e) { ${api}Load.p = null; res(false); } };
-  s.onerror = () => { ${api}Load.p = null; s.remove(); res(false); }; document.head.append(s); }));
+const ${api}Load = () => ${api} ? Promise.resolve(true) : lazyFile(${api}Load, "${file}", () => lazyStale(window.${glob}_V), () => { ${api} = window.${glob}({ ${gObj} }); });
 `;
 const cut = pieces.map(p => [p.a, p.b, '']); cut[0][2] = load.trimEnd();
 const outside = edits.filter(e => !pieces.some(p => e[0] >= p.a && e[1] <= p.b));

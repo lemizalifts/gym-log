@@ -96,8 +96,6 @@ function jumps(st) {   // first two sessions of a lift on one machine against it
     const first = li.ss.slice(0, 2).reduce((p, q) => q.e > p.e ? q : p), later = li.ss.slice(2).reduce((p, q) => q.e > p.e ? q : p);
     return { li, first, later, p: (later.e / first.e - 1) * 100 }; }).filter(j => j.p >= 1).sort((x, y) => y.p - x.p).filter((j, i, J) => J.findIndex(x => x.li.k === j.li.k) === i);
 }
-const TOD = [["Before 9:00", 0, 9], ["9:00 to 12:00", 9, 12], ["12:00 to 17:00", 12, 17], ["17:00 to 20:00", 17, 20], ["After 20:00", 20, 24]];
-const todOf = h => TOD.findIndex(t => h >= t[1] && h < t[2]);
 const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 function cardsIn(a, b) {   // badges (the app's cards) earned in the range, by the day the phone saw them earned
   const when = ls.get("gl.badgeWhen", {}) || {};

@@ -26,7 +26,7 @@ for (const f of stamped) { const v = (fs.readFileSync(path.join(REPO, f), 'utf8'
   check(`repo: ${f} has a version line no newer than config.js`, !!v && !vGt(v, cv), [v, cv]); }
 // every file app.js loads later (s.src = "x.js?v=") carries a version line, is stamped, and its loader checks it
 const app = fs.readFileSync(path.join(REPO, 'app.js'), 'utf8');
-for (const [, f] of app.matchAll(/s\.src = "([a-z-]+\.js)\?v="/g)) {
+for (const [, f] of app.matchAll(/(?:s\.src = |lazyFile\(\w+, )"([a-z-]+\.js)(?:\?v=)?"/g)) {
   const k = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/window\.(GN_[A-Z0-9_]+_V) = "/) || [])[1];
   check(`lazy ${f}: has a version line, stamp.js writes it, its loader checks it`, !!k && stamped.includes(f) && app.includes(`lazyStale(window.${k})`), k);
 }
