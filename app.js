@@ -404,14 +404,14 @@ let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and w
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
 // One lift got a corrected name on the PC while a change waits. A full read brings that name to this phone, and then rowsCheck cannot tell it from another lift.
-// So the change takes the new name here (q.pc: old name, new name, other rows of the old lift in that week; rowsCheck goes back to the old name when that lift is in the sheet again), but only when the old lift is nowhere else in that week, that name is the one difference in the plan's rows, and no lift that this phone or a waiting change knew: after a moved or deleted row, or with another plan, it waits. was = the copy before this read
-const rowsOf = (keys, key, but) => { const lift = k => stripTags(k).replace(/\|.*?\|/, "|"); return keys.filter(k => k !== but && lift(k) === lift(key)).length; };   // rows of this lift in its week, on any day, with any badge
+// So the change takes the new name here (q.pc: old and new name; rowsCheck goes back to the old name when that lift is in the sheet again), but only when the old lift is nowhere else in that week, that name is the one difference in the plan's rows, and no lift that this phone or a waiting change knew: after a moved or deleted row, or with another plan, it waits. was = the copy before this read
+const inWeek = (keys, key) => { const lift = k => stripTags(k).replace(/\|.*?\|/, "|"); return keys.some(k => lift(k) === lift(key)); };   // this lift is in its week, on any day, with any badge
 function nameFixed(was) {
   const of = d => (d.log || []).map(v => [0, 1, 2].map(c => String(v?.[c] ?? "").trim())), old = of(was), now = of(D), lift = v => stripTags(v[2]); let fixed = false;
   if (D.pl == null || D.pl !== was.pl) return;
-  const known = new Set([...old.map(lift), ...(was.lib || []).map(v => v?.[0]), ...queue.flatMap(q => [...Object.values(q.pc || {}).map(z => z[0]), ...Object.values(q.k || {})]).map(key => stripTags(String(key).split("|").pop()))]);
-  for (const q of queue) for (const [id, key] of Object.entries(q.k || {})) { const i = /^Log!/.test(id) ? id.slice(4) - 5 : -1, a = old[i], b = now[i]; if (!a || !b || i >= ADD0 - 5 || keyJoin(a) !== key || keyJoin(a) === keyJoin(b) || !b[2] || known.has(lift(b)) || rowsOf(now.map(keyJoin), key)) continue;
-    if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.pc = { ...q.pc, [id]: [q.pc?.[id]?.[0] ?? key, keyJoin(b), 0] }; q.k[id] = keyJoin(b); fixed = true; } }
+  const known = new Set([...old.map(lift), ...(was.lib || []).map(v => v?.[0])]), waits = queue.flatMap(q => [...Object.entries(q.pc || {}).map(([id, z]) => [id, z[0]]), ...Object.entries(q.k || {})]).map(([id, key]) => [id, stripTags(String(key).split("|").pop())]);
+  for (const q of queue) for (const [id, key] of Object.entries(q.k || {})) { const i = /^Log!/.test(id) ? id.slice(4) - 5 : -1, a = old[i], b = now[i]; if (!a || !b || i >= ADD0 - 5 || keyJoin(a) !== key || keyJoin(a) === keyJoin(b) || !b[2] || known.has(lift(b)) || waits.some(([at, n]) => at !== id && n === lift(b)) || inWeek(now.map(keyJoin), key)) continue;
+    if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.pc = { ...q.pc, [id]: [q.pc?.[id]?.[0] ?? key, keyJoin(b)] }; q.k[id] = keyJoin(b); fixed = true; } }
   if (fixed) qKeep();
 }
 async function rowsCheck() {
@@ -431,8 +431,8 @@ async function rowsCheck() {
   const gone = new Set(), keys0 = todo.flatMap(q => keyed(q).map(([, key]) => key)), moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = [], pc = b.q.pc?.[b.id];
-    if (pc?.[1] === b.key) {   // corrected on the PC before. After a failed send the old lift can be back in the sheet: then the change is for that one again. So too with another plan
-      if (b.q.pl != null && ![null, b.q.pl].includes(pl) || all[tab].includes(pc[0]) || rowsOf(all[tab], pc[0], pc[1]) > pc[2]) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
+    if (pc?.[1] === b.key) {   // a full read took the new name. The old lift can be back in the sheet, or there is a new plan: then the change is for the old one
+      if (b.q.pl != null && ![null, b.q.pl].includes(pl) || inWeek(all[tab], pc[0])) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
     all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
@@ -451,7 +451,7 @@ async function rowsCheck() {
       throw { code: "moved", own: "moved", q: b.q, msg: `${nice(a1[1] || "")} is in week ${w2} of your sheet now, not in week ${w1}: the plan was paused, or its weeks were changed. Your sets are kept on this phone. Remove the pause or change the week back, then try again.` }; }
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     // the old name is nowhere and the row holds a name this phone has never seen on any row: the name was corrected in place on the PC (not a sort or a deleted row, which bring a known lift here), so the write goes to the same row
-    if (!hits.length && !names().has(now[b.id])) { b.q.pc = { ...b.q.pc, [b.id]: [b.key, now[b.id], rowsOf(all[tab], b.key, now[b.id])] }; b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
+    if (!hits.length && !names().has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
     if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
     if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
       const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
