@@ -3002,7 +3002,7 @@ const dnum = y => y.week === 0 && !y.arch ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1
 function firstSet(y) {
   const k = y.s.findIndex(q => q.reps !== "" && !q.v); if (k < 0 || setBad(y, y.s[k])) return null;   // an impossible set is no first set (Progress hunt)
   y = saneRow(y); const z = y.s[k];
-  const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
+  const r = z._r ?? num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
   if (r == null || q == null || !w || r > 12 || q >= 4) return null;
   return { r, q, w, e: r > 0 ? w * (1 + (r + q) / 30) : w * 0.95 };   // 0 reps: the max is under this load
 }
@@ -3085,7 +3085,7 @@ function r3Calc(x) {
   // time-of-day match: with 2 or more stamped earlier sessions, their median hour is the usual time
   const hs = prior0.map(atHour).filter(h => h != null).sort((a, b) => a - b), usual = hs.length >= 2 ? (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2 : null, far = y => { const h = atHour(y); return usual != null && h != null && Math.abs(h - usual) > 3; };
   if (far(x)) return null;
-  const prior = prior0.filter(y => !far(y)).slice(0, 3).map(firstSet).filter(Boolean);
+  const prior = prior0.filter(y => !far(y)).slice(0, 3).map(ORD.placer(x)).map(firstSet).filter(Boolean);
   if (prior.length < 2) return null;
   const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
   const same = prior.filter(p => p.w === f.w && p.q === f.q), short = same.length >= 2 ? avg(same.map(p => p.r)) - f.r : null, drop = 1 - f.e / avg(prior.map(p => p.e));
@@ -3147,7 +3147,7 @@ function assistK(x) {
 /* Coach hunt 22 Dec: the sheet and imports can hold values the Train page never allows (reps 9999 or -5, RIR 99 or -3).
    The coach read them as they were and offered 12,665 kg. A set's reps count only from 0 to 100; RIR is held between 0 and
    the e1RM model's own top (rules.js rirMax, 5). Words or a blank RIR use the plan's target. */
-const repsOf = z => { const n = num(z.reps); return n != null && n >= 0 && n <= 100 ? Math.round(n) : null; };
+const repsOf = z => { if (z._r) return z._r; /* gates.js, placer */ const n = num(z.reps); return n != null && n >= 0 && n <= 100 ? Math.round(n) : null; };
 const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
 const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
@@ -3250,7 +3250,7 @@ function blockStart(x, lo, hi, t) {
    Hypertrophy 1.4). A plan for 1 to 5 reps keeps its range: heavy sets of 3 do not become singles. */
 function setReps(x, co, n = Math.max(1, x.sets)) {
   const [lo] = range(x.reps);
-  const d = n > 1 && !co.none && !isDlRow(x) ? ORD.drops(x) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
+  const d = n > 1 && !co.none && !isDlRow(x) ? ORD.drops(x, co.lost) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
   const out = Array.from({ length: n }, (_, k) => d ? Math.max(low, co.reps - d[Math.min(k, 4)]) : co.reps), z = x.sets - 1;
   if (d && z > 0 && z < n && /set F$/.test(x.rir)) out[z] = Math.min(out[z - 1], out[z] + Math.round(co.t));   // "last set F": the reps in reserve are done too
   if (holdOn() && !co.none && !isDlRow(x)) { const p = sessionsOf(x).filter(y => !isDlRow(y)).slice(0, 1).map(lbRow)[0];   // Hold progress: no later set asks for more than last time, and a set that was not there for more than the one before it
@@ -3267,13 +3267,13 @@ const growOf = (x, p) => 1 + GROW_WK[u18() ? "new" : expLevel()] * Math.max(0, M
 // nothing the coach gives is over the machine's heaviest setting, also when last time's load was (a maximum typed later, another gym). The reps stay: less load at the same reps is never harder
 function coach(x) { const co = coach1(x), w = capTop(x, co.load); ORD.say(x, co); return w === co.load ? co : { ...co, load: w, top: true }; }
 function coach1(x) {
-  const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
+  const co = ORD.settle(x, () => ({ ...coach0(x), body: bwLift(x) ? bwNow() || bwAt() : 0 })), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
   const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
   const way = !b.now ? `↓ half of your last ${fmtL(u, b.last)} · ${b.days} days away` : (cut ? `Week ${b.wk + 1} back, up a little each week` : co.why);
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x, raw) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => capOf(y, t, B)).map(lbRow);
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, at0 = ORD.placer(x), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => ({ ...capOf(at0(y), t, B), B })).map((y, k) => k < 6 ? at0(lbRow(y)) : lbRow(y));
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
@@ -3287,7 +3287,7 @@ function coach0(x, raw) {
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
   let sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
   const few = old70() && !sets.some(z => z.r >= 3); if (old70() && !few) sets = sets.filter(z => !z.r || z.r >= 3);   // OL10
-  const bw0 = B > 0 && !(L > 0), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
+  const bw0 = B > 0 && !(L > 0), ew = w => K ? K - w : w + B, miss = missOf(p, Math.min(lo, range(p.reps)[0] || lo) - ORD.under(x, p, lo), t, ew);
   if (!sets.length) return { none: true, reps: lo, hi, t, miss: !!miss };
   if (isDlRow(x)) {   // the hardest load that went up; with none, about 10% under the failed one
     const up = sets.filter(z => z.r > 0 && !(miss && ew(z.w) >= miss.e)).map(z => z.w), hard = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w));
@@ -3376,7 +3376,7 @@ function coach0(x, raw) {
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
-  if (oneOff && !up && !miss) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · last time looks like an off day" };
+  if (oneOff && !up && !miss && (r1 >= lo || range(p.reps)[0] >= lo)) return { load: Lw, reps: Math.max(lo, Math.min(bigStep ? 30 : hi, r1)), t, why: "Hold · last time looks like an off day" };
   if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); const n = Math.max(lo, Math.min(hi, repsAt(Lw))); if (h6) return { load: Lw, reps: step2(n), asks: n, t, why: "Hold the load · " + h6, r6: true }; }
   // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
   // growth is about the same from ~30 to 85% 1RM when sets end near failure, with up to ~30 reps. So reps go up to 30 at RIR 0-1;
@@ -3421,7 +3421,7 @@ function topCoach(x, top, hi) {
   const at = sessionsOf(x).filter(y => num(y.load) >= top),
     first = y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && repsOf(z) || 0; }, r30 = at.filter(y => first(y) >= 30), stage = Math.min(2, r30.length),
     next = r30.length > 2 && r30.slice(0, -2).some(y => first(y) > 30) ? harderAlt(x) : "",
-    r1 = at[0] ? first(at[0]) : 0, lo = Math.max(hi, r1 + 1);
+    r1 = at[0] ? first(ORD.placer(x)(at[0])) : 0, lo = Math.max(hi, r1 + 1);
   const why = "Heaviest weight · " + (stage === 0 ? `add reps, up to 30, to ${noFail() ? "1-2" : "0-1"} reps in reserve`
     : stage === 1 ? "30 reps reached. Lower over 3 seconds, lift over 3 seconds, and do not rest at the top"
     : next ? "Move to a harder version: " + nice(next)
@@ -6710,7 +6710,7 @@ document.addEventListener("click", async ev => {
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
   cardEl.querySelector("[data-mtop]:focus")?.blur();   // an iPhone leaves the cursor in the box when a button is tapped
-  const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
+  const rerender = (keep = true) => { if (route !== "train") return; trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); orderCards(x); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; x.load = loadOut(x); x._ld = null; render(); return;
@@ -6871,6 +6871,18 @@ function painAct(x, v, w) {
 }
 /* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
    that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
+// a set of x was saved or cleared: the lifts for the same muscle that are not started yet get their new target at once. Typed sets stay; a typed load is in the draft
+function orderCards(x) {
+  for (const c of document.querySelectorAll("#view .card[data-i]")) {
+    const y = rows[+c.dataset.i], was = c.querySelector(".coach"); if (!y || y === x || !was || loggedSets(y) || !ORD.shares(y, x)) continue;
+    const d = document.createElement("div"); d.innerHTML = card(y, rows.indexOf(y)); if (d.querySelector(".coach")?.textContent === was.textContent) continue;
+    const t = typedSets(c, y), typed = [...c.querySelectorAll("input,textarea,select")].some(e => !e.closest(".set") && (e._hand || e.matches("input:not([type=checkbox],[type=radio]),textarea") && e.value !== e.defaultValue));
+    const own = [...c.querySelectorAll("[data-a=load],[data-a=horn]")].some(e => e._hand || e.value !== e.defaultValue), swap = q => { const n = d.querySelectorAll(q); c.querySelectorAll(q).forEach((e, k) => { if (n[k]) e.replaceWith(n[k]); }); };
+    if (typed) { swap(".coach,.set,.horns ~ .hint"); if (!own) swap("[data-plates],.load,.horns,.horns ~ [data-a=load]"); }   // plates, a note, a machine name or a setup typed on this card stay
+    else c.replaceWith(...d.childNodes);
+    putTyped(y, t);
+  }
+}
 function keepTyped(cardEl, redraw, x) {
   const keep = typedSets(cardEl, x), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
   redraw();
@@ -7279,7 +7291,7 @@ function freshAsk(x) {
   return `<div class="fresh"><div class="pq">First time on this one. About how many reps were left?</div><div class="chips sm">${[[5, "4–6"], [8, "7–10"], [13, "11–15"], [16, "16+"]].map(([v, l]) => `<button type="button" data-a="fresh" data-v="${v}">${l}</button>`).join("")}</div></div>`;
 }
 function liveCalibrate(x, k) {
-  x._bump = null;
+  x._bump = null; if (loggedSets(x) && !x.at) x.at = nowStamp();   // as writeLog does just after this: the place in the session needs it now
   if (k >= x.sets - 1 || isDlRow(x) || x.gap) return;
   if (x.s[k].v === "str" && +x.s[k].reps > 0) return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
@@ -8467,7 +8479,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf }) || { same: (x, ss) => ss, say() {}, drops: () => [0, 1, 2, 3, 4] };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, repsOf, rirOf, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
