@@ -27,6 +27,10 @@ const { open, check } = require("../lib.js");
   r = await ask(o, [S(10, 0), S(13, 3, 70)]); check("a load taken down by over 10%: no jump back", r.load <= 77.5, r);
   r = await ask({ rg: "8-12", plan: "2-4", strict: "careful" }, [S(20, 3)]); check("3 left on a plan of 3-5: the load still goes up by 10% at most", r.load <= 88, r);
   r = await ask({ rg: "8-12", plan: "0-1, last set F" }, [[[80, 10, 1], [80, 9, 1], [80, 9, 0]]]); check("the last set is planned to failure: 0 left there adds nothing", r.load === 80 && r.reps === 10, r);
+  r = await ask({ rg: "8-12", plan: "0-1, last set F" }, [[[80, 10, 1], [80, 10, 0]]]); check("... also when the app cut the last set that day", r.load === 80 && r.reps === 10, r);
+  for (const [name, flags, hist] of [["pain at 80 kg, then 77.5 kg", ["P5"], [S(10, 0), S(10, 2, 77.5)]], ["80 kg, pain at 80 kg, then 77.5 kg", ["", "P5"], [S(10, 0), S(10, 0), S(10, 2, 77.5)]], ["bad form at 80 kg, then 77.5 kg", ["FM"], [S(10, 0), S(10, 2, 77.5)]]]) { r = await ask({ ...o, flags }, hist); check(`${name}: not 80 kg again`, r.load === 77.5, r); }
+  r = await ask({ rg: ["4-6", "8-12"], plan: "0-1", flags: ["P6"] }, [S(5, 0, 100), S(9, 1, 85)]); check("pain on the heavy day, then a light day: less than 100 kg", r.load < 100, r);
+  r = await ask({ rg: ["6-10", "12-15"], plan: ["2", "2", "0", "0"] }, [S(8, 2, 100), S(13, 2, 85), S(8, 0, 100), S(13, 0, 85)]); check("the plan itself asks 2 fewer in reserve: 8 reps with that is a met target", r.load === 100 && r.reps >= 6, r);
   // a real miss still lowers the target
   r = await ask(o, [S(7, 0)]); check("7 reps with 0 left where the plan asks 8: less load", r.load < 80, r);
   r = await ask(o, [S(10, 0), S(8, 0), S(6, 0)]); check("two worse sessions in a row, the last under the range: less load", r.load < 80, r);

@@ -3170,7 +3170,7 @@ const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s
    end looked harder than planned each time and the load slid. With its reps in the range, that set met the plan: it counts as the middle. At today's strictness: the log keeps the plan without it.
    Only for today's rep range: from another range the coach works out a load from the real effort. */
 const metRir = (y, z, q) => { const d = STRICT[strictOf()][1], p = String(y.rirBase ?? y.rir), m = String(teenRir(shiftRir(p, d, d < 0 && heavySBD(y.plain) ? 1 : 0))).match(/(\d+)\s*[-–]\s*(\d+)/), mid = m && (+m[1] + +m[2]) / 2;
-  return m && q >= +m[1] && q < mid && mid < 4 && repsOf(z) >= range(y.reps)[0] && !(/set F$/.test(p) && z === y.s[y.sets - 1]) ? mid : q; };   // 4 and more = still finding the weight; "last set F": 0 is the plan of that set
+  return m && q >= +m[1] && q < mid && mid < 4 && repsOf(z) >= range(y.reps)[0] && !(/set F$/.test(p) && z === y.s.filter(v => v.reps !== "").at(-1)) ? mid : q; };   // 4 and more = still finding the weight; "last set F": 0 is the plan of that set
 const metPlan = (y, x) => String(range(y.reps)) !== String(range(x.reps)) ? y : ({ ...y, s: y.s.map(z => { const q = num(z.rir), n = q == null ? q : metRir(y, z, q); return n === q ? z : { ...z, rir: String(n), met: true }; }) });
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
