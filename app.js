@@ -7994,7 +7994,7 @@ const HAP = { pb: [14, 40, 14, 40, 36], done: [24, 70, 24, 70, 60], badge: [8, 3
 const haptic = (() => { let lb; return (kind = "tick") => {
   if (settings.haptics === false) return;
   try {
-    if (navigator.vibrate) { navigator.vibrate(HAP[kind] || (kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6)); return; }
+    if (navigator.vibrate) { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(HAP[kind] || (kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6)); return; }
     if (!lb) { const box = document.createElement("div"), i = document.createElement("input"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; i.type = "checkbox"; i.setAttribute("switch", ""); i.id = "gnHap"; i.tabIndex = -1; lb = document.createElement("label"); lb.htmlFor = "gnHap"; box.append(i, lb); document.body.append(box); }
     lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90); for (let n = 1; n < (HAPN[kind] || 0); n++) setTimeout(() => lb.click(), n * 95);
   } catch (_) {}
