@@ -6583,7 +6583,7 @@ document.addEventListener("click", async ev => {
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
-  if (act === "othersheet") { const n = waitN(), was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
+  if (act === "othersheet") { if (CV()) { cvMsg("You are in coach view, which changes no sheet."); return; } const n = waitN(), was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
     if (was && was !== ls.get("gl.email", "")) {   // another Google account signed out here before: its data must not reach this person's sheet
       if (!confirm("Use another sheet? The data of the person who signed out before you is removed from this phone first.")) return;
       ls.off = true; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !PV_KEEP.includes(k) && k !== "gl.switches") localStorage.removeItem(k);
@@ -9663,7 +9663,7 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
   moSay(b, "Google said no"); setTimeout(() => b.isConnected && moSay(b, "Sign in with Google"), 4000);
 }
 async function refresh(full, maySkip) {
-  const first = !D;
+  const first = !D, sid = settings.sheetId;
   try {
     await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
@@ -9673,6 +9673,7 @@ async function refresh(full, maySkip) {
     render();
   } catch (e) {
     if (e.own === "cv") return;   // coach view opened during this read and reads its own sheet
+    if (settings.sheetId !== sid) return;   // "Use another sheet" during this read: the answer is about the old sheet
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
@@ -9682,7 +9683,7 @@ async function refresh(full, maySkip) {
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
         : tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.`
-        : esc(errSay(e, "Could not read your sheet."))}<br><button type="button" data-act="reload">Try again</button>${e.code === "empty" ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
+        : esc(errSay(e, "Could not read your sheet."))}<br><button type="button" data-act="reload">Try again</button>${!CV() && (tab || ["empty", "layout"].includes(e.code)) ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
   }
 }
