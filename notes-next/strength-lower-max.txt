@@ -1,1 +1,0 @@
-fix: Strength now uses a lower max when you type one, for example after a break.
