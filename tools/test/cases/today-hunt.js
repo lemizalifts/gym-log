@@ -68,9 +68,13 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
   h = await open({ hash: "#today", now: NOW, settings: { source: "Whoop" } }); await h.page.waitForTimeout(700);
   await h.ev(`document.querySelector('[data-act=pasteopen]').click(); 1`); await h.page.waitForTimeout(300);
   const lines = Array.from({ length: 20000 }, (_, i) => "Chapter " + i + ": " + (i * 7) + " soldiers").join("\n");
-  // a loaded machine can stop one try for a second; a slow app is slow in all three, so the best one counts
-  let ms = Infinity; for (let i = 0; i < 3 && ms >= 2000; i++) { const t0 = Date.now(); await h.ev(`$("pastebox").value = ${JSON.stringify(lines)}; document.querySelector('[data-act=pasteread]').click(); 1`); ms = Math.min(ms, Date.now() - t0); }
-  r = await h.ev(`pasteRows.length`); check("a 20,000-line paste does not freeze the page (" + ms + " ms, " + r + " rows)", ms < 2000 && r <= 200, { ms, r });
+  // a loaded machine can stop one try for a second; a slow app is slow in all three, so one good try is enough. `plain` is the same kind of work without the app's code
+  // (an empty frame, where its watchers and styles do not reach: the same text in a box, 200 rows with a list), just before and after each try, with the rows of the app gone: about 0.5 s on a normal machine. On a slower machine K times that is more than 2 s and becomes the limit; a slow app does not move it
+  const K = 3, time = async js => { const t0 = Date.now(); await h.ev(js); return Date.now() - t0; }, text = JSON.stringify(lines);
+  await h.ev(`document.body.append(Object.assign(document.createElement("iframe"), { id: "plain" })); 1`);
+  const plain = async () => { await h.ev(`pasteRows = null; render(); 1`); return time(`(() => { const p = document.getElementById("plain").contentDocument, d = p.createElement("div"); d.innerHTML = '<textarea rows="6"></textarea>' + ("<div><span>a</span><select>" + "<option>b</option>".repeat(40) + "</select></div>").repeat(200); p.body.append(d); d.firstChild.value = ${text}; const n = d.offsetHeight; d.remove(); return n; })()`); };
+  let ms, max, tries = []; for (let i = 0; i < 3 && !(ms < max); i++) { const a = await plain(); ms = await time(`$("pastebox").value = ${text}; document.querySelector('[data-act=pasteread]').click(); 1`); const n = await h.ev(`pasteRows.length`); max = Math.max(2000, K * Math.min(a, await plain())); r = n; tries.push([ms, max]); }
+  check("a 20,000-line paste does not freeze the page (" + ms + " ms, " + r + " rows)", ms < max && r <= 200, { tries, r });
   await h.ev(`$("pastebox").value = "Recovery: -50\\nHRV: 99999\\nResting heart rate: 0\\nBody weight: 9000 kg\\nHours of sleep: 30\\nWater: 500 litres\\nHRV: 61"; document.querySelector('[data-act=pasteread]').click(); 1`);
   r = await h.ev(`JSON.stringify(pasteFillList(tDay))`); check("Paste stats does not fill out-of-range numbers (recovery -50%, 30 h sleep, 9000 kg)", r === "[]", r);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3));
