@@ -24,7 +24,8 @@ async function run(name, two, on, move, next) {
   await until(() => moved === on.length); await idle();
   if (/^the name/.test(name)) { say('the set is saved in that row and nothing waits', S.get('Log', r)[8] === '12' && await h.ev('!queue.length && !flushing'), S.get('Log', r).slice(0, 10)); errs.push(...h.errs); return h.browser.close(); }
   say('the row moved at that moment', moved === on.length, moved); say('the sets are in the row of their own lift', own() === (two ? '12,11,' : '12,,'), own());
-  if (!two) { await logSet(h, await at(), 1, 11, 2, 40); await idle(); }
+  // the app reads the sheet again after such a move, and the cards change places then: a tap before that answer can land on the other lift
+  if (!two) { await until(async () => await h.ev(`rows.find(x => x.week === 2 && x.day === "D1" && x.name === ${JSON.stringify(lift)}).r`) === t.r0 + t.rows.findIndex(x => x && x[0] === '2' && x[1] === 'D1' && x[2] === lift)); await logSet(h, await at(), 1, 11, 2, 40); await idle(); }
   say('all sets are in the sheet and on the phone', own() === '12,11,' && await phone() === '12,11,', [own(), await phone()]);
   say('no other lift changed', !others().some((v, k) => v !== (late && k === late.k ? late.v : before[k])), others().flatMap((v, k) => v === before[k] ? [] : [before[k], v]).slice(0, 2)); errs.push(...h.errs); await h.browser.close();
 }
