@@ -1,1 +1,0 @@
-The review card says Weekly review when your week does not end on a Sunday.
