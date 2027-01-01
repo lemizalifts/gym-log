@@ -7,8 +7,15 @@ const ROOT = path.resolve(__dirname, '..', '..', '..'), rd = f => fs.readFileSyn
 const app = rd('app.js'), sw = rd('sw.js'), html = rd('index.html');
 // every script the app adds to the page itself (app.js or a lazy file): "name.js?v=" or "vendor/name.js"
 const all = fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'sw.js').map(rd).join('\n');
-const lazy = [...new Set([...all.matchAll(/\.src = "([\w/.-]+\.js)(\?v=)?"/g)].map(m => m[1]))].filter(f => !/^https?:/.test(f));
+const lazy = [...new Set([...all.matchAll(/(?:\.src = |lazyFile\(\w+, )"([\w/.-]+\.js)(\?v=)?"/g)].map(m => m[1]))].filter(f => !/^https?:/.test(f));
 check('app.js loads at least 5 files on first use', lazy.length >= 5, lazy);
+const lazyFile = new Function("document", "CFG", (app.match(/^const lazyFile = [\s\S]*?\n(?=\S)/m) || [""])[0] + "return lazyFile;");
+(async () => { for (const newer of [true, false]) {
+  let el, started = false, answer; const load = {};
+  lazyFile({ createElement: () => el = { remove() {} }, head: { append() {} } }, {})(load, "x.js", () => newer, () => { started = true; }).then(a => { answer = a; });
+  el.onload(); await null;
+  check(newer ? "lazyFile: a newer file does not start, and the next call tries again" : "lazyFile: a file of this version starts", newer ? !started && answer === false && !load.p : started && answer === true, { started, answer });
+} })();
 for (const f of lazy) {
   check(`${f} exists`, fs.existsSync(path.join(ROOT, f)));
   check(`${f} is in the service worker list (works offline)`, sw.includes(`"./${f}"`));
