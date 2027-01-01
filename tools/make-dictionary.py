@@ -10,6 +10,7 @@ ADD = {"Log": {"AT": "Machine variant", "AU": "Set variants (paused, closegrip .
        "Daily": {"BL": "Hunger 1-5", "BM": "Day marks (app)", "BN": "Enjoyment (1-5, app)"},
        "Library": {"AH": "Lower back", "AI": "Neck", "AJ": "Hip flexors", "AK": "Shins", "AL": "Calves - soleus"},
        "Weekly Review": {"BQ": "Sets: Lower back", "BR": "Sets: Neck", "BS": "Sets: Hip flexors", "BT": "Sets: Shins", "BU": "Sets: Calves - soleus"}}
+NOTE = {"Program": ['Cell A3: the app writes "Plan saved" and the time each time it saves a complete plan, or a plan with another exercise. Another phone then knows that its waiting changes were made for an older plan.', ""]}
 EXTRA = [("App settings", 1, [("A", "Setting (app)", "app"), ("B", "Value (JSON)", "app"), ("C", "Changed at", "app"), ("E", "Lowest app layout that may write", "app")]),
          ("Gyms", 1, None), ("Cards", 1, None),
          ("Strength log", 1, [(c, h, "app") for c, h in zip("ABCDEFG", ["Date", "Lift", "Paused", "Max kg", "Felt", "Notes", "Done at"])] + [("H to W", "S1 kg, S1 reps ... S8 kg, S8 reps", "app")])]
@@ -36,7 +37,7 @@ for sh in t["sheets"]:
         i = 0
         for ch in L: i = i * 26 + ord(ch) - 64
         heads[i - 1] = v
-    out += [f"## {name}", "", f"Header row {HEAD[name]}. Data starts on row {HEAD[name] + 1}.", "", "| Column | Header | Kind |", "|---|---|---|"]
+    out += [f"## {name}", "", f"Header row {HEAD[name]}. Data starts on row {HEAD[name] + 1}.", "", *NOTE.get(name, []), "| Column | Header | Kind |", "|---|---|---|"]
     for c in sorted(heads):
         below = [u for (r, cc), u in g.items() if cc == c and hr < r <= hr + 6]
         kind = "app" if col(c) in ADD.get(name, {}) else "formula" if any("formulaValue" in u for u in below) else "input"

@@ -61,12 +61,19 @@ async function emptied() {
   S.tabs.Log.rows[r - S.tabs.Log.r0] = []; const n = S.writes.length; await h.ev(`(x => { Object.assign(x.s[0], { reps: '', rir: '', load: '' }); writeLog(x, 'all'); return 1; })(rows[${i}])`); await wait(3000);
   check('a reset of an emptied row: one write, and nothing waits', S.writes.length - n === 1 && await h.ev('!queue.length && !flushing'), S.writes.length - n); errs.push(...h.errs); await h.browser.close();
 }
+// another device saves a new plan in the last moment before the write: the set goes to Parked changes, and the row of the new lift is empty again
+async function newPlan() {
+  const S = F.make(JSON.parse(JSON.stringify(require('../seed.json')))), t = S.tabs.Log; let r = 0, done = 0, rq = ''; S.onWrite = () => { if (r && sent(rq, r) && !done++) t.rows.forEach((v, i) => { if (i && v && v[2]) { v[2] = 'New ' + v[2]; v[26] = 'New ' + v[26]; } }), S.set('Program', 3, 0, 'Plan saved now'); };
+  const h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, google: (rt, u) => { rq = rt.request().postData() || ''; return S.handler(rt, u); } }); await until(() => S.reads.some(x => x.includes('Log!A5:AV700'))); await wait(1500); await until(() => h.ev('!queue.length && !flushing'));
+  const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'); r = await h.ev(`rows[${i}].r`); const was = S.get('Log', r).slice(3, 20).join(); await logSet(h, i, 0, 12, 2, 40); await until(() => done); await until(() => h.ev('!queue.length && !flushing && !saving.size')); await wait(1500);
+  const v = S.get('Log', r), p = await h.ev('parked().length'); check('a new plan saved in the last moment before the write: no lift of it has the set, and the set is parked', v[2].startsWith('New') && v.slice(3, 20).join() === was && !v[47] && p === 1, [v, p]); errs.push(...h.errs); await h.browser.close();
+}
 const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"Log!H${r}:`), swap = (t, a) => { [t.rows[a], t.rows[a + 1]] = [t.rows[a + 1], t.rows[a]]; };
 (async () => {
   await Promise.all([run('moved after the names were read', false, [names], swap),
     run('two waiting sets, moved after the first was sent', true, [sent], swap)]);
   await Promise.all([run('a blank row inserted above it', false, [names], (t, a) => t.rows.splice(a, 0, [])),
-    run('moved, and moved back when the app looks again', false, [names, (w, r) => /^Log!A5:C700$/.test(w)], swap)]);
+    run('moved, and moved back when the app looks again', false, [names, (w, r) => /^Log!A5:C700,Program!A3$/.test(w)], swap)]);
   await Promise.all([run('moved in the last moment before the write', false, ['write'], swap), run('the same, and the other lift has sets', false, ['write'], swap, true)]);
   await Promise.all([run('two waiting sets, moved just before the first write, the other lift has sets', true, ['write'], swap, true), run('a blank row inserted just before the write', false, ['write'], (t, a) => t.rows.splice(a, 0, []))]);
   // the other phone logs set 3 on the lift that was written over, after the write and before the app gives that lift its sets back
@@ -74,7 +81,7 @@ const names = (w, r) => w === `Log!A${r}:C${r}`, sent = (w, r) => w.includes(`"L
   await Promise.all([run('the other phone changed set 1 of that lift before it is corrected', false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r}`)], (t, a, n) => { n ? put(t.rows[a], OTHER.first) : swap(t, a); }, 'first'),
     ...['same', 'second'].map(o => run(`the other lift is empty, the other phone logs a set there before it is corrected (${o})`, false, ['write', (w, r) => w.startsWith(`Log!A${r}:C${r}`)], (t, a, n) => { n ? put(t.rows[a], OTHER[o]) : swap(t, a); }, o)),
     run('moved just before the write and back just after it', false, ['write', sent], swap, true), run('moved before the write, back, and moved again before the next one', false, ['write', sent, 'write'], swap, true)]);
-  await Promise.all([after('moved just after the write, the other lift has the same set from another phone', { 7: '30', 8: '12', 9: '2', 29: '30', 47: '2026-12-21T09:00' }), after('moved just after the write, a load and a note typed on the other lift', { 7: '77', 19: 'PC note' }), after('Google does not send the values back: the set is saved as before', {}, true), after('Google sends no names back: one more write, then as before', {}, 'names'), emptied()]);
+  await Promise.all([after('moved just after the write, the other lift has the same set from another phone', { 7: '30', 8: '12', 9: '2', 29: '30', 47: '2026-12-21T09:00' }), after('moved just after the write, a load and a note typed on the other lift', { 7: '77', 19: 'PC note' }), after('Google does not send the values back: the set is saved as before', {}, true), after('Google sends no names back: one more write, then as before', {}, 'names'), emptied(), newPlan()]);
   await Promise.all([run('the names of the row emptied, the lift is nowhere', false, [names], (t, a) => t.rows[a].splice(0, 3, '', '', '')),
     run('the name of the lift emptied', false, [names], (t, a) => { t.rows[a][2] = ''; })]);
   await Promise.all([both('sets of two lifts wait, the other phone logged on the first', [[0, 0, 12], [1, 0, 9]], [0, 7], ['12,7', '9']), both('sets of two lifts wait, the other phone logged on the second', [[0, 0, 12], [1, 0, 9]], [1, 6], ['12', '6,9']),

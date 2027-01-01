@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.395.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, lastBn, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf, saving, setOnly } = G_;
+const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, planNew, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, lastBn, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf, saving, setOnly } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -292,8 +292,8 @@ async function savePlan0() {
         for (const S of G_.ped.sessions) if (swHas(cw, S.code)) { const i = own.indexOf(S.code[1]), j = a.indexOf(S.code[1]); a[j] = a[i]; a[i] = S.code[1]; }   // so do this week's sessions with logged sets: the two days swap
         settings[wkKey(cw)] = isoDay(G_.start) + "|" + a.join(""); }
       saveSettings(); }
-    for (const S of order) for (const x of S.ex) { const v = G_.D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
-      if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
+    let lifts = 0; for (const S of order) for (const x of S.ex) { const v = G_.D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
+      if (x.was) { if (!lifts++) data.push(planNew()); const from = stripTags(v[3]), to = stripTags(x.name);
         v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
         for (const y of G_.rows) if (y.day === S.code && y.orig === from && y.week >= cw && !loggedSets(y)) { const L = G_.D.log[y.r - 5]; if (L) { L[2] = x.name; L[26] = to; } data.push({ range: `Log!C${y.r}`, values: [[textSafe(x.name)]] }, { range: `Log!AA${y.r}`, values: [[textSafe(to)]] }); } } }
   } else {
@@ -315,7 +315,7 @@ async function savePlan0() {
     const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
     while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
     wkReset(); saveSettings();   // the sessions get new numbers, so the old day changes do not fit
-    data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
+    data.push(planNew(), { range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
     G_.D.prog = prog.map(v => v.slice(0, 17));
   }
   G_.cdCache = null; ls.set("gl.cache", G_.D); G_.ped.locked ? draftMove(digest) : digest();
@@ -354,10 +354,11 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (G_.queue.length && (!(await flush()) || G_.queue.length)) throw { code: "plan", msg: `${G_.queue.length} change${G_.queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
   const fml = await libFml();
-  if (!opt.last) {   // a set logged since this copy was read, on another phone or here: its row would get another lift. There is no wait from here to the write
+  const free = async () => {   // a set logged since this copy was read, on another phone or here: its row would get another lift. There is no wait from here to the write
     const [live] = await getRanges(["Log!A5:R700"], 20000);
     if ((live || []).some(v => num(v[0]) > 0 && [8, 10, 12, 14, 16].some(c => String(v[c] ?? "") !== "")) || impLogged()) { refresh(true); throw { code: "plan", stay: 1, msg: "This block already has a logged set, so nothing was changed. Finish this block first; a new plan starts a new block." }; }
-    if (saving.size || G_.queue.some(q => !setOnly(q))) throw { code: "plan", msg: "A change from this phone is still saving to your sheet, so nothing was changed. Try again." }; }
+    if (saving.size || G_.queue.some(q => !setOnly(q))) throw { code: "plan", msg: "A change from this phone is still saving to your sheet, so nothing was changed. Try again." }; };
+  if (!opt.last) await free();
   const back = opt.as && opt.as();   // no await until back(): a set saved in between would belong to the new block
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset(undefined, !opt.force);   // a new block keeps them for its archive (rvMiss in opt.done)
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
@@ -401,9 +402,10 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   const safe = rows => rows.map(r => r.map(textSafe));
   try {
   if (opt.last) await opt.last();
-  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
+  const send = mark => api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []), ...mark,
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)]), ...kept] });
+  await send([planNew()]).catch(async e => { if (!/protected/i.test(e?.msg)) throw e; await (opt.last || free)(); return send([]); });   // a sheet that protects this cell still gets the plan, after the same checks
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (G_.D.lib = G_.D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift

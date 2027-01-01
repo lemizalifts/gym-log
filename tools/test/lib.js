@@ -43,6 +43,7 @@ exports.open = async (opt = {}) => {
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
   const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
   if (D && D.s1 === undefined) D.s1 = true;   // this phone copy was read after the Log V:W formula rewrite
+  if (D && D.pl === undefined) D.pl = "";   // and after the app began to read the mark of the saved plan (Program A3); without it the app reads the sheet in full once
   const sheet = opt.sheet ? (opt.sheet === true ? new (require("./monkey-sheet.js").FakeSheet)(D) : opt.sheet) : null;
   page.on("pageerror", e => errs.push(String(e)));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
@@ -70,9 +71,9 @@ exports.open = async (opt = {}) => {
       // the Week 1 start, which a save reads to see that the sheet still holds the same block (oldBlock), and the Log, which a new plan reads to see that no set is logged (writePlan), and the Cardio tab, which a cardio session reads before it is sent (cardioPlace; a session that waits to be deleted is still there)
       const own = opt.token && state.mode !== "offline" && rg.length === 1 && { "Targets!A1:B24": "(D && D.targets || []).slice(0, 24)", "Cardio!A2:K1000": "(D && D.cardio || []).slice(0, 999).map((v, i) => (queue.find(q => q.cdWas && q.data[0].range.startsWith(`Cardio!A${i + 2}:`)) || {}).cdWas || v)", "Log!A5:R700": "(D && D.log || []).map(v => (v || []).slice(0, 18))" }[rg[0]];
       if (own) return page.evaluate(x => window.__ev(`JSON.stringify(${x})`), own).then(m => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":[{"values":${m}}]}` })).catch(() => route.abort());
-      // and the names of the rows a waiting save goes to (rowsCheck: Log A:C, Program D, Library A; logPlace: Log A:AV). The tabs hold what the phone holds, with each waiting save's own row name.
-      if (opt.token && state.mode !== "offline" && rg.length && rg.every(r => /^(Log!A\d+:(C|AV)\d+|Program!D\d+:D\d+|Library!A\d+:A\d+)$/.test(r)))
-        return page.evaluate(ids => window.__ev(`(ids => JSON.stringify(ids.map(id => { const [t, r] = id.split("!"), q = queue.find(x => x.k && x.k[id]), w = ROWKEY[t]; return { values: [q ? q.k[id].split("|") : ((D && D[w[4]] || [])[r - w[0]] || []).slice(w[2], w[3] + 1)] }; })))(${JSON.stringify(ids)})`), rg.map(r => r.replace(/^(\w+)![A-Z]+(\d+):.*$/, "$1!$2"))).then(v => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":${v}}` })).catch(() => route.abort());
+      // and the names of the rows a waiting save goes to (rowsCheck: Log A:C, Program D, Library A; logPlace: Log A:AV), and the mark of the saved plan (Program A3). The tabs hold what the phone holds, with each waiting save's own row name.
+      if (opt.token && state.mode !== "offline" && rg.length && rg.every(r => /^(Log!A\d+:(C|AV)\d+|Program!D\d+:D\d+|Library!A\d+:A\d+|Program!A3)$/.test(r)))
+        return page.evaluate(ids => window.__ev(`(ids => JSON.stringify(ids.map(id => { if (id === "Program!A3") return { values: [[D?.pl || ""]] }; const [t, r] = id.split("!"), q = queue.find(x => x.k && x.k[id]), w = ROWKEY[t]; return { values: [q ? q.k[id].split("|") : ((D && D[w[4]] || [])[r - w[0]] || []).slice(w[2], w[3] + 1)] }; })))(${JSON.stringify(ids)})`), rg.map(r => r.replace(/^(\w+)![A-Z]+(\d+):.*$/, "$1!$2"))).then(v => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":${v}}` })).catch(() => route.abort());
       return route.abort();
     }
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);

@@ -214,7 +214,7 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     const q7 = await h.page.evaluate(() => window.__q), no7 = (S.get("Log!H5:J5")[0] || []).join(",");
     check("R7 'Send again' of a change from another block asks, and No leaves the old block's set", q7.length === 1 && /Week 1/.test(q7[0]) && no7 === "50,9,1" && (await h.ev("parkedHere().length")) === 1, [q7, no7]);
     await h.page.evaluate(() => { window.__yes = true; }); await tap(h, "[data-act=parksend]"); await wait(h, 2500);
-    check("R7 with Yes the change goes to the queue; its exercise is not on that row, so it waits there and the old set stays", (S.get("Log!H5:J5")[0] || []).join(",") === "50,9,1" && (await h.ev("parkedHere().length")) === 0 && (await h.ev("queue.length")) === 1 && /no longer on row 5/.test(await banner(h)), [S.get("Log!H5:J5"), await h.ev("queue.length"), await banner(h)]);
+    check("R7 with Yes its exercise is not in the plan of that sheet, so it is parked again and the old set stays", (S.get("Log!H5:J5")[0] || []).join(",") === "50,9,1" && (await h.ev("parkedHere().length")) === 1 && (await h.ev("queue.length")) === 0 && /made for your old plan/.test(await banner(h)), [S.get("Log!H5:J5"), await h.ev("queue.length"), await banner(h)]);
     check("R3 no page errors", !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close(); }
 
@@ -232,12 +232,12 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     check("R8 with no signal it asks too, and says that it cannot check", said.length === 2 && /cannot check now/.test(said[1]) && (await h.ev("parkedHere().length")) === 1, said[1]);
     S.fail = null; yes = true; await tap(h, "[data-act=parksend]"); await wait(h, 2500);
     check("R8 Yes sends the change", said.length === 3 && row() === "40,5,1" && (await h.ev("parkedHere().length")) === 0, [said.length, row()]);
-    // the exercise moved to another row, its old row is empty: the check of the old cells proves nothing, so it asks
+    // the exercise moved to another row, its old row is empty: the check of the old cells proves nothing, so it goes only to empty cells
     yes = false; await h.ev(`parkAdd(parkOf([{ data: [{ range: "Log!H5:R5", values: [${JSON.stringify(old)}] }], k: { "Log!5": keyJoin(D.log[0].slice(0, 3)) } }], settings.sheetId, "refused"))`);
     { const A = S.get("Log!A5:F5")[0], B = S.get("Log!A9:F9")[0], none = Array(11).fill("");
       S.write([{ range: "Log!A5:F5", values: [B] }, { range: "Log!A9:F9", values: [A] }, { range: "Log!H5:R5", values: [none] }, { range: "Log!H9:R9", values: [["45", "10", "2", "11", "2", "12", "2", "", "", "", ""]] }]); }
     await h.ev("refresh(true)"); await wait(h, 2500); await tap(h, "[data-act=parksend]"); await wait(h, 1500);
-    check("R9 'Send again' asks when the exercise is on another row now, and No keeps its newer sets", said.length === 4 && /cannot check now/.test(said[3]) && (S.get("Log!H9:R9")[0] || []).map(String).join(",").replace(/,+$/, "") === "45,10,2,11,2,12,2" && (await h.ev("parkedHere().length")) === 1, [said.slice(3), S.get("Log!H9:R9")]);
+    check("R9 'Send again' when the exercise is on another row now: its newer sets stay, the change stays parked, and the app says it", said.length === 3 && /Nothing was replaced/.test(await banner(h)) && (S.get("Log!H9:R9")[0] || []).map(String).join(",").replace(/,+$/, "") === "45,10,2,11,2,12,2" && (await h.ev("parkedHere().length")) === 1, [said.slice(3), S.get("Log!H9:R9")]);
     await h.browser.close(); }
 
   { const { h, S } = await openU(1);   // R5: the app opens on an unchanged sheet (no settings read): the steps still run
