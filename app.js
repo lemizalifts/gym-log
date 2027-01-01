@@ -463,20 +463,26 @@ async function machPlace(q) {
 const parked = () => { const p = ls.get("gl.parked", []); return Array.isArray(p) ? p.filter(it => it && typeof it === "object" && Array.isArray(it.data)) : []; };   // a damaged stored value never stops a page
 
 const parkCells = it => (it && it.data || []).map(d => d && d.range).filter(Boolean).join(", ");
-const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { pl: qs[0].pl, aa: Object.assign({}, ...qs.map(q => q.aa)), k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
+const parkOf = (qs, sid, why) => ({ id: qid(), data: qs.flatMap(q => q.data), t: qs[0].t || Date.now(), sid, st: start ? isoOf(start) : "", why: String(why || "").slice(0, 200), q: { pl: qs[0].pl, aa: Object.assign({}, ...qs.map(q => q.aa)), k: Object.assign({}, ...qs.map(q => q.k)), kn: Object.assign({}, ...qs.map(q => q.kn)), was: qs[0].was, full: qs[0].full, cdWas: qs[0].cdWas, ...(qs.some(q => q.cp) ? { cp: 1 } : {}), rm: qs[0].rm } });   // q: the row names of the change, so that it finds its rows again when it is sent later (see rowsCheck)
 function parkAdd(it) { const p = parked().filter(x => x.id !== it.id).concat(it); ls.set("gl.parked", p); return parked().length === p.length; }
 
 /* Up to 1.293.0 a cardio session's header write was one cell wider than its range (G1:J1), so Google refused it and everything
-   behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
-   have a session on that row, so this one goes to the first free row. */
+   behind it waited. A write that such a version kept gets the right range here.
+   A session can wait while another phone or window writes to the tab, so each one looks for its place just before it is sent. */
 async function cardioPlace(q) {
-  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
-  const w = q.cdOld && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
+  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
+  const w = (q.cdWas || (q.data || []).some(w => w?.range === "Cardio!G1:K1")) && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
   const r = +/\d+/.exec(w.range)[0], rows = (await readPast((await getRanges(["Cardio!A2:K1000"], 20000))[0], "Cardio", "K", 1000)) || [];
-  const key = v => (v || []).slice(0, 4).map(c => String(c ?? "").trim()).join("|"), has = rows[r - 2];
-  if ((has || []).some(c => String(c ?? "").trim()) && key(has) !== key(w.values[0])) {   // the same session = its answer was lost
-    const by = rows.length + 2 - r; rowsMoved = true;   // the rows from r on in this phone's list are its own waiting ones, so they all move together
-    for (const l of queue.slice(queue.indexOf(q))) l.data.forEach(d => { const g = /^Cardio!A(\d+):([A-Z]+)\d+$/.exec(d?.range || ""); if (g && +g[1] >= r) d.range = `Cardio!A${+g[1] + by}:${g[2]}${+g[1] + by}`; }); }
+  if (queue[0] !== q) return;   // another window sent it during the read
+  // the sheet can show a date, a number or a time in another form than it was written
+  const key = v => JSON.stringify([+parseDay(v[0]) || v[0], v[1], num(v[2]) ?? v[2], v[3], cardioTime(v)]), own = key(q.cdWas || w.values[0]), has = rows[r - 2] || [], full = has.some(c => String(c ?? "").trim());
+  // tried: it was sent before and its answer can be lost. A delete whose row is empty then is done, so it never takes a session that is alike
+  const at = q.cdWas && q.tried && !full ? -1 : key(has) === own ? r - 2 : rows.findIndex((v, i) => (q.cdWas || q.tried || i >= r - 2) && key(v) === own); q.tried = 1;
+  if (at !== r - 2 && (at >= 0 || full || q.cdWas)) rowsMoved = true;
+  if (at >= 0) w.range = w.range.replace(/\d+/g, at + 2);
+  else if (q.cdWas) { queue.shift(); qSent([q.id]); }
+  else if (full) { const by = rows.length + 2 - r;   // the rows from r on in this phone's list are its own waiting ones, so they all move together
+    for (const l of queue) l.data.forEach(d => { const g = /^Cardio!A(\d+):([A-Z]+)\d+$/.exec(d?.range || ""); if (g && +g[1] >= r) d.range = `Cardio!A${+g[1] + by}:${g[2]}${+g[1] + by}`; }); }
   qKeep();
 }
 /* A set can wait on this phone for hours (no signal, the app stopped). Its write holds the whole row, so a set that another
@@ -2195,12 +2201,16 @@ const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0
 // one value as the Daily field wants it, or null; a number outside the box's range is left out (recovery -50%, 30 h of sleep)
 function pasteVal(col, raw) { const v = pasteVal0(col, raw), t = pasteType(col); if (v == null || t === "time") return v;
   const l = DAY_RANGE[col] || (t === "hours" ? [0, 24] : null); return l && !(+v >= l[0] && +v <= l[1]) ? null : v; }
+// a body weight that is only a weight: "176 pounds", "12 st 8 lb (Mon)", "84.2". Every other text is read as before
+const BW_RX = /^(\d+(?:[.,]\d+)?)(?:\s*(?:(kg|kilo|lb|pound)[a-z]*|st(?:ones?)?(?:[\s,]*(?:and )?((?:\d|1[0-3])(?:[.,]\d+)?)\s*(?:lbs?|pounds?)?)?)(?:\s*\(.*\))?)?$/i;
 function pasteVal0(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
   if (t === "time") { const m = tMin(s.slice(Math.max(0, s.search(/\d{1,2}(?:[:.]\d{2}|\s*[ap]\.?\s?m)(?!\d)/i))).replace(/^(\d{1,2})[.](\d{2})/, "$1:$2").replace(/^(\d{1,2})\s*([ap]\.?\s?m)/i, "$1:00 $2").replace(/([ap])\.?\s?m\.?/i, "$1m")); return m == null ? null : hhmmOf(m); }   // T59: 10:45 p.m., 10.45pm, 10 pm
-  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
+  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(?:and\s*)?(\d+)\s*m(?:in(?:s|utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
   if (t === "hours") { if (hm) return String(Math.round((+hm[1] + (+hm[2] || 0) / 60) * 100) / 100); const n = num(s); return n == null ? null : String(/min/i.test(s) ? Math.round(n / 60 * 100) / 100 : n); }
   if (col === "AQ" && hm) return String(+hm[1] * 60 + (+hm[2] || 0));
+  const bw = col === "I" && BW_RX.exec(s);
+  if (bw) return String(bwFromIn(bw[2] ? bw[1] + (/^k/i.test(bw[2]) ? "kg" : "lb") : bw[1] + (/st/i.test(s) ? " st" + (bw[3] ? ` ${bw[3]} lb` : "") : "")));
   let n = num(s.replace(/,(?=\d{3}\b)/g, "")); if (n == null) return null;
   if (col === "I" && /\blb/i.test(s)) n = Math.round(n * 0.45359237 * 10) / 10;
   if (col === "P" && /\bml\b/i.test(s)) n = Math.round(n / 10) / 100;
@@ -2216,6 +2226,7 @@ function pasteParse(text) {
     if (cells && cells.length >= 2) { label = cells[0]; raw = cells.slice(1).join(" "); }
     else { const m = l.match(/^([^:]*[a-z][^:]*?)\s*:\s+(.+)$/i) || l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
     label = label.replace(/[*_`]/g, "").trim(); raw = raw.replace(/[*_`]/g, "").trim();
+    if (/weight/i.test(label) && /^\d+(?:[.,]\d+)?$/.test(raw)) { const u = [["kg", /\b(kg|kilo)/i], ["lb", /\b(lb|pound)/i], ["st", /\bst\b|stone/i]].filter(q => q[1].test(label)); if (u.length) raw += " " + (u.length > 1 || /weight.*\d/i.test(label) ? "kg" : u[0][0]); }   // "Weight (lb): 185". Not clear ("lb/kg", "goal 170 lb"): kg, as before
     if (!/\d/.test(raw) || /^(stat|metric|field|name)$/i.test(label)) continue;
     out.push({ label, raw, col: "" });
   }
@@ -7772,7 +7783,7 @@ let pick = null;
 function openPicker(mode, x) {
   pick = { mode, x, q: "", custom: null };
   let el = $("picker"); if (!el) { el = document.createElement("div"); el.id = "picker"; el.className = "sheet"; document.body.append(el); }
-  drawPicker(); requestAnimationFrame(() => el.classList.add("on"));
+  drawPicker(); requestAnimationFrame(() => pick && el.classList.add("on"));
 }
 function closePicker() { const el = $("picker"); if (el) el.classList.remove("on"); pick = null; }
 function drawPicker() {
@@ -7969,7 +7980,7 @@ document.addEventListener("change", async ev => {
     el.value = settings.sheetId || ""; meMsg(el, "Paste the link of your Google Sheet, or the long code after /d/ in that link."); return; }
     meMsg(el, ""); el.value = v; if (v === settings.sheetId) return;
     if (waitN()) { await flush().catch(() => false); await strSend(); }   // changes for the old sheet go to the old sheet, never into the new one
-    if (waitN()) { if (!confirm(`${waitN()} change${waitN() === 1 ? " is" : "s are"} not in your old sheet yet. Delete ${waitN() === 1 ? "it" : "them"} and use the new sheet?`)) { el.value = settings.sheetId || ""; return; } queue.length = 0; ls.set("gl.queue", queue); strPut(strAll().filter(p => p && p.sid !== cvSid())); }
+    if (waitN()) { if (!confirm(`${waitN()} change${waitN() === 1 ? " is" : "s are"} not in your old sheet yet. Delete ${waitN() === 1 ? "it" : "them"} and use the new sheet?`)) { el.value = settings.sheetId || ""; return; } qClear(); strPut(strAll().filter(p => p && p.sid !== cvSid())); }
     settings.sheetId = v; Object.assign($("banner"), { blk: "", innerHTML: "" }).dataset.kind = ""; saveSettings(); refresh(true); return; }   // a message about the old sheet goes
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim();
     if (el.dataset.set === "dob") ageGate();
@@ -10919,7 +10930,7 @@ const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
 const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, dateSay, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ can, CV, dateSay, get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, unitOf, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
     records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
