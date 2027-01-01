@@ -6099,7 +6099,7 @@ function badges() {
   add("Milestones", [...(owl ? [["Night owl", true, 1, 0, "Earned before 23 Dec 2026. The app no longer gives badges for late sessions: hard sessions are best finished 2 hours or more before bed."]] : []), ["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
     ...[[5, 0], [10, 1], [20, 2], [40, 3], [75, 4], [100, 5]].map(([n, r]) => [n === 20 ? "Deep end" : "Deep end " + n, lenSets >= n, r, ...of(lenSets, n, "Lengthened finishers (partials or stretch holds)")]),
     ...[[5, 0], [10, 1], [25, 2], [50, 3], [100, 4], [200, 5]].map(([n, r]) => [n === 10 ? "Tag team" : "Tag team " + n, ssN >= n, r, ...of(ssN, n, "Supersets done")]),
-    ...[[60, 0], [100, 1], [150, 2], [200, 3], [250, 4], [300, 5]].map(([n, r]) => ["First " + n + " kg lift", topKg >= n, r, ...of(Math.round(topKg), n, "Heaviest set, kg")])]);
+    ...(u18() || calmMode() ? [] : [[60, 0], [100, 1], [150, 2], [200, 3], [250, 4], [300, 5]]).map(([n, r]) => ["First " + n + " kg lift", topKg >= n, r, ...of(Math.round(topKg), n, "Heaviest set, kg")])]);
   const rb = ratio("bench"), rs = ratio("squat"), rd = ratio("deadlift");
   // best reps in one set of a bodyweight move (assisted, banded, machine, knee and incline versions do not count)
   const repMax = re => Math.max(0, ...ever.filter(x => re.test(x.plain) && !/assist|band|machine|seated|bench dip|knee|incline|kneel/i.test(x.plain)).flatMap(x => x.s.map(z => +z.reps || 0)));
