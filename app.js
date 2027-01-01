@@ -414,9 +414,9 @@ function nameFixed(was) {
     if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.pc = { ...q.pc, [id]: [q.pc?.[id]?.[0] ?? key, keyJoin(b)] }; q.k[id] = keyJoin(b); fixed = true; } }
   if (fixed) qKeep();
 }
-const rowHas = async (q, id) => {   // the row has each value of this change
-  const [tab, r] = id.split("!"), ws = q.data.filter(w => new RegExp(`^${tab}![A-Z]+${r}(:|$)`).test(w.range)), got = await getRanges(ws.map(w => w.range), 20000);
-  return ws.every((w, i) => w.values[0].every((v, k) => String(v ?? "").replace(/^'/, "") === "" || String(got[i]?.[0]?.[k] ?? "") !== "")); };
+const rowHas = async (q, id) => {   // the row holds the values of this change already
+  const [tab, r] = id.split("!"), ws = q.data.filter(w => new RegExp(`^${tab}![A-Z]+${r}(:|$)`).test(w.range)), got = await getRanges(ws.map(w => w.range), 20000), t = v => String(v ?? "").replace(/^'/, "").replace(",", ".");
+  return ws.some(w => w.values[0].some(t)) && ws.every((w, i) => w.values[0].every((v, k) => t(v) === t(got[i]?.[0]?.[k]))); };
 async function rowsCheck() {
   const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -435,7 +435,7 @@ async function rowsCheck() {
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = [], pc = b.q.pc?.[b.id];
     if (pc?.[1] === b.key) {   // a full read took the new name. The old lift can be back in the sheet, or there is a new plan: then the change is for the old one, if it did not reach the sheet already (a lost answer)
-      if ((b.q.pl != null && ![null, b.q.pl].includes(pl) || inWeek(all[tab], pc[0])) && !await rowHas(b.q, b.id)) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
+      if ((b.q.pl != null && ![null, b.q.pl].includes(pl) || inWeek(all[tab], pc[0])) && !(now[b.id] === b.key && await rowHas(b.q, b.id))) { b.q.k[b.id] = b.key = pc[0]; delete b.q.pc[b.id]; } else if (now[b.id] === b.key) continue; }
     all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
