@@ -85,13 +85,14 @@ function orderOf(app) {
     return Object.assign(P, { n, less, loss: y => loss(n == null ? 0 : (y === x ? n : then(y)) || 0) });
   }
   /* Kyle, 31 Dec: a lower target is for that place only. Whole reps and load steps round it down, so a lifter who meets each target would go down a step each round. So today asks no less than the best session
-     in the same or a later place, with the same rep range, when another place came after it and no session after it was worse: 1.5 reps, place taken into account, or in the same or an earlier place any set 1 below it. */
+     in the same or a later place, with the same rep range, when another place came after it and no session after it was worse: 1.5 reps, place taken into account (light
+     dumbbells: one load step lighter in a later place, with the top reps of the range, is not worse when the old load gave too few reps there), or in the same or an earlier place any set 1 below it. */
   function again(x, P, ew) {
     const newer = [], rg = y => A.range(y.reps).join(), work = v => v.e * (30 + v.r + v.rir); let best = null;
     for (const y of A.sessionsOf(x).filter(y => !A.isDlRow(y)).slice(0, 8)) {
       const f = first(y), n = then(y); if (!f || n == null || away(y)) break;
-      const r = Math.floor(A.repsOf(y.s[0])), q = { y, n, w: f.w, e: ew(f.w), r, rir: f.r - A.repsOf(y.s[0]), rg: rg(y), f: 1 - P.loss(y) };
-      if (n >= P.n && q.rg === rg(x) && newer.some(v => v.n !== n) && newer.every(v => v.e >= q.e && v.r >= r || !(v.n <= n && v.rg === q.rg) && work(v) / v.f >= work(q) / q.f * (1 - 1.5 / (30 + f.r))) && !(best && work(best) >= work(q))) best = q;
+      const r = A.repsOf(y.s[0]), q = { y, n, w: f.w, e: ew(f.w), r, rir: f.r - r, rg: rg(y), step: A.stepFor(x, f.w), top: !flagged(y) && r >= A.range(y.reps)[1], low: 30 + A.range(y.reps)[0] + f.r - r, f: 1 - P.loss(y) };
+      if (n >= P.n && q.rg === rg(x) && newer.some(v => v.n !== n) && newer.every(v => v.e >= q.e && v.r >= r || !(v.n <= n && v.rg === q.rg) && (work(v) / v.f >= work(q) / q.f * (1 - 1.5 / (30 + f.r)) || v.top && v.e >= q.e - q.step && work(q) * v.f / q.f < q.e * v.low)) && !(best && work(best) >= work(q))) best = q;
       newer.push(q);
     }
     return best;
@@ -140,7 +141,7 @@ function orderOf(app) {
     if (kept[0] !== ss[0]) x._late = kept[0]; return kept;
   }
   function say(x, co) {   // the reason names the session that was used
-    if (co.same) { co.why = `Hold · no less than on ${A.sessDate(co.same)}, when this exercise came as late or later`; return; }
+    if (co.same) { co.why = `Hold · no less than on ${A.sessDate(co.same)}, no session after it was clearly worse`; return; }
     if (!x._late || !co.why) return;
     const d = A.sessDate(x._late), y = co.why.replace(/(?<!Pain )last time/, d); co.why = y + (y === co.why ? " · from " + d : "") + " · last time you did other sets for this muscle first";
   }
