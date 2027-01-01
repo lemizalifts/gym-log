@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (plApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_PLAN_V = "1.401.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PLAN_V = "1.401.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
 const { bwNow, tgt, pbLen, planDl, minReps, draftMove, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, planNew, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, blkRuns, blkDone, lastBn, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf, ISSUES, freshRows, gymBy, libCredOf, migCred, noFail, planIsTemplate, vrows, saveMach, sessionsOf, saving, setOnly } = G_;
@@ -31,8 +31,8 @@ const exForm = n => machRowHTML(n) + libEdBtn(n) + variantsOf(n).map(v => machRo
 /* US34 (Kyle 24 Dec): Plan > Exercises on the phone: the groups in a column at the left, one group's lifts at the right. "Mine" = the lifts
    in the plan or the log. A search looks through every group. The PC keeps its card. */
 let exGrp = "", exL = null;
-const exLine = n => { const inPlan = !!G_.prog[n], load = exL.last.get(n), mine = exL.used.has(n);
-  return `<details class="mrow mlite${mine ? " mine" : ""}" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(mine ? [load != null ? fmtL(n, load) : "", inPlan ? "in your plan" : "in your log"].filter(Boolean).join(" · ") : exL.cred(n))}</span></summary></details>`; };
+const exLine = n => { const inPlan = !!G_.prog[n], y = exL.last.get(n), mine = exL.used.has(n);
+  return `<details class="mrow mlite${mine ? " mine" : ""}" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(mine ? [y ? fmtL(mk(y), num(y.load)) : "", inPlan ? "in your plan" : "in your log"].filter(Boolean).join(" · ") : exL.cred(n))}</span></summary></details>`; };
 function exListHTML(q) {
   const { groups } = exL;
   if (!q) return groups.get(exGrp).map(exLine).join("");
@@ -40,7 +40,7 @@ function exListHTML(q) {
 }
 function exPhone(names, used, cred, grpOf, q) {
   const groups = new Map(), last = new Map(), mine = names.filter(n => used.has(n));
-  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) last.set(y.plain, num(y.load));
+  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) last.set(y.plain, y);
   if (mine.length) groups.set("Mine", mine);
   for (const n of names) { const g = grpOf(n); groups.has(g) || groups.set(g, []); groups.get(g).push(n); }
   const keys = [...groups.keys()].sort((a, b) => (b === "Mine") - (a === "Mine") || (a === "Other") - (b === "Other") || a.localeCompare(b));

@@ -69,13 +69,15 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
 
   /* RW97 */
   h = await open({ now: "2026-12-21T12:00:00", hash: "#today", settings: { gyms: [{ id: "ga", name: "Far Gym", pts: [{ lat: 51.53, lon: -0.1 }], has: {}, swaps: {} }, { id: "gb", name: "Near Gym", pts: [{ lat: 51.5011, lon: -0.1 }], has: {}, swaps: {} }, { id: "gc", name: "Mid Gym", pts: [{ lat: 51.51, lon: -0.1 }], has: {}, swaps: {} }], gymMain: "ga" } });
+  // the animation of each row is kept when it starts: a slow machine looks after the first row's 260 ms, when that animation is gone
+  await h.page.evaluate(() => { const real = Element.prototype.animate; window.rowDelays = []; Element.prototype.animate = function (k, t) { const r = real.call(this, k, t); if (this.matches("#onboard .mo-gyl .obopt")) window.rowDelays.push(r); return r; }; });
   // the test origin is not https, so the phone's location is stubbed: it answers after 400 ms
   await h.page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 51.5, longitude: -0.1 } }), 400); });
   await h.ob('obApi.showOnboarding(); ob.name = "Kyle"; ob.step = OB.indexOf("gym"); obShow(); 1'); await h.page.waitForTimeout(800);
   const sk = await h.page.evaluate(() => { document.querySelector('#onboard [data-ob="gymfind"]').click(); return document.querySelectorAll("#onboard .mo-gyl .mo-gyls").length; });
   check("RW97 grey placeholder rows show while the phone looks", sk === 3, sk);
   await h.page.waitForTimeout(550);
-  const an = await h.page.evaluate(() => [...document.querySelectorAll("#onboard .mo-gyl .obopt")].map(r => r.getAnimations().map(a => a.effect.getTiming().delay)[0]));
+  const an = await h.page.evaluate(() => window.rowDelays.filter(a => a.playState !== "idle" && a.effect.target.isConnected && a.effect.getTiming().duration >= 200).map(a => a.effect.getTiming().delay));
   await h.page.waitForTimeout(900);
   const gl = await h.page.evaluate(() => ({ n: [...document.querySelectorAll("#onboard .mo-gyl .obopt span")].map(s => s.firstChild.textContent), on: (document.querySelector("#onboard .mo-gyl .obopt.on span") || {}).firstChild?.textContent, v: document.getElementById("obGym").value, sk: document.querySelectorAll(".mo-gyls").length }));
   check("RW97 the gyms fill in nearest first and the nearest is picked", gl.n.join() === "Near Gym,Mid Gym,Far Gym" && gl.on === "Near Gym" && gl.v === "Near Gym" && !gl.sk, gl);
