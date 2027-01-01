@@ -1,4 +1,5 @@
 [
+  ["1.396.0", "2027-01-01", "Strength score: 48 exercises, such as the leg press with feet low, incline DB curl and hip extension machine, no longer use the table of another lift."],
   ["1.395.5", "2027-01-01", "A cardio session is now kept when you open another page while it saves."],
   ["1.395.4", "2027-01-01", "fix: a bike session that Hybrid plans when you feel hurt is now saved as a bike session, not as a run."],
   ["1.395.3", "2027-01-01", "A GPX file older than one year keeps its own date."],
