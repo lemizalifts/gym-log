@@ -146,7 +146,9 @@ function pnClick(ev) { const b = ev.target.closest("[data-act=pnshort]"), el = b
 }
 /* SG6 (Kyle 20 Dec): notes about wearable features show only to people who picked a wearable (Me › Wearable) */
 const WEAR_NOTE = /Paste stats|Whoop|\bHRV\b|\bstrain\b/i;
-const patchList = () => can("wearable") ? G_.PATCH_NOTES : G_.PATCH_NOTES.filter(n => !WEAR_NOTE.test(n[2]));
+// #726: under 18, or with Hide weight and calories on, no note on weight, food or alcohol
+const CALM_NOTE = /calorie|kcal|weigh-in|weigh yourself|weigh(ed|ing) in|body ?weight|weight target|weight chart|weight and tape|\bBMI\b|caffeine|creatine|alcohol|\bfat\b|\bfood\b|height and weight|weight class|body measure|body photo|\btape\b/i;
+const patchList = () => G_.PATCH_NOTES.filter(n => !(!can("wearable") && WEAR_NOTE.test(n[2])) && !((u18() || calmMode()) && CALM_NOTE.test(n[2])));
 const patchSum = () => can("wearable") ? PATCH_SUM : PATCH_SUM.map(t => WEAR_NOTE.test(t) ? t.replace(/,? and Paste stats[^.]*\./, ".").replace(/, your day/, " and your day") : t).filter(t => !WEAR_NOTE.test(t));
 const patchNew = () => patchList().filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
