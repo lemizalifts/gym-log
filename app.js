@@ -403,6 +403,15 @@ const setOnly = q => q.data.every(w => /^'App settings'!/.test(w?.range));   // 
 let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and when it was read
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
+// One lift got a corrected name on the PC while a change waits. A full read brings that name to this phone, and then rowsCheck cannot tell it from another lift.
+// So the change gets the new name here, but only when that name is the one difference in the plan's rows: after a moved or deleted row, or with another plan, it waits. was = the copy before this read
+function nameFixed(was) {
+  const of = d => (d.log || []).map(v => [0, 1, 2].map(c => String(v?.[c] ?? "").trim())), old = of(was), now = of(D), lift = v => stripTags(v[2]); let fixed = false;
+  if (D.pl == null || D.pl !== was.pl) return;
+  for (const q of queue) for (const [id, key] of Object.entries(q.k || {})) { const i = /^Log!/.test(id) ? id.slice(4) - 5 : -1, a = old[i], b = now[i]; if (!a || !b || i >= ADD0 - 5 || keyJoin(a) !== key || !b[2] || now.some(v => keyJoin(v) === key) || old.some(v => lift(v) === lift(b))) continue;
+    if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.k[id] = keyJoin(b); fixed = true; } }
+  if (fixed) qKeep();
+}
 async function rowsCheck() {
   const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
@@ -1298,7 +1307,7 @@ async function loadAll(maySkip) {
   const was = D && D.sid === cvSid() ? D : {}; if (CV() && cvOwn()) { trDraftTake(); cvKeep = D; }
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl), ...(from !== sid ? { cv: 1 } : {}) }; planOff = false;
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
-  queueOnto(D, sent); tapeRepair();
+  queueOnto(D, sent); if (!CV()) nameFixed(was); tapeRepair();
   if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);

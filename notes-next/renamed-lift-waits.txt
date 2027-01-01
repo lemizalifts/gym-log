@@ -1,0 +1,1 @@
+A set that waits on your phone is saved when you corrected the name of its exercise in Google Sheets in the meantime.
