@@ -228,6 +228,8 @@ main:has(.deck){padding-left:0;padding-right:0}
 /* onboarding */
 .onboard{position:fixed;inset:0;z-index:30;background:var(--bg);opacity:0;transition:opacity .3s;pointer-events:none;overflow-y:auto}
 .onboard.on{opacity:1;pointer-events:auto}
+/* the app behind the setup: no Tab stop and no screen reader there. Parts that the app draws later too; what lies above the setup stays */
+body:has(>.onboard.on)>:is(#app,#tabs,#timer,#side,#dtop){visibility:hidden;transition:visibility 0s .3s}
 .obwrap{min-height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom))}
 .obpage{flex:1;animation:vin .25s ease-out}
 .obpage h1{font-size:40px;margin:10px 0 6px}
