@@ -7345,9 +7345,14 @@ async function setPlain(x, plain, note) {
 }
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
    Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
+// #450: the loads of the done sets as the new lift reads them, when they are pin or level numbers and the new lift counts a weight. The swap question names them
+function pinLoads(x, name) {
+  const off = n => ["pin", "num"].includes(unitOf(n)), to = mk({ plain: name, vr: variantsOf(name).some(m => m.name === x.vr) ? x.vr : "" });
+  return off(mk(x)) && !off(to) ? [...new Set(setLoads(x).filter(v => num(v) != null).map(v => fmtL(to, num(v))))].join(", ") : "";
+}
 async function swapTo(x, name, cred, how) {
   if (keepWait) return 1;
-  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), still: ((at, n, rest) => r => { const y = at(r); return !!y && loggedSets(y) === n && y.sets > n === rest; })(sameLift(x), loggedSets(x), x.sets > loggedSets(x)), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
+  if (!how && loggedSets(x) && window.GN_SWAPASK?.({ open: () => { if (week !== x.week || day !== x.day) { week = x.week; day = x.day; sdOpen.add(sessKey()); render(); } goEx(slideIx(dayRows(week, day), x), false); }, i: rows.indexOf(x), n: loggedSets(x), still: ((at, n, rest, was) => r => { const y = at(r); return !!y && loggedSets(y) === n && y.sets > n === rest && pinLoads(y, name) === was; })(sameLift(x), loggedSets(x), x.sets > loggedSets(x), pinLoads(x, name)), left: x.sets > loggedSets(x), a: nice(x.plain), b: nice(name), was: pinLoads(x, name), haptic, go: (i, h) => swapTo(rows[i], name, cred, h) })) return 1;   // Kyle 28 Dec: the done sets do not go with a swap unasked (gates.js)
   pracTick("swap");
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (catOf(name) || src || {}).cred || MUSC.map(() => 0)); }
   if (how === "rest") return addExercise(name, 1, x.reps, x.rirBase ?? x.rir, [], 0, x);
