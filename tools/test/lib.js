@@ -43,6 +43,7 @@ exports.open = async (opt = {}) => {
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
   const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
   if (D && D.s1 === undefined) D.s1 = true;   // this phone copy was read after the Log V:W formula rewrite
+  if (D && D.pl === undefined) D.pl = "";   // and after the app began to read the mark of the saved plan (Program A3); without it the app reads the sheet in full once
   const sheet = opt.sheet ? (opt.sheet === true ? new (require("./monkey-sheet.js").FakeSheet)(D) : opt.sheet) : null;
   page.on("pageerror", e => errs.push(String(e)));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
