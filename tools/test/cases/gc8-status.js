@@ -1,10 +1,10 @@
 /* US46 (Kyle 24 Dec): on the phone the strip and the groups are the column This week under the muscle map; the PC keeps the window.
    GC8R1 = C (Kyle 18 Dec): Progress > Overview starts with one strip (week, hard sets done of planned, today, readiness,
    streak) and 6 muscle groups with one bar each; a tap opens a group's muscles. */
-const { open, check } = require('../lib.js');
+const { open, check, until } = require('../lib.js');
 (async () => {
   const h = await open({ now: '2026-12-18T21:00:00' });
-  await h.ev('pWeek = 1; location.hash = "#progress"; render()'); await h.page.waitForTimeout(400);
+  await h.ev('pWeek = 1; location.hash = "#progress"; render()'); await until(h, 'document.querySelector(".ovc .stgrp")'); await h.page.waitForTimeout(400);
   check('Progress > Overview holds the status of the week', await h.ev('!!document.querySelector(".ovc .stgrp")'));
   const strip = await h.ev('document.querySelector(".ovsum").innerText + document.querySelector(".ovc > .sub").innerText');
   check('the column says the hard sets done of planned', /All muscles\s+0\/[\d.]+/i.test(strip), strip);

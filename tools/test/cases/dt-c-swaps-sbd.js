@@ -1,5 +1,5 @@
 // Deep-test batch C (21 Dec): swaps and SBD. One check per issue, named by its GitHub number.
-const { open, check, logSet, moreAll } = require('../lib.js');
+const { open, check, logSet, moreAll, until } = require('../lib.js');
 const { PROFILES, onboard } = require('../friends.js');
 const ONLY = process.argv[2];   // node dt-c-swaps-sbd.js 296 runs one part
 const part = n => !ONLY || ONLY === String(n);
@@ -44,7 +44,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
   if (part(286)) {   // bench logged 4 weeks as plain "Bench press", no pause marked
     const h = await open({ now: '2027-01-14T19:00:00', hash: '#train', mut: sbd('Bench press'), settings: { trMode: 'str', goals: ['strength'], styles: ['power'] } }); await h.page.waitForTimeout(600);
     const t = await h.page.evaluate(() => (document.querySelector('.sbdnow') || {}).innerText || '');
-    await h.page.evaluate(() => { location.hash = '#progress/pl'; }); await h.page.waitForTimeout(600);
+    await h.page.evaluate(() => { location.hash = '#progress/pl'; }); await until(h, 'document.querySelector(".plhome")'); await h.page.waitForTimeout(600);
     const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
     check('#286 logged bench is not called "Not logged yet"; Train and SBD say it needs paused reps', /not as paused reps/i.test(t) && /not as paused reps/i.test(p) && !/Not logged yet/i.test(p), [t, p.slice(-400)]);
     await h.browser.close();
