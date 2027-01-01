@@ -222,7 +222,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       return `${nm}: ${pl(new Set(L.map(y => (y.arch || 0) + "|" + y.week + "|" + y.day)).size, "session")}${pIn || " in your log"}, ${pl(L.reduce((a, y) => a + sets(y).length, 0), "set")}.`; }
     if (!lift) return `I could not find a lift in that. Try a name from your log, like “${nice(done()[0] ? keyOf(done()[0]) : "Bench press")}”.\nExamples: “when did I last bench 100”, “best squat”, “how many sessions this month”.`;
     if (!L.length) return `No logged ${nm} sets${pIn || " yet"}.`;
-    if (W != null && !Wu && L.some(y => lbv(mk(y)))) Wu = "lb";
+    if (W != null && !Wu && lbv(mk(L[0]))) Wu = "lb";
     const Wt = w => Wu ? fmtKg(w) + " " + Wu : fmtL(mk(L[0]), w);
     const conv2 = (y, w) => { const u = unitOf(mk(y)); return Wu && (u === "kg" || u === "lb") && Wu !== u ? (Wu === "lb" ? w * KG_LB : w / KG_LB) : w; };
     const bestQ = /\b(best|heaviest|max|most|biggest|pr|pb|top|record)\b/.test(q);

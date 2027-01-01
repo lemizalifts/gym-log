@@ -4805,7 +4805,7 @@ const sLoad = (x, z) => num(z.load) ?? num(x._ld != null ? loadOut(x) : x.load);
    so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
    hold, carry or skip logged in seconds, metres or turns gets a far higher limit. */
 const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
-const longSet = p => TIMED.test(p) && !/\b(taps?|dips?|rows?|saw|jacks?|reach|raises?|(pull|chin|push|sit)-?ups?|curls?|abductions?|wall walks?)\b/i.test(p) ? 300 : 50;   // above it the app asks "Are you sure?": 5 minutes for a lift that is held or carried, 600 is a typo for 60
+const longSet = p => catOf(p) && TIMED.test(p) && !/\b(taps?|dips?|rows?|saw|jacks?|reach|raises?|(pull|chin|push|sit)-?ups?|curls?|abductions?|wall walks?)\b/i.test(p) ? 300 : 50;   // above it the app asks "Are you sure?": 5 minutes for a lift that is held or carried, 600 is a typo for 60; only built-in names, because an own name can be counted ("Hip thrust with hold")
 /* reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go.
    A note after the count is fine ("12/side", "10 each", "8 paused"), so the set is not called impossible. A weight ("12 kg"), a percentage
    or a date ("10-Aug", "10 Aug", 2026-10-08) is not a count: null. "40 m" stays: carries and sleds are logged in metres. */
