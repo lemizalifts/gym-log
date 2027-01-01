@@ -1267,7 +1267,7 @@ const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped w
 const setLoad = () => setTimeout(async () => { const d = D, L = settings.deloadW || [], at = Object.assign({}, settings.deloadAt), mw = (settings.maintWk || {}).from, off = () => L.filter(w => !(settings.deloadW || []).includes(w) || (settings.deloadAt || {})[w] !== at[w]).map(w => "dl" + w).concat(mw && (settings.maintWk || {}).from !== mw ? "mw" : []);
   if (!await loadSettingsTab() && d === D && marksSync(0, off()) && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
-  const sid = settings.sheetId, from = cvSid(), mod = await sheetMod(sid);
+  const from = cvSid(); const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.pl != null && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
     if (setTabFail) setLoad();   // the settings read failed earlier: try again
