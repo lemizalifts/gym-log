@@ -164,8 +164,9 @@ function orderOf(app) {
     }
     return out;
   }
-  // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail
-  const under = (x, y, lo) => lo > 5 && !A.isDlRow(x) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
+  // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail. Only if set 1 was in the range at this load in a session before y: else the load was too heavy, as always
+  const proved = (x, y) => { const ss = A.sessionsOf(x), z = y.s[0], w = z && A.sLoad(y, z); return ss.slice(ss.findIndex(o => o.week === y.week && o.day === y.day) + 1).some(o => A.sLoad(o, o.s[0]) === w && A.repsOf(o.s[0]) >= A.range(o.reps)[0]); };
+  const under = (x, y, lo) => lo > 5 && !A.isDlRow(x) && proved(x, y) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
   return { aheadN, under, shares, same, say, drops, placer, settle };
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
