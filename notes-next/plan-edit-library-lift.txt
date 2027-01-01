@@ -1,1 +1,0 @@
-Edit plan saves a plan with an exercise from the list again.
