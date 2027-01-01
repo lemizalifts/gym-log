@@ -1,1 +1,0 @@
-The Tab key stays in the setup pages, and no longer goes through the hidden app behind them.
