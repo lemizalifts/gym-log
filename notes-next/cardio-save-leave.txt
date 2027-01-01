@@ -1,1 +1,0 @@
-A cardio session is now kept when you open another page while it saves.
