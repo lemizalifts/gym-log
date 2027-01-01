@@ -1,1 +1,0 @@
-Train no longer warns that your sets do not fit when your gym closes at midnight.

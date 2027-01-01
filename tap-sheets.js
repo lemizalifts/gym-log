@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (tsApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_TS_V = "1.401.14";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TS_V = "1.401.15";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TS = G_ => {
 "use strict";
 const { $, BODY, FREE, INTRO, TIERS, badgeSVG, bodySVG, capTop, cssCol, dayRows, e1Fam, e1For, e1Min, equivalents, esc, fmtKg, fmtL, haptic, isAssist, liftRank, loadFacts, loadFor, loggedSets, machOf, nfmt, nice, noFail, noHair, pastDay, range, relabel, sessDay, sessKey, sessionFacts, setsText, shortName, sideK, stickerFacts, strength, tierOf } = G_;
