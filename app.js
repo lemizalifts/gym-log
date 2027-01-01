@@ -414,9 +414,9 @@ function nameFixed(was) {
     if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.pc = { ...q.pc, [id]: [q.pc?.[id]?.[0] ?? key, keyJoin(b)] }; q.k[id] = keyJoin(b); fixed = true; } }
   if (fixed) qKeep();
 }
-const rowHas = async (q, id) => {   // the row holds this set already. A note or a machine can be the same on two lifts, so it does not count
+const rowHas = async (q, id) => {   // the row holds this set already. A load, a note or a machine can be the same on two lifts, so it needs reps
   const [tab, r] = id.split("!"), ws = q.data.filter(w => new RegExp(`^${tab}![A-Z]+${r}(:|$)`).test(w.range)), got = await getRanges(ws.map(w => w.range), 20000), t = v => String(v ?? "").replace(/^'/, "").replace(",", ".");
-  return logRowOf(q) && ws.some(w => w.values[0].some(t)) && ws.every((w, i) => w.values[0].every((v, k) => v === null || t(v) === t(got[i]?.[0]?.[k]))); };
+  return ws.some(w => w.range.startsWith("Log!H") && w.values[0].slice(1, 11).some(t)) && ws.every((w, i) => w.values[0].every((v, k) => v === null || t(v) === t(got[i]?.[0]?.[k]))); };
 async function rowsCheck() {
   const todo = queue.slice(); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
