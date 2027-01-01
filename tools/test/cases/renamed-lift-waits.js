@@ -8,7 +8,7 @@ const run = async (n, edit, test, again, added) => {
   const [r, old] = await h.ev(`(x => [x.r, x.plain])(${pick})`), S = h.sheet, read = a => S.read(a), put = (a, v) => S.write(a, [[v]], "RAW"), row = k => read(`Log!A${k}:AV${k}`)[0];
   let stop = true; await h.page.route(/values:batchUpdate/, x => stop && x.request().method() === "POST" ? x.abort() : x.fallback());
   await h.ev(`(x => { x.load = "44"; x.s[0] = { reps: "9", rir: "2", load: "44", split: "", part: "", side: "", v: "" }; return writeLog(x, "sets").then(() => 1, () => 1); })(${pick})`); await until(h, "queue.length > 0", 8000);
-  await h.ev("(retryLater = () => {}, 1)");   // no send of its own between two steps
+  await h.ev("(clearTimeout(retryT), retryLater = () => {}, 1)");   // no send of its own between two steps
   const all = name => { read("Log!A5:AV700").forEach((v, i) => { if (String(v[2] || "").startsWith(old)) { put(`Log!C${i + 5}`, name); put(`Log!AA${i + 5}`, name); } }); read("Program!A5:AM45").forEach((v, i) => { if (String(v[3] || "").startsWith(old)) { put(`Program!D${i + 5}`, name); put(`Program!Q${i + 5}`, name); } }); };
   await edit({ h, r, all, put, row, read }); await h.ev("loadAll().then(() => 1, () => 1)"); await h.ev("loadAll().then(() => 1, () => 1)");
   if (again) { await h.page.reload(); await until(h, "!!D", 15000); }
@@ -27,7 +27,18 @@ const badge = async () => {
   free(); await load; stop = false; await h.ev("(qAgain(), flush().catch(() => 1).then(() => 1))"); await until(h, "!queue.length", 4000).catch(() => {}); const v = h.sheet.read(`Log!A${r}:AV${r}`)[0];
   check("CONTROL a badge that lands during a read: the set is saved on its lift", held && await h.ev("queue.length") === 0 && /\[LP\]/.test(v[2]) && String(v[8]) === "9", [held, v.slice(0, 10), await h.ev('document.querySelector("#banner").innerText')]); await h.browser.close();
 };
+// the name was corrected, the check of the send passed, the send failed, and then the sheet changes again
+const SEND = "(qAgain(), flush().catch(() => 1).then(() => 1))", LOAD = "loadAll().then(() => 1)", saved = (n, d, name) => ({ row, r, q }) => check(n, q === 0 && row(r + d)[2] === name && String(row(r + d)[8]) === "9" && String(row(r + 1 - d)[8] || "") === "", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)]);
+const name = ({ put }, k, v) => { put(`Log!C${k}`, v); put(`Log!AA${k}`, v); };
+const AFTER = [
+  () => run("two days", async c => { name(c, c.r, NEW); await c.h.ev(SEND); }, saved("the lift is on two days, one row is corrected, a send fails: the set is saved", 0, NEW)),
+  () => run("a badge", async c => { name(c, c.r, c.row(c.r)[2] + " [LP]"); await c.h.ev(SEND); }, ({ row, r, q }) => check("another device adds a badge, a send fails: the set is saved", q === 0 && String(row(r)[8]) === "9", [q, row(r).slice(0, 10)])),
+  () => run("a row above", async c => { c.all(NEW); await c.h.ev(SEND); const [w, d] = c.row(c.r); c.h.sheet.shift(c.h.sheet.tabs.get("Log"), "ROWS", c.r - 1, 1); c.put(`Log!A${c.r}`, w); c.put(`Log!B${c.r}`, d); name(c, c.r, "Brand new lift"); }, saved("a send fails, then a new lift comes in above: the set goes with the corrected lift", 1, NEW)),
+  () => run("places", async c => { c.all(NEW); await c.h.ev(SEND); const b = c.row(c.r + 1)[2]; name(c, c.r, b); name(c, c.r + 1, NEW); }, saved("a send fails, then the lift trades places with the next one: the set goes with it", 1, NEW)),
+  () => run("CONTROL two waiting lifts", async c => { const b = c.row(c.r + 1)[2], a = c.row(c.r)[2]; await c.h.ev(`(x => { x.load = "33"; x.s[0] = { reps: "7", rir: "2", load: "33", split: "", part: "", side: "", v: "" }; return writeLog(x, "sets").then(() => 1, () => 1); })(rows.find(x => x.r === ${c.r + 1}))`); for (const [k, v] of [[c.r, "First new lift"], [c.r + 1, a]]) { name(c, k, v); await c.h.ev(LOAD); } }, ({ row, r, q }) => check("CONTROL one lift gets a new name, then the next one gets its old name: no set is lost", q > 0 || [row(r)[8], row(r + 1)[8]].map(String).sort().join() === "7,9", [q, row(r).slice(0, 10), row(r + 1).slice(0, 10)])),
+];
 (async () => {
+  for (const f of AFTER) await f();
   await Promise.all([
     ...[["", false], [", also when the app was closed before it could send", true]].map(([t, again]) => run("a corrected name" + t, ({ all }) => all(NEW), ({ row, r, q, b }) => { const v = row(r); check("the set goes to its own row, under the corrected name" + t, q === 0 && v[2] === NEW && String(v[7]) === "44" && String(v[8]) === "9", [q, v.slice(0, 10), b]); }, again)),
     run("CONTROL another lift of the plan is in that row", ({ h, r, put }) => h.ev("dayRows(week, day)[1].name").then(n => { put(`Log!C${r}`, n); put(`Log!AA${r}`, n); }), ({ row, r, q }) => check("CONTROL the set does not go onto another lift of the plan", q > 0 && String(row(r)[8] || "") === "", [q, row(r).slice(0, 10)])),
