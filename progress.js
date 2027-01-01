@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (pgApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_PG_V = "1.402.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PG_V = "1.403.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PG = G_ => {
 "use strict";
 const { $, CAT, MUSC, PAST_FAILURE, PL_KEYS, PL_NAME, RARITY, RARITY_N, RV, TAPE_SITES, ageNow, animateIn, badCard, badges, bdLevel, blendE1, bwAt, bwKg, bwNum, bwU, calAdvice, calmMode, can, cardioNote, catMatch, cdApiLoad, colIdx, compCard, compLadder, credText, dIndexOf, dailyIndexFor, dateForIndex, dayRows, decOf, drawPhotos, dval, esc, everDone, exInfo, featOn, fmtDM, fmtKg, fmtL, fmtMon, gemsOn, healthCard, hiddenF, hideOff, hoursIn, isDlRow, isDsk, isPR, keyOf, kgText, lazyPage, loggedSets, ls, lsBlk, mk, moGo, moIO, modOk, modsOf, nice, noAdvice, noFail, num, photoCard, plData, plForecast, plKg, plN25, progLoad, progSubs, pt, r4Week, rarityCol, rarityPat, recCard, recEntry, recReviewHTML, recStrip, records, render, reviewGroups, rowE1, rowSets, rsLoad, runOff, rv, rvAutoLine, rvHasData, sLoad, sessE1, sessN, settings, shortName, sideGap, skipped, softTxt, ssOf, statusCard, stdF, streakFire, streaks, strengthCard, sugOf, tapWord, tapeCard, tapeChange, tapeLbl, tapeLimb, tapeOk, tapeRows, tgt, tkey, today0, ttLoad, ttWait, u18, vk, wAvg, weekCodes, wkIdx, wtRate } = G_;
