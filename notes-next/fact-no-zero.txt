@@ -1,1 +1,0 @@
-Facts after a session no longer say "more than the weight of 0 giant pandas".
