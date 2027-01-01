@@ -4805,6 +4805,7 @@ const sLoad = (x, z) => num(z.load) ?? num(x._ld != null ? loadOut(x) : x.load);
    so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
    hold, carry or skip logged in seconds, metres or turns gets a far higher limit. */
 const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
+const longSet = p => TIMED.test(p) && !/\b(taps?|dips?|rows?|saw|jacks?|reach|raises?)\b/i.test(p) ? 300 : 50;   // above it the app asks "Are you sure?": 5 minutes for a lift that is held or carried, 600 is a typo for 60
 /* reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go.
    A note after the count is fine ("12/side", "10 each", "8 paused"), so the set is not called impossible. A weight ("12 kg"), a percentage
    or a date ("10-Aug", "10 Aug", 2026-10-08) is not a count: null. "40 m" stays: carries and sleds are logged in metres. */
@@ -6463,7 +6464,7 @@ function setNum(v, u) {
   return isNum(t) ? String(+t) : t;
 }
 function oddAsk(x, k, lv, reps, hs) {
-  const r = +reps; if (r > (TIMED.test(x.plain) ? 3600 : 50)) return { msg: `Are you sure? That is ${r} reps in one set.` };
+  const r = +reps; if (r > longSet(x.plain)) return { msg: `Are you sure? That is ${r} reps in one set.` };
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
   if ((lv === "" || lv === "0" && isTA(x)) && !bwLift(x) && !hasTag(mk(x), "band") && !sessApi?.hold(x) && catOf(x.plain)?.cred.some(Boolean) !== false && !x.s.some(z => z.reps !== "" && !+z.load) && (sessionsOf(x).length || !prevNoLoad(x))) return { msg: `The ${isTA(x) ? "plate boxes are" : "Load box is"} empty. Save this set without a load?` };   // Kyle 28 Dec. One yes is enough for a lift
   const u = unitOf(mk(x)); if (u === "pin" || u === "num" || !lv) return null;
@@ -10478,7 +10479,7 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 /* Batch 6 (AF6, AF11, AF17, AF52, AF57, AF106, AF108, AF154, AF160, AF165, AF172, AF177, AF184, AF185, AF189) lives in
    extras.js, loaded the first time Train or Me opens (or at once when one of its switches is on). */
 function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "extras.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, assistK, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, fbSR, NO_SPEECH_HOME, TIMED, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route }) }); render(); } catch (e) { console.error(e); } res(); };
+  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, lbv, boxTxt, kgTxt, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, assistK, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, fbSR, NO_SPEECH_HOME, longSet, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route }) }); render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { s.remove(); setTimeout(() => exLoad.p = null, 1e4); res(); }; document.head.append(s); })); }
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,

@@ -12,5 +12,7 @@ const set = (w, d, plain, load, reps) => `(() => { const y = rows.find(y => y.we
   const kg = await h.ev(`exApi.ask("when did I last bench 100?")`); check("kg: 100 is still 100 kg", /at 100 kg or more/.test(kg), kg);
   const v = await h.ev(`(() => { const f = n => rows.find(y => y._t && y.plain === n); return JSON.stringify([oddAsk(f("Plank"), 0, "", "60"), !!oddAsk(f("Leg press"), 0, "80", "60"), exApi.oddRows().map(o => o.y.plain)]); })()`).then(JSON.parse);
   check("a plank of 60 seconds is not asked about", v[0] === null, v); check("60 reps of leg press is still asked about", v[1], v); check("the odd numbers list has the leg press and not the plank", v[2].join() === "Leg press", v);
+  const q = JSON.parse(await h.ev(`(() => { const y = rows.find(y => y._t && y.plain === "Plank"), ask = (n, r) => { y.plain = n; const a = !!oddAsk(y, 0, "", r); y.plain = "Plank"; return a; }; y.s[0].reps = "600"; const odd = exApi.oddRows().some(o => o.y === y); return JSON.stringify([ask("Plank", "600"), ask("Plank", "300"), ask("Plank shoulder tap", "60"), ask("Side plank hip dip", "60"), odd]); })()`));
+  check("600 seconds typed for 60 is asked about and is on the odd numbers list, 5 minutes is not", q[0] && !q[1] && q[4], q); check("plank taps and hip dips are counted, so 60 is asked about", q[2] && q[3], q);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

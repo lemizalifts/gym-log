@@ -180,7 +180,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   const oddRows = () => { const by = new Map(); for (const y of done()) { const k = keyOf(y) + "|" + (y.vr || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(y); }
     const keep = new Set(X().oddok || []), out = [];
     for (const [k, L] of by) { const Z = L.map(sets), ws = Z.flatMap(l => l.map(o => o.w || 0)).filter(w => w > 0).sort((a, b) => a - b); const u = ws[ws.length >> 1];
-      L.forEach((y, n) => { for (const o of Z[n]) if (o.r > (A.TIMED.test(y.plain) ? 3600 : 50) || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) {
+      L.forEach((y, n) => { for (const o of Z[n]) if (o.r > A.longSet(y.plain) || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) {
         const id = `${k}|${y.arch || 0}|${y.week}|${y.day}|${o.k}`; if (!keep.has(id)) out.push({ id, k: keyOf(y), y, o, u }); } }); }
     return out.slice(0, 12); };
 
