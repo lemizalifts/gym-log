@@ -6,7 +6,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   const ph = await open({ ls: { "gl.onboarded": false } });
   ok(await ph.page.evaluate(() => !!document.getElementById("obStage") && !document.querySelector("#onboard.obpc")), "phone keeps the phone setup");
   await ph.browser.close();
-  const h = await open({ ls: { "gl.onboarded": false }, vp: [1833, 1000] });
+  const h = await open({ ls: { "gl.onboarded": false }, vp: [1833, 1000], now: "2026-12-21T09:00:00" });   // the ages below are true in 2026
   await h.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});   // obpc.js loads only on a PC
   const p = h.page, W = ms => p.waitForTimeout(ms || 450), kick = () => p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) .op-kick")?.textContent || "");
   const go = async () => { await p.click("#onboard .op-page:not(.leaving) #obpGo"); await W(); };
