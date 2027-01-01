@@ -1,0 +1,25 @@
+/* Kyle, 31 Dec: "I keep going easy in the gym just to hit my target, and then the number just keeps getting adjusted downward".
+   A plan of 0-1 reps in reserve is met with 0 and with 1. Who does the target with the low end each time never gets a lower one. */
+const { open, check } = require("../lib.js");
+(async () => {
+  const h = await open({ now: "2027-01-08T09:00:00", hash: "#today" });
+  await h.ev(`settings.exp = "3plus"; settings.dob = ""; settings.age = 30; settings.hold = ""; settings.ill = null; window.S0 = start;
+    window.ASK = (o, hist) => { const E = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }, P = "Machine curl", w = hist.length + 1, plan = k => [].concat(o.plan)[k % [].concat(o.plan).length]; start = new Date(+S0 - (w - 4) * 6048e5);
+      const row = (week, sets) => ({ added: true, orig: P, r: 900 + week, week, day: "D2", name: P, plain: P, sets: 3, reps: o.rg, rir: plan(week - 1), last: "", load: sets.length ? String(sets[0][0]) : "", flag: "", notes: "", vs: "", hard: "", vr: "", ex: "", lpd: "", at: sets.length ? isoDay(new Date(+start + ((week - 1) * 7 + dayOff("D2", week)) * 864e5 + 432e5)) + "T17:30" : "", s: Array.from({ length: 5 }, (_, k) => ({ ...E, ...(sets[k] ? { load: String(sets[k][0]), reps: String(sets[k][1]), rir: String(sets[k][2]) } : {}) })) });
+      if (!D.lib.some(v => v && v[0] === P)) { const v = [P]; libCredSet(v, MUSC.map((_, k) => k === 2 ? 1 : 0)); D.lib.push(v); }
+      rows = hist.map((s, k) => row(k + 1, s)); const x = row(w, []); x.rirBase = x.rir; settings.strict = o.strict || "std"; x.rir = shiftRir(x.rir, STRICT[settings.strict][1]); rows.push(x);
+      biasCache = r3Memo = gapMemo = null; const c = coach(x), out = { load: c.load, reps: c.reps, s: setReps(x, c), low: +x.rir.match(/\\d+/)[0], why: c.why }; start = S0; return out; };
+    // 11 sessions, each target done exactly, with the low end of the plan's reps in reserve
+    window.MEET = o => { const low = Math.max(0, +[].concat(o.plan)[0].match(/\\d+/)[0] + STRICT[o.strict || "std"][1]), hist = [[0, 1, 2].map(k => [o.w, o.r - k, low])], out = []; for (let k = 0; k < 11; k++) { const a = ASK(o, hist); out.push(a.load + "x" + a.reps); hist.push(a.s.slice(0, 3).map(r => [a.load, r, a.low])); } return out; };`);
+  const meet = o => h.ev(`JSON.stringify(MEET(${JSON.stringify(o)}))`).then(JSON.parse), ask = (o, hist) => h.ev(`JSON.stringify(ASK(${JSON.stringify(o)}, ${JSON.stringify(hist)}))`).then(JSON.parse);
+  for (const o of [{ plan: "0-1" }, { plan: "1-2" }, { plan: "2-4" }, { plan: "0-1", strict: "careful" }, { plan: "1-2", strict: "push" }, { plan: ["1-2", "0-1"] }, { plan: "0-1", r: 8 }, { plan: "0-1", rg: "12-20", w: 40, r: 13 }]) {
+    const p = { rg: "8-12", w: 80, r: 10, ...o }, r = await meet(p); check(`${JSON.stringify(o)}, the low end logged, each target met 11 times: never under the first session`, r.every(v => { const [w, n] = v.split("x").map(Number); return w > p.w || (w === p.w && n >= p.r); }), r); }
+
+  const S = (r, q, w = 80) => [0, 1, 2].map(k => [w, r - k, q]), o = { rg: "8-12", plan: "0-1" };
+  let r = await ask(o, [S(10, 0)]); check("10 reps with 0 left on a plan of 0-1: 10 reps again, no more", r.load === 80 && r.reps === 10, r);
+  // a real miss still lowers the target
+  r = await ask(o, [S(7, 0)]); check("7 reps with 0 left where the plan asks 8: less load", r.load < 80, r);
+  r = await ask(o, [S(10, 0), S(8, 0), S(6, 0)]); check("two worse sessions in a row, the last under the range: less load", r.load < 80, r);
+  r = await ask({ rg: "8-12", plan: "1-2" }, [S(10, 0)]); check("0 left where the plan asks 1-2 is harder than the plan: a lower target", r.load === 80 && r.reps < 10, r);
+  await h.browser.close();
+})();
