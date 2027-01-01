@@ -53,8 +53,8 @@ window.GN_STR = A => {
     if (i < 0) { i = rs.length; while (i && !(rs[i - 1] || []).some(v => String(v ?? "").trim())) i--; }   // the first row after the last used one
     const r = blank().map((_, k) => (rs[i] || [])[k] ?? ""); r[0] = p.d; r[1] = p.l; Object.entries(p.c || {}).forEach(([k, v]) => { r[k] = v; }); rs[i] = r; return i;
   }
-  function save(l, c, x) { const p = { sid: A.cvSid(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: iso(), l, c, ...(x ? { x: 1 } : {}) };
-    if (A.CV()) return; apply(p); A.strPut([...A.strAll(), p]); A.ls.set("gl.cache", A.D()); flush(); }
+  function save(l, c, x) { const p = { sid: settings.sheetId, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: iso(), l, c, ...(x ? { x: 1 } : {}) };
+    if (A.CV() && !A.cvOwn()) return; apply(p); A.strPut([...A.strAll(), p]); A.ls.set("gl.cache", A.D()); flush(); }
   function flush() { return sending || (sending = send().then(() => A.syncBadge(), e => { console.warn("strength", e && (e.code || e.message)); clearTimeout(retry); if (e && e.code) A.syncBadge(e); if (!e || !/^(auth|noaccess|old|own|full)$/.test(e.code)) retry = setTimeout(flush, 30000); }).finally(() => { sending = null; note(); })); }
   async function send() {
     const sid = A.cvSid(), here = () => !A.CV() && A.cvSid() === sid && !!A.D() && A.D().sid === sid;   // coach view or another sheet can open while the tab is read: the saves then wait

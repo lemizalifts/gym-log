@@ -77,7 +77,7 @@ const ls = {
   get(k, d) { let v; if (PRACTICE && PRAC.has(k)) { v = PRAC.get(k); if (v === undefined) return d; } else { try { v = localStorage.getItem(k); } catch (_) { return d; } if (v == null) return d; }
     try { v = JSON.parse(v); } catch (_) { return d; } return d == null || kindOf(v) === kindOf(d) ? v : d; },
   set(k, v) { if (ls.off) return; if (k === "gl.cview") ls.cv = undefined; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
-    if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
+    if (k === BIG_KEY && (localStorage.getItem("gl.cview") || v?.cv)) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { ls.lastBig = v; try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
     try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return ls.full(k, v); } },   // false = not kept (SH4 banner, PR 393)
   /* Storage full: the sheet copy (by far the biggest key, and a copy the sheet can give back) leaves localStorage at once
@@ -152,6 +152,7 @@ async function signOutAll(sure) {
     if (!confirm(`Sign out and delete the app's settings and data from this phone? Your sheet keeps your training.${lost ? " " + lost[0].toUpperCase() + lost.slice(1) + ". " + (n + fb + pk === 1 ? "It is" : "They are") + " deleted too." : ""}`)) return; }
   else if (waitN() && !confirm(`${waitN()} change${waitN() === 1 ? " is" : "s are"} not in your sheet yet. Delete ${waitN() === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken(); ls.off = true;   // a draw before the reload must not write the old person's keys back
+  localStorage.removeItem("gl.signedIn");   // first: another window must not take the end of coach view for "Back to my sheet"
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
   try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
   history.replaceState(null, "", location.pathname); location.reload();
@@ -218,9 +219,14 @@ function blockRulesMark() {
 const blockRulesV = () => { if (!start) return COACH_V; const v = (ls.get("gl.blockRules", {}) || {})[settings.sheetId + "|" + isoOf(start)]; return v == null ? COACH_V : v; };
 const ruleOn = v => blockRulesV() >= v;
 /* ---------------- Sheets API ---------------- */
-async function api(method, path, body, ms) {
+const cvLate = { own: "cv" };
+async function api(...a) {
+  if (a[0] !== "GET") return apiGo(...a); const id = CV()?.id;
+  try { return await apiGo(...a); } finally { if (CV()?.id !== id) throw cvLate; }   // an answer or an error from the sheet of another person is not used
+}
+async function apiGo(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
-  const own = () => { if (CV() && (method !== "GET" || ms)) throw { own: "cv", msg: "You are in coach view, which changes no sheet. Tap Back to my sheet, then try again." }; }; own();   // SC19: read-only. ms: a read that a send needs. A send that began before coach view stops here, so its change waits and finds no row in the lifter's sheet
+  if (CV() && (method !== "GET" || ms)) throw { own: "cv", msg: "You are in coach view, which changes no sheet. Tap Back to my sheet, then try again." };   // SC19: read-only. ms: a read that a send needs. A send that began before coach view stops here, so its change waits and finds no row in the lifter's sheet
   if (method !== "GET") lastWrite = Date.now();   // SC15: a fresh write may not show in Drive's "modified" time yet
   const t = token(20);
   if (!t) throw { code: "auth" };
@@ -239,7 +245,7 @@ async function api(method, path, body, ms) {
   // SH2: a Wi-Fi login page (a hotel or gym network) or a proxy answers 200 with a web page or nothing. That is no signal,
   // not Google refusing the change: the write waits and is sent again (writes go to fixed cells, so a repeat is harmless).
   if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
-  let j; try { j = await r.json(); } catch (_) { throw { code: "offline" }; } if (method === "GET") own(); return j;
+  try { return await r.json(); } catch (_) { throw { code: "offline" }; }
 }
 /* App text audit 22 Dec: one plain reason and a next step for a failed Google call. A user never reads a bare "offline", "auth" or
    "HTTP 500". A message the app wrote itself (code "plan", own, or a msg with no code) is shown as it is. */
@@ -288,19 +294,22 @@ async function cvOpen() {
   ls.set("gl.cview", { id, name: j.name || "", who, at: Date.now() });
   await cvReload();
 }
-async function cvExit() { ls.del("gl.cview"); await cvReload(); }
 let cvKeep = null;   // the coach's own sheet copy, kept in memory while a lifter's sheet is open
+const cvOwn = () => !!D?.sid && D.sid === settings.sheetId;   // in coach view: the sheet of the lifter is not read yet, so the page still has the own data
+// the own data is back before anything is read: until then a set would go to the row that its lift has in the sheet of the lifter
+function cvBack() {
+  ls.del("gl.cview"); qMerge(); if (!cvOwn()) { D = cvKeep || ls.get("gl.cache", null); rows = []; for (const c in pending) delete pending[c]; $("view").innerHTML = ""; } cvKeep = null;   // qMerge first: a change that another window sent is no newer than the sheet. What was typed on the page of the lifter goes
+  if (D) { queueOnto(D); digest(); }
+}
+const cvPage = () => { location.hash = "#today"; render(); scrollTo(0, 0); };
+async function cvExit() { cvBack(); cvPage(); await refresh(false); if (!CV()) waitN() ? flush() : syncBadge(); }
 async function cvReload() {
-  if (CV() && !cvKeep) cvKeep = D; if (!CV()) qMerge();   // before the own sheet is read: a change that another window sent is no newer than the sheet
   try { await loadAll(false); }
   catch (e) {
-    if (signedOut()) { cvKeep = null; return; }
-    if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
-    if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
+    if (signedOut() || e.own === "cv") return;
+    if (CV()) { cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); return cvExit(); }
   }
-  if (!CV()) { cvKeep = null; if (waitN()) flush(); else syncBadge(); }
-  document.documentElement.classList.toggle("cview", !!CV());
-  location.hash = "#today"; render(); scrollTo(0, 0);
+  cvPage();
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=cvopen],[data-act=cvexit]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "cvopen") cvOpen(); else cvExit(); }, true);
@@ -327,6 +336,7 @@ const qSent = ids => { if (!ids.length) return; const l = arrOf("gl.qSent").conc
 function qClear() { qSent(queue.map(q => q.id)); queue.length = 0; ls.set("gl.queue", queue); }
 addEventListener("storage", e => {
   if (e.key === "gl.queue" && !PRACTICE && !CV()) { if (qMerge()) { syncBadge(); if (typeof markPending === "function") markPending(); flush(); } }
+  if (e.key === "gl.cview" && !PRACTICE) !ls.get("gl.signedIn") ? location.reload() : CV() ? refresh(false).then(() => CV() && D && !cvOwn() && cvPage()) : cvExit();   // the other window opened or closed coach view
   if (e.key === "gl.settings" && e.newValue) { try { const nv = JSON.parse(e.newValue); for (const k of Object.keys(settings)) if (!(k in nv)) delete settings[k]; Object.assign(settings, nv); if (typeof render === "function" && D) render(); } catch (_) {} }   // SH9: the other window's settings, so this one does not write its old copy back
 });
 let flushing = null;
@@ -351,7 +361,7 @@ const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.i
 const retCopy = data => data.some(w => { const g = /^Log!(?!A[A-C]?\d)[A-Z]+(\d+)/.exec(w?.range || ""); return g && +g[1] >= ADD0 && String(((D && D.log[g[1] - 5]) || [])[27] ?? "") !== ""; });
 // a swap changes only the plain name of a row (Log AA). { row: that name } of the swapped lifts that a change is for
 const swapOf = (data, u) => { const aa = {}; for (const w of data) { const g = RANGE1.exec(w?.range || ""), v = g?.[1] === "Log" && ((u?.r === +g[3] ? u.v : D?.log?.[g[3] - 5]) || []); if (v && v[26] && v[2] && stripTags(v[2]) !== v[26]) aa["Log!" + g[3]] = v[26]; } data.forEach(w => { const g = /^Log!AA(\d+)/.exec(w?.range || ""); if (g) delete aa["Log!" + g[1]]; }); return Object.keys(aa).length ? aa : undefined; };
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) return Promise.resolve(true); data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), pl: D?.pl, k: { ...rowKeys(data), ...(ren?.k) }, aa: swapOf(data, u), id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
+function enqueue(data, u, ren) { if (CV() && !cvOwn()) return Promise.resolve(true); if (PRACTICE) return Promise.resolve(true); data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), st: stNow(), bn: lastBn(), pl: D?.pl, k: { ...rowKeys(data), ...(ren?.k) }, aa: swapOf(data, u), id, ...(retCopy(data) ? { cp: 1 } : {}), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -1257,7 +1267,7 @@ const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped w
 const setLoad = () => setTimeout(async () => { const d = D, L = settings.deloadW || [], at = Object.assign({}, settings.deloadAt), mw = (settings.maintWk || {}).from, off = () => L.filter(w => !(settings.deloadW || []).includes(w) || (settings.deloadAt || {})[w] !== at[w]).map(w => "dl" + w).concat(mw && (settings.maintWk || {}).from !== mw ? "mw" : []);
   if (!await loadSettingsTab() && d === D && marksSync(0, off()) && !document.activeElement?.matches("input,select,textarea")) render(); }, 0);
 async function loadAll(maySkip) {
-  const sid = settings.sheetId, mod = await sheetMod(sid);
+  const from = cvSid(); const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.pl != null && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
     if (setTabFail) setLoad();   // the settings read failed earlier: try again
@@ -1271,17 +1281,20 @@ async function loadAll(maySkip) {
   layoutP = null; if (!CV()) await ensureGrid();
   const own = ls.get(BIG_KEY, null) || (localStorage.getItem("gl.cacheIdb") ? await bigGet() : null);   // the phone's own copy, also in coach view
   if (!CV()) await colAdders(); const s1 = set1Done();
-  const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
+  if (cvSid() !== from) throw cvLate;   // the reads would come from the other sheet
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh, pl] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4", PLAN_AT]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
+  // coach view opens: what is typed or on its way on the own page goes into the queue first. Each row read takes 4 s at most
+  for (let w; CV() && cvOwn(); await w) { document.activeElement?.blur(); pendNow(); if (w === mrP) break; w = mrP; }
+  if (cvSid() !== from) throw cvLate;
   if (signedOut()) throw { code: "out" };
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
-  const was = D && D.sid === cvSid() ? D : {};
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl) }; planOff = false;
+  const was = D && D.sid === cvSid() ? D : {}; if (CV() && cvOwn()) { trDraftTake(); cvKeep = D; }
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1, pl: planMark(pl), ...(from !== sid ? { cv: 1 } : {}) }; planOff = false;
   for (const k of ["cardio", "str", "hist"]) if (was[k] !== undefined) D[k] = was[k];   // never from the sheet of another person
   queueOnto(D, sent); tapeRepair();
   if (own && from === sid && blkOther(own.log, D.log)) marksDrop();
@@ -4819,8 +4832,10 @@ const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d
    sheet has and this device never saw (its cached row was empty there) is kept: if this device just saved a set in the
    same slot, its set moves to the next free slot. Offline or no answer: write as before. A write of this row that is still
    waiting on this device (a cleared set) makes the sheet's copy stale, so the row is written as before (no merge). */
-async function mergeRemote(x) {
-  if (!navigator.onLine || !token() || rowWaiting(x.r)) return false;
+let mrP = null;   // the row reads that saves wait for
+function mergeRemote(x) { const p = mergeRow(x); mrP = Promise.allSettled([mrP, p]); return p; }
+async function mergeRow(x) {
+  if (!navigator.onLine || !token() || CV() || rowWaiting(x.r)) return false;   // coach view opens: a read now gives the row of the lifter
   const base = (D.log[x.r - 5] || []).slice(), tr = tgtRow("Week 1 start") || 1;
   let rv, lv, kv, xv, tv; try { [rv, lv, kv, xv, tv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`, `Log!A${x.r}:C${x.r}`, `Log!AI${x.r}:AU${x.r}`, `Targets!A${tr}:B${tr}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
   { const [l, w] = (tv || [])[0] || [], d = String(l || "").startsWith("Week 1 start") && parseDay(w); if (d) { blkSt = isoOf(d) === stNow() ? stNow() : ""; blkAt = performance.now(); } }   // the same block: the send needs no read of its own for that. Another start: the send looks again
@@ -4883,7 +4898,7 @@ async function writeLog1(x, kind) {
   if (kind !== "all" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   if (!data.length) return true;
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; if (!lost) cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
-  const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
+  const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && (!CV() || cvOwn())) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
   const sent = enqueue(data, was, lost ? { k: { ["Log!" + x.r]: keyJoin([x.week, x.day, x.name]) }, q: { st: saving.get(x)?.st, pl: x.pl } } : { q: { st: saving.get(x)?.st } }); if (performance.now() - rowReadOk.get(x.r) < 5000) queue.forEach(q => { if (q.u === was) qMerged.add(q); }); rowReadOk.delete(x.r); if (!qFull) kept();   // the row is in the stored queue now
   const rowSig = () => JSON.stringify([rowVals(x).slice(1), x.flag, varStr(x)]), sig = rowSig(), ok = await sent; if (ok) kept();
   if (ok && !PRACTICE && !oldPlan(x)) {
@@ -6879,12 +6894,12 @@ function draftMove(change) {
 }
 const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {}, ...(d && d.h ? { h: d.h } : {}) }; };
 function trDraftTake() {
-  if (PRACTICE || CV()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
+  if (PRACTICE || CV() && !cvOwn()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
   cs.forEach(c => { const x = rows.find(y => String(y.r) === c.dataset.r); if (!x) return; const k = typedSets(c, x).filter(o => o.part || o.rir || o.ins.some(([a, v]) => a !== "load" && String(v).trim()));
     if (k.length) d.r[draftKey(x)] = k; else delete d.r[draftKey(x)]; });
   if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
 }
-function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; dayRows(week, day).forEach(x => { const t = d.r[draftKey(x)]; if (t) putTyped(x, t); }); }
+function trDraftPut() { if (PRACTICE || CV() && !cvOwn()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; dayRows(week, day).forEach(x => { const t = d.r[draftKey(x)]; if (t) putTyped(x, t); }); }
 const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); const r = draftKey(x); if (!d || !d.r[r]) return; d.r[r] = d.r[r].filter(o => +o.k !== k); if (!d.r[r].length) delete d.r[r]; ls.set("gl.tdraft", d); };
 let trDraftT = 0;
 document.addEventListener("input", ev => { const s = route === "train" && ev.target.closest?.(".card[data-i] .set"); if (s) { setEdited(s); clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
@@ -9628,7 +9643,7 @@ async function refresh(full, maySkip) {
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
-    else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
+    else if (e.code === "noaccess") { if (CV()) { cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return cvExit(); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
     else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
@@ -10010,7 +10025,7 @@ function dropSpotify() {
 async function boot() {
   loadSwitches();
   dropSpotify();
-  if (!D && !CV() && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB
+  if (!D && localStorage.getItem("gl.cacheIdb")) { const d = await bigGet(); if (CV()) cvKeep = d; else D = d; }   // SC16: the copy lives in IndexedDB
   applyTheme(); previewBar();
   const fresh = handleRedirect();
   // boot() starts before the end of this file is read; this wait lets every later const (stepGoal and others) exist
@@ -10035,6 +10050,7 @@ async function boot() {
   const signedBefore = ls.get("gl.signedIn", false);
   // Proactive silent refresh: a token with under 25 min left will not last a session.
   if (!token(25 * 60) && signedBefore && navigator.onLine && !(err && Date.now() - err.t < 60000)) { signIn(true); return; }
+  if (CV() && !token() && !navigator.onLine) cvBack();   // no sign-in is possible now, and the own data is on the phone
   if (!token() && !D) { showSignIn(err ? "Please sign in again." : undefined); if (err && !err.silent && Date.now() - err.t < 60000) moSignNo(); return; }
   if (fresh && !D && !reduceMotion) { showSignIn(); const b = document.querySelector("[data-act=signin]"); if (b) { b.disabled = true; b.classList.add("mo-in"); moSay(b, "Signed in"); await new Promise(r => setTimeout(r, 800)); } }   // SI1: the tick, then on
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
@@ -10528,6 +10544,7 @@ async function strRead() {
   return { head, rows: v.slice(1) };
 }
 async function loadStr1() {
+  if (CV() && cvOwn()) return;   // coach view opens: the read would give the sets of the lifter
   const sid = D && D.sid, sent = performance.now(); let v;
   try { const r = await strRead(); v = r && r.rows; } catch (e) { v = e && e.code === "own" ? null : undefined; }   // null = no tab yet: made at the first saved set
   if (!D || D.sid !== sid) return;
@@ -10538,7 +10555,7 @@ async function loadStr1() {
 }
 let strApi = null;
 const strLoad = () => strApi || Date.now() - ttFail < 1e4 ? Promise.resolve() : strLoad.p || (strLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "str.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_STR_V)) { strLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { strApi = window.GN_STR({ $, D: () => D, CV, LOAD_MAX, PL_NAME, PL_KEYS, PRACTICE: () => PRACTICE, STR_HEAD, STR_KEY, STR_MAX, STR_WAVE, api, compBest, cvSid, dailyIndexFor, dataSafe, didLand: data => landed.push({ data, t: performance.now() }), esc, fmtDate, haptic, isDsk, isoDay, layoutLocked, loadStr, ls, num, parseDay,
+  s.onload = () => { if (lazyStale(window.GN_STR_V)) { strLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { strApi = window.GN_STR({ $, D: () => D, CV, cvOwn, LOAD_MAX, PL_NAME, PL_KEYS, PRACTICE: () => PRACTICE, STR_HEAD, STR_KEY, STR_MAX, STR_WAVE, api, compBest, cvSid, dailyIndexFor, dataSafe, didLand: data => landed.push({ data, t: performance.now() }), esc, fmtDate, haptic, isDsk, isoDay, layoutLocked, loadStr, ls, num, parseDay,
     plCfg, plGoal, plKg, plMeet, plN25, plNext, plThisWk, recRules, render, restFor, saveSettings, noMax, u18, setE1, sbdNow, strAll, strCap, strDay, strPend, strPut, strRead, syncBadge, setPlLift: k => { plLift = k; }, settings, strLive, strNew, strOfWeek, strSets, strWave, hhmm, today0, trEmptyHeader, trChipHtml, avatarBtn, LB, lbv, lbNum, lbKg, boxTxt, plData }); ttFail = 0; } catch (e) { console.error(e); strLoad.p = null; ttFail = Date.now(); } res(); if (route === "train" && strOwn()) render(); };
   s.onerror = () => { strLoad.p = null; ttFail = Date.now(); s.remove(); res(); if (route === "train" && strOwn()) render(); }; document.head.append(s); }));
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-strgo]"); if (!b || CV()) return; settings.trMode = "str"; saveSettings(); strLoad().then(() => { if (strApi) strApi.add(b.dataset.strgo); location.hash = "#train"; render(); scrollTo(0, 0); }); });   // Progress › SBD: "Train bench on Strength"
