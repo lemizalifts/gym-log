@@ -14,7 +14,7 @@ const { open, check } = require("../lib.js"), Y = require("../years.js");
   await h.page.evaluate(async () => { location.hash = "#progress"; await new Promise(r => setTimeout(r, 1500)); });
   const parts = { overview: "strengthCard", strength: "strengthMore", body: "bodyCharts" }, seen = {};
   for (const s of ["overview", "strength", "body", "review"]) seen[s] = await h.page.evaluate(async ([s, P]) => { location.hash = "#progress/" + s; await new Promise(r => setTimeout(r, 900)); const out = [];
-    for (const [k, f] of Object.entries(P)) { const was = window.__ev(f); window.__spy = (...a) => { out.push(k); return was(...a); }; window.__ev(f + " = window.__spy"); window.__was = was; window.__ev("render()"); window.__ev(f + " = window.__was"); } return out; }, [s, parts]);
+    for (const [k, f] of Object.entries(P)) { const at = f === "strengthCard" ? window.__ev : window.__pg, was = at(f); window.__spy = (...a) => { out.push(k); return was(...a); }; at(f + " = window.__spy"); window.__was = was; window.__ev("render()"); at(f + " = window.__was"); } return out; }, [s, parts]);
   check("P a draw of Progress works out the open sub-tab only", ["overview", "strength", "body", "review"].every(s => seen[s].every(k => k === s)) && ["overview", "strength", "body"].every(s => seen[s].length), seen);
   const clock = await h.page.evaluate(() => { const el = document.createElement("b"); el.textContent = "0:01"; const n = el.firstChild; window.__el = el; window.__ev('putTxt(window.__el, "0:02")'); return el.textContent === "0:02" && el.firstChild === n; });
   check("T a clock keeps its text node", clock);
