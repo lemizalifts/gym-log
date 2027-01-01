@@ -7,6 +7,13 @@ window.GN_SIZE = (ob, g) => {   // height and weight start near the chosen gende
 window.GN_SETUP = G_ => {
 "use strict";
 const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel, ISSUES, KITS, issueKinds } = G_;
+/* the setup opens: the app behind it is no Tab stop and no screen reader text, also the parts that it draws later. It stops at the first "off", because the age check can lock the same parts after it */
+function obOn(el) {
+  el.classList.add("on");
+  const mo = new MutationObserver(lock), to = { childList: true, attributeFilter: ["class"] };
+  function lock() { const on = el.isConnected && el.classList.contains("on"); ["app", "tabs", "timer", "side", "dtop"].forEach(id => { const e = $(id); if (e) e.inert = on; }); if (!on) mo.disconnect(); }
+  mo.observe(document.body, to); mo.observe(el, to); lock();
+}
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
   const g = settings.gender || "";
@@ -28,13 +35,13 @@ function showOnboarding() {
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.classList.remove("obpc");
   if (!obpOn() || G_.obpFail) delete G_.ob.pc;   // a draft from the PC setup, reopened on a phone or a narrow window: the phone setup owns the buttons
-  if (obpOn() && !G_.obpFail) { obpLoad().then(okPc => { if (!G_.ob) return; if (okPc) { G_.obpApi.obpStart(el, obPicked); requestAnimationFrame(() => el.classList.add("on")); } else { G_.obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
+  if (obpOn() && !G_.obpFail) { obpLoad().then(okPc => { if (!G_.ob) return; if (okPc) { G_.obpApi.obpStart(el, obPicked); requestAnimationFrame(() => obOn(el)); } else { G_.obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
   el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
     <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
     <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
   obShow();
-  requestAnimationFrame(() => el.classList.add("on"));
+  requestAnimationFrame(() => obOn(el));
 }
 function obValid() {
   const k = OB[G_.ob.step];
