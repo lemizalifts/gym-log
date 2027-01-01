@@ -3167,9 +3167,10 @@ const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || w <= 20 || p.s
   if (!was.length) return w >= mid * 8 && w <= mid * 12.5 ? mid : w;
   return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 /* Kyle, 31 Dec: meeting a target never lowers the next one. The coach plans with the middle of the plan's range (0-1 = 0.5), so a set logged at the low
-   end looked harder than planned each time and the load slid. With its reps in the range, that set met the plan: it counts as the middle. At today's strictness: the log keeps the plan without it. */
+   end looked harder than planned each time and the load slid. With its reps in the range, that set met the plan: it counts as the middle. At today's strictness: the log keeps the plan without it.
+   Only for today's rep range: from another range the coach works out a load from the real effort. */
 const metRir = (y, z, q) => { const m = String(shiftRir(y.rirBase ?? y.rir, STRICT[strictOf()][1])).match(/(\d+)\s*[-–]\s*(\d+)/), mid = m && (+m[1] + +m[2]) / 2; return m && q >= +m[1] && q < mid && repsOf(z) >= range(y.reps)[0] ? mid : q; };
-const metPlan = y => ({ ...y, s: y.s.map(z => { const q = num(z.rir), n = q == null ? q : metRir(y, z, q); return n === q ? z : { ...z, rir: String(n) }; }) });
+const metPlan = (y, x) => String(range(y.reps)) !== String(range(x.reps)) ? y : ({ ...y, s: y.s.map(z => { const q = num(z.rir), n = q == null ? q : metRir(y, z, q); return n === q ? z : { ...z, rir: String(n) }; }) });
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
   const sets = p.s.filter(z => repsOf(z) >= e1Min() && (p._code != null || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
@@ -3229,7 +3230,7 @@ function blockStart(x, lo, hi, t) {
   const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
   const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
   if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
-  const H = ses.map(y => ({ ...capOf(metPlan(y), t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
+  const H = ses.map(y => ({ ...capOf(metPlan(y, x), t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
   if (!H.length || H.some(h => h.Lw > 2000)) return null;   // a pasted 2147483648 kg is no base for a load
   // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
   const eased = H[1] && H[0].y === ses[0] && ew(H[0].Lw) < ew(H[1].Lw) * 0.9 && range(H[0].y.reps)[0] <= range(H[1].y.reps)[0];
@@ -3277,7 +3278,7 @@ function coach1(x) {
   return { ...(cut ? { t: co.t, asks: co.asks } : co), load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };   // cut: the reasons of the load that is not used go away
 }
 function coach0(x, raw) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, P = ORD.placer(x), at0 = y => metPlan(P(y)), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => ({ ...capOf(at0(y), t, B), B })).map((y, k) => k < 6 ? at0(lbRow(y)) : lbRow(y));
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), K = assistK(x), B = !K && bwLift(x) ? bwNow() || bwAt() : 0, P = ORD.placer(x), at0 = y => metPlan(P(y), x), full = ORD.same(x, isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y)), y => ({ ...capOf(at0(y), t, B), B })).map((y, k) => k < 6 ? at0(lbRow(y)) : lbRow(y));
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || (p0 && lbRow(p0)); const back = !!p0 && !isDlRow(x) && isDlRow(p0);
