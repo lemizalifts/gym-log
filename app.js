@@ -313,8 +313,8 @@ async function cvReload() {
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=cvopen],[data-act=cvexit]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "cvopen") cvOpen(); else cvExit(); }, true);
-document.addEventListener("click", ev => { if (!CV() || cvOwn() || !ev.target.closest("#view :is([data-act=cdsave],[data-act=cdsteps],[data-cddel],[data-ct=isave],[data-ct=gsave],[data-tt=gsave],[data-tt=rsave])")) return;   // cardio showed in the list and was not saved
-  ev.stopImmediatePropagation(); cvMsg("You are in coach view, which changes no sheet. Nothing was saved."); }, true);
+document.addEventListener("click", ev => { const b = ev.target.closest?.(":is(#view,#tttimer) :is([data-act=cdsave],[data-act=cdsteps],[data-cddel],[data-ct=isave],[data-ct=gsave],[data-tt=gsave],[data-tt=rsave],[data-tt=csave])"), m = "You are in coach view, which changes no sheet. Nothing was saved."; if (!b || !CV() || cvOwn()) return;   // cardio showed in the list and was not saved
+  ev.stopImmediatePropagation(); cvMsg(m); scrollTo(0, 0); if (b.closest("#tttimer")) { b.disabled = true; b.parentElement.insertAdjacentHTML("beforebegin", `<div class="msg warn">${m}</div>`); } }, true);   // the timer covers the banner
 const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
