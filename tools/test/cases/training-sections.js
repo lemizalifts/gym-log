@@ -14,7 +14,7 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   check("phone: tapping the chip opens the six training types", await a.page.evaluate(() => document.querySelectorAll(".holdm.on a[data-trsw]").length) === 6);
   await a.page.click('.holdm [data-trsw=str]'); await a.page.waitForTimeout(600);
   check("phone: picking Strength from the chip's menu changes the chip", await a.ev("settings.trMode") === "str" && await a.page.evaluate(() => document.querySelector("#top .trchip .nm")?.textContent) === "Strength");
-  await a.ev('(settings.trMode = "lift", saveSettings(), location.hash = "#progress", 1)'); await a.page.waitForTimeout(600);
+  await a.ev('(settings.trMode = "lift", saveSettings(), location.hash = "#progress", 1)'); await until(a, 'document.querySelector("#view .ovcols")'); await a.page.waitForTimeout(600);
   check("Muscle: Progress keeps its order and opens on Overview", await segs(a.page) === "Overview*,Strength,SBD,Body,Review", await segs(a.page));
   await a.ev('(location.hash = "#plan/week", 1)'); await a.page.waitForTimeout(500);
   check("Muscle: Plan keeps the Cardio part", /Cardio/.test(await segs(a.page)), await segs(a.page));
@@ -26,9 +26,9 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   check("Strength: Train shows squat, bench, deadlift and their total, with today's top set", sb && sb.n.length === 4 && Math.abs(sb.n[0] + sb.n[1] + sb.n[2] - sb.n[3]) < 1.5 && /^Next \w+ top set: [\d.]+ kg × \d$/.test(sb.top) && sb.fit, sb);
   await s.ev("(trainHeader(), 1)");
   check("Strength: the SBD card stays when the header redraws, as after logging a set", await s.page.evaluate(() => !!document.querySelector(".sbdnow")));
-  await s.page.click(".sbdnow"); await s.page.waitForTimeout(700);
+  await s.page.click(".sbdnow"); await until(s, 'document.querySelector(".plhome")'); await s.page.waitForTimeout(700);
   check("Strength: the SBD card opens Progress › SBD", await s.page.evaluate(() => location.hash) === "#progress/pl" && /SBD\*/.test(await segs(s.page)));
-  await s.ev('(location.hash = "#progress", 1)'); await s.page.waitForTimeout(600);
+  await s.ev('(location.hash = "#progress", 1)'); await until(s, 'location.hash === "#progress" && document.querySelector(".plhome")'); await s.page.waitForTimeout(600);
   check("Strength: Progress opens on SBD, and SBD comes first", await segs(s.page) === "SBD*,Overview,Strength,Body,Review", await segs(s.page));
   check("no page errors (Strength)", !s.errs.length, s.errs.slice(0, 3)); await s.browser.close();
   const s0 = await open({ settings: { styles: ["power"], goals: ["strength"], trMode: "str" }, ls: Object.assign({ "gl.cache": { log: [], daily: [] } }, LS), hash: "#train", vp: [320, 640] }); await s0.page.waitForTimeout(800);

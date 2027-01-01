@@ -232,12 +232,12 @@ const sent = async (h, re) => { for (let k = 0; k < 400 && !re.test(h.writes.sli
   await h.ev(`(() => { D.cardio = [["2026-12-19", "Run", "30", "easy", "", "", "07:00", "", "", "", ""]]; const sheet = [...D.cardio, ["2026-12-21", "Bike", "40", "moderate", "PC", "", "08:00", "", "", "", ""]];
     const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([sheet.map(x => x.slice())]), 500)) : gr(r); loadCardio(); })()`);   // a slow read is already running
   await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
-  const w0 = h.writes.length; await h.page.evaluate(() => { const b = document.querySelector('[data-tt=csave]'); b.click(); b.click(); }); await h.page.waitForTimeout(1500);
+  const w0 = h.writes.length; await h.page.evaluate(() => { const b = document.querySelector('[data-tt=csave]'); b.click(); b.click(); }); await sent(h, /Cardio!/); await h.page.waitForTimeout(1500);
   const rr = h.writes.slice(w0).join(' ').match(/Cardio!A\d+:K\d+/g) || [];
   check('#358: a Conditioning class saved on the phone (while a slow Cardio read runs, Save tapped twice) goes once to row 4, below the PC session in row 3', rr.length === 1 && rr[0] === 'Cardio!A4:K4', rr);
   await h.ev(`(() => { const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([D.cardio.map(x => x.slice())]), 6000)) : gr(r); })()`);   // a read slower than 4 s
   await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
-  const w1 = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await h.page.waitForTimeout(4600);
+  const w1 = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await h.page.waitForTimeout(4600); await until(h, '/slow to load/.test(document.body.innerText)');
   const rs = h.writes.slice(w1).join(' ').match(/Cardio!A\d+:K\d+/g) || [];
   check('#358: when the Cardio read takes longer than 4 s, nothing is written and the person is asked to try again', !rs.length && /slow to load/.test(await h.ev(`document.body.innerText`)), rs);
   await h.browser.close();
