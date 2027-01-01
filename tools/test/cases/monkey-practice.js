@@ -16,7 +16,8 @@ const wait = Array(5).fill({ k: "media", c: "light", rm: "reduce" });   // about
 const train = [{ k: "nav", h: "train" }, ...wait], prac = [{ k: "nav", h: "me/practice" }, { k: "tap", sig: "BUTTON||button|pracgo|Start a practice session" }, ...wait], reload = { k: "reload" };
 const run = (repo, name, steps) => new Promise(done => { const dir = path.join(TMP, name), file = path.join(TMP, name + ".json");
   fs.writeFileSync(file, JSON.stringify({ seed: 1, profile: "owner", vp: [1440, 3000], onboarded: false, steps }));
-  const c = spawn(process.execPath, [path.join(repo, "tools/test/monkey.js"), "--replay", file], { env: { ...process.env, MONKEY_OUT: dir, NO_AUDIT: "1", AREA: "", MODE: "" } }); let out = ""; c.stdout.on("data", d => { out += d; if (/^replayed/m.test(out)) setTimeout(() => c.kill(), 300); });   // its 30 s freeze timers would hold it open
+  const c = spawn(process.execPath, [path.join(repo, "tools/test/monkey.js"), "--replay", file], { env: { ...process.env, MONKEY_OUT: dir, NO_AUDIT: "1", AREA: "", MODE: "", ...(repo === REPO ? {} : { LIVE_APP: "" }) } });   // the Live check sets LIVE_APP, and lib.js would then give a copy the live app without its planted fault
+  let out = ""; c.stdout.on("data", d => { out += d; if (/^replayed/m.test(out)) setTimeout(() => c.kill(), 300); });   // its 30 s freeze timers would hold it open
   c.stderr.on("data", d => out += d);
   c.on("close", () => done(out)); });
 (async () => {
