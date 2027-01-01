@@ -63,13 +63,16 @@ const S = (load, reps, o) => ({ load: String(load), reps: String(reps), rir: "0"
     await P.touchscreen.tap(...q); await P.waitForTimeout(gap); await P.touchscreen.tap(...q); await P.waitForTimeout(300); const g = await h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].s.map(z => z.part || "").join()`), o = await P.evaluate(s => document.querySelector(s).classList.contains("sopen"), row(n).trim());
     check(`${w} px, double tap on set ${n + 1}, ${gap} ms apart: it opens and no partial is added`, !/\d/.test(g) && o, [g, o]); }
   // first check of PR 759: set 2 jumps up beside set 1 on Save, so the second tap of a double tap found Save of set 3 under it
+  // the app reads the time between two taps from Date.now(): the test sets it, because a slow machine makes 700 ms longer, and more than 1 s after Save a tap may ask Clear
+  const tapAll = async (q, n, gap) => { const t0 = await P.evaluate(() => { window.__now = Date.now; return Date.now(); });
+    for (let j = 0; j < n; j++) { await P.evaluate(t => { Date.now = () => t; }, t0 + j * gap); await P.touchscreen.tap(...q); await P.waitForTimeout(gap); } await P.evaluate(() => { Date.now = window.__now; }); };
   const count = () => h.ev(`rows[+${JSON.stringify(C)}.match(/\\d+/)[0]].sets`);
   for (const gap of [120, 300, 700]) { await put([]); await P.waitForTimeout(1200); await P.fill(row(0) + "[data-a=reps]", "7"); await P.tap(row(0) + '[data-a=rir][data-v="0"]'); const n0 = await count(), q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, row(0) + ".save");
-    for (let j = 0; j < 3; j++) { await P.touchscreen.tap(...q); await P.waitForTimeout(gap); } check(`3 taps on Save of set 1, ${gap} ms apart: no set is added or removed`, await count() === n0 && /^7,,/.test(await reps()), [n0, await count(), await reps()]); }
+    await tapAll(q, 3, gap); check(`3 taps on Save of set 1, ${gap} ms apart: no set is added or removed`, await count() === n0 && /^7,,/.test(await reps()), [n0, await count(), await reps()]); }
   for (const [taps, gap] of [[2, 120], [2, 250], [2, 700], [4, 180]]) { await put([S(250, 7)]); await P.waitForTimeout(1200);
     for (const [k, n] of [[2, "6"], [1, "8"]]) { await P.fill(row(k) + "[data-a=reps]", n); await P.tap(row(k) + '[data-a=rir][data-v="1"]'); }
     const q = await P.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, row(1) + ".save");
-    for (let j = 0; j < taps; j++) { await P.touchscreen.tap(...q); await P.waitForTimeout(gap); }
+    await tapAll(q, taps, gap);
     await P.waitForTimeout(400); const got = await reps(), err = await P.evaluate(c => document.querySelectorAll(c + " .set .err").length, C);
     check(`${taps} taps on Save, ${gap} ms apart: only that set is saved`, /^7,8,,/.test(got) && !err, [got, err]); }
   await P.tap(row(2) + '[data-a=rir][data-v="0"]');   // a new choice, then Save at once

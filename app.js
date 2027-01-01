@@ -219,7 +219,7 @@ function blockRulesMark() {
 const blockRulesV = () => { if (!start) return COACH_V; const v = (ls.get("gl.blockRules", {}) || {})[settings.sheetId + "|" + isoOf(start)]; return v == null ? COACH_V : v; };
 const ruleOn = v => blockRulesV() >= v;
 /* ---------------- Sheets API ---------------- */
-const cvLate = { own: "cv" };
+const cvLate = { own: "cv", msg: "Coach view opened or closed before your sheet was read. Try again." };
 async function api(...a) {
   if (a[0] !== "GET") return apiGo(...a); const id = CV()?.id;
   try { return await apiGo(...a); } finally { if (CV()?.id !== id) throw cvLate; }   // an answer or an error from the sheet of another person is not used
@@ -313,6 +313,8 @@ async function cvReload() {
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=cvopen],[data-act=cvexit]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "cvopen") cvOpen(); else cvExit(); }, true);
+document.addEventListener("click", ev => { const b = ev.target.closest?.(":is(#view,#tttimer) :is([data-act=cdsave],[data-act=cdsteps],[data-cddel],[data-ct=isave],[data-ct=gsave],[data-tt=gsave],[data-tt=rsave],[data-tt=csave])"), m = "You are in coach view, which changes no sheet. Nothing was saved."; if (!b || !CV() || cvOwn()) return;   // cardio showed in the list and was not saved
+  ev.stopImmediatePropagation(); cvMsg(m); scrollTo(0, 0); if (b.closest("#tttimer:not(:has(.msg))")) b.parentElement.insertAdjacentHTML("beforebegin", `<div class="msg warn">${m}</div>`); }, true);   // the timer covers the banner
 const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
@@ -1553,7 +1555,7 @@ function go() {
 function render() {
   if (signedOut()) return;   // a late answer never draws over the sign-in page
   recMemo = null;
-  if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
+  if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = cvBar() + `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
   if (digD && digTeen !== noFail() + "|" + old70()) digest();
   holdSet();
@@ -9644,7 +9646,7 @@ async function refresh(full, maySkip) {
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
     else if (e.code === "noaccess") { if (CV()) { cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return cvExit(); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
-    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
+    else if (e.code === "offline") { if (!D) $("view").innerHTML = cvBar() + `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."

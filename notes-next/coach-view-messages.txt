@@ -1,0 +1,1 @@
+In coach view the app now says when a cardio change is not saved, and Back to my sheet also shows with no signal.
