@@ -1,0 +1,1 @@
+The food grid on Progress, Body has no empty column.
