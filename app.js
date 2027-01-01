@@ -404,12 +404,12 @@ let blkSt = "", blkAt = 0;   // the Week 1 start that the sheet still had, and w
 const blkOld = async st => { if (!st || st === blkSt && performance.now() - blkAt < 5e3) return false; await ptLoad(); if (!ptApi) throw { code: "offline" };
   const r = await ptApi.oldBlock(queue, st); if (r === false) { blkSt = st; blkAt = performance.now(); } return !!r; };
 // One lift got a corrected name on the PC while a change waits. A full read brings that name to this phone, and then rowsCheck cannot tell it from another lift.
-// So the change gets the new name here, but only when that name is the one difference in the plan's rows: after a moved or deleted row, or with another plan, it waits. was = the copy before this read
+// So the change notes the new name here (q.nm; rowsCheck uses it when the old lift is not in the sheet), but only when that name is the one difference in the plan's rows and no lift that this phone knew: after a moved or deleted row, or with another plan, it waits. was = the copy before this read
 function nameFixed(was) {
   const of = d => (d.log || []).map(v => [0, 1, 2].map(c => String(v?.[c] ?? "").trim())), old = of(was), now = of(D), lift = v => stripTags(v[2]); let fixed = false;
   if (D.pl == null || D.pl !== was.pl) return;
-  for (const q of queue) for (const [id, key] of Object.entries(q.k || {})) { const i = /^Log!/.test(id) ? id.slice(4) - 5 : -1, a = old[i], b = now[i]; if (!a || !b || i >= ADD0 - 5 || keyJoin(a) !== key || !b[2] || now.some(v => keyJoin(v) === key) || old.some(v => lift(v) === lift(b))) continue;
-    if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.k[id] = keyJoin(b); fixed = true; } }
+  for (const q of queue) for (const [id, key] of Object.entries(q.k || {})) { const i = /^Log!/.test(id) ? id.slice(4) - 5 : -1, a = old[i], b = now[i]; if (!a || !b || i >= ADD0 - 5 || keyJoin(a) !== (q.nm?.[id] ?? key) || keyJoin(a) === keyJoin(b) || !b[2] || [...old.map(lift), ...(was.lib || []).map(v => v?.[0])].includes(lift(b))) continue;
+    if (Array.from({ length: ADD0 - 5 }, (_, j) => [old[j] || ["", "", ""], now[j] || ["", "", ""]]).every(([v, n]) => v[0] === n[0] && v[1] === n[1] && (v[2] === n[2] || lift(v) === lift(a) && lift(n) === lift(b)))) { q.nm = { ...q.nm, [id]: keyJoin(b) }; fixed = true; } }
   if (fixed) qKeep();
 }
 async function rowsCheck() {
@@ -430,6 +430,7 @@ async function rowsCheck() {
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
+    const nm = b.q.nm?.[b.id]; if (nm === now[b.id] && !all[tab].some(key => stripTags(key) === stripTags(b.key))) { b.q.k[b.id] = nm; continue; }   // corrected on the PC before a full read (nameFixed)
     const names = () => known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))));   // every name this phone knows in the tab
     if (b.q.pl != null && ![null, b.q.pl].includes(pl) && hits.length !== 1 && tab !== "Library" && !b.q.rm && !b.q.aw && !b.q.fix) {   // a new plan was saved since this change was made. The change goes to its own lift (there with another badge or none; not when changes for two rows with that lift wait), and to no other
       const own = all[tab].flatMap((key, i) => stripTags(key) === stripTags(b.key) ? [i] : []);
