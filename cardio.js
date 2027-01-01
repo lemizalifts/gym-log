@@ -4,7 +4,7 @@
 window.GN_CARDIO_V = "1.398.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_CARDIO = G_ => {
 "use strict";
-const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, cvSid, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cardioTime, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, keepTypedPage, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tapWord, textSafe, today0, token, u18 } = G_;
+const { $, CARDIO_HEAD, CARDIO_WU, CPLAN, CV, cvSid, D0, LEG_HEAVY, addD, cardioDays, cardioGoal, cardioKeyFor, cardioNote, cardioPlan, cardioTab, cdForm, colIdx, dailyIndexFor, dayMs, dayRows, dval, enqueue, errSay, esc, fmtDate, getRanges, haptic, hasStepGoal, hhmm, intN, isoDay, keepTypedPage, legHeavyRecent, legLift, loadCardio, loggedSets, ls, minsIn, num, numIn, parseDay, plainText, planFor, queueOnto, quickMsg, readPast, render, saveSettings, settings, sportWait, stepGoal, stepsIn, tMin, tapWord, textSafe, today0, token, u18 } = G_;
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
    per session: Date, Type, Minutes, Effort, Details, Avg HR, Time, Workload, Conditions, Legs (1.109.0: workload = number + unit, for the fitness trend that
@@ -160,7 +160,7 @@ function viewCardio() {
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint" data-needs="cardio"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 // the sessions as the list shows them: a read of the sheet can move the rows before the list is drawn again, and give a number or a time in another form
-const cdShown = [], cdKey = r => JSON.stringify(CARDIO_HEAD.map((_, i) => { const t = String(r[i] ?? "").replace(/^'/, "").trim(); return i === 6 ? cardioTime(r) : i === 2 || i === 5 ? num(t) ?? t : t; }));
+const cdShown = [], cdKey = r => JSON.stringify(CARDIO_HEAD.map((_, i) => { const t = String(r[i] ?? "").replace(/^'/, "").trim(); return i ? /^\d+(\.\d+)?$/.test(t) ? +t : /^\d\d?:\d\d(:00)?$/.test(t) ? tMin(t) ?? t : t : +parseDay(t) || t; }));
 async function cdClick(ev) {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); cdSay(); cdPan(""); return; }
   const w = ev.target.closest("[data-cdw]"); if (w) { cdPan(w.getAttribute("aria-expanded") === "true" ? "" : w.dataset.cdw); return; }
