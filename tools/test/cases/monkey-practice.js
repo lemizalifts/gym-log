@@ -26,8 +26,9 @@ const run = (repo, name, steps) => new Promise(done => { const dir = path.join(T
   check("a lost real set is reported", ran.test(real) && lost.test(real), real);
   check("a lost real set is reported while practice is open", ran.test(both) && lost.test(both) && /"10"/.test(both.split(" vs ")[0]) && !/"7"/.test(both), both);
   const late = [...train, { k: "net", m: "hang" }, ...set("10"), ...prac, ...wait, ...wait, ...wait, ...wait, { k: "net", m: "ok" }, reload];   // practice opens in the 4 s that a save waits for its read
-  const [kept, gone] = await Promise.all([run(REPO, "kept", late), run(bad2, "gone", late)]);
+  const [kept, gone, held] = await Promise.all([run(REPO, "kept", late), run(bad2, "gone", late), run(REPO, "held", [...train, { k: "net", m: "hang" }, ...set("10"), ...prac, reload])]);
   check("a real set that still waited when practice opened, and survives, is not reported", ran.test(kept) && !lost.test(kept), kept);
   check("a real set that still waited when practice opened, and goes, is reported", ran.test(gone) && lost.test(gone) && /"10"/.test(gone.split(" vs ")[0]), gone);
+  check("a real set that the phone still holds after a reload on a dead line is not reported", ran.test(held) && !lost.test(held), held);
   fs.rmSync(TMP, { recursive: true, force: true });
 })();

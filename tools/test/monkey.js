@@ -99,8 +99,8 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const swipe = async (x0, y0, x1, y1) => { const n = 6; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
     for (let i = 1; i <= n; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
-  let realSig = null;   // practice saves nothing (seed 16), so while it is open the logged sets are those of the last step before it. saving: a save still reads the sheet, and its set is not in D.log yet
-  const logSig = async () => { const l = await ev(() => { try { return window.__ev("PRACTICE ? 'practice' : D.log.map((v, i) => { const x = [...saving.keys()].find(y => y.r === i + 5); if (!x) return v; v = v.slice(); rowVals(x).forEach((c, k) => v[7 + k] = c); setLoads(x).forEach((c, k) => v[29 + k] = c); return v; })"); } catch (_) { return null; } }); return l === "practice" ? realSig : l ? realSig = sets(l) : null; };
+  let realSig = null;   // practice saves nothing (seed 16), so while it is open the logged sets are those of the last step before it. saving: a save still reads the sheet, and its set is not in D.log yet. stopHeld: the phone keeps such a set through a reload, until the sheet can be read
+  const logSig = async () => { const l = await ev(() => { try { return window.__ev("PRACTICE ? 'practice' : D.log.map((v, i) => { const x = [...saving.keys(), ...rows.filter(y => y.s.some(z => [...stopHeld.values()].includes(z)))].find(y => y.r === i + 5); if (!x) return v; v = v.slice(); rowVals(x).forEach((c, k) => v[7 + k] = c); setLoads(x).forEach((c, k) => v[29 + k] = c); return v; })"); } catch (_) { return null; } }); return l === "practice" ? realSig : l ? realSig = sets(l) : null; };
   const queueLen = () => ev(() => (JSON.parse(localStorage.getItem("gl.queue") || "[]") || []).length);
   const clockOn = !!opt.now; let now = opt.now ? new Date(opt.now).getTime() : Date.now();
 
