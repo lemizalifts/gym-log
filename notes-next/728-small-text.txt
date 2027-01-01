@@ -1,1 +1,0 @@
-The exercise list shows a pin number as a pin number, not as kg.
