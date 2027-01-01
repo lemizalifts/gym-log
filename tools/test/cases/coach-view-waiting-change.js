@@ -8,7 +8,7 @@ const phone = async (own, other) => {
   await h.page.route(/googleapis\.com|plan-tools\.js/, async route => {
     const q = route.request(), u = decodeURIComponent(q.url()); if (held && held.re.test(q.method() + " " + u)) { const x = held; held = null; x.in(); await x.go; }
     if (!/\/LIFTER/.test(u)) return route.fallback(); if (q.method() !== "GET") h.sentL.push(q.postData());
-    const r = L.handle(q.method(), q.url(), q.postData()); return r ? route.fulfill({ ...ok, status: r.status, body: JSON.stringify(r.body) }) : route.abort(); });
+    if (h.no) return route.fulfill({ ...ok, status: h.no, body: "{}" }); const r = L.handle(q.method(), q.url(), q.postData()); return r ? route.fulfill({ ...ok, status: r.status, body: JSON.stringify(r.body) }) : route.abort(); });
   await h.ev(`(pickSheet = async () => "LIFTER", gfetch = async () => ({ json: async () => ({ name: "Log", owners: [{ displayName: "Alex Smith" }] }) }), 1)`);
   return h; };
 const H = h => h.sheet.read("Log!H5:H5")?.[0]?.[0] ?? "", set = (h, v) => h.ev(`(enqueue([{ range: "Log!H5", values: [["${v}"]] }]), 1)`);
@@ -36,7 +36,11 @@ const back = async h => { await h.ev("cvExit().then(() => 1)"); await until(h, `
   check("no bar says that a saved change waits", await until(h, '!document.querySelector("#banner").innerText', 4000), await h.ev('document.querySelector("#banner").innerText')); await back(h);
   // another window sent the same change while this one was in coach view, and then another phone changed the cell
   s = h.stop(/^GET .*Log!A5:C5/); await set(h, 47); await s.hit; await h.ev("cvOpen().then(() => 1)"); s.go(); await until(h, "!flushing", 9000); await h.ev(`(localStorage.setItem("gl.qSent", JSON.stringify(queue.map(q => q.id))), localStorage.setItem("gl.queue", "[]"), 1)`); h.sheet.write("Log!H5", [["50"]], "RAW"); await back(h); await rested(h);
-  check("a change that another window sent does not go out again", H(h) === "50", H(h));
+  check("a change that another window sent does not go out again", H(h) === "50" && await h.ev("D.log[0][7]") === "50", [H(h), await h.ev("D.log[0][7]")]);
+  // the window that did not open coach view: it kept the change, the other window sent it, and then the signal comes back here
+  await h.ev(`(queue.push({ id: "w1", data: [{ range: "Log!H5", values: [["49"]] }], t: 1 }), localStorage.setItem("gl.qSent", '["w1"]'), dispatchEvent(new Event("online")), 1)`); await rested(h); check("nor from the other window", H(h) === "50", H(h));
+  s = h.stop(/^GET .*LIFTER/); await set(h, 48); await until(h, "flushing", 9000); const o4 = h.ev("cvOpen().then(() => 1)"); await s.hit; await until(h, "!flushing", 9000); await h.ev(`(queue.length || (queue.push({ id: "w2", data: [{ range: "Log!H5", values: [["48"]] }], t: 1 })), localStorage.setItem("gl.qSent", JSON.stringify(queue.map(q => q.id))), localStorage.setItem("gl.queue", "[]"), 1)`); h.sheet.write("Log!H5", [["51"]], "RAW"); h.no = 403; s.go(); await o4; await rested(h);
+  check("nor when the sheet of the lifter is refused", H(h) === "51" && !(await h.ev("!!CV()")), H(h)); h.no = 0;
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // practice starts while the file that the send needs still loads
   const p = await phone(); await p.ev(`(ptApi = null, ptLoad.p = null, 1)`); s = p.stop(/plan-tools\.js/); await set(p, 44); await s.hit; await p.ev("(startPractice(), 1)"); s.go(); await until(p, "!flushing", 9000);
