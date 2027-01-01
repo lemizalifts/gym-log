@@ -9,8 +9,20 @@ const coach = async () => { const h = await open({ now: "2026-12-21T09:00:00", h
   await h.ev(`(pickSheet = async () => "LIFTER", gfetch = async () => ({ json: async () => ({ name: "Log", owners: [{ displayName: "Alex Smith" }] }) }), 1)`);
   await h.ev("cvOpen().then(() => 1)"); gone = true; await h.ev("refresh(true).then(() => 1)");
   const b = await h.ev(`[...document.querySelectorAll("#banner button, .cvbar button")].map(x => x.textContent).sort().join()`); check("coach view, the lifter has no Log tab: Try again and Back to my sheet only", b === "Back to my sheet,Try again", b); await h.browser.close(); };
+// The own sheet lost its tab first, then coach view opens: the old message is still there. The tap must not take the own sheet and the waiting set.
+const stale = async () => { const S = F.make(JSON.parse(JSON.stringify(require("../seed.json")))), L = F.make(JSON.parse(JSON.stringify(require("../seed.json")))); delete S.tabs.Log;
+  const h = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true, google: S.handler }); let asked = 0; h.page.on("dialog", d => { asked++; d.accept(); }); await until(h, `document.querySelector("#banner button")`, 12000);
+  await h.page.route(/googleapis\.com.*LIFTER/, r => L.handler(r, new URL(r.request().url()))); await h.ev(`(queue.push({ id: "w", t: 1, data: [{ range: "Log!H5", values: [["8"]] }] }), 1)`);
+  await h.ev(`(pickSheet = async () => "LIFTER", gfetch = async () => ({ json: async () => ({ name: "Log", owners: [{ displayName: "Alex Smith" }] }) }), 1)`); await h.ev("cvOpen().then(() => 1)");
+  await h.ev(`(document.querySelector("#banner [data-act=othersheet]")?.click(), 1)`); await h.page.waitForTimeout(500);
+  check("an old message in coach view: the own sheet and the waiting set stay, no question", await h.ev(`settings.sheetId === "x" && queue.some(q => q.id === "w") && !!document.querySelector(".cvbar")`) && !asked, [asked, await h.ev("settings.sheetId + queue.length")]); await h.browser.close(); };
+// "Try again", then the button before Google answers: the late answer must not go over the setup page
+const late = async () => { const S = F.make(JSON.parse(JSON.stringify(require("../seed.json")))); delete S.tabs.Log; let go, hold = null;
+  const h = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true, google: async (r, u) => { if (hold && /values/.test(u.href)) await hold; return S.handler(r, u); }, ls: { "gl.cache": null } }); h.page.on("dialog", d => d.accept());
+  await until(h, `document.querySelector("#banner button")`, 12000); hold = new Promise(r => go = r); await h.ev(`(window.late = refresh(true), 1)`); await h.page.click("#banner [data-act=othersheet]").catch(() => {}); await h.page.waitForTimeout(300);
+  go(); await h.ev("window.late.then(() => 1)"); await h.page.waitForTimeout(300); const t = await h.ev(`document.querySelector("#view").innerText.slice(0, 40) + "|" + document.querySelector("#banner").innerText`); check("a late answer leaves the setup page", /your training sheet/i.test(t) && t.endsWith("|"), t); await h.browser.close(); };
 (async () => {
   const run = async (n, brk) => { const S = F.make(JSON.parse(JSON.stringify(require("../seed.json")))); brk(S); const h = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true, google: S.handler, ls: { "gl.cache": null } });
     await until(h, `document.querySelector("#banner button")`, 12000); const b = await h.ev(`[...document.querySelectorAll("#banner button")].map(x => x.textContent)`); check(`${n}: Try again and Use another sheet`, b.join() === "Try again,Use another sheet", [b, await h.ev(`document.querySelector("#banner").textContent`)]); await h.browser.close(); };
-  await Promise.all([coach(), run("no Log tab", S => { delete S.tabs.Log; }), run("no Program tab", S => { delete S.tabs.Program; }), run("a Log column is gone", S => S.tabs.Log.rows.forEach(r => r && r.splice(1, 1)))]);
+  await Promise.all([coach(), stale(), late(), run("no Log tab", S => { delete S.tabs.Log; }), run("no Program tab", S => { delete S.tabs.Program; }), run("a Log column is gone", S => S.tabs.Log.rows.forEach(r => r && r.splice(1, 1)))]);
 })();

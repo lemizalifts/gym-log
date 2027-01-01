@@ -6583,7 +6583,7 @@ document.addEventListener("click", async ev => {
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
-  if (act === "othersheet") { const n = waitN(), was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
+  if (act === "othersheet") { if (CV()) { cvMsg("You are in coach view, which changes no sheet."); return; } const n = waitN(), was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
     if (was && was !== ls.get("gl.email", "")) {   // another Google account signed out here before: its data must not reach this person's sheet
       if (!confirm("Use another sheet? The data of the person who signed out before you is removed from this phone first.")) return;
       ls.off = true; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !PV_KEEP.includes(k) && k !== "gl.switches") localStorage.removeItem(k);
@@ -9673,6 +9673,7 @@ async function refresh(full, maySkip) {
     render();
   } catch (e) {
     if (e.own === "cv") return;   // coach view opened during this read and reads its own sheet
+    if (!cvSid()) return;   // "Use another sheet" during this read: the setup page stays
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
