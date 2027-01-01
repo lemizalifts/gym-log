@@ -1,4 +1,5 @@
 [
+  ["1.394.20", "2027-01-01", "When you change your sheet and delete waiting changes, a second open window no longer sends them."],
   ["1.394.19", "2026-12-31", "Your goals for this year, with their result, now stay in the recap in December and to 15 January."],
   ["1.394.18", "2026-12-31", "Pasted stats now read \"7 hrs 45 mins\", pounds, and stones correctly."],
   ["1.394.17", "2026-12-31", "fix: on a slow phone the exercise list no longer opens again after you close it."],
