@@ -9663,7 +9663,7 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
   moSay(b, "Google said no"); setTimeout(() => b.isConnected && moSay(b, "Sign in with Google"), 4000);
 }
 async function refresh(full, maySkip) {
-  const first = !D;
+  const first = !D, sid = settings.sheetId;
   try {
     await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
@@ -9673,7 +9673,7 @@ async function refresh(full, maySkip) {
     render();
   } catch (e) {
     if (e.own === "cv") return;   // coach view opened during this read and reads its own sheet
-    if (!cvSid()) return;   // "Use another sheet" during this read: the setup page stays
+    if (settings.sheetId !== sid) return;   // "Use another sheet" during this read: the answer is about the old sheet
     if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
     if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
