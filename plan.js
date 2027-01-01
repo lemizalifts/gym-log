@@ -31,8 +31,8 @@ const exForm = n => machRowHTML(n) + libEdBtn(n) + variantsOf(n).map(v => machRo
 /* US34 (Kyle 24 Dec): Plan > Exercises on the phone: the groups in a column at the left, one group's lifts at the right. "Mine" = the lifts
    in the plan or the log. A search looks through every group. The PC keeps its card. */
 let exGrp = "", exL = null;
-const exLine = n => { const inPlan = !!G_.prog[n], load = exL.last.get(n), mine = exL.used.has(n);
-  return `<details class="mrow mlite${mine ? " mine" : ""}" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(mine ? [load != null ? fmtL(n, load) : "", inPlan ? "in your plan" : "in your log"].filter(Boolean).join(" · ") : exL.cred(n))}</span></summary></details>`; };
+const exLine = n => { const inPlan = !!G_.prog[n], y = exL.last.get(n), mine = exL.used.has(n);
+  return `<details class="mrow mlite${mine ? " mine" : ""}" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(mine ? [y ? fmtL(mk(y), num(y.load)) : "", inPlan ? "in your plan" : "in your log"].filter(Boolean).join(" · ") : exL.cred(n))}</span></summary></details>`; };
 function exListHTML(q) {
   const { groups } = exL;
   if (!q) return groups.get(exGrp).map(exLine).join("");
@@ -40,7 +40,7 @@ function exListHTML(q) {
 }
 function exPhone(names, used, cred, grpOf, q) {
   const groups = new Map(), last = new Map(), mine = names.filter(n => used.has(n));
-  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) last.set(y.plain, num(y.load));
+  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) last.set(y.plain, y);
   if (mine.length) groups.set("Mine", mine);
   for (const n of names) { const g = grpOf(n); groups.has(g) || groups.set(g, []); groups.get(g).push(n); }
   const keys = [...groups.keys()].sort((a, b) => (b === "Mine") - (a === "Mine") || (a === "Other") - (b === "Other") || a.localeCompare(b));
