@@ -1,8 +1,8 @@
 // The cross of a cardio session deletes the session that it stands beside, also when the sheet is read under the finger and the list changes places.
 const { open, until, check } = require("../lib.js"), S = (d, t, m) => [d, t, String(m), "easy", "", "", "08:00", "", "", "", ""], E = Array(11).fill("");
-const A = S("2026-12-21", "Run", 20), B = S("2026-12-20", "Bike", 45), R = S("2026-12-19", "Row", 30), W = S("2026-12-21", "Swim", 15);
+const A = S("2026-12-23", "Run", 20), B = S("2026-12-22", "Bike", 45), R = S("2026-12-21", "Row", 30), W = S("2026-12-23", "Swim", 15);
 (async () => {
-  const h = await open({ now: "2026-12-21T09:00:00", hash: "#plan/cardio", token: true, sheet: true }), list = () => h.sheet.read("Cardio!A2:K6").filter(v => v && v[0]).map(v => v[1] + v[2]).join();
+  const h = await open({ now: "2026-12-23T09:00:00", hash: "#plan/cardio", token: true, sheet: true }), list = () => h.sheet.read("Cardio!A2:K6").filter(v => v && v[0]).map(v => v[1] + v[2]).join();
   await until(h, "D && !queue.length", 9000); await h.ev("cardioTab().then(() => 1)");
   // first = the sheet as the page shows it, then = the sheet that is read while the finger is down on the cross of the first session
   const tap = async (first, then) => {
