@@ -1,4 +1,5 @@
 [
+  ["1.401.1", "2027-01-01", "A set that waits on your phone is saved when you corrected the name of its exercise in Google Sheets in the meantime."],
   ["1.401.0", "2027-01-01", "The coach now asks for a little less when you already trained the same muscle that day."],
   ["1.400.0", "2027-01-01", "In coach view the app now says when a cardio change is not saved, and Back to my sheet also shows with no signal."],
   ["1.399.0", "2027-01-01", "After \"Back to my sheet\" in coach view, your own sets are there at once, also with no signal."],
