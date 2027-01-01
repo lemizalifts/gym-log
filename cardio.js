@@ -160,7 +160,8 @@ function viewCardio() {
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint" data-needs="cardio"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 // the sessions as the list shows them: a read of the sheet can move the rows before the list is drawn again, and give a number or a time in another form
-const cdShown = [], cdKey = r => JSON.stringify(CARDIO_HEAD.map((_, i) => { const t = String(r[i] ?? "").replace(/^'/, "").trim(); return i ? /^\d+(\.\d+)?$/.test(t) ? +t : /^\d\d?:\d\d(:00)?$/.test(t) ? tMin(t) ?? t : t : +parseDay(t) || t; }));
+const cdShown = [], cdKey = r => JSON.stringify(CARDIO_HEAD.map((_, i) => { const t = String(r[i] ?? "").replace(/^'/, "").trim(), m = i === 6 && /^\d\d?:\d\d(?::(\d\d))?(?: ?[ap]m)?$/i.exec(t);
+  return m ? [tMin(t) ?? t, +m[1] || 0] : i === 0 && !/\d[ T.]/.test(t) ? +parseDay(t) || t : (i === 2 || i === 5) && /^\d+(\.\d+)?$/.test(t) ? +t : t; }));
 async function cdClick(ev) {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); cdSay(); cdPan(""); return; }
   const w = ev.target.closest("[data-cdw]"); if (w) { cdPan(w.getAttribute("aria-expanded") === "true" ? "" : w.dataset.cdw); return; }
@@ -169,7 +170,7 @@ async function cdClick(ev) {
     cdSay(); cdPan(""); return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { if (Date.now() - (render.cdDel || 0) < 600) return; render.cdDel = Date.now();   // T21: the next row moves under the finger, so a double tap deleted two sessions
-    const L = G_.D.cardio || [], k = L.findIndex(r => r && cdKey(r) === cdShown[del.dataset.cddel]), r = L[k]; if (!r) return render();
+    const L = G_.D.cardio || [], n = +del.dataset.cddel, same = r => r && cdKey(r) === cdShown[n], k = same(L[n]) ? n : L.findIndex(same), r = L[k]; if (!r) return render();
     G_.D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", G_.D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [G_.D.cardio[k]] }], 0, { q: { cdWas: r } }); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
