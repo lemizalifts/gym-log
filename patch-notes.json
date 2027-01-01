@@ -1,4 +1,5 @@
 [
+  ["1.395.3", "2027-01-01", "A GPX file older than one year keeps its own date."],
   ["1.395.2", "2027-01-01", "fix: Strength now uses a lower max when you type one, for example after a break."],
   ["1.395.1", "2027-01-01", "A set that waits from an old plan no longer goes to an exercise of your new plan. The app tells you. \"Send again\" puts it only on the same exercise and day of your new plan, and never over a set that is there."],
   ["1.394.22", "2027-01-01", "Edit plan saves a plan with an exercise from the list again."],

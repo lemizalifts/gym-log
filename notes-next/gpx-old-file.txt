@@ -1,1 +1,0 @@
-A GPX file older than one year keeps its own date.
