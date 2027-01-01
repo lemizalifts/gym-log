@@ -1,1 +1,0 @@
-A log link with a percent sign no longer opens an empty page.

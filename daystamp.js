@@ -1,5 +1,5 @@
 /* DD2 (Kyle, 28 Dec): the ink stamp in the free space under a finished day on the phone Today. Loaded on first use (app.js: dsLoad). */
-window.GN_DS_V = "1.401.12";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_DS_V = "1.401.13";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_DS = () => {
   const KIND = {   // small line, big word, ink (light, dark), angle
     leg: ["LEGS PAID IN FULL", "DAY DONE", "#cc3a0a,#ff7a45", -7], best: ["DAY DONE", "NEW BEST", "#c4155f,#ff6aa8", 5], rest: ["DONE PROPERLY", "DAY OFF", "#0b7f85,#35c9cf", -4],
