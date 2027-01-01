@@ -1,1 +1,0 @@
-The cross beside a cardio session always deletes that session, also while the app reads your sheet.
