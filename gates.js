@@ -108,15 +108,15 @@ function orderOf(app) {
     if (d < 0 && top(load)) reps = Math.min(reps, Math.max(lo, top(load) + 2)); else if (d < 0 && ew(load) > ew(Lw)) reps = Math.min(reps, Math.max(lo, Math.round((32 + did) * ew(Lw) / ew(load) - 30)));
     const w0 = load, low = Math.min(did, Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo));   // a hold (pain) keeps the load of last time: a lighter one when too few reps are left
     let raw = reps; for (let v; d > 0 && !K && reps < low && (v = A.snapFrom(load - A.stepFor(x, load), load, A.stepFor(x, load), x)) > 0 && v < load; load = v) { raw = (30 + raw + co.t) * ew(load) / ew(v) - 30 - co.t; reps = Math.min(Math.max(lo, low, ew(w0) > ew(Lw) ? did : 0), Math.round(raw)); }
-    // with Hold progress the same work counts too: setReps then holds the sets to that session, not to a later place
+    // with Hold progress that session counts at its load in each case: setReps then holds the sets to it, not to a session in a later place
     let same = null; const floor = again(x, P, ew), least = floor && Math.floor(floor.r + Math.min(0, floor.rir - co.t));
-    if (floor && least >= lo && ew(load) <= floor.e && ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t) + (A.holdOn() && !front ? 1e-6 : 0)) { load = floor.w; reps = least; same = floor.y; }
+    if (floor && (least >= lo || A.holdOn() && lo > 5 && ranged(floor.y, floor.w)) && ew(load) <= floor.e && (ew(load) * (30 + reps + co.t) < floor.e * (30 + least + co.t) || A.holdOn() && !front && load === floor.w)) { load = floor.w; reps = least; same = floor.y; }
     const out = { ...co, load, reps, same, lost: (30 + reps + co.t) * all / (1 - all) }; if (!moved || !why) return out;
     if (load < w0) why = why.replace(/^(Pain last time · )?hold/i, (_, p) => p ? p + "less load" : "Less load");
     if (d > 0) why = why.replace("same load and reps as", load === Lw ? "same load as" : "no more than");
     if (load === Lw) why = why.replace(/^(Hold · match last time|↑ \+\d+ reps?( · same load)?|↑ \+[\d.]+ \S+ \([\d.]+%\)( · you had more in the tank)?|↓ .* · last time was too (heavy|hard))/, "Same load"); else if (d > 0 && hit) why = why.replace(/ · last time was too (heavy|hard)/, "");
     const say = d > 0 || kept ? `other hard sets for this muscle come first: about ${Math.round(all * 100)}% less than when it is first` : x._late ? "" : "last time you did " + (P.n ? "more" : "other") + " sets for this muscle first";
-    return { ...out, why: say ? why + " · " + say : why, order: { n: P.n, was, all, Lw } };
+    return { ...out, why: say ? why + " · " + say : why, order: { n: P.n, was, all, had: s.map(z => A.sLoad(last, z)) } };
   }
   /* A late lift is never harder than the same lift done first, on no set: the answer for the first place is worked out too. lost = the reps that really
      came off set 1, for the later sets (drop). Nothing came off: the first place's own answer and reason. The same place as last time keeps its answer. */
@@ -127,9 +127,9 @@ function orderOf(app) {
     const w = c => K ? -c.load : c.load;
     if (!one.none && w(one) < w(co)) { x._late = late; lighter = true; try { co = place(x, get()); } finally { lighter = false; } }   // a lighter load is due in the first place too
     const v = c => K ? K - c.load : c.load + (c.body || 0), [lo] = A.range(x.reps);
-    if (co.order && !one.none && one.load === co.order.Lw && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light. The load stays when it stays in the first place and also without the order: the reps of this place, at most 2 under the range
+    if (co.order && !one.none && co.order.had.includes(one.load) && v(co) < v(one) * 0.9) {   // the next lighter setting is far too light. A load of last time stays when it stays in the first place and also without the order (or an earlier session asks for it, one.same): the reps of this place, at most 2 under the range
       const l = x._late; off = true; let raw; try { raw = get(); } finally { off = false; x._late = l; }
-      if (raw.load === one.load) { const reps = Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo, Math.round((30 + one.reps + co.t) * (1 - co.order.all) - 30 - co.t));
+      if (one.same || raw.load === one.load) { const reps = Math.max(A.e1Min(), lo > 5 ? Math.max(5, lo - 2) : lo, Math.round((30 + one.reps + co.t) * (1 - co.order.all) - 30 - co.t));
         co = { ...co, load: one.load, reps, lost: (30 + reps + co.t) * co.order.all / (1 - co.order.all), why: co.why.replace(/^.*(?= · other hard sets)/, "Same load") }; } }
     if (co.order && !one.none && w(one) <= w(co) && e(one) <= e(co)) return { ...one, lost: 0, order: null, why: co.order.all >= co.order.was ? (one.why || "").replace(/ · last time you did (more|other) sets for this muscle first$/, "") : one.why };
     x._late = late; let reps = co.reps; if (!one.none) while (reps > 1 && e({ ...co, reps }) > e(one) + 1e-6) reps--;   // a heavier load for the first place: this one stays, with no more work than there
@@ -170,8 +170,10 @@ function orderOf(app) {
     }
     return out;
   }
-  // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail. Only if set 1 was in the range at this load in a session before y: else the load was too heavy, as always
-  const proved = (x, y) => { const ss = A.sessionsOf(x), z = y.s[0], w = z && A.sLoad(y, z); return ss.slice(ss.findIndex(o => o.week === y.week && o.day === y.day) + 1).some(o => A.sLoad(o, o.s[0]) === w && A.repsOf(o.s[0]) >= A.range(o.reps)[0]); };
+  // the load w did not fail in the session o, by the coach's own measure (missOf in app.js): the reps with the reserve reach the range
+  const ranged = (o, w) => o.s.some(z => !z.v && A.sLoad(o, z) === w && A.repsOf(z) > 0 && A.repsOf(z) + A.rirOf(z, A.rirT(o.rir)) >= A.range(o.reps)[0]);
+  // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail. Only if this load was in the range in a session before y: else it was too heavy, as always
+  const proved = (x, y) => { const ss = A.sessionsOf(x), z = y.s[0], w = z && A.sLoad(y, z); return ss.slice(ss.findIndex(o => o.week === y.week && o.day === y.day) + 1).some(o => ranged(o, w)); };
   const under = (x, y, lo) => lo > 5 && !A.isDlRow(x) && proved(x, y) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
   return { aheadN, under, shares, same, say, drops, placer, settle };
 }
