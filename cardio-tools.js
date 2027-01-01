@@ -159,14 +159,14 @@ window.GN_CT = A => {
     return `<svg class="ct-map" viewBox="0 0 320 170" role="img" aria-label="Route line from the file"><polyline points="${Q.map((_, i) => pt(i)).join(" ")}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pt(0).split(",")[0]}" cy="${pt(0).split(",")[1]}" r="5" class="ct-s"/></svg>`;
   }
   const pace = g => g.kind === "Bike" ? `${r1(g.km / g.sec * 3600)} km/h` : `${mmss(g.sec / g.km)} per km`;
-  const gDate = g => { const d = g.start, t0 = A.today0(); if (!d || isNaN(d) || d > new Date(t0.getTime() + 864e5) || d < new Date(t0.getTime() - 365 * 864e5)) return null; return d; };
+  const gDate = g => { const d = g.start, t0 = A.today0(); if (!d || isNaN(d) || d > new Date(t0.getTime() + 864e5) || d.getFullYear() < t0.getFullYear() - 15) return null; return d; };
   function gpxView() {
     const g = st.gpx;
     const pick = `<label class="btn alt ct-file"><input type="file" id="ctGpx" accept=".gpx,application/gpx+xml,application/xml,text/xml">${g ? "Choose another file" : "Choose a .gpx file"}</label>`;
     if (!g) return `<p class="sub">Export the activity from your watch app as GPX, then choose the file. It is read on this device. Only the distance, time, pace and climb are saved to your sheet.</p>${pick}<p class="hint" id="ctGmsg" aria-live="polite">${esc(st.gErr || "")}</p>`;
     const d = gDate(g), dup = (A.D().cardio || []).some(r => r && r[10] && /"src":"gpx"/.test(r[10]) && (() => { try { const m = JSON.parse(r[10]); return Math.abs(m.km - Math.round(g.km * 100) / 100) < 0.02 && r[0] === A.isoDay(d || A.today0()); } catch (e) { return false; } })());
     return `${g.line}<div class="kpis ct-k"><div class="kpi"><div class="v">${(Math.round(g.km * 100) / 100).toFixed(2)}</div><div class="l">km</div></div><div class="kpi"><div class="v">${mmss(g.sec)}</div><div class="l">Moving time</div></div><div class="kpi"><div class="v">${g.up}</div><div class="l">m climb</div></div></div>
-      <p class="sub">${esc(g.nm ? g.nm + ". " : "")}${d ? `${esc(A.fmtDate(d))} at ${A.hhmm(d)}. ` : "The file has no date, so it is saved for today. "}Pace ${pace(g)}.${g.el > g.sec + 60 ? ` Stops took ${mmss(g.el - g.sec)}, left out of the time.` : ""}${g.hr && A.can("wearable") ? ` Average heart rate ${g.hr} bpm.` : ""}</p>
+      <p class="sub">${esc(g.nm ? g.nm + ". " : "")}${d ? `${esc(A.fmtDate(d))}${d.getFullYear() === A.today0().getFullYear() ? "" : " " + d.getFullYear()} at ${A.hhmm(d)}. ` : "The file has no usable date, so it is saved for today. "}Pace ${pace(g)}.${g.el > g.sec + 60 ? ` Stops took ${mmss(g.el - g.sec)}, left out of the time.` : ""}${g.hr && A.can("wearable") ? ` Average heart rate ${g.hr} bpm.` : ""}</p>
       ${dup ? `<p class="hint">A session from a GPX file with this distance is already saved for that day.</p>` : ""}
       <div class="cl-lab ct-l">Type</div>${seg("gk", [["Run", "Run"], ["Bike", "Ride"], ["Walk", "Walk"]], g.kind)}
       <div class="cl-lab ct-l">How hard</div>${seg("geff", EFF, st.gEff)}
@@ -181,7 +181,7 @@ window.GN_CT = A => {
   }
   async function gSave(btn) {
     const g = st.gpx, d = gDate(g) || new Date(), km = Math.round(g.km * 100) / 100, k = g.kind;
-    const rec = { src: "gpx", km, s: Math.round(g.sec), up: g.up }; if (k === "Run") rec.k = "Easy";   // tt.js runs(): km and s, read as an Easy run unless changed there
+    const rec = { src: "gpx", km, s: Math.round(g.sec), up: g.up }; if (k === "Run") rec.k = "Easy"; if (A.today0() - d > 365 * 864e5) rec.old = 1;   // tt.js runs(): km and s, read as an Easy run unless changed there
     const det = A.textSafe(`GPX: ${km} km, ${pace(g)}${g.up ? `, ${g.up} m climb` : ""}${k === "Walk" ? ". Walk" : ""}`.slice(0, 80));
     const row = [A.isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate())), k === "Walk" ? "Other" : k, Math.max(1, Math.round(g.sec / 60)), st.gEff, det, g.hr && A.hasWearable() ? g.hr : "", A.hhmm(d), `${r1(km / g.sec * 3600)} km/h`, "", "", JSON.stringify(rec)];
     btn.disabled = true; if (!(await save(row))) { btn.disabled = false; return; }

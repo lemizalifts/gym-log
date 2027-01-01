@@ -10373,7 +10373,7 @@ function sportWait() {
   if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
   // Rulebook C8: 84 days or more between two logged sessions is a new start, 28 or more hold Hard work for a week
   const at = d => new Date(d + "T00:00:00"), days = (a, b) => Math.round((at(b) - at(a)) / dayMs), now = isoDay(t), log = (D && D.cardio || []).filter(r => r && r[0] && r[0] <= now); let from = s.start, back = D && D.cardio !== null && !D.cdAt && !log.length ? 1 : 0, last = "";   // a log that is not read yet can hide a break
-  for (const d of [...log.map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
+  for (const d of [...log.filter(r => !/"old":1/.test(r[10])).map(r => r[0]).sort(), now]) { const g = last ? days(last, d) : 0; if (g >= 84 && d > from) from = d; if (g >= 28 && days(d, now) < 7) back = 1; last = d; }
   const b = isoDay(addD(at(from), -28));
   if (log.some(r => r[0] >= b && r[3] === "hard")) return back;   // used to Hard work, or a Hard session logged since
   const slow = ageNow() >= 60 || bmi30() || settings.exp === "start";
