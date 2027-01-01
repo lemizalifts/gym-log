@@ -322,7 +322,7 @@ async function importHistory(file) {
     if (!cl.rows.length) return say("No sets found in that file." + left);
     G_.histLast = { rows: cl.rows, source: res.source };
     let saved; try { saved = await saveHistory(cl.rows, res.source, say); }
-    catch (e) { return say(errSay(e && e.code ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
+    catch (e) { return say(errSay(e && (e.code || e.own) ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
     say(saved + left);
   } catch (e) { say(e && e.code === "toobig" ? TOOBIG : e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (G_.histLast && G_.route === "me") render(); }

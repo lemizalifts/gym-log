@@ -9,10 +9,12 @@ const S = (d, t, m) => [d, t, String(m), "easy", "", "", "08:00", "", "", "", ""
   a.state.mode = "offline"; await save(a, "33"); await save(a, "34"); await save(b, "71"); await drain(b); a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); await drain(a);
   check("the sessions of both phones are in the sheet", /33/.test(list()) && /34/.test(list()) && /71/.test(list()) && list().split(",").length === 3, list());
   const A = S("2026-12-21", "Run", 20), B = S("2026-12-20", "Bike", 45), R = S("2026-12-19", "Row", 30), E = Array(11).fill("");
-  const put = v => a.sheet.write("Cardio!A2:K5", [...v, E], "RAW"), del = async k => { await a.page.evaluate(k => document.querySelector(`[data-cddel="${k}"]`).click(), k); await until(a, "!queue.length", 9000); await a.page.waitForTimeout(700); };
-  put([A, B, R]); await load(a); put([B, R, E]); await a.ev('(week = 1, 1)'); await del(0); check("Delete of a session that is gone from the sheet deletes nothing else", list() === "Bike45,Row30", list());
-  put([A, B, R]); await load(a); put([S("2026-12-21", "Swim", 15), A, B]); await del(0); check("Delete finds the session on its new row", list() === "Bike45,Swim15", list());
-  put([A, B, R]); await load(a); await del(0); check("a normal delete still works", list() === "Bike45,Row30", list());
+  const put = v => a.sheet.write("Cardio!A2:K5", [...v, E], "RAW"), rest = async () => { await until(a, "!queue.length", 9000); await a.page.waitForTimeout(700); };
+  // the phone holds the sessions of before, then another phone changes the sheet to after, and then k is tapped. The app can read the sheet again by itself in between: then it shows the new list, and the step starts again
+  const old = async (before, after, k) => { for (let n = 0; n < 20; n++) { put(before); await load(a); a.sheet.write("Cardio!A2:K5", after, "RAW"); if (await a.ev(`(() => { const b = document.querySelector('[data-cddel="${k}"]'); if (!b || JSON.stringify((D.cardio[${k}] || []).slice(0, 7)) !== ${JSON.stringify(JSON.stringify(before[k].slice(0, 7)))}) return false; b.click(); return true; })()`)) return rest(); await a.page.waitForTimeout(200); } throw Error("the phone never held the old list"); };
+  await a.ev('(week = 1, 1)'); await old([A, B, R], [B, R, E, E], 0); check("Delete of a session that is gone from the sheet deletes nothing else", list() === "Bike45,Row30", list());
+  await old([A, B, R], [S("2026-12-21", "Swim", 15), A, B, E], 0); check("Delete finds the session on its new row", list() === "Bike45,Swim15", list());
+  await old([A, B, R], [A, B, R, E], 0); check("a normal delete still works", list() === "Bike45,Row30", list());
   const B1 = S("2026-12-21", "Bike", 45); put([A, B1, R]); await load(a); a.sheet.write("Cardio!A2:K5", [S("2026-12-22", "Swim", 15), A, B1, R], "RAW"); a.state.mode = "offline"; for (const k of [0, 1]) { await a.page.evaluate(k => document.querySelector(`[data-cddel="${k}"]`).click(), k); await a.page.waitForTimeout(700); } a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); await drain(a); await a.page.waitForTimeout(700);
   check("two deletes after a row was put in above remove the two that were picked", list() === "Row30,Swim15", list());
   // sessions that are alike: the same day, type, minutes and effort at another time
@@ -21,7 +23,7 @@ const S = (d, t, m) => [d, t, String(m), "easy", "", "", "08:00", "", "", "", ""
   await a.page.route(/values:batchUpdate/, r => { const q = r.request(); if (!cut.n || !/Cardio!A\d/.test(q.postData())) return r.fallback(); cut.n--; a.sheet.handle(q.method(), q.url(), q.postData()); return r.abort(); });
   put([T1, T2, B]); await load(a); cut.n = 1; await a.page.evaluate(() => document.querySelector('[data-cddel="0"]').click()); await until(a, "queue.length && !flushing", 9000); await a.ev("flush().then(() => 1)"); await drain(a); await a.page.waitForTimeout(700);
   check("Delete whose answer is lost does not delete a second session that is alike", !cut.n && all() === "Bike45@08:00,Walk20@18:00", all());
-  put([T1, T2, B]); await load(a); a.sheet.write("Cardio!A2:K5", [W, T1, T2, B], "RAW"); await del(1); check("Delete takes the right one of two alike sessions after the rows moved", all() === "Bike45@08:00,Swim15@08:00,Walk20@08:00", all());
+  await old([T1, T2, B], [W, T1, T2, B], 1); check("Delete takes the right one of two alike sessions after the rows moved", all() === "Bike45@08:00,Swim15@08:00,Walk20@08:00", all());
   put([T1, E, E]); await load(a); await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A2:J2", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await drain(a); await a.page.waitForTimeout(700);
   check("alike sessions of two phones both stay", all() === "Walk20@08:00,Walk20@18:00", all());
   put([W, T2, E]); await load(a); await a.ev('(enqueue([{ range: "Cardio!G1:K1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A2:J2", values: [' + JSON.stringify(T2.slice(0, 10)) + '] }]), 1)'); await drain(a); await a.page.waitForTimeout(700);

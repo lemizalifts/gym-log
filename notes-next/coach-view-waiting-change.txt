@@ -1,0 +1,1 @@
+A change that is still on its way to your sheet is no longer lost when you open coach view.
