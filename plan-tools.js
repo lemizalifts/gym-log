@@ -425,6 +425,12 @@ window.GN_PT = G => {
   // two changes of the last block can stop one after the other: the banner keeps what it said about the first. blk = what it says until OK, also after an error of the sync took its place
   const blkShow = () => { const b = $("banner"), { n, m, p } = b.blk; b.dataset.kind = "block"; b.innerHTML = `<div class="msg warn"><b>${p === 2 ? "Nothing was replaced." : p ? "Your plan changed on another device." : "Your sheet has a new block."}</b> ${n ? `${n} change${n > 1 ? "s" : ""} from this phone ${n > 1 ? "were" : "was"} made for your ${p ? "old plan" : "last block"}, so ${n > 1 ? "they are" : "it is"} not in the new one. ${n > 1 ? "They are" : "It is"} kept in Me › App, under Parked changes. ` : ""}${m.join(" ")} <button type="button" data-act="quickok">OK</button></div>`; };
   const blkSay = (n, m, p, fn) => setTimeout(() => G.loadAll().then(() => { fn?.(); G.render(); }).catch(() => {}).then(() => { const b = $("banner"); b.blk = { p, n: p === 2 ? 0 : n + (b.blk?.n || 0), m: [...new Set([...(b.blk?.m || []), ...(m ? [m] : [])])] }; blkShow(); }), 0);
+  // the full Library: its own box under the bar, so that no other message takes its place. It goes after 5 seconds in which a person can see it (not on a locked phone or above the screen)
+  let libT = 0; const libFull = () => { const old = $("libfull"); if (old) old.remove(); clearInterval(libT); let n = 0;
+    $("banner").insertAdjacentHTML("afterend", `<div id="libfull"><div class="msg warn">The Library tab of your sheet is full, so the new exercise counts for no muscle. Delete a row there you do not use, then add it again. <button type="button">OK</button></div></div>`);
+    const e = $("libfull"), sid = G.cvSid(), end = () => { clearInterval(libT); e.remove(); }; e.querySelector("button").onclick = end;
+    libT = setInterval(() => { if (!G.D || G.cvSid() !== sid) return end();   // signed out, or another sheet
+      const r = e.getBoundingClientRect(); n = !document.hidden && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) ? n + 1 : 0; if (n > 20) end(); }, 250); };
   // changes made for the old plan, for a lift that is not in the new one: kept under Parked changes, the writes of one row together, so that they do not hold back the later ones. A day that has no set then loses its mark
   function goneQ(bad, why) {
     G.qKeep(); const all = G.queue(), by = new Map(), days = []; for (const q of bad) { if (!all.includes(q)) continue;   // another window parked or sent it in the meantime
@@ -476,6 +482,10 @@ window.GN_PT = G => {
      Then this write and the later ones of that row move to a row that is free on both, or to the row that has this lift already (the same
      lift added on the other phone, or sent by a second window of the app). What a removed lift left in the row is emptied by a
      request of its own: in the waiting write, a second send (its answer was lost) would empty what another phone saved on this lift. */
+  // a waiting change of row r goes to row n
+  const toRow = (z, tab, r, n) => { const id = k => k === tab + "!" + r ? tab + "!" + n : k, cell = new RegExp(`^(${tab}![A-Z]+)${r}(?:(:[A-Z]+)${r})?$`);
+    z.data.forEach(w => { w.range = w.range.replace(cell, (_, a, b) => a + n + (b ? b + n : "")); });
+    for (const f of ["k", "kn", "aa"]) if (z[f]) z[f] = Object.fromEntries(Object.entries(z[f]).map(([k, x]) => [id(k), k === "_n" ? x.map(id) : x])); };
   async function addPlace(q, queue, moved) {
     let v; try { [v] = await G.getRanges([`Log!A${G.ADD0}:AV${G.ADDN}`], 20000); } catch (e) { if (e?.status !== 400) throw e; return true; }   // 400: a sheet with fewer columns
     if (!v) throw { code: "offline" };
@@ -493,11 +503,8 @@ window.GN_PT = G => {
       let n = G.ADD0; while (n <= G.ADDN && (used(n) || !own(n))) n++;
       if (n > G.ADDN) { n = G.ADD0; while (n <= G.ADDN && (used(n) || any(n, 0, 3) || sets(n))) n++; }
       if (n > G.ADDN) throw { code: "moved", own: "moved", q, msg: "The sheet has no free rows for added exercises. Your exercise is kept on this phone." };
-      const id = k => k === "Log!" + r ? "Log!" + n : k, cell = new RegExp(`^(Log![A-Z]+)${r}(?:(:[A-Z]+)${r})?$`);
       for (const z of queue.slice(queue.indexOf(q))) {
-        z.data.forEach(w => { w.range = w.range.replace(cell, (_, a, b) => a + n + (b ? b + n : "")); });
-        for (const f of ["k", "kn", "aa"]) if (z[f]) z[f] = Object.fromEntries(Object.entries(z[f]).map(([k, x]) => [id(k), k === "_n" ? x.map(id) : x]));
-        if (z.u?.r === r) z.u.r = n; if (z.add === r) z.add = n;
+        toRow(z, "Log", r, n); if (z.u?.r === r) z.u.r = n; if (z.add === r) z.add = n;
       }
       log[n - 5] = log[r - 5]; log[r - 5] = row(r); G.ls.set("gl.cache", G.D);
       G.rows.forEach(x => { if (x.r === r) x.r = n; }); document.querySelectorAll(`#view .card[data-r="${r}"]`).forEach(c => { c.dataset.r = n; });
@@ -506,6 +513,23 @@ window.GN_PT = G => {
     }
     if ((any(q.add, 7, 20) || any(q.add, 29, 48))) await G.api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [["H", "T", 13], ["AD", "AV", 19]].map(([a, b, n]) => ({ range: `Log!${a}${q.add}:${b}${q.add}`, values: [Array(n).fill("")] })) }, 20000);
     return true;
+  }
+  // The same for a new lift of the Library: to its row in the sheet when another phone added it too (that one stays as it is), else to a free row. What this phone changed on it next goes along
+  async function libPlace(q, queue, moved) {
+    const [v] = await G.getRanges([`Library!A${G.LIB0}:AL${G.LIBN}`], 20000), key = c => String(c ?? "").replace(/^'/, "").trim(), names = (v || []).map(x => key((x || [])[0]));
+    if (!queue.includes(q)) return false;
+    const r = q.lib, i = r - G.LIB0, me = key(q.data[0].values[0][0]), at = "Library!" + r; let last = me;
+    if (q.sent && names[i] === me && q.data.slice(1).every((w, j) => w.values[0].every((c, k) => (num(c) || 0) === (num(v[i][(j ? 33 : 1) + k]) || 0)))) return true;   // its own row with its own muscles: the answer was lost
+    const own = new Set([me]), later = queue.slice(queue.indexOf(q) + 1).filter(z => own.has(key(z.k?.[at])) && (z.data.forEach(w => w.range === "Library!A" + r && own.add(last = key(w.values[0][0]))), true));   // own: its names, this phone can have renamed it while it waits. last: the name it ends with
+    const has = names.indexOf(last); if (has < 0 && !names[i]) return true;
+    const drop = has >= 0 && v[has].some((c, k) => (k > 0 && k < 20 || k > 32) && num(c));   // the other phone added it too, and its row has its muscles
+    const L = G.D?.lib || [], mine = L[i]; let n = has; if (n < 0) { n = 0; while (names[n] || queue.some(z => z.lib === G.LIB0 + n)) n++; }   // a row of another new lift of this phone is not free
+    const to = G.LIB0 + n, full = to > G.LIBN; if (full) libFull();
+    if (n !== i && own.has(key(mine?.[0]))) { L[i] = [names[i] || ""]; if (!full) { while (L.length < n) L.push([names[L.length] || ""]); L[n] = mine; } G.ls.set("gl.cache", G.D); }   // the next change on this phone finds the right row before the sheet is read again
+    if (has >= 0 && own.size > 1) { q.data[0].values = [[G.textSafe(last)]]; for (const z of later) { z.k[at] = last; if (z.data.some(w => w.range === "Library!A" + r)) z.data = z.data.filter(w => !new RegExp(`^Library!(A${drop ? "|B|AH" : ""})${r}(:|$)`).test(w.range)); } }   // that row has the last name already: no name of this phone goes there, and no muscles when it has its own
+    for (const z of later) { if (full) { z.data = z.data.filter(w => !new RegExp(`^Library![A-Z]+${r}(:|$)`).test(w.range)); delete z.k[at]; } else toRow(z, "Library", r, to); if (!z.data.length) G.qDrop(z); }
+    if (full || drop) G.qDrop(q); else { toRow(q, "Library", r, to); q.lib = to; }
+    moved(); return !full && !drop;
   }
   const shSet = (sv, k) => { const r = (sv || []).find(r => r && r[0] === k); try { return r ? JSON.parse(r[1]) : undefined; } catch (_) { return undefined; } };
   // a set from another phone can land in a row of the Return week just before or after this write empties it: the row gets its lift back
@@ -746,5 +770,5 @@ window.GN_PT = G => {
       await G.api("POST", ":batchUpdate", { requests: reqs }, 20000); G.newGrid(); return true;
     } catch (_) { return null; }
   }
-  return { growFor, goneQ, takenQ, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
+  return { growFor, goneQ, takenQ, logSent, logHit, logFix, logLost, fix, click, light, block, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, aw: awLine, awTop, oldBlock, blkShow, addPlace, libPlace, unAdd, awPlace, awBack, awLate, body: () => tapeCard() + mobCard() };
 };

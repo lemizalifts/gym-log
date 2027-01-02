@@ -50,8 +50,8 @@ h1{font-size:34px;line-height:1.02;margin:0;text-wrap:balance}
 
 /* banners */
 .msg{margin:12px auto 0;max-width:640px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
-#banner .msg{margin:12px max(4vw,14px) 0}
-@media (min-width:700px){#banner .msg{margin:12px auto 0}}
+#banner .msg,#libfull .msg{margin:12px max(4vw,14px) 0}
+@media (min-width:700px){#banner .msg,#libfull .msg{margin:12px auto 0}}
 .msg.bad{background:color-mix(in srgb,var(--red) 14%,var(--card))}
 .msg.warn{background:color-mix(in srgb,var(--amb) 16%,var(--card))}
 #copysite{position:relative;z-index:50;margin:max(8px,env(safe-area-inset-top)) max(4vw,14px) 8px;max-width:none;font-weight:600}

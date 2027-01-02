@@ -23,7 +23,7 @@ html.dsk #app{margin-left:var(--side)}
 /* header: wide, title and controls on one line */
 html.dsk #top{padding:18px 40px 14px}
 html.dsk .top::before{display:none}
-html.dsk .wrap,html.dsk .msg,html.dsk #banner .msg{max-width:var(--dmax)}
+html.dsk .wrap,html.dsk .msg,html.dsk :is(#banner,#libfull) .msg{max-width:var(--dmax)}
 html.dsk .top .wrap{display:grid;grid-template-columns:1fr auto;column-gap:24px;align-items:end}
 html.dsk .top .wrap>*{grid-column:1/-1}
 html.dsk .top .wrap>.tr{grid-column:1}
