@@ -87,13 +87,15 @@ function orderOf(app) {
   /* After pain or bad form the place alone never brings that load back: only reps do. Gives the lightest such load of this block, until a session without them reaches it. Pain 1 or 2 changes nothing (Rulebook D12). */
   const hurt = y => /\bP([3-9]|10)\b/.test(y.flag) || A.techOf(y.flag).length > 0;
   function soreOf(x, ew) {
-    let sore = Infinity, good = -Infinity;
+    let sore = Infinity, good = -Infinity, clean = good;
     for (const y of A.sessionsOf(x).map(A.lbRow)) {
       const bad = hurt(y), done = y.s.filter(z => A.repsOf(z) > 0 || bad && z.reps !== ""), own = done.filter(z => !z.v), top = Math.max(...(own.length || !bad ? own : done).map(z => A.cLoad(y, z)).filter(w => w != null).map(ew));
-      if (!bad) good = Math.max(good, top); else if (top > good) sore = Math.min(sore, top);
+      if (!bad) good = Math.max(good, top); else if (top > good && top < sore) { sore = top; clean = good; }
     }
-    return sore - 1e-6;   // steps of 1.1 kg give 14.299999999999999
+    return { sore, clean };   // clean: the most done without pain or bad form since then
   }
+  /* The most work that normal progress may ask while a load is sore: that load (Rulebook D12: keep, lower or swap, never more), until a session there without pain or bad form. 79 kg done and steps of 2.5 kg never land on 80 kg: one step is always possible. */
+  const soreTop = (x, ew, st) => { const { sore, clean } = soreOf(x, ew); return Math.max(clean + st, sore) + 1e-6; };
   // the answer without the place, and the one from each session before the last, back to the pain or bad form (12 at most, as in again), with nothing older: the heaviest load that the reps of one of them give
   function earned(x, get, ew) {
     const late = x._late, ss = A.sessionsOf(x), ok = ss.slice(0, ss.findIndex(hurt)).filter(y => !A.isDlRow(y)).slice(0, 12); let own, best; off = true;
@@ -119,8 +121,8 @@ function orderOf(app) {
     const past = co.none || co.start || A.isDlRow(x) ? null : x._late || A.sessionsOf(x).find(y => !A.isDlRow(y)), P = past && placer(x); if (!past || P.n == null) return co;
     const last = A.lbRow(past), was = P.loss(past), full = P.loss(x), all = full > was ? Math.max(was, full - P.less) : full, d = all - was, K = A.assistK(x), [lo, hi] = A.range(x.reps), s = last.s.filter(z => +z.reps > 0 && !z.v); if (!s.length) return co;
     const ew = w => K ? K - w : w + (co.body || 0), top = w => { const v = s.filter(z => A.sLoad(last, z) === w).map(z => +z.reps); return v.length ? Math.max(v[0], v.slice().sort((a, b) => a - b)[(v.length - 1) >> 1]) : 0; };
-    const sore = soreOf(x, ew), Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49; let { load, reps, why } = co;
-    const e = ew(load) >= sore && earned(x, get, ew);
+    const sore = soreOf(x, ew).sore - 1e-6 /* steps of 1.1 kg give 14.299999999999999 */, Lw = s.map(z => A.sLoad(last, z)).reduce((a, w) => ew(w) > ew(a) ? w : a), did = top(Lw), hit = did >= lo, kept = d === 0 && all > 0 && did < lo && did >= lo - under(x, past, lo), moved = kept || Math.abs(d) >= LOSS * 0.49; let { load, reps, why } = co;
+    const e = (co.held || ew(load) >= sore) && earned(x, get, ew);
     if (e && ew(e.load) < ew(load)) {   // the heaviest load that the reps gave, or the load of last time. What the place gives back becomes reps
       const w = ew(Lw) < sore && ew(Lw) >= ew(e.load) ? Lw : e.load; reps = Math.min(Math.max(hi, e.own.reps), w === Lw ? Math.max(lo, did + 2) : Infinity, Math.floor((30 + reps + co.t) * ew(load) / ew(w) - 30 - co.t + 1e-9));
       why = w === Lw ? "Same load" : w === e.own.load ? e.own.why : `The reps of ${A.sessDate(e.y)} give this load`; load = w; co = { ...e.own, why }; }
@@ -194,7 +196,7 @@ function orderOf(app) {
   // the reps under the range that the place of the past session y explains, 2 at most: then its load did not fail. Only if set 1 was in the range at this load in a session before y: else the load was too heavy, as always
   const proved = (x, y) => { const ss = A.sessionsOf(x), z = y.s[0], w = z && A.sLoad(y, z); return ss.slice(ss.findIndex(o => o.week === y.week && o.day === y.day) + 1).some(o => A.sLoad(o, o.s[0]) === w && A.repsOf(o.s[0]) >= A.range(o.reps)[0]); };
   const under = (x, y, lo) => lo > 5 && !A.isDlRow(x) && proved(x, y) ? Math.min(2, lo - 5, Math.ceil((30 + lo) * placer(x).loss(y))) : 0;
-  return { aheadN, under, shares, same, say, drops, placer, settle };
+  return { aheadN, under, shares, same, say, drops, placer, settle, soreTop };
 }
 window.GN_ORDER = orderOf;   // a start file, no version line
 
