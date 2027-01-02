@@ -107,7 +107,7 @@ window.GN_CG = A => {
     const w = String(co.why || ""), m = w.match(/[+−-]([\d.]+)/), by = () => esc(A.lbv(A.mk(x)) ? m[1] + " lb" : A.fmtL(A.mk(x), +m[1])), own = esc(w.replace(/ · Stalled .*$/, "")) + ".";   // own: the coach's line as it stands, for a rule with no longer text here
     const st = co.stalled ? " Your number has not moved for 3 weeks, so the coach also suggests a swap to a similar exercise or a new rep range." : "";
     if (co.top && !/^Heaviest/.test(w)) return `The heaviest setting of this machine is ${esc(A.fmtL(A.mk(x), co.load))}, so the weight stops there. ` + own;
-    if (co.same || x._late) return own + st;
+    if (co.same || x._late || co.held) return own + st;
     if (/^Deload · same/.test(w)) return "Deload week: an easier week so your body can recover. The coach keeps your heaviest weight from last time and asks you to stop 3 to 4 reps before failure, with no extra sets.";
     if (/^Pain last time · hold/.test(w)) return "You logged pain of 4 or more out of 10 last time, so the coach keeps the same weight. You can also use the first alternative exercise.";
     if (/gave out/.test(w)) return "Last time your form or range of motion gave out, so the weight does not go up until every rep is full and clean.";
