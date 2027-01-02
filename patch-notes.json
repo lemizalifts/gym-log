@@ -1,4 +1,6 @@
 [
+  ["1.403.2", "2027-01-01", "The Tab key stays in the setup pages, and no longer goes through the hidden app behind them."],
+  ["1.403.0", "2027-01-01", "Calisthenics: dips, muscle-ups, wall handstand push-ups and other exercises from the list now show your step and the hold timer in Train."],
   ["1.402.2", "2027-01-01", "Setup on a computer: Enter after you pick a goal now goes to the next page and keeps the goal."],
   ["1.402.1", "2027-01-01", "The protein mission counts your days against the grams in its own text."],
   ["1.402.0", "2027-01-01", "Facts after a session no longer say \"more than the weight of 0 giant pandas\"."],
