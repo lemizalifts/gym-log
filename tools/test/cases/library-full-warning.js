@@ -1,0 +1,30 @@
+const { open, rested, until, check } = require("../lib.js");
+const bar = h => h.ev("document.getElementById('banner').innerText"), box = h => h.ev("document.getElementById('libfull')?.innerText || ''"), says = async h => /Library tab of your sheet is full/.test(await box(h));
+const none = /^(All saved ✓ Your sets are in your sheet\.)?$/;   // "All saved" can stay on the bar when another change waited at its end, also before this change
+// The other phones filled the Library while this phone had no signal. Kyle, 1 Jan: the warning goes by itself after 5 seconds.
+// Those 5 seconds count only while it is on the screen: an earlier version went away unread when the next change saved or failed.
+const note = v => `enqueue([{ range: "Log!T7", values: [["${v}"]] }])`;
+// how long the warning was on the screen the last time, in ms
+const watch = h => h.ev(`(window.seen = { at: 0, ms: 0 }, setInterval(() => { const on = !!document.getElementById("libfull") && !document.hidden && scrollY < 50; if (on) { seen.at = seen.at || performance.now(); seen.ms = performance.now() - seen.at; } else seen.at = 0; }, 50), 1)`);
+const fiveSeconds = async (a, t) => { await until(a, "seen.ms > 4000 && !seen.at", 20000); const ms = await a.ev("seen.ms"); check(t + "the warning is on the screen for 5 seconds, then it goes", ms > 4800 && ms < 6500 && !await says(a), ms); };
+const cases = {
+  "a change is saved: ": { async during(a, t) { await a.ev(note("slept well")); await until(a, "!queue.length", 9000); check(t + "it is in the sheet", a.sheet.read("Log!T7")[0][0] === "slept well"); } },
+  "the next change fails once: ": { async before(a) { await a.ev(`(${note("slept well")}, 1)`); await until(a, "queue.length === 2", 9000); a.busy = true; await a.page.route(/values:batchUpdate/, x => !a.busy ? x.fallback() : x.fulfill({ status: 503, json: { error: { message: "busy" } } })); }, async first(a, t) { check(t + "the bar says that it is not saved", /not saved/.test(await bar(a)), await bar(a)); a.busy = false; } },
+  "other messages: ": { async during(a, t) { await a.page.waitForTimeout(2500); await a.ev(`(alertMsg("No free rows."), 1)`); check(t + "both are on the screen", /No free rows/.test(await bar(a)) && await says(a)); }, after: /^No free rows/ },
+  "two new exercises: ": { async during(a, t) { await a.page.waitForTimeout(2500); await a.ev(`(D.lib = D.lib.slice(0, 20), ensureLibrary("Alpha two", MUSC.map((_, i) => i ? 0 : 1)), 1)`); await until(a, "!queue.length", 9000); check(t + "one box", await a.ev("document.querySelectorAll('#libfull').length") === 1); } },
+  "signed out: ": { async during(a, t) { await a.page.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<button id="so" data-act="signout"></button>'); document.getElementById("so").click(); }); await a.page.waitForTimeout(500); check(t + "it goes", !await says(a)); }, ok: 1 },
+  "another sheet: ": { async during(a, t) { await a.page.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<input id="os" data-set="sheetId">'); const e = document.getElementById("os"); e.value = "B".repeat(44); e.dispatchEvent(new Event("change", { bubbles: true })); }); await until(a, `settings.sheetId === "${"B".repeat(44)}"`, 5000); await a.page.waitForTimeout(500); check(t + "it goes", !await says(a)); }, ok: 1 },
+  "the phone is locked: ": { async before(a) { await a.ev(`(Object.defineProperty(document, "hidden", { configurable: true, get: () => window.locked }), window.locked = true, 1)`); }, async during(a, t) { await a.page.waitForTimeout(7000); check(t + "it waits for the person", await says(a), await bar(a)); await a.ev("(window.locked = false, 1)"); } },
+  "the page is scrolled down: ": { async before(a) { await a.page.evaluate(() => { document.body.style.minHeight = "4000px"; scrollTo(0, 1500); }); }, async during(a, t) { await a.page.waitForTimeout(7000); check(t + "it waits for the person", await says(a), await bar(a)); await a.page.evaluate(() => scrollTo(0, 0)); } },
+  // the message of a new block is on the screen already: that one stays until OK
+  "with a new block: ": { async before(a) { await a.ev("ptLoad()"); await a.ev(`(Object.assign(document.getElementById("banner"), { blk: { n: 2, m: [] } }), ptApi.blkShow(), 1)`); }, async first(a, t) { check(t + "both are on the screen", /^Your sheet has a new block\. 2 changes from this phone were made for your last block/.test(await bar(a)) && await says(a), await bar(a)); }, after: /^Your sheet has a new block\. 2 changes/ },
+  "OK closes it at once: ": { async during(a, t) { await a.page.evaluate(() => document.querySelector("#libfull button").click()); await a.page.waitForTimeout(6000); await a.ev(note("later")); await until(a, "!queue.length", 9000); await a.page.waitForTimeout(500); check(t + "and it does not come back", !await says(a) && none.test(await bar(a)) && await a.ev("seen.ms") < 3000, await bar(a)); }, ok: 1 },
+};
+const run = async ([t, c]) => {
+  const a = await open({ now: "2026-12-21T09:00:00", hash: "#train", token: true, sheet: true }); await rested(a); await watch(a);
+  a.state.mode = "offline"; await a.ev(`(ensureLibrary("Alpha press", MUSC.map((_, i) => i ? 0 : 1)), 1)`); await until(a, "queue.length === 1", 9000);
+  a.sheet.write("Library!A5:A400", Array.from({ length: 396 }, (_, i) => ["Full " + i]), "RAW"); await c.before?.(a);
+  a.state.mode = "ok"; await a.ev("flush().then(() => 1)"); if (c.first) await c.first(a, t); else check(t + "a full Library gives the warning", await says(a), await bar(a));
+  await c.during?.(a, t); if (!c.ok) { await fiveSeconds(a, t); check(t + "the rest of the bar is right", c.after ? c.after.test(await bar(a)) : none.test(await bar(a)), await bar(a)); }
+  check(t + "no page errors", !a.errs.length, a.errs); await a.browser.close(); };
+(async () => { const l = Object.entries(cases), next = async () => { while (l.length) await run(l.shift()); }; await Promise.all([next(), next(), next(), next()]); })().catch(e => { console.error(e); process.exit(1); });

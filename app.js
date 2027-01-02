@@ -329,7 +329,8 @@ const qid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 queue.forEach(q => { if (!q.id) q.id = qid(); });
 function qMerge() {
   const sent = new Set(arrOf("gl.qSent")), mine = new Set(queue.map(q => q.id));
-  const add = qOk(ls.get("gl.queue", [])).filter(q => q.id && !mine.has(q.id) && !sent.has(q.id));
+  const all = qOk(ls.get("gl.queue", [])), add = all.filter(q => q.id && !mine.has(q.id) && !sent.has(q.id));
+  for (const q of queue) if (q.lib && all.some(z => z.id === q.id && z.sent)) q.sent = 1;   // the other window sent this new exercise: its row in the sheet is its own
   for (let i = queue.length - 1; i >= 0; i--) if (sent.has(queue[i].id)) queue.splice(i, 1);
   if (add.length) { queue.push(...add); queue.sort((a, b) => (a.t || 0) - (b.t || 0)); }
   return add.length;
@@ -393,7 +394,7 @@ const planRead = async rs => { if (!planOff) try { return await getRanges([...rs
 let rowsMoved = false, movedQ = null;   // movedQ: the write a "moved" stop is about (Skip drops that one, not the first in line)
 const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 // a holiday pause waits in the queue: it goes only when no other phone used its rows meanwhile (plan-tools.js)
-const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; return q.add ? ptApi.addPlace(q, queue, () => { rowsMoved = true; qKeep(); }) : ptApi.awPlace(q, skip, queue); };
+const awPlace = async (q, skip) => { await ptLoad(); if (!ptApi) throw { code: "offline" }; const moved = () => { rowsMoved = true; qKeep(); }; return q.lib ? ptApi.libPlace(q, queue, moved) : q.add ? ptApi.addPlace(q, queue, moved) : ptApi.awPlace(q, skip, queue); };
 const stNow = () => parseDay(tgt("Week 1 start")) ? isoOf(start) : "";   // no mark when this phone cannot read the date: digest() then takes a fixed one
 const lastBn = () => Math.max((settings.lastBlock?.sid || settings.sheetId) === settings.sheetId && settings.lastBlock?.n || 0, ...((D && D.hist) || []).map(b => b.n));   // the last ended block that this phone knows
 const blkDone = n => settings.lastBlock?.n >= n && settings.lastBlock.sid === settings.sheetId;   // this phone knows that block n of this sheet ended
@@ -598,8 +599,8 @@ function flush() {
     if (performance.now() - blkAt > 300) blkSt = "";   // each send looks again; only the read just before it counts
     while (queue.length && (!upPass || upPass.has(queue[0]))) {
       const first = queue[0];
-      try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await swapPlace(first); if (queue[0] !== first) continue; await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
-      const q0 = queue[0]; if (q0.add) { q0.sent = 1; qKeep(); }
+      try { if (!setOnly(first) && await blkOld(first.st)) continue; if ((first.aw || first.add || first.lib) && !await awPlace(first)) continue; if (!setOnly(first) && !qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); await swapPlace(first); if (queue[0] !== first) continue; await logPlace(first); if (queue[0] !== first) continue; } catch (e) { qAgain(); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      const q0 = queue[0]; if (q0.add || q0.lib) { q0.sent = 1; qKeep(); }
       try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { if (PRACTICE) return false; const r = logRowOf(q0); if (r) await ptLoad(); const t0 = performance.now(), log = D?.log || [], data = dataSafe(q0.data).filter(w => !planOff || w?.range !== PLAN_AT);
         // the row can also move just before the write. Null leaves a cell as it is, so Google's answer to this one request also says which lift the row had
         const j = await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", ...(r ? { includeValuesInResponse: true, data: [...data, { range: `Log!A${r}:C${r}`, values: [[null, null, null]] }, ...(q0.pl != null && !planOff ? [{ range: PLAN_AT, values: [[null]] }] : [])] } : { data }) }, 20000), t = performance.now();
@@ -7582,7 +7583,7 @@ async function ensureLibrary(name, cred) {
   let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
   if (LIB0 + i > LIBN) return;
   const v = [name], c = MUSC.map((_, k) => cred[k] || 0); libCredSet(v, c); (D.lib = D.lib || [])[i] = v; ls.set("gl.cache", D);
-  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[textSafe(name)]] }, ...libCredRanges(LIB0 + i, c)]);
+  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[textSafe(name)]] }, ...libCredRanges(LIB0 + i, c)], 0, { q: { lib: LIB0 + i } });
 }
 function alertMsg(t) { $("banner").innerHTML = `<div class="msg bad">${esc(t)}</div>`; }
 document.addEventListener("click", async ev => {
@@ -10614,7 +10615,7 @@ let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, boxKg, fmtL, lbv, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, SPREAD,
     capTop,
-    pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, queue: () => queue, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, parked, qKeep, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noDay: (i, d) => { if (dval(i, "G") === d && !markOther(-1, d, dateForIndex(i))) { D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]); } }, noWrite: () => CV() || PRACTICE });
+    LIB0, LIBN, pbGcred, saveSettings, loadSettingsTab, setSync, setStamp, setMerge, setRows, setOn: () => featOn("settingsSync"), setNone: () => setTab === null, waits: () => queue.length, queue: () => queue, render, haptic, libList, catOf, restSec, eqOf, pbBuild: o => plApi.pbBuild(o), pbWeeks: (o, ses) => plApi.pbWeeks(o, ses), pbPool: o => plApi.pbPool(o), trainOrder, loggedSets, sLoad, planFor, dayRows, heavySBD, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm, maxWeek, isDl, grpDl, dlSets, skipped, shiftRir, rirAdj: () => STRICT[strictOf()][1], get D() { return D; }, dateForIndex, dayOff, awayL, rvMark, api, enqueue, digest, flush, loadAll, marksWrite, textSafe, fmtDate, ADD0, ADDN, getRanges, keyJoin, stripTags, colIdx, RANGE1, cvSid, parseRow, writeLog, bothKept, logBusy: r => rowWaiting(r) || [...saving.keys()].some(x => x.r === r), newGrid: () => { layoutP = null; }, awNow, parseDay, parseDayText, blkRuns, parkOf, parkAdd, parked, qKeep, qSent, qid, qDrop: q => { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); qSent([q.id]); qKeep(); }, noDay: (i, d) => { if (dval(i, "G") === d && !markOther(-1, d, dateForIndex(i))) { D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]); } }, noWrite: () => CV() || PRACTICE });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
       const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }
