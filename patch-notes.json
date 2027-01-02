@@ -1,4 +1,5 @@
 [
+  ["1.404.2", "2027-01-02", "A set that you clear just before you start a practice session now stays cleared."],
   ["1.404.1", "2027-01-02", "After pain or bad form, the coach asks for more than that load only when you have done a session there without it."],
   ["1.404.0", "2027-01-02", "The card on a rest day now says Tip for the day instead of a number."],
   ["1.403.2", "2027-01-01", "The Tab key stays in the setup pages, and no longer goes through the hidden app behind them."],
