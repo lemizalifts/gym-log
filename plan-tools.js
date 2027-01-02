@@ -318,7 +318,7 @@ window.GN_PT = G => {
     if (L.d !== t) { if (L.k != null && !L.seen.includes(L.k)) { L.seen.push(L.k); k = LEARN.findIndex((_, i) => !L.seen.includes(i)); if (k < 0) return ""; }   // shown once is enough: a new rest day shows the next card
       L.d = t; L.k = k; L.hide = 0; ls.set("gl.ptLearn", L); }
     const [h, b] = LEARN[k];
-    return `<section class="card ptlearn"><div class="nutlabel">Learn · ${k + 1} of ${LEARN.length}</div><h2>${h}</h2><p class="sub">${b}</p>
+    return `<section class="card ptlearn"><div class="nutlabel">Tip for the day</div><h2>${h}</h2><p class="sub">${b}</p>
       <div class="ptrow"><button type="button" class="btn alt" data-pt="lgot">Got it</button><button type="button" class="linkbtn ptlk" data-pt="loff" style="flex:0 0 auto;align-self:center">Stop these cards</button></div></section>`;
   }
 

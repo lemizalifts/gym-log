@@ -1,0 +1,1 @@
+The card on a rest day now says Tip for the day instead of a number.
