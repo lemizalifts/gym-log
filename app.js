@@ -3376,6 +3376,8 @@ function coach0(x, raw) {
   const keep = miss ? 1 : Math.max(1, 1.01 / grow), repsK = E => Math.floor(30 * (cap * keep / E - 1) - t + 1e-9);
   while ((E > E0 + 1e-6 ? repsE : repsK)(E) < lo && E - st > B + 0.05) E -= st;   // 0.05: a 5 lb step from a saved 2.27 kg is not a lighter load
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0.05)) E -= st;
+  // after pain or bad form: see soreTop in gates.js. It stops a step up only, never the load of last time
+  const eTop = Math.max(E0, ORD.soreTop(x, ew, st)), E1 = E, held = E > eTop + 1e-6; while (E > eTop + 1e-6) E -= st; if (held && E - E0 < 1e-6) E = E0;   // 7.7 + 1.1 - 1.1 is not 7.7
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
   /* Kyle 25 Dec: one step is worth at most about 2 reps more than last time's first set (or the middle set at that load, when the first one was low): 2 reps at the same load, or a heavier load with the reps
      that make it the same size (reps formula of capOf). At the same load not past the top of the range before the top is reached. The low end
@@ -3388,10 +3390,11 @@ function coach0(x, raw) {
      progression. So reps go on past the top, up to 30, at the target RIR, until the next weight fits.
      Bodyweight only (0 added kg): reps up to 30 too, and the load stays 0 (load and rep progression grow alike, 7.1). */
   let bigStep = !K && Math.abs(E - E0) < 1e-6 && (bw0 || (!miss && E + st <= lim && r1 >= hi && repsE(E + st) < lo));
-  if (bigStep && !bw0 && r1 >= 30) { E += st; bigStep = false; }   // 30 reps done: the next weight now, even below the range (1.4: 5-30 reps)
+  if (bigStep && !bw0 && r1 >= 30 && E + st <= eTop) { E += st; bigStep = false; }   // 30 reps done: the next weight now, even below the range (1.4: 5-30 reps)
   const W = K ? lbv(mk(x)) ? lbSnap(x, K - E, Lw) : Math.round((K - E) * 100) / 100 : lbSnap(x, E - B, Lw), up = K ? W < Lw : W > Lw;   // up = harder than last time; a lb stack lands on its real kg label
   let rp = Math.max(lo, Math.min(hi, repsE(E)));
   if (up && !K && repsE(E) < lo) rp = Math.max(e1Min(), repsE(E));
+  if (held) rp = Math.max(rp, Math.min(30, repsE(E)));   // what the load does not get becomes reps, or an easy set that met its target takes the next one down
   const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0, bw0 ? Math.min(lo, repsK(E)) : 0))) : 0;
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
   const asks = rp; if (W === Lw || (up && !wave)) rp = step2(rp, W);
@@ -3400,7 +3403,8 @@ function coach0(x, raw) {
   if (stuck) return { load: Lw, reps: e1Min(), t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: " + (old70() ? "" : "try 1 rep, or ") + "swap to an easier version" };
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the " + (retW(p0.week) ? "break" : "deload week") : "Hold · no added load in the first session after a deload week" };
-  if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
+  if (techOf(p.flag).length && (up || held)) return { load: Lw, reps: Math.max(lo, Math.min(hi, r1)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
+  if (held && !up && painHi(p)) return { load: Lw, reps: Math.max(lo, Math.min(30, r1)), t, why: "Pain last time · the same load again before more" };
   if (oneOff && !up && !miss && (r1 >= lo || range(p.reps)[0] >= lo)) return { load: Lw, reps: Math.max(lo, Math.min(bigStep ? 30 : hi, r1)), t, why: "Hold · last time looks like an off day" };
   if (up && !holdOn() && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); const n = Math.max(lo, Math.min(hi, repsAt(Lw))); if (h6) return { load: Lw, reps: step2(n), asks: n, t, why: "Hold the load · " + h6, r6: true }; }
   // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
@@ -3412,8 +3416,8 @@ function coach0(x, raw) {
   /* W4 big steps (Women's Strength Training 1.4, 7.1; Grade D): a step over 10% of the working load waits for reps above the
      top of the range (up to 4 more; last time's first set, its reps in reserve above the target count); every load step up
      shows as a percent, to one decimal so the number shown and the 10% line agree (10.4% waits). No percent from 0 kg. */
-  const pc = !K && Lw > 0 ? Math.round((W - Lw) / Lw * 1000) / 10 : 0, top4 = Math.min(30, hi + 4);
-  if (up && !wave && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: step2(Math.min(top4, Math.max(hi + 1, r1 + 1))), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
+  const pct = w => !K && Lw > 0 ? Math.round((w - Lw) / Lw * 1000) / 10 : 0, pc = pct(W), w4 = held ? capTop(x, lbSnap(x, E1 - B, Lw)) : W, top4 = Math.min(30, hi + 4);
+  if (up && !wave && pct(w4) > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: step2(Math.min(top4, Math.max(hi + 1, r1 + 1))), t, big: pct(w4), why: `Hold the load · the next step, +${fmtD(mk(x), w4 - Lw)}, is ${pct(w4)}%: reach ${top4} reps first` };
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
   else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + (pc ? " (" + pc + "%)" : "") + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + (miss && miss.zero ? " · no rep at " + mw + " last time" : " · last time was too heavy");
@@ -3421,10 +3425,11 @@ function coach0(x, raw) {
   else if (rp > rb) why = "↑ +" + (rp - rb) + " rep" + (rp - rb > 1 ? "s" : "") + " · same load";
   else if (rp > r1) why = "Hold · the first set at this load was low last time";
   else why = "Hold · match last time";
+  if (held) why += " · not more yet, after pain or bad form";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
   // a new lighter start, a deload before it or reps past the range each have their own reason in why
-  return { load: W, reps: rp, t, why, stalled, asks: asks > rp ? asks : 0, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
+  return { load: W, reps: rp, t, why, stalled, held, asks: asks > rp ? asks : 0, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep && !held ? { hist, cap: cap / grow, grow, off: oneOff, cut } : null };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
@@ -7329,7 +7334,7 @@ function liveCalibrate(x, k) {
   // asks: the reps before the 2-rep limit. "Stronger" is measured against them, or a set done exactly as asked would get the message
   let W = snapFrom(ew(c / (1 + ((q >= t + 2 ? aim(Math.max(co.asks || 0, co.reps || 0), Math.max(hi, 30)) : target) + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
   const harder = K ? W < w : W > w, easier = K ? W > w : W < w;
-  if (q >= t + 2 && harder && r >= e1Min() && !co.back && !holdOn() && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
+  if (q >= t + 2 && harder && r >= e1Min() && !co.back && !holdOn() && ew(W) <= ORD.soreTop(x, ew, st) && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < low : (q <= t - 2 || r < low)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
 }
 /* G2 (1.75.0): a lift moved in Session tools is picked up (lifts on a bigger shadow) and the other rows slide under it (FLIP) */
@@ -8508,7 +8513,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // exercise order and later-set drops (end of gates.js); an older saved page has neither: then order changes nothing, and each set drops 1 rep
-const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, cLoad, repsOf, rirOf, metRir, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
+const ORD = { same: (x, ss) => ss, say() {}, under: () => 0, shares: () => false, drops: () => [0, 1, 2, 3, 4], placer: () => y => y, settle: (x, get) => get(), soreTop: () => Infinity, ...window.GN_ORDER?.({ libCred, loggedSets, atMs, dayRows, dnum, techOf, illSess, gapOf, holdOn, sessDate, sessionsOf, isDlRow, range, sLoad, cLoad, repsOf, rirOf, metRir, rirT, hardLocal, strictOf, assistK, lbRow, e1Min, snapFrom, stepFor }) };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);

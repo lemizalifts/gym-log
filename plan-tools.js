@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.403.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.404.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -318,7 +318,7 @@ window.GN_PT = G => {
     if (L.d !== t) { if (L.k != null && !L.seen.includes(L.k)) { L.seen.push(L.k); k = LEARN.findIndex((_, i) => !L.seen.includes(i)); if (k < 0) return ""; }   // shown once is enough: a new rest day shows the next card
       L.d = t; L.k = k; L.hide = 0; ls.set("gl.ptLearn", L); }
     const [h, b] = LEARN[k];
-    return `<section class="card ptlearn"><div class="nutlabel">Learn · ${k + 1} of ${LEARN.length}</div><h2>${h}</h2><p class="sub">${b}</p>
+    return `<section class="card ptlearn"><div class="nutlabel">Tip for the day</div><h2>${h}</h2><p class="sub">${b}</p>
       <div class="ptrow"><button type="button" class="btn alt" data-pt="lgot">Got it</button><button type="button" class="linkbtn ptlk" data-pt="loff" style="flex:0 0 auto;align-self:center">Stop these cards</button></div></section>`;
   }
 
