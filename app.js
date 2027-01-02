@@ -6690,7 +6690,10 @@ document.addEventListener("click", async ev => {
   if (act === "addex") { openPicker("add"); return; }
   if (act === "fkcoach") { await fkCoach(); return; }
   if (act === "tools") { openTools(); return; }
-  if (act === "pracgo") { startPractice(); return; }
+  if (act === "pracgo") {
+    // practice drops each write, so a set that was cleared just before it came back: first let the saves that read their row get into the queue (4 s at most)
+    if (!PRACTICE && saving.size) { const was = () => location.hash + ls.get("gl.practiceAsked"), at = was(); b.textContent = "…"; for (let p; p !== mrP;) { p = mrP; await p; await new Promise(go => setTimeout(go)); } if (!D || PRACTICE || was() !== at) return; }   // another page, "No thanks", a sign-out or a second tap in that time. Not: the button went, because the page can draw again
+    dayLeave(); startPractice(); return; }
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }
