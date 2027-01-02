@@ -118,11 +118,11 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   // AF203 learn card on a rest day, once per day, never on a training day
   h = await open({ now: "2026-12-20T09:00:00", token: true, hash: "#today" }); await wait(h);
   const lc = await txt(h, ".ptlearn");
-  check("AF203: a learn card shows on a rest day", /Learn · 1 of 12/i.test(lc) && /Reps in reserve/.test(lc), lc.slice(0, 80));
+  check("AF203: a learn card shows on a rest day", /^Tip for the day\s+Reps in reserve/i.test(lc), lc.slice(0, 80));
   await h.ev(`document.querySelector("[data-pt=lgot]").click()`); await h.page.waitForTimeout(300);
   check("AF203: Got it hides it for the day (no second card the same day)", !(await h.ev(`!!document.querySelector(".ptlearn")`)));
   await h.page.clock.setFixedTime(new Date("2026-12-27T09:00:00")); await h.ev(`tDay = null, render()`); await h.page.waitForTimeout(200);
-  check("AF203: the next rest day shows the next card", /Learn · 2 of 12/i.test(await txt(h, ".ptlearn")), await txt(h, ".ptlearn"));
+  check("AF203: the next rest day shows the next card", /^Tip for the day\s+Why squats get longer rests/i.test(await txt(h, ".ptlearn")), await txt(h, ".ptlearn"));
   await h.ev(`document.querySelector("[data-pt=loff]").click()`); await h.page.waitForTimeout(300);
   check("AF203: Stop these cards turns them off", await h.ev(`settings.ptLearnOff === true && !document.querySelector(".ptlearn")`));
   await h.page.clock.setFixedTime(new Date("2026-12-22T09:00:00")); await h.ev(`tDay = null; settings.ptLearnOff = false; ls.set("gl.ptLearn", { seen: [] }); render()`); await h.page.waitForTimeout(200);
